@@ -4,6 +4,23 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-27: The garage gets room to breathe on iPhone
+
+The first real-device report: on a phone the car was a postage stamp,
+about 130 px tall, and its round "fit here" buttons sat on top of each other.
+The height was going to the header, the panel's title row, its padding and
+the tray. Now, on short screens only, the title row floats over the stage's
+top corners (the car sits in the middle, so they're empty), the padding all
+but goes and the tray slims to 64 px. The car comes out about three times
+bigger, and the buttons stay at least 62 px apart even on an iPhone SE.
+Shrinking the buttons instead was ruled out: the spec wants 48 px targets.
+
+Also in git now: github.com/burningpaper/buildandfight. For now the game is
+played locally with `npm run play`; Vercel can't hold the WebSocket server
+or the save files.
+
+---
+
 ## 2026-12-27: Green Hills becomes a real place (Stage 8)
 
 **A side-on world has no forks.** A car always rides the top surface, so the
