@@ -1,0 +1,266 @@
+import { describe, expect, it } from 'vitest';
+import { DROP_GRACE_MS, Rooms } from '../../server/rooms.ts';
+import type { ProfileId } from '../../shared/profile.ts';
+import type { MoveState } from '../../shared/protocol.ts';
+import { ROOM_CODE_ALPHABET, joinUrl, newRoomCode, normaliseRoomCode } from '../../shared/roomCode.ts';
+import { makeServer, type FakeDevice } from '../support/fakeServer.ts';
+
+/** A fake clock for the one-minute grace period. */
+function fakeTimers() {
+  let now = 0;
+  const pending: { at: number; fn: () => void; cancelled: boolean }[] = [];
+  return {
+    schedule(fn: () => void, ms: number) {
+      const job = { at: now + ms, fn, cancelled: false };
+      pending.push(job);
+      return () => {
+        job.cancelled = true;
+      };
+    },
+    advance(ms: number) {
+      now += ms;
+      for (const job of pending.filter((j) => !j.cancelled && j.at <= now)) {
+        job.cancelled = true;
+        job.fn();
+      }
+    },
+  };
+}
+
+async function setup() {
+  const made = await makeServer();
+  const timers = fakeTimers();
+  const rooms = new Rooms({ loadProfile: (id) => made.server['profiles'].load(id), schedule: timers.schedule });
+  made.server.rooms = rooms;
+  const player = async (id: ProfileId, device = `${id}-ipad`): Promise<FakeDevice> => {
+    const d = made.device();
+    await d.say({ t: 'hello', profile: id, device });
+    return d;
+  };
+  return { ...made, rooms, timers, player };
+}
+
+const MOVE: MoveState = {
+  x: 4,
+  y: 1,
+  angle: 0,
+  vx: 2,
+  vy: 0,
+  boostCharge: 1,
+  boosting: false,
+  grounded: true,
+  wheels: [],
+  place: 'hills',
+  firing: false,
+  health: 100,
+  sentAt: 1,
+};
+
+async function roomOfTwo() {
+  const s = await setup();
+  const one = await s.player('p1');
+  await one.say({ t: 'createRoom' });
+  const code = one.last('room')!.room.code;
+  const two = await s.player('p2');
+  await two.say({ t: 'join', code });
+  return { ...s, one, two, code };
+}
+
+describe('room codes', () => {
+  it('are four letters with no lookalikes', () => {
+    const code = newRoomCode(new Set());
+    expect(code).toMatch(/^[A-Z]{4}$/);
+    for (const letter of 'IL0OSBZ1') expect(ROOM_CODE_ALPHABET).not.toContain(letter);
+  });
+
+  it('never repeat a code in use', () => {
+    const always = () => 0;
+    expect(() => newRoomCode(new Set(['AAAA']), always)).toThrow();
+    let n = 0;
+    const firstThenOther = () => (n++ < 4 ? 0 : 0.5);
+    expect(newRoomCode(new Set(['AAAA']), firstThenOther)).not.toBe('AAAA');
+  });
+
+  it('accept what a child types, within reason', () => {
+    expect(normaliseRoomCode(' kqxf ')).toBe('KQXF');
+    expect(normaliseRoomCode('KQ-XF')).toBe('KQXF');
+    expect(normaliseRoomCode('KQX')).toBeNull();
+    expect(normaliseRoomCode('KOXF')).toBeNull();
+    expect(joinUrl('http://192.168.1.4:8080', 'KQXF')).toBe('http://192.168.1.4:8080/?join=KQXF');
+  });
+});
+
+describe('rooms', () => {
+  it('makes a room with the creator as host', async () => {
+    const s = await setup();
+    const one = await s.player('p1');
+    await one.say({ t: 'createRoom' });
+    const msg = one.last('room')!;
+    expect(msg.you).toBe('p1');
+    expect(msg.room.host).toBe('p1');
+    expect(msg.room.members.map((m) => m.profile)).toEqual(['p1']);
+    expect(msg.room.members[0]).toMatchObject({ ready: false, connected: true, place: 'garage' });
+  });
+
+  it('lets the other player join by code, typed in lower case', async () => {
+    const s = await setup();
+    const one = await s.player('p1');
+    await one.say({ t: 'createRoom' });
+    const two = await s.player('p2');
+    await two.say({ t: 'join', code: one.last('room')!.room.code.toLowerCase() });
+    expect(two.last('room')!.room.members.map((m) => m.profile)).toEqual(['p1', 'p2']);
+    expect(one.last('room')!.room.members).toHaveLength(2);
+    expect(two.last('room')!.you).toBe('p2');
+  });
+
+  it('says so when the code is wrong', async () => {
+    const s = await setup();
+    const two = await s.player('p2');
+    await two.say({ t: 'join', code: 'QQQQ' });
+    expect(two.last('roomGone')).toEqual({ t: 'roomGone', reason: 'notFound' });
+  });
+
+  it('refuses the same player twice on two devices', async () => {
+    const { code, player } = await roomOfTwo();
+    const another = await player('p1', 'p1-phone');
+    await another.say({ t: 'join', code });
+    expect(another.last('roomGone')).toEqual({ t: 'roomGone', reason: 'sameProfile' });
+  });
+
+  it('needs a player before anything happens', async () => {
+    const s = await setup();
+    const nobody = s.device();
+    await nobody.say({ t: 'createRoom' });
+    expect(nobody.last('room')).toBeUndefined();
+    expect(s.rooms.roomCount()).toBe(0);
+  });
+
+  it('passes the build, ready and place along', async () => {
+    const { one, two } = await roomOfTwo();
+    await two.say({ t: 'ready', ready: true, place: 'garage' });
+    expect(one.last('room')!.room.members[1]).toMatchObject({ profile: 'p2', ready: true });
+    await two.say({ t: 'build', build: { parts: { cabinRoof: 'wing', rearAxle: 'wheel' }, springs: {} } });
+    // p2 doesn't own the wing yet, so the saved (cleaned) build is what's passed on.
+    const passedOn = one.last('room')!.room.members[1]!.build.parts;
+    expect(passedOn.cabinRoof).toBeUndefined();
+    expect(passedOn.rearAxle).toBe('wheel');
+  });
+
+  it('sends moves to the other player only', async () => {
+    const { one, two } = await roomOfTwo();
+    await one.say({ t: 'move', state: MOVE });
+    expect(two.last('move')).toEqual({ t: 'move', from: 'p1', state: MOVE });
+    expect(one.last('move')).toBeUndefined();
+  });
+
+  it('remembers smashed rocks for anyone joining later', async () => {
+    const { one, two, code, player } = await roomOfTwo();
+    await one.say({ t: 'rockSmashed', rockId: 'cave-rocks' });
+    expect(two.last('rockSmashed')).toEqual({ t: 'rockSmashed', rockId: 'cave-rocks' });
+    await two.say({ t: 'leaveRoom' });
+    const back = await player('p2', 'p2-other');
+    await back.say({ t: 'join', code });
+    expect(back.last('room')!.room.smashedRocks).toEqual(['cave-rocks']);
+  });
+
+  it('tells others who found something, but not what', async () => {
+    const { one, two } = await roomOfTwo();
+    await one.say({ t: 'openChest', chestId: 'hilltop' });
+    expect(two.last('foundSomething')).toEqual({ t: 'foundSomething', by: 'p1', name: 'Player 1' });
+    expect(two.last('collection')).toBeUndefined();
+  });
+
+  it('only the host runs the boss', async () => {
+    const { one, two } = await roomOfTwo();
+    const snapshot = {
+      phase: 'shield',
+      attack: null,
+      timer: 0,
+      shieldHealth: 10,
+      coreHealth: 100,
+      coreMax: 100,
+      attackTargetX: null,
+      enraged: false,
+      defeated: false,
+    };
+    await two.say({ t: 'boss', state: snapshot });
+    expect(one.last('boss')).toBeUndefined();
+    await one.say({ t: 'boss', state: snapshot });
+    expect(two.last('boss')).toEqual({ t: 'boss', state: snapshot });
+    await two.say({ t: 'hitBoss', target: 'core', damage: 5 });
+    expect(one.last('hitBoss')).toEqual({ t: 'hitBoss', from: 'p2', target: 'core', damage: 5 });
+  });
+
+  it('leaving on purpose hands the room to the other player', async () => {
+    const { one, two } = await roomOfTwo();
+    await one.say({ t: 'leaveRoom' });
+    expect(one.last('roomGone')).toEqual({ t: 'roomGone', reason: 'left' });
+    const left = two.last('room')!.room;
+    expect(left.host).toBe('p2');
+    expect(left.members.map((m) => m.profile)).toEqual(['p2']);
+  });
+
+  it('closes a room when the last player leaves', async () => {
+    const { one, two, rooms } = await roomOfTwo();
+    await one.say({ t: 'leaveRoom' });
+    await two.say({ t: 'leaveRoom' });
+    expect(rooms.roomCount()).toBe(0);
+  });
+
+  it('switching player on a device leaves the room', async () => {
+    const { one, two } = await roomOfTwo();
+    await one.say({ t: 'hello', profile: 'p2', device: 'p1-ipad' });
+    expect(two.last('room')!.room.members.map((m) => m.profile)).toEqual(['p2']);
+  });
+});
+
+describe('dropping out', () => {
+  it('keeps a dropped player for a minute and makes the other host', async () => {
+    const { one, two, server } = await roomOfTwo();
+    server.disconnect(one.session);
+    const room = two.last('room')!.room;
+    expect(room.host).toBe('p2');
+    expect(room.members[0]).toMatchObject({ profile: 'p1', connected: false, ready: false });
+  });
+
+  it('lets them come back within the minute, on a new connection', async () => {
+    const { one, two, code, server, timers, player } = await roomOfTwo();
+    server.disconnect(one.session);
+    timers.advance(DROP_GRACE_MS - 1000);
+    const back = await player('p1');
+    await back.say({ t: 'join', code });
+    expect(back.last('room')!.room.members[0]).toMatchObject({ profile: 'p1', connected: true });
+    timers.advance(5000);
+    expect(two.last('room')!.room.members.map((m) => m.connected)).toEqual([true, true]);
+  });
+
+  it('lets them back in on a new connection even before the old one has closed', async () => {
+    const { code, player, two } = await roomOfTwo();
+    const reloaded = await player('p1');
+    await reloaded.say({ t: 'join', code });
+    expect(reloaded.last('room')!.you).toBe('p1');
+    expect(two.last('room')!.room.members).toHaveLength(2);
+  });
+
+  it('takes them out after a minute', async () => {
+    const { one, two, server, timers } = await roomOfTwo();
+    server.disconnect(one.session);
+    timers.advance(DROP_GRACE_MS);
+    expect(two.last('room')!.room.members.map((m) => m.profile)).toEqual(['p2']);
+  });
+
+  it('closes the room when both drop and nobody comes back', async () => {
+    const { one, two, server, timers, rooms } = await roomOfTwo();
+    server.disconnect(one.session);
+    server.disconnect(two.session);
+    expect(rooms.roomCount()).toBe(1);
+    timers.advance(DROP_GRACE_MS);
+    expect(rooms.roomCount()).toBe(0);
+  });
+
+  it('a renamed player shows their new name in the room', async () => {
+    const { one, two } = await roomOfTwo();
+    await one.say({ t: 'rename', profile: 'p1', name: 'Sam' });
+    expect(two.last('room')!.room.members[0]!.name).toBe('Sam');
+  });
+});

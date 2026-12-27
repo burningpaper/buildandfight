@@ -9,6 +9,7 @@ import { SERVER_PORT, SOCKET_PATH } from '../shared/config.ts';
 import { bonjourName, lanAddresses } from './addresses.ts';
 import { GameServer } from './gameServer.ts';
 import { ProfileStore } from './profileStore.ts';
+import { Rooms } from './rooms.ts';
 import { createStaticHandler } from './staticFiles.ts';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,7 +17,9 @@ const distDir = path.join(projectRoot, 'dist');
 const devMode = process.argv.includes('--dev');
 const port = Number(process.env.PORT ?? SERVER_PORT);
 const dataDir = process.env.DATA_DIR ?? path.join(projectRoot, 'data');
-const game = new GameServer(new ProfileStore(dataDir));
+const profiles = new ProfileStore(dataDir);
+const game = new GameServer(profiles);
+game.rooms = new Rooms({ loadProfile: (id) => profiles.load(id) });
 
 if (!devMode && !existsSync(path.join(distDir, 'index.html'))) {
   console.error('No built game found in dist/. Run `npm run play` to build and start.');

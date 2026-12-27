@@ -6,7 +6,7 @@
  * server without a network.
  */
 import { CHESTS } from '../shared/level/chests.ts';
-import { PROFILE_IDS, cleanName, type ProfileId } from '../shared/profile.ts';
+import { PROFILE_IDS, cleanName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
 import { openChest, ownedParts } from '../shared/rules/collection.ts';
@@ -23,16 +23,17 @@ export interface Session {
   device: string | null;
 }
 
-/** Hooks the room logic (Milestone 5) plugs into. */
+/** Hooks the room logic (server/rooms.ts) plugs into. */
 export interface RoomHooks {
-  onMessage(session: Session, message: ClientMessage): boolean;
+  /** True if the message was a room message and was handled. */
+  onMessage(session: Session, message: ClientMessage): Promise<boolean>;
   onLeave(session: Session): void;
   othersInRoom(session: Session): Session[];
-  onProfileChanged(session: Session): void;
+  onProfileChanged(profile: Profile): void;
 }
 
 const NO_ROOMS: RoomHooks = {
-  onMessage: () => false,
+  onMessage: () => Promise.resolve(false),
   onLeave: () => {},
   othersInRoom: () => [],
   onProfileChanged: () => {},
@@ -79,6 +80,8 @@ export class GameServer {
 
   private async handle(session: Session, message: ClientMessage): Promise<void> {
     if (message.t === 'hello') {
+      // Switching player on the same device takes the old player out of any room.
+      if (session.profile && session.profile !== message.profile) await this.rooms.onMessage(session, { t: 'leaveRoom' });
       session.profile = message.profile;
       session.device = message.device;
       send(session, { t: 'profile', profile: await this.profiles.load(message.profile) });
@@ -93,7 +96,7 @@ export class GameServer {
       this.sendToProfile(profile.id, { t: 'profile', profile });
       const players = await this.playersMessage();
       for (const other of this.sessions) send(other, players);
-      this.rooms.onProfileChanged(session);
+      this.rooms.onProfileChanged(profile);
       return;
     }
     const id = session.profile;
@@ -107,14 +110,14 @@ export class GameServer {
           ...p,
           build: sanitiseBuild(message.build, ownedParts(p)),
         }));
-        this.rooms.onMessage(session, { t: 'build', build: saved.build });
+        await this.rooms.onMessage(session, { t: 'build', build: saved.build });
         return;
       }
       case 'openChest':
         await this.openChest(session, id, message.chestId);
         return;
       default:
-        if (!this.rooms.onMessage(session, message)) {
+        if (!(await this.rooms.onMessage(session, message))) {
           console.warn(`[server] ${message.t} arrived outside a room; ignored`);
         }
     }
