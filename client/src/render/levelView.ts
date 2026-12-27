@@ -85,13 +85,16 @@ export class LevelView {
     flag.sprite.alpha = 1;
   }
 
-  /** Breaks a rock into pieces that tumble away and fade. */
-  smashRock(id: string): void {
+  /**
+   * Breaks a rock into pieces that tumble away and fade. Rocks smashed before
+   * this drive began (`celebrate` false) simply aren't there.
+   */
+  smashRock(id: string, celebrate = true): void {
     const sprites = this.rocks.get(id);
     if (!sprites) return;
     this.rocks.delete(id);
     for (const sprite of sprites) {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; celebrate && i < 6; i++) {
         const piece = new Sprite(sprite.texture);
         piece.anchor.set(0.5);
         piece.width = sprite.width * 0.35;

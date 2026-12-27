@@ -40,6 +40,14 @@ export class Camera {
     this.y += (y - this.y) * Math.min(1, dt * 3);
   }
 
+  /** Where a world point (metres, y up) lands on screen, in CSS pixels. */
+  toScreen(x: number, y: number): { x: number; y: number } {
+    return {
+      x: this.width * CAR_SCREEN_X + (x - this.x) * this.pixelsPerMetre,
+      y: this.height * CAR_SCREEN_Y - (y - this.y) * this.pixelsPerMetre,
+    };
+  }
+
   apply(world: Container): void {
     world.scale.set(this.pixelsPerMetre);
     world.position.set(

@@ -11,14 +11,14 @@
  * picks up where it left off. If the host drops, the other player becomes
  * host straight away so the boss keeps going.
  */
+import { DROP_GRACE_SECONDS } from '../shared/config.ts';
 import { PROFILE_IDS, type Profile, type ProfileId } from '../shared/profile.ts';
 import type { ClientMessage, Place, RoomMember, RoomState, ServerMessage } from '../shared/protocol.ts';
 import { newRoomCode, normaliseRoomCode } from '../shared/roomCode.ts';
 import type { Build } from '../shared/build.ts';
 import { send, type RoomHooks, type Session } from './gameServer.ts';
 
-/** How long a dropped player keeps their place in the room (spec §9). */
-export const DROP_GRACE_MS = 60_000;
+export const DROP_GRACE_MS = DROP_GRACE_SECONDS * 1000;
 
 interface Member {
   profile: ProfileId;

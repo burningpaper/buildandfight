@@ -1,0 +1,57 @@
+/**
+ * An arrow at the screen edge pointing to the other player when they are out
+ * of view (spec §6), in their colour with their name, so nobody gets lost.
+ */
+export interface EdgePoint {
+  x: number;
+  y: number;
+  /** Radians, 0 = pointing right, clockwise (screen y goes down). */
+  angle: number;
+}
+
+/**
+ * Where to put the arrow for a point at (`sx`, `sy`) on a `width` x `height`
+ * screen, or null if the point is on screen. The arrow sits `margin` in from
+ * the edge, on the line from the screen's centre to the point.
+ */
+export function edgePoint(sx: number, sy: number, width: number, height: number, margin: number): EdgePoint | null {
+  if (sx >= 0 && sx <= width && sy >= 0 && sy <= height) return null;
+  const cx = width / 2;
+  const cy = height / 2;
+  const dx = sx - cx;
+  const dy = sy - cy;
+  const halfW = Math.max(1, cx - margin);
+  const halfH = Math.max(1, cy - margin);
+  const scale = Math.min(dx === 0 ? Infinity : halfW / Math.abs(dx), dy === 0 ? Infinity : halfH / Math.abs(dy));
+  return { x: cx + dx * scale, y: cy + dy * scale, angle: Math.atan2(dy, dx) };
+}
+
+/** Far enough in from the edge for the arrow and the name under it. */
+const ARROW_MARGIN = 52;
+
+export class PartnerArrow {
+  readonly element = document.createElement('div');
+
+  constructor() {
+    this.element.className = 'partner-arrow';
+    this.element.hidden = true;
+    this.element.setAttribute('aria-hidden', 'true');
+    this.element.innerHTML = `
+      <svg class="partner-arrow__point" viewBox="0 0 40 40"><path d="M8 8L34 20L8 32L14 20Z" fill="currentColor" stroke="#141a33" stroke-width="3" stroke-linejoin="round"/></svg>
+      <span class="partner-arrow__name"></span>`;
+  }
+
+  setPartner(name: string, colour: string): void {
+    this.element.style.setProperty('--partner', colour);
+    this.element.querySelector('.partner-arrow__name')!.textContent = name;
+  }
+
+  /** Points at the partner's screen position; hides when they're on screen (or `null`). */
+  update(screen: { x: number; y: number } | null, width: number, height: number): void {
+    const point = screen ? edgePoint(screen.x, screen.y, width, height, ARROW_MARGIN) : null;
+    this.element.hidden = point === null;
+    if (!point) return;
+    this.element.style.transform = `translate(${point.x}px, ${point.y}px)`;
+    this.element.querySelector<SVGElement>('.partner-arrow__point')!.style.transform = `rotate(${point.angle}rad)`;
+  }
+}

@@ -132,11 +132,18 @@
   }
 }
 
-.garage-button {
+/* The garage and restart buttons, side by side at the top centre. */
+.drive-top {
   position: absolute;
   top: calc(20px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  z-index: 5;
+}
+
+.garage-button {
   width: 64px;
   height: 64px;
   border: 0;
@@ -150,12 +157,19 @@
 }
 
 .garage-button:active {
-  transform: translateX(-50%) scale(0.92);
+  transform: scale(0.92);
+}
+
+.garage-button:hover {
+  background: rgba(20, 26, 51, 0.95);
 }
 
 @media (max-height: 500px) {
-  .garage-button {
+  .drive-top {
     top: calc(10px + var(--safe-top));
+    gap: 8px;
+  }
+  .garage-button {
     width: 48px;
     height: 48px;
   }
@@ -242,6 +256,219 @@
 @media (prefers-reduced-motion: reduce) {
   .drive-notice--pop,
   .rescue-button {
+    animation: none;
+  }
+}
+
+/* ---- the arrow to the other player when they're off screen ---- */
+
+.partner-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 6;
+  pointer-events: none;
+  color: var(--partner);
+  /* Fade only: the inline transform is its position. */
+  animation: arrow-in 220ms ease-out both;
+}
+
+@keyframes arrow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.partner-arrow[hidden] {
+  display: none;
+}
+
+.partner-arrow__point {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+}
+
+.partner-arrow__name {
+  position: absolute;
+  left: 0;
+  top: 26px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--navy-900);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 2px var(--partner);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partner-arrow {
+    animation: none;
+  }
+}
+
+/* ---- "Waiting for Player 2…" when their connection drops ---- */
+
+.dropout {
+  position: absolute;
+  top: calc(16px + var(--safe-top));
+  right: calc(16px + var(--safe-right));
+  /* Never as far as the garage button in the top centre. */
+  max-width: calc(50% - 90px);
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 18px;
+  border-radius: var(--radius-m);
+  background: rgba(20, 26, 51, 0.92);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  font-size: 18px;
+  font-weight: 800;
+  animation: dropout-in 300ms var(--ease-spring) both;
+}
+
+@keyframes dropout-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+.dropout[hidden] {
+  display: none;
+}
+
+.dropout__pulse {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--yellow);
+  animation: waiting-pulse 1.4s ease-in-out infinite;
+}
+
+.dropout__text {
+  font-variant-numeric: tabular-nums;
+}
+
+.dropout__alone {
+  min-height: 48px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-height: 500px) {
+  .dropout {
+    top: calc(8px + var(--safe-top));
+    right: calc(8px + var(--safe-right));
+    font-size: 14px;
+    padding: 4px 4px 4px 12px;
+    gap: 8px;
+  }
+  .dropout__alone {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropout,
+  .dropout__pulse {
+    animation: none;
+  }
+}
+
+/* ---- "Start the level again?" ---- */
+
+.confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 26, 51, 0.55);
+  animation: arrow-in 200ms ease-out both;
+}
+
+.confirm {
+  max-width: 460px;
+  padding: 26px 28px 24px;
+  border-radius: var(--radius-l);
+  background: #2c3a72;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  text-align: center;
+  animation: confirm-pop 320ms var(--ease-spring) both;
+}
+
+.confirm__title {
+  font-size: 32px;
+}
+
+.confirm__line {
+  margin: 10px 0 22px;
+  font-size: 18px;
+  color: var(--text-soft);
+}
+
+.confirm__buttons {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: center;
+}
+
+.confirm__keep {
+  min-height: 64px;
+  padding: 0 24px;
+  font-size: 19px;
+}
+
+.confirm__restart {
+  min-height: 64px;
+  font-size: 26px;
+}
+
+@keyframes confirm-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@media (max-height: 500px) {
+  .confirm {
+    padding: 14px 20px;
+  }
+  .confirm__title {
+    font-size: 24px;
+  }
+  .confirm__line {
+    margin: 6px 0 12px;
+    font-size: 15px;
+  }
+  .confirm__keep,
+  .confirm__restart {
+    min-height: 48px;
+  }
+  .confirm__restart {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-backdrop,
+  .confirm {
     animation: none;
   }
 }

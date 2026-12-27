@@ -245,7 +245,7 @@ Goal: Two devices in one room.
 Success Criteria:
 - Tests: code alphabet, room join/leave, same player can't join twice.
 - Playwright (WebKit): two browsers join one room and each sees the other's build.
-Status: Not Started
+Status: Complete (server/rooms.ts, together screen, partner strip, ready-up; QR scan by hand still to do on real devices)
 
 ## Stage 15: Playing together
 Goal: Shared level and shared fight.
@@ -255,7 +255,7 @@ Goal: Shared level and shared fight.
 Success Criteria:
 - Playwright: one opens a chest; the other's chest is still closed.
 - Both players' hits move the same health bar on both screens.
-Status: Not Started
+Status: In Progress (exploring together done: moves, smoothing, arrow, found-something, shared rocks. Boss parts wait for Stages 11–13)
 
 ## Stage 16: Drop-outs and rejoining
 Goal: Nobody loses anything when Wi-Fi blinks or Safari sleeps.
@@ -265,7 +265,7 @@ Goal: Nobody loses anything when Wi-Fi blinks or Safari sleeps.
 Success Criteria:
 - Playwright: one player reloads during the boss fight and rejoins with the right boss health.
 - Manual: switch the host's iPad off mid-fight; the other player carries on.
-Status: Not Started
+Status: In Progress (60 s grace, banner, host hand-over, reload-and-rejoin done; the boss-health part waits for the boss)
 
 ## Stage 17: Polish and hand-test pass
 Goal: v1 ready for the family.

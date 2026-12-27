@@ -7,7 +7,7 @@
  * we are, so it happens when the server answers our hello with a profile.
  */
 import type { ProfileId } from '../../../shared/profile.ts';
-import type { Place, RoomMember, RoomState, ServerMessage } from '../../../shared/protocol.ts';
+import type { MoveState, Place, RoomMember, RoomState, ServerMessage } from '../../../shared/protocol.ts';
 import type { Connection } from './connection.ts';
 
 export type RoomGoneReason = Extract<ServerMessage, { t: 'roomGone' }>['reason'];
@@ -74,9 +74,10 @@ export class RoomClient {
     this.connection.send({ t: 'join', code });
   }
 
+  /** Out of the room now. Always tells the server, in case a join is still on its way. */
   leave(): void {
-    if (!this.room && !this.rejoinCode) return;
     this.rejoinCode = null;
+    this.room = null;
     this.connection.send({ t: 'leaveRoom' });
   }
 
@@ -84,6 +85,29 @@ export class RoomClient {
     this.lastReady = ready;
     this.lastPlace = place;
     if (this.room) this.connection.send({ t: 'ready', ready, place });
+  }
+
+  /** My car's position, 20 times a second while driving. Only sent if someone is there to see it. */
+  sendMove(state: MoveState): void {
+    if (this.partner()?.connected) this.connection.send({ t: 'move', state });
+  }
+
+  onMove(listener: (from: ProfileId, state: MoveState) => void): () => void {
+    return this.connection.on('move', ({ from, state }) => listener(from, state));
+  }
+
+  /** I smashed a rock: it goes for the other player too (spec §9). */
+  smashRock(rockId: string): void {
+    if (this.room) this.connection.send({ t: 'rockSmashed', rockId });
+  }
+
+  onRockSmashed(listener: (rockId: string) => void): () => void {
+    return this.connection.on('rockSmashed', ({ rockId }) => listener(rockId));
+  }
+
+  /** The other player opened a chest with a new part in it (never says which). */
+  onFoundSomething(listener: (name: string) => void): () => void {
+    return this.connection.on('foundSomething', ({ name }) => listener(name));
   }
 
   onChange(listener: (update: RoomUpdate) => void): () => void {

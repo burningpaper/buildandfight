@@ -4,6 +4,7 @@ import { partnerLines } from '../../client/src/ui/partnerStrip.ts';
 import { defaultProfile } from '../../shared/profile.ts';
 import type { RoomMember } from '../../shared/protocol.ts';
 import { ownedParts } from '../../shared/rules/collection.ts';
+import { parseResume } from '../../client/src/net/resume.ts';
 
 function partner(changes: Partial<RoomMember> = {}): RoomMember {
   const p = defaultProfile('p2');
@@ -37,5 +38,24 @@ describe('what the partner strip says', () => {
     expect(partnerLines(partner({ place: 'hills' }), mine).title).toBe('Sam is out exploring');
     expect(partnerLines(partner({ connected: false }), mine).title).toBe('Sam dropped out');
     expect(partnerLines(null, mine).title).toBe('Playing on your own');
+  });
+});
+
+describe('remembering a game for a reload', () => {
+  it('reads back a good save', () => {
+    expect(parseResume({ profile: 'p2', code: 'kqxf', place: 'hills', checkpoint: 2 })).toEqual({
+      profile: 'p2',
+      code: 'KQXF',
+      place: 'hills',
+      checkpoint: 2,
+    });
+  });
+
+  it('ignores anything odd', () => {
+    expect(parseResume(null)).toBeNull();
+    expect(parseResume({ profile: 'p3', code: 'KQXF', place: 'hills', checkpoint: 0 })).toBeNull();
+    expect(parseResume({ profile: 'p1', code: 'KO', place: 'hills', checkpoint: 0 })).toBeNull();
+    expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'moon', checkpoint: 0 })).toBeNull();
+    expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'garage', checkpoint: -4 })!.checkpoint).toBe(0);
   });
 });

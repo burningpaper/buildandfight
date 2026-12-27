@@ -11,9 +11,11 @@ import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 import type { PartId } from '../../shared/parts.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import { normaliseRoomCode } from '../../shared/roomCode.ts';
+import type { Place } from '../../shared/protocol.ts';
 import { App } from './app.ts';
 import { DriveScreen } from './game/driveScreen.ts';
 import { GarageReady } from './game/garageReady.ts';
+import { clearResume, loadResume, saveResume, type Resume } from './net/resume.ts';
 import { createPixiStage } from './render/pixiStage.ts';
 import { GarageScreen } from './screens/garageScreen.ts';
 import { StartScreen } from './screens/startScreen.ts';
@@ -33,6 +35,7 @@ function readLinkCode(): string | undefined {
 
 function showStart(app: App): void {
   app.room.leave();
+  clearResume();
   void app.show(
     () =>
       new StartScreen(app, {
@@ -67,6 +70,38 @@ function showTogether(app: App, id: ProfileId): void {
  */
 const lastCheckpoint = new Map<ProfileId, number>();
 
+/** In a game together: remember it in this tab, so a reload drops straight back in. */
+function remember(app: App, id: ProfileId, place: Place): void {
+  const code = app.room.code;
+  if (code) saveResume({ profile: id, code, place, checkpoint: lastCheckpoint.get(id) ?? 0 });
+}
+
+/** After a reload: back into the game together, where we were. */
+function rejoin(app: App, resume: Resume): void {
+  app.choosePlayer(resume.profile);
+  lastCheckpoint.set(resume.profile, resume.checkpoint);
+  void app.show(() => {
+    const root = document.createElement('section');
+    root.className = 'boot';
+    root.innerHTML = `<h1 class="boot__title">Welcome back!</h1><p class="boot__line" role="status">Getting back into your game…</p>`;
+    app.ui.appendChild(root);
+    return { destroy: () => root.remove() };
+  });
+  const giveUp = setTimeout(() => {
+    stop();
+    console.warn('[resume] no answer from the server; starting afresh');
+    showStart(app);
+  }, 10_000);
+  const stop = app.room.onChange(({ room }) => {
+    stop();
+    clearTimeout(giveUp);
+    if (!room) showStart(app);
+    else if (resume.place === 'hills') showDrive(app);
+    else showGarage(app, resume.profile);
+  });
+  app.room.join(resume.code);
+}
+
 function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
   const player = app.choosePlayer(id);
   if (!app.room.room) {
@@ -83,6 +118,7 @@ function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
     return;
   }
   // Two players: the other one's vehicle in a strip, and Go readies up.
+  remember(app, id, 'garage');
   void app.show(() => {
     const strip = new PartnerStrip(app.room, () => player.owned());
     let ready: GarageReady | null = null;
@@ -111,6 +147,7 @@ function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
 function showDrive(app: App): void {
   const player = app.requirePlayer();
   app.room.setReady(false, 'hills');
+  remember(app, player.id, 'hills');
   void app.show(() =>
     DriveScreen.create({
       app: app.pixi,
@@ -119,14 +156,25 @@ function showDrive(app: App): void {
       colour: player.profile.colour,
       level: GREEN_HILLS,
       startCheckpoint: lastCheckpoint.get(player.id) ?? 0,
-      onCheckpoint: (index) => lastCheckpoint.set(player.id, index),
+      onCheckpoint: (index) => {
+        lastCheckpoint.set(player.id, index);
+        remember(app, player.id, 'hills');
+      },
       chests: {
         opened: player.profile.openedChests,
         open: (chestId) => player.openChest(chestId),
         onOpened: (listener) => player.onChestOpened(listener),
       },
+      together: app.room.room ? app.room : undefined,
       onFitNow: (part) => showGarage(app, player.id, part),
       onGarage: () => showGarage(app, player.id),
+      onRestart: () => {
+        // A fresh drive from the first flag. Found parts and opened chests are
+        // saved on the server, so they stay; rocks come back unless the other
+        // player smashed them (those are gone for both).
+        lastCheckpoint.set(player.id, 0);
+        showDrive(app);
+      },
     }),
   );
 }
@@ -136,7 +184,13 @@ async function boot(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!stage || !ui) throw new Error('page is missing #stage or #ui');
   const app = new App(await createPixiStage(stage), ui);
-  showStart(app);
+  // Once a game together is over, a reload should start afresh.
+  app.room.onChange(({ gone }) => {
+    if (gone) clearResume();
+  });
+  const resume = loadResume();
+  if (resume) rejoin(app, resume);
+  else showStart(app);
 }
 
 boot().catch((error: unknown) => {

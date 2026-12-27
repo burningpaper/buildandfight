@@ -4,6 +4,64 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-27: Playing together (Stages 14–16, minus the boss), and Start again
+
+**Meeting up.** Two iPads need somewhere to find each other, so the server
+now keeps rooms (`server/rooms.ts`). A room has a four-letter code from an
+alphabet with no lookalikes (no O, I, L, S, B or Z, no digits), a host, the
+two players' ready states and the rocks smashed so far. The same household
+player can't be in one room twice, but the same *device* coming back is
+always let in, because a reloaded Safari tab often opens its new connection
+before the old one has closed.
+
+One player taps New game and gets the code in big letter tiles, plus a QR
+code of `/?join=CODE`. The other types it (one hidden input over four boxes,
+so the keyboard, paste and VoiceOver all just work) or scans it and gets a
+"Join game KQXF" button. Both screens move on by themselves when the second
+player arrives: there's no lobby to tap through.
+
+**The garage, together.** The strip from the design reference shows the other
+player's car redrawing as they build, with one line about them ("Sam is
+ready!", "They found the drill. You haven't yet."). Go now means "ready".
+You leave together when both are ready, and there's nothing to wait for if
+the other player is already exploring or has dropped out. The rule is one
+pure function, `partnerLetsUsGo`, so it's tested without a browser.
+
+**Driving together.** Each device sends its car's pose 20 times a second, and
+only when someone is there to see it. The other car is drawn 100 ms in the
+past and blended between the updates either side (`RemoteTrack`). The two
+devices' clocks never agree, so each update is placed by the sender's own
+spacing plus the smallest delay seen so far. A late packet then lands where
+it belongs instead of making the car stutter. The car is only drawn, never
+simulated, so it can't bump yours. When it's off screen, an arrow in their
+colour with their name sits at the edge, on the line from the screen's
+centre. A rock one player drills is gone for both, including for anyone who
+joins later.
+
+**When Wi-Fi blinks.** A dropped player keeps their place for 60 seconds
+(`DROP_GRACE_SECONDS`, shared by both ends). If they were host, the other
+player becomes host at once, ready for the boss. The other screen shows
+"Waiting for Sam… 59" with "Carry on alone", which just puts the banner
+away. Coming back gets a cheerful "Sam is back!". Safari reloads background
+tabs, so while a player is in a game together the tab remembers the code,
+the player, where they were and their checkpoint in `sessionStorage`. A
+reload lands straight back in the garage or the hills.
+
+**Start again.** A ↺ button next to the garage button asks "Start the level
+again?" with Keep going focused, because a stray tap shouldn't wipe a run.
+Yes rebuilds the drive from the first flag. Found parts and opened chests
+are saved on the server, so they stay.
+
+**A testing lesson.** Two-browser tests that leave their pages open slow every
+later test to a crawl (a page load hung for a whole minute), so each test now
+closes what it opens.
+
+**Checks:** typecheck and lint clean, 222 unit tests (22 for rooms), 20 WebKit
+tests including seven with two browsers. Screenshots checked at iPad,
+iPhone 16 Pro Max in Safari, and small-phone sizes.
+
+---
+
 ## 2026-12-27: Chests open (Stage 9), and the wheels sit right
 
 **The moment a chest opens.** The server had known how to open a chest

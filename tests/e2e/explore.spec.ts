@@ -49,3 +49,23 @@ test('driving into the hilltop chest finds the drill, and "Fit it now" brings it
   await expect(again.getByRole('button', { name: 'Drill, not found yet' })).toBeVisible();
   await second.close();
 });
+
+test('starting the level again asks first, and "Keep going" changes nothing', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await page.getByRole('button', { name: 'Play alone' }).click();
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+
+  const restart = page.getByRole('button', { name: 'Start the level again' });
+  await restart.click();
+  const ask = page.getByRole('alertdialog', { name: 'Start the level again?' });
+  await expect(ask).toBeVisible();
+  await expect(ask.getByRole('button', { name: 'Keep going' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(ask).toBeHidden();
+
+  await restart.click();
+  await ask.getByRole('button', { name: 'Start again' }).click();
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+});

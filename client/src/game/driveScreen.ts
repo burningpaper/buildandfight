@@ -10,6 +10,7 @@ import type { LevelData } from '../../../shared/level/greenHills.ts';
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
+import type { RoomClient } from '../net/roomClient.ts';
 import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { Camera } from '../render/camera.ts';
@@ -19,9 +20,15 @@ import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange } from '../shell/deviceShell.ts';
 import { DebugPanel, debugEnabled } from '../ui/debugPanel.ts';
 import { DriveNotices } from '../ui/driveNotices.ts';
+import { ConfirmRestart } from '../ui/confirmRestart.ts';
+import { DropoutBanner } from '../ui/dropoutBanner.ts';
 import { FoundPart } from '../ui/foundPart.ts';
 import { DriveSession } from './driveSession.ts';
 import { FixedStep } from './fixedStep.ts';
+import { PartnerCar } from './partnerCar.ts';
+
+/** Spec §9: each device sends its car's position 20 times a second. */
+const MOVE_INTERVAL = 1 / 20;
 
 /** Action buttons appear only for parts that are fitted (spec §6). */
 export function actionsFor(build: Build): ActionButton[] {
@@ -42,6 +49,17 @@ export function garageButton(onGarage: () => void): HTMLButtonElement {
   return button;
 }
 
+/** Starts the level again from the very beginning (after asking). */
+function restartButton(onRestart: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'garage-button restart-button';
+  button.setAttribute('aria-label', 'Start the level again');
+  button.innerHTML = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4 3.5V8.5H9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  button.addEventListener('click', onRestart);
+  return button;
+}
+
 /** How the drive screen talks to the server about chests (a ProfileClient fits). */
 export interface ChestLink {
   /** Chests already open for this player when the drive starts. */
@@ -59,9 +77,11 @@ export interface DriveScreenOptions {
   level: LevelData;
   startCheckpoint?: number;
   onGarage(): void;
-  /** Told about rocks I smash, so the other player loses them too. */
-  onRockSmashed?(id: string): void;
+  /** Start the level again from the first flag. Without it, there's no restart button. */
+  onRestart?(): void;
   chests?: ChestLink;
+  /** Playing together: the other player's car, shared rocks, "found something!". */
+  together?: RoomClient;
   /** Told each time a new checkpoint is reached. */
   onCheckpoint?(index: number): void;
   /** "Fit it now" on a found part: off to the garage with it. */
@@ -77,8 +97,13 @@ export class DriveScreen {
   private readonly levelView: LevelView;
   private readonly notices: DriveNotices;
   private found: FoundPart | null = null;
+  private confirm: ConfirmRestart | null = null;
   private readonly stopChests: () => void;
   private readonly controls: TouchControls;
+  private readonly partner: PartnerCar | null = null;
+  private dropout: DropoutBanner | null = null;
+  private readonly stopTogether: (() => void)[] = [];
+  private moveTimer = 0;
   private readonly loop = new FixedStep(() => tuning.step);
   private readonly debug: DebugPanel | null;
   private readonly stopVisibility: () => void;
@@ -102,6 +127,11 @@ export class DriveScreen {
     this.backdrop = new Backdrop(worldArt);
     this.levelView = new LevelView(level, worldArt);
     this.world.addChild(this.levelView.root);
+    if (options.together) {
+      // Under my car, so mine is always the one in front.
+      this.partner = new PartnerCar(options.together, 'hills');
+      this.world.addChild(this.partner.root);
+    }
     this.carView = new VehicleView(build, parts);
     this.world.addChild(this.carView.root);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
@@ -111,9 +141,14 @@ export class DriveScreen {
 
     this.controls = new TouchControls(actionsFor(build), colour);
     ui.appendChild(this.controls.element);
-    ui.appendChild(garageButton(options.onGarage));
+    const top = document.createElement('div');
+    top.className = 'drive-top';
+    top.appendChild(garageButton(options.onGarage));
+    if (options.onRestart) top.appendChild(restartButton(() => this.askRestart()));
+    ui.appendChild(top);
     this.notices = new DriveNotices(() => this.handle([this.session.backToCheckpoint()]));
     ui.appendChild(this.notices.element);
+    if (options.together) this.joinPartner(options.together);
     app.canvas.hidden = false;
     this.debug = debugEnabled() ? new DebugPanel(tuning) : null;
     if (this.debug) ui.appendChild(this.debug.element);
@@ -134,6 +169,31 @@ export class DriveScreen {
     });
   }
 
+  /** Rocks the other player already smashed are gone, and so are ones they smash while I drive. */
+  private joinPartner(room: RoomClient): void {
+    for (const id of room.room?.smashedRocks ?? []) this.removeRock(id, false);
+    this.options.ui.appendChild(this.partner!.arrow.element);
+    this.dropout = new DropoutBanner(room, (text, seconds) => this.notices.say(text, seconds));
+    this.options.ui.appendChild(this.dropout.element);
+    this.stopTogether.push(
+      room.onRockSmashed((id) => this.removeRock(id, true)),
+      room.onFoundSomething((name) => this.notices.say(`${name} found something!`, 2.4)),
+    );
+  }
+
+  private removeRock(id: string, celebrate: boolean): void {
+    if (this.session.run.removeRock(id)) this.levelView.smashRock(id, celebrate);
+  }
+
+  private sendMove(dt: number): void {
+    const room = this.options.together;
+    if (!room) return;
+    this.moveTimer += dt;
+    if (this.moveTimer < MOVE_INTERVAL) return;
+    this.moveTimer %= MOVE_INTERVAL;
+    room.sendMove({ ...this.session.car.pose(), place: 'hills', firing: false, health: 100, sentAt: Date.now() });
+  }
+
   private layout(): void {
     const { width, height } = this.options.app.screen;
     this.backdrop.resize(width, height);
@@ -143,7 +203,7 @@ export class DriveScreen {
   private frame(dt: number): void {
     this.time += dt;
     // While the found-a-part moment is up, the car waits with no buttons held.
-    const held = this.found ? NO_CONTROLS : this.controls.read();
+    const held = this.found || this.confirm ? NO_CONTROLS : this.controls.read();
     const blend = this.loop.advance(dt, (step) => this.handle(this.session.step(held, step)));
     const pose = this.session.pose(blend);
     const { run } = this.session;
@@ -155,6 +215,10 @@ export class DriveScreen {
     this.notices.update(dt);
     this.camera.follow(pose.x, pose.y, pose.vx, dt);
     this.camera.apply(this.world);
+    const { width, height } = this.options.app.screen;
+    this.partner?.update(dt, this.camera, width, height);
+    this.dropout?.update(dt);
+    this.sendMove(dt);
     this.backdrop.update(this.camera.x, this.camera.pixelsPerMetre, this.time);
     this.controls.setCharge('boost', this.session.car.boostCharge());
     this.debug?.tick(dt);
@@ -174,7 +238,7 @@ export class DriveScreen {
           break;
         case 'rockSmashed':
           this.levelView.smashRock(event.id);
-          this.options.onRockSmashed?.(event.id);
+          this.options.together?.smashRock(event.id);
           break;
         case 'wrecked':
           this.notices.wreckCountdown(this.session.run.wreckSecondsLeft);
@@ -187,6 +251,17 @@ export class DriveScreen {
         }
       }
     }
+  }
+
+  private askRestart(): void {
+    if (this.confirm || this.found) return;
+    this.controls.releaseAll();
+    this.confirm = new ConfirmRestart((choice) => {
+      this.confirm = null;
+      if (choice === 'restart') this.options.onRestart?.();
+    });
+    this.options.ui.appendChild(this.confirm.element);
+    this.confirm.focus();
   }
 
   /** The server's answer to a chest: a part to celebrate, or nothing new. */
@@ -205,8 +280,13 @@ export class DriveScreen {
 
   destroy(): void {
     this.stopChests();
+    for (const stop of this.stopTogether) stop();
+    this.partner?.destroy();
+    this.dropout?.destroy();
     this.found?.close();
     this.found = null;
+    this.confirm?.close();
+    this.confirm = null;
     const { app } = this.options;
     app.ticker.remove(this.tick);
     window.removeEventListener('resize', this.resize);
