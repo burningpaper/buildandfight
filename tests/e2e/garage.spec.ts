@@ -89,3 +89,28 @@ test('on a phone in Safari, the spots to fit a part never overlap', async ({ bro
   }
   await context.close();
 });
+
+for (const [width, height] of [
+  [838, 319],
+  [956, 440],
+  [765, 264],
+  [637, 220],
+] as const) {
+  test(`at ${width} x ${height} the Go button is on screen, uncovered, and works`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
+    const page = await context.newPage();
+    await openGarage(page);
+    const go = page.getByRole('button', { name: 'Go and explore' });
+    const box = await go.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+    const onTop = await go.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    });
+    expect(onTop, 'something covers the Go button').toBe(true);
+    await go.click();
+    await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+    await context.close();
+  });
+}

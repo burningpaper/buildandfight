@@ -344,7 +344,8 @@
      * and the Go button move into a narrow column on the right.
      */
     grid-template-columns: minmax(0, 1fr) 176px;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    /* Header and Go always get their full size; the stats give way first. */
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       'stage header'
       'stage stats'
@@ -374,7 +375,6 @@
     line-height: 1.2;
   }
   .garage__go {
-    align-self: end;
     margin: 0 0 6px;
     padding: 8px 12px;
     font-size: 20px;
@@ -418,7 +418,10 @@
   .garage__stats {
     grid-area: stats;
     grid-template-columns: 1fr;
+    align-content: center;
     gap: 5px;
+    min-height: 0;
+    overflow: hidden;
   }
   .stat {
     font-size: 13px;
@@ -463,6 +466,13 @@
   }
   .mount::before {
     inset: -5px;
+  }
+}
+
+/* Very short screens (a zoomed-in phone): the stats go, so Go always fits. */
+@media (max-height: 280px) {
+  .garage__stats {
+    display: none;
   }
 }
 
