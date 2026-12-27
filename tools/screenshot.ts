@@ -2,7 +2,7 @@
  * Takes a WebKit (Safari engine) screenshot of a running game page, at iPad
  * or iPhone size, so screens can be checked without a device in hand.
  *
- *   npx tsx tools/screenshot.ts <url> <out.png> [ipad|iphone|portrait] [waitMs] [keys]
+ *   npx tsx tools/screenshot.ts <url> <out.png> [ipad|iphone|iphoneSE|portrait] [waitMs] [keys]
  *
  * `keys` holds keyboard keys before the shot, e.g. "ArrowRight:3000,Space:500"
  * (hold ArrowRight for 3 s, then Space for 0.5 s while still holding it).
@@ -15,12 +15,13 @@ import { webkit } from '@playwright/test';
 const SIZES = {
   ipad: { width: 1194, height: 834 },
   iphone: { width: 844, height: 390 },
+  iphoneSE: { width: 667, height: 375 },
   portrait: { width: 390, height: 844 },
 } as const;
 
 async function main(): Promise<void> {
   const [url, out, sizeName = 'ipad', wait = '1000', keys = '', clicks = ''] = process.argv.slice(2);
-  if (!url || !out) throw new Error('usage: screenshot.ts <url> <out.png> [ipad|iphone|portrait] [waitMs]');
+  if (!url || !out) throw new Error('usage: screenshot.ts <url> <out.png> [ipad|iphone|iphoneSE|portrait] [waitMs]');
   const viewport = SIZES[sizeName as keyof typeof SIZES];
   if (!viewport) throw new Error(`unknown size ${sizeName}`);
   const browser = await webkit.launch();

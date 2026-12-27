@@ -347,10 +347,11 @@
     gap: 8px 12px;
   }
   .garage__header {
-    height: 52px;
+    height: 48px;
+    gap: 12px;
   }
   .garage__title {
-    font-size: 26px;
+    font-size: 24px;
   }
   .garage__owner {
     font-size: 15px;
@@ -358,21 +359,55 @@
   .garage__go {
     margin: 0;
   }
+  /*
+   * The car needs every pixel of height a phone can spare, or its mount
+   * buttons pile on top of each other. So the panel's title row floats over
+   * the stage's top corners (the car sits in the middle, leaving them empty)
+   * instead of taking a row of its own, and the padding all but goes.
+   */
   .garage__vehicle {
+    position: relative;
     flex-direction: row;
-    flex-wrap: wrap;
+    padding: 6px;
+    gap: 8px;
   }
   .garage__vehicle .panel__head {
-    width: 100%;
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    right: calc(150px + 22px);
+    z-index: 3;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .garage__vehicle .panel__head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .garage__vehicle .garage__hint {
+    max-width: 26ch;
+    white-space: normal;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .garage__vehicle .garage__clear {
+    pointer-events: auto;
+    background: rgba(70, 86, 154, 0.85);
   }
   .garage__stage {
     flex: 1 1 60%;
+    padding-bottom: 2%;
   }
   .garage__stats {
     flex: 0 0 150px;
     grid-template-columns: 1fr;
     gap: 6px;
     align-content: center;
+    padding-right: 6px;
   }
   .stat {
     font-size: 13px;
@@ -382,7 +417,7 @@
     height: 10px;
   }
   .garage__parts {
-    padding: 8px 10px;
+    padding: 6px 8px;
   }
   .garage__parts .panel__head {
     display: none;
@@ -395,8 +430,8 @@
     scroll-snap-type: x proximity;
   }
   .part-tile {
-    flex: 0 0 84px;
-    height: 72px;
+    flex: 0 0 80px;
+    height: 64px;
     font-size: 13px;
     gap: 2px;
     border-radius: 14px;

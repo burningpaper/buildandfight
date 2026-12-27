@@ -203,7 +203,7 @@
     font-size: 14px;
   }
   .big-button {
-    min-height: 52px;
+    min-height: 48px;
     font-size: 22px;
     padding: 0 18px;
   }
@@ -211,7 +211,7 @@
     font-size: 18px;
   }
   .soft-button {
-    min-height: 40px;
+    min-height: 48px;
     font-size: 15px;
     padding: 0 14px;
   }
