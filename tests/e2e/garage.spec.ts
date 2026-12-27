@@ -66,3 +66,26 @@ test('drives what was built, and the garage button comes back', async ({ page })
   await page.getByRole('button', { name: 'Back to the garage' }).click();
   await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeVisible();
 });
+
+test('on a phone in Safari, the spots to fit a part never overlap', async ({ browser }) => {
+  // An iPhone on its side, less Safari's bars and the notch and home-bar safe areas.
+  const context = await browser.newContext({ viewport: { width: 838, height: 319 }, hasTouch: true });
+  const page = await context.newPage();
+  await openGarage(page);
+  for (const part of [/^Cannon:/, /^Engine:/, /^Wing:/]) {
+    await page.getByRole('button', { name: part }).click();
+    const boxes = await page.locator('.mount').evaluateAll((mounts) =>
+      mounts.map((mount) => mount.getBoundingClientRect().toJSON() as DOMRect),
+    );
+    expect(boxes.length).toBeGreaterThan(1);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i]!;
+        const b = boxes[j]!;
+        const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+        expect(apart, `spots ${i} and ${j} overlap`).toBe(true);
+      }
+    }
+  }
+  await context.close();
+});

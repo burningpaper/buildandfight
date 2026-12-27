@@ -338,45 +338,58 @@
   .garage {
     padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) calc(8px + var(--safe-bottom))
       calc(12px + var(--safe-left));
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    /*
+     * A phone on its side has width to spare and no height. The car is sized
+     * by height, so it gets the full height down to the tray, and the header
+     * and the Go button move into a narrow column on the right.
+     */
+    grid-template-columns: minmax(0, 1fr) 176px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      'header go'
-      'left left'
+      'stage header'
+      'stage stats'
+      'stage go'
       'parts parts';
     gap: 8px 12px;
   }
+  /* Unwrap the vehicle panel so its stage and stats join the page grid. */
+  .garage__left,
+  .garage__vehicle {
+    display: contents;
+  }
   .garage__header {
-    height: 48px;
-    gap: 12px;
+    height: auto;
+    gap: 10px;
   }
   .garage__title {
-    font-size: 24px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .garage__owner {
     font-size: 15px;
+    line-height: 1.2;
   }
   .garage__go {
-    margin: 0;
+    align-self: end;
+    margin: 0 0 6px;
+    padding: 8px 12px;
+    font-size: 20px;
+    line-height: 1.05;
+    text-align: center;
   }
-  /*
-   * The car needs every pixel of height a phone can spare, or its mount
-   * buttons pile on top of each other. So the panel's title row floats over
-   * the stage's top corners (the car sits in the middle, leaving them empty)
-   * instead of taking a row of its own, and the padding all but goes.
-   */
-  .garage__vehicle {
-    position: relative;
-    flex-direction: row;
-    padding: 6px;
-    gap: 8px;
+  .garage__go.is-blocked {
+    font-size: 16px;
   }
+  /* The panel's title row floats over the stage's empty top corners. */
   .garage__vehicle .panel__head {
-    position: absolute;
-    top: 12px;
-    left: 16px;
-    right: calc(150px + 22px);
+    grid-area: stage;
+    align-self: start;
     z-index: 3;
+    margin: 10px 10px 0 14px;
     align-items: flex-start;
     pointer-events: none;
   }
@@ -389,7 +402,7 @@
     white-space: nowrap;
   }
   .garage__vehicle .garage__hint {
-    max-width: 26ch;
+    max-width: 24ch;
     white-space: normal;
     font-size: 13px;
     line-height: 1.25;
@@ -399,22 +412,20 @@
     background: rgba(70, 86, 154, 0.85);
   }
   .garage__stage {
-    flex: 1 1 60%;
+    grid-area: stage;
     padding-bottom: 2%;
   }
   .garage__stats {
-    flex: 0 0 150px;
+    grid-area: stats;
     grid-template-columns: 1fr;
-    gap: 6px;
-    align-content: center;
-    padding-right: 6px;
+    gap: 5px;
   }
   .stat {
     font-size: 13px;
-    gap: 3px;
+    gap: 2px;
   }
   .stat__track {
-    height: 10px;
+    height: 9px;
   }
   .garage__parts {
     padding: 6px 8px;
@@ -439,14 +450,19 @@
     scroll-snap-align: start;
     touch-action: pan-x;
   }
+  /* A smaller dot, but the invisible target around it is still over 48 px. */
   .mount {
-    width: 48px;
-    height: 48px;
-    margin: -24px 0 0 -24px;
+    width: 42px;
+    height: 42px;
+    margin: -21px 0 0 -21px;
     border-width: 3px;
   }
+  .mount svg {
+    width: 22px;
+    height: 22px;
+  }
   .mount::before {
-    inset: -6px;
+    inset: -5px;
   }
 }
 

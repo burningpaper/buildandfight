@@ -15,6 +15,16 @@ but goes and the tray slims to 64 px. The car comes out about three times
 bigger, and the buttons stay at least 62 px apart even on an iPhone SE.
 Shrinking the buttons instead was ruled out: the spec wants 48 px targets.
 
+**Round two, after a real iPhone.** The first fix was tested at 390 px tall.
+Real Safari, with its address bar, tab bar and home-indicator strip, leaves
+about 320 px, and the spots overlapped again. Trimming padding couldn't win
+that, so phones get their own layout. The car stage runs from the top of
+the screen to the tray. The back button, player name, stats and Go button
+stack in a 176 px column on the right; the vehicle panel is unwrapped with
+`display: contents` so its stats can join that column. The dots shrink to
+42 px but keep a 52 px invisible target. A new e2e test opens the garage at
+838 by 319 and fails if any two spots overlap.
+
 Also in git now: github.com/burningpaper/buildandfight. For now the game is
 played locally with `npm run play`; Vercel can't hold the WebSocket server
 or the save files.
