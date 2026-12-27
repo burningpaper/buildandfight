@@ -1,0 +1,99 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+/** Every browser a test opens, closed after it: left open, they slow later tests to a crawl. */
+const opened: BrowserContext[] = [];
+
+test.afterEach(async () => {
+  await Promise.all(opened.splice(0).map((context) => context.close()));
+});
+
+async function newDevice(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  opened.push(context);
+  return context.newPage();
+}
+
+async function openAs(browser: Browser, player: 'Player 1' | 'Player 2'): Promise<Page> {
+  const page = await newDevice(browser);
+  await page.goto('/');
+  await page.getByRole('radio', { name: player }).click();
+  return page;
+}
+
+/** Player 1 makes a game, Player 2 types the code. Returns both pages in their garages. */
+async function meet(browser: Browser): Promise<{ one: Page; two: Page; code: string }> {
+  const one = await openAs(browser, 'Player 1');
+  await one.getByRole('button', { name: 'Play together' }).click();
+  await one.getByRole('button', { name: 'New game' }).click();
+  const codeBox = one.getByRole('img', { name: /^Game code/ });
+  await expect(codeBox).toBeVisible();
+  const code = (await codeBox.getAttribute('aria-label'))!.replace('Game code ', '').replace(/ /g, '');
+  expect(code).toMatch(/^[A-Z]{4}$/);
+  await expect(one.getByText('Waiting for Player 2…')).toBeVisible();
+
+  const two = await openAs(browser, 'Player 2');
+  await two.getByRole('button', { name: 'Play together' }).click();
+  await two.getByLabel(/Game code/).fill(code.toLowerCase());
+  await two.getByRole('button', { name: 'Join' }).click();
+  await expect(one.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
+  await expect(two.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
+  return { one, two, code };
+}
+
+test('two browsers meet with a code and each sees the other building', async ({ browser }) => {
+  const { one, two } = await meet(browser);
+  await expect(one.getByRole('heading', { name: 'Player 2 is building too' })).toBeVisible();
+  await expect(two.getByRole('heading', { name: 'Player 1 is building too' })).toBeVisible();
+
+  // Player 2 takes the cannon off: Player 1's strip redraws without it.
+  const before = await one.locator('.partner-strip__car').innerHTML();
+  await two.getByRole('button', { name: /^Cannon:/ }).click();
+  await two.locator('.mount--remove').first().click();
+  await expect.poll(() => one.locator('.partner-strip__car').innerHTML()).not.toBe(before);
+});
+
+test('the game starts when both are ready', async ({ browser }) => {
+  const { one, two } = await meet(browser);
+  await one.getByRole('button', { name: 'Go and explore' }).click();
+  const waiting = one.getByRole('button', { name: 'Waiting for Player 2…' });
+  await expect(waiting).toHaveAttribute('aria-pressed', 'true');
+  await expect(two.getByRole('heading', { name: 'Player 1 is ready!' })).toBeVisible();
+
+  // Changing your mind: tap again.
+  await waiting.click();
+  await expect(one.getByRole('button', { name: 'Go and explore' })).toBeVisible();
+  await expect(two.getByRole('heading', { name: 'Player 1 is building too' })).toBeVisible();
+
+  await one.getByRole('button', { name: 'Go and explore' }).click();
+  await two.getByRole('button', { name: 'Go and explore' }).click();
+  await expect(one.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+  await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+});
+
+test('a scanned QR link joins straight away', async ({ browser }) => {
+  const one = await openAs(browser, 'Player 1');
+  await one.getByRole('button', { name: 'Play together' }).click();
+  await one.getByRole('button', { name: 'New game' }).click();
+  const label = await one.getByRole('img', { name: /^Game code/ }).getAttribute('aria-label');
+  const code = label!.replace('Game code ', '').replace(/ /g, '');
+
+  const two = await newDevice(browser);
+  await two.goto(`/?join=${code}`);
+  await two.getByRole('radio', { name: 'Player 2' }).click();
+  await two.getByRole('button', { name: `Join game ${code}` }).click();
+  await expect(two.getByRole('heading', { name: 'Player 1 is building too' })).toBeVisible();
+  expect(new URL(two.url()).search).toBe('');
+});
+
+test('a wrong code says so, and the same player twice is turned away', async ({ browser }) => {
+  const { code } = await meet(browser);
+  const stranger = await openAs(browser, 'Player 1');
+  await stranger.getByRole('button', { name: 'Play together' }).click();
+  await stranger.getByLabel(/Game code/).fill('QQQQ');
+  await stranger.getByRole('button', { name: 'Join' }).click();
+  await expect(stranger.getByRole('alert')).toContainText('No game called QQQQ');
+
+  await stranger.getByLabel(/Game code/).fill(code);
+  await stranger.getByRole('button', { name: 'Join' }).click();
+  await expect(stranger.getByRole('alert')).toContainText('already in that game');
+});

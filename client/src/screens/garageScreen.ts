@@ -33,6 +33,8 @@ export interface GarageOptions {
   newPart?: PartId;
   /** Two-player: the strip under the vehicle shows the other player's build. */
   partnerStrip?: HTMLElement;
+  /** Two players: told when the build changes, so a "ready" can be taken back. */
+  onBuildChanged?(): void;
 }
 
 type MountState = 'empty' | 'swap' | 'remove' | 'missing';
@@ -46,6 +48,8 @@ export class GarageScreen implements Screen {
   private undoTimer: ReturnType<typeof setTimeout> | null = null;
   private drag: { part: PartId; ghost: HTMLImageElement | null; startX: number; startY: number; pointer: number } | null = null;
   private suppressClick = false;
+  /** Set while this player is ready and waiting for the other one. */
+  private waitingLabel: string | null = null;
   private readonly stopListening: () => void;
 
   constructor(private readonly options: GarageOptions) {
@@ -157,6 +161,13 @@ export class GarageScreen implements Screen {
   private change(build: Build): void {
     this.build = build;
     this.options.player.saveBuild(build);
+    this.options.onBuildChanged?.();
+  }
+
+  /** Two players: shows "Waiting for …" on the Go button (tap it again to take it back). */
+  setWaiting(label: string | null): void {
+    this.waitingLabel = label;
+    this.render();
   }
 
   private startAgain(): void {
@@ -283,8 +294,11 @@ export class GarageScreen implements Screen {
     this.renderStats();
 
     const go = this.root.querySelector<HTMLButtonElement>('.garage__go')!;
-    go.textContent = check.ok ? 'Go and explore' : check.message;
+    const waiting = check.ok && this.waitingLabel !== null;
+    go.textContent = check.ok ? (this.waitingLabel ?? 'Go and explore') : check.message;
     go.classList.toggle('is-blocked', !check.ok);
+    go.classList.toggle('is-waiting', waiting);
+    if (this.options.partnerStrip) go.setAttribute('aria-pressed', String(waiting));
   }
 
   private mountButtons(check: ReturnType<typeof canLeaveGarage>): string {

@@ -1,6 +1,7 @@
 /**
  * Start: the game's name, two big player buttons (names can be changed),
- * then "Play alone" (spec §6). "Play together" arrives with Milestone 5.
+ * then "Play alone" or "Play together" (spec §6). Opened from a scanned QR
+ * link, the second button joins that game straight away.
  */
 import { GAME_NAME } from '../../../shared/names.ts';
 import { MAX_NAME_LENGTH, PROFILE_IDS, defaultProfile, type ProfileId } from '../../../shared/profile.ts';
@@ -12,6 +13,8 @@ import { escapeHtml } from '../ui/html.ts';
 export interface StartActions {
   playAlone(id: ProfileId): void;
   playTogether?(id: ProfileId): void;
+  /** The code from a scanned QR link, if this page was opened from one. */
+  joinCode?: string;
 }
 
 export class StartScreen implements Screen {
@@ -33,7 +36,7 @@ export class StartScreen implements Screen {
       </div>
       <div class="start__play">
         <button type="button" class="big-button" data-action="alone">Play alone</button>
-        ${actions.playTogether ? '<button type="button" class="big-button big-button--blue" data-action="together">Play together</button>' : ''}
+        ${actions.playTogether ? `<button type="button" class="big-button big-button--blue" data-action="together">${actions.joinCode ? `Join game ${actions.joinCode}` : 'Play together'}</button>` : ''}
       </div>`;
     app.ui.appendChild(this.root);
     for (const id of PROFILE_IDS) this.wireCard(id);

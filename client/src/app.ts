@@ -7,6 +7,7 @@ import type { Application } from 'pixi.js';
 import type { ProfileId } from '../../shared/profile.ts';
 import { Connection } from './net/connection.ts';
 import { ProfileClient } from './net/profileClient.ts';
+import { RoomClient } from './net/roomClient.ts';
 import { onVisibilityChange } from './shell/deviceShell.ts';
 
 export interface Screen {
@@ -15,6 +16,7 @@ export interface Screen {
 
 export class App {
   readonly connection = new Connection();
+  readonly room = new RoomClient(this.connection);
   player: ProfileClient | null = null;
   private screen: Screen | null = null;
 

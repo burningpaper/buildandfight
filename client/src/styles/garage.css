@@ -518,3 +518,124 @@
     transition: none;
   }
 }
+
+/* ---- two players: the other player's vehicle under yours ---- */
+
+.partner-strip {
+  flex-direction: row;
+  align-items: center;
+  gap: 22px;
+  min-height: 0;
+  height: 128px;
+  flex-shrink: 0;
+  padding: 12px 22px;
+  border: 3px solid transparent;
+  transition:
+    border-color 200ms,
+    background-color 200ms;
+}
+
+.partner-strip.is-ready {
+  border-color: var(--partner);
+}
+
+.partner-strip.is-away {
+  background: #273263;
+}
+
+.partner-strip__car {
+  width: 190px;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.partner-strip.is-away .partner-strip__car {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+
+.partner-strip__car.is-changed {
+  animation: part-clunk 420ms var(--ease-spring);
+}
+
+.partner-strip__svg {
+  width: 100%;
+  height: 100%;
+}
+
+.partner-strip__text {
+  min-width: 0;
+}
+
+.partner-strip__title {
+  font-size: 24px;
+}
+
+.partner-strip__line {
+  margin: 4px 0 0;
+  font-size: 17px;
+  color: var(--text-soft);
+}
+
+.partner-strip.is-ready .partner-strip__title::after {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-left: 10px;
+  border-radius: 50%;
+  background: var(--partner);
+  animation: waiting-pulse 1.4s ease-in-out infinite;
+}
+
+.garage__go.is-waiting {
+  background: var(--navy-500);
+  color: var(--text);
+  box-shadow: 0 6px 0 #2e3a73;
+  font-size: 26px;
+}
+
+@media (max-height: 500px) {
+  /* Room is tight: the other player takes the stats' place, title only. */
+  .garage--together .garage__stats {
+    display: none;
+  }
+  .partner-strip {
+    grid-area: stats;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    padding: 4px 8px;
+    border-width: 2px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .partner-strip__car {
+    width: 100%;
+    height: auto;
+    flex: 1;
+    min-height: 0;
+    max-height: 64px;
+  }
+  .partner-strip__title {
+    font-size: 15px;
+    line-height: 1.15;
+  }
+  .partner-strip__line {
+    display: none;
+  }
+  .garage__go.is-waiting {
+    font-size: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partner-strip__car.is-changed,
+  .partner-strip.is-ready .partner-strip__title::after {
+    animation: none;
+  }
+}
