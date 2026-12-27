@@ -68,7 +68,7 @@ test('drives what was built, and the garage button comes back', async ({ page })
 });
 
 test('on a phone in Safari, the spots to fit a part never overlap', async ({ browser }) => {
-  // An iPhone on its side, less Safari's bars and the notch and home-bar safe areas.
+  // An iPhone 16 Pro Max on its side, less Safari's bars and the notch and home-bar safe areas.
   const context = await browser.newContext({ viewport: { width: 838, height: 319 }, hasTouch: true });
   const page = await context.newPage();
   await openGarage(page);

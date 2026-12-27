@@ -16,7 +16,7 @@ const SIZES = {
   ipad: { width: 1194, height: 834 },
   iphone: { width: 844, height: 390 },
   iphoneSE: { width: 667, height: 375 },
-  // An iPhone Pro Max in landscape with Safari's address and tab bars showing.
+  // An iPhone 16 Pro Max (956 x 440) in landscape with Safari's address and tab bars showing.
   iphoneSafari: { width: 956, height: 340 },
   // The same, less the notch and home-indicator safe areas (which headless WebKit can't fake).
   iphoneSafariSafe: { width: 838, height: 319 },
