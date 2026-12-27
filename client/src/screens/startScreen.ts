@@ -1,0 +1,119 @@
+/**
+ * Start: the game's name, two big player buttons (names can be changed),
+ * then "Play alone" (spec §6). "Play together" arrives with Milestone 5.
+ */
+import { GAME_NAME } from '../../../shared/names.ts';
+import { MAX_NAME_LENGTH, PROFILE_IDS, defaultProfile, type ProfileId } from '../../../shared/profile.ts';
+import type { App, Screen } from '../app.ts';
+import { lastChosenProfile } from '../net/profileClient.ts';
+import { vehicleSvg } from '../ui/vehiclePreview.ts';
+import { escapeHtml } from '../ui/html.ts';
+
+export interface StartActions {
+  playAlone(id: ProfileId): void;
+  playTogether?(id: ProfileId): void;
+}
+
+export class StartScreen implements Screen {
+  private readonly root = document.createElement('section');
+  private chosen: ProfileId;
+  private readonly unsubscribe: (() => void)[] = [];
+
+  constructor(
+    private readonly app: App,
+    private readonly actions: StartActions,
+  ) {
+    this.chosen = app.player?.id ?? lastChosenProfile() ?? 'p1';
+    this.root.className = 'start screen-enter';
+    this.root.innerHTML = `
+      <h1 class="start__title">${GAME_NAME}</h1>
+      <p class="start__ask">Who's playing?</p>
+      <div class="start__players" role="radiogroup" aria-label="Choose your player">
+        ${PROFILE_IDS.map((id) => this.playerCard(id)).join('')}
+      </div>
+      <div class="start__play">
+        <button type="button" class="big-button" data-action="alone">Play alone</button>
+        ${actions.playTogether ? '<button type="button" class="big-button big-button--blue" data-action="together">Play together</button>' : ''}
+      </div>`;
+    app.ui.appendChild(this.root);
+    for (const id of PROFILE_IDS) this.wireCard(id);
+    this.root.querySelector('[data-action="alone"]')!.addEventListener('click', () => actions.playAlone(this.chosen));
+    this.root.querySelector('[data-action="together"]')?.addEventListener('click', () => actions.playTogether?.(this.chosen));
+    this.select(this.chosen);
+    // Show each player's saved name once the server sends it.
+    this.unsubscribe.push(
+      app.connection.on('players', ({ players }) => {
+        for (const p of players) this.setName(p.id, p.name);
+      }),
+      app.connection.onOpen(() => app.connection.send({ t: 'listPlayers' })),
+    );
+  }
+
+  private playerCard(id: ProfileId): string {
+    const profile = defaultProfile(id);
+    return `
+      <div class="player-card" data-player="${id}" style="--player:${profile.colour}">
+        <button type="button" class="player-card__pick" role="radio" aria-checked="false">
+          ${vehicleSvg(profile.build, profile.colour, 'player-card__car')}
+          <span class="player-card__name">${escapeHtml(profile.name)}</span>
+        </button>
+        <button type="button" class="player-card__rename" aria-label="Change ${escapeHtml(profile.name)}'s name">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>
+        </button>
+      </div>`;
+  }
+
+  private wireCard(id: ProfileId): void {
+    const card = this.root.querySelector<HTMLElement>(`[data-player="${id}"]`)!;
+    card.querySelector('.player-card__pick')!.addEventListener('click', () => this.select(id));
+    card.querySelector('.player-card__rename')!.addEventListener('click', () => this.startRename(id, card));
+  }
+
+  private select(id: ProfileId): void {
+    this.chosen = id;
+    this.app.choosePlayer(id);
+    for (const card of this.root.querySelectorAll<HTMLElement>('.player-card')) {
+      const on = card.dataset.player === id;
+      card.classList.toggle('is-chosen', on);
+      card.querySelector('.player-card__pick')!.setAttribute('aria-checked', String(on));
+    }
+  }
+
+  private setName(id: ProfileId, name: string): void {
+    const card = this.root.querySelector<HTMLElement>(`[data-player="${id}"]`);
+    const label = card?.querySelector('.player-card__name');
+    if (label && !card?.querySelector('input')) label.textContent = name;
+    card?.querySelector('.player-card__rename')?.setAttribute('aria-label', `Change ${name}'s name`);
+  }
+
+  private startRename(id: ProfileId, card: HTMLElement): void {
+    const label = card.querySelector<HTMLElement>('.player-card__name')!;
+    const input = document.createElement('input');
+    input.className = 'player-card__input';
+    input.maxLength = MAX_NAME_LENGTH;
+    input.value = label.textContent ?? '';
+    input.setAttribute('aria-label', 'New name');
+    input.enterKeyHint = 'done';
+    label.replaceWith(input);
+    input.focus();
+    input.select();
+    const finish = (save: boolean) => {
+      const name = input.value.trim();
+      input.replaceWith(label);
+      if (save && name) {
+        label.textContent = name;
+        this.app.connection.send({ t: 'rename', profile: id, name });
+      }
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true), { once: true });
+  }
+
+  destroy(): void {
+    for (const off of this.unsubscribe) off();
+    this.root.remove();
+  }
+}

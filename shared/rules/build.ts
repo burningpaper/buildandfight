@@ -1,0 +1,140 @@
+/**
+ * The garage rules (spec §5 "Mounts"), as pure functions over a Build.
+ * The garage screen, the server and the tests all go through these, so there
+ * is exactly one answer to "can this part go there?".
+ */
+import { cloneBuild, emptyBuild, type Build } from '../build.ts';
+import {
+  MOUNT_ACCEPTS,
+  MOUNT_IDS,
+  isMountId,
+  isPartId,
+  type AxleMountId,
+  type MountId,
+  type PartId,
+} from '../parts.ts';
+
+export const AXLES: readonly AxleMountId[] = ['rearAxle', 'frontAxle'];
+const CABIN_MOUNTS: readonly MountId[] = ['rearDeck', 'middle', 'bonnet'];
+
+export class BuildRuleError extends Error {}
+
+export function isAxle(mount: MountId): mount is AxleMountId {
+  return mount === 'rearAxle' || mount === 'frontAxle';
+}
+
+/** Where the cabin is, if fitted. */
+export function cabinMount(build: Build): MountId | null {
+  return (MOUNT_IDS.find((m) => build.parts[m] === 'cabin') ?? null) as MountId | null;
+}
+
+/** Every mount the part could go on right now, and nowhere else (spec §M2). */
+export function mountsFor(part: PartId, build: Build): MountId[] {
+  return MOUNT_IDS.filter((mount) => canFit(part, mount, build));
+}
+
+export function canFit(part: PartId, mount: MountId, build: Build): boolean {
+  if (!MOUNT_ACCEPTS[mount].includes(part)) return false;
+  if (mount === 'cabinRoof') return cabinMount(build) !== null && part !== 'cabin';
+  if (part === 'cabin') return CABIN_MOUNTS.includes(mount);
+  if (part === 'spring') return isAxle(mount) && build.parts[mount] === 'wheel';
+  if (part === 'wheel') return isAxle(mount);
+  return true;
+}
+
+/** What is on a mount in the slot this part would use. */
+export function occupant(build: Build, part: PartId, mount: MountId): PartId | null {
+  if (part === 'spring' && isAxle(mount)) return build.springs[mount] ? 'spring' : null;
+  return build.parts[mount] ?? null;
+}
+
+/**
+ * Fits a part, replacing whatever was in that slot.
+ * - A vehicle has one cabin, so fitting it somewhere new moves it (roof part and all).
+ * - Covering the cabin with another part removes the cabin and its roof.
+ */
+export function fit(build: Build, part: PartId, mount: MountId): Build {
+  if (!canFit(part, mount, build)) throw new BuildRuleError(`${part} cannot go on ${mount}`);
+  const next = cloneBuild(build);
+  if (part === 'spring' && isAxle(mount)) {
+    next.springs[mount] = true;
+    return next;
+  }
+  if (part === 'cabin') {
+    const from = cabinMount(next);
+    if (from && from !== mount) delete next.parts[from];
+  } else if (next.parts[mount] === 'cabin') {
+    delete next.parts.cabinRoof;
+  }
+  next.parts[mount] = part;
+  return next;
+}
+
+/**
+ * Takes a part off. Removing the cabin removes its roof part; removing a wheel
+ * removes the spring on that axle. `slot: 'spring'` removes only the spring.
+ */
+export function remove(build: Build, mount: MountId, slot: 'part' | 'spring' = 'part'): Build {
+  const next = cloneBuild(build);
+  if (slot === 'spring') {
+    if (isAxle(mount)) delete next.springs[mount];
+    return next;
+  }
+  const part = next.parts[mount];
+  delete next.parts[mount];
+  if (part === 'cabin') delete next.parts.cabinRoof;
+  if (part === 'wheel' && isAxle(mount)) delete next.springs[mount];
+  return next;
+}
+
+/** One garage tap: the same part there comes off, anything else is fitted or swapped. */
+export function tapMount(build: Build, part: PartId, mount: MountId): Build {
+  if (occupant(build, part, mount) === part) return remove(build, mount, part === 'spring' ? 'spring' : 'part');
+  return fit(build, part, mount);
+}
+
+export type LeaveCheck =
+  | { ok: true }
+  | { ok: false; missing: { part: PartId; mounts: MountId[] }[]; message: string };
+
+/** To leave the garage you need a cabin and two wheels (spec §5). */
+export function canLeaveGarage(build: Build): LeaveCheck {
+  const missing: { part: PartId; mounts: MountId[] }[] = [];
+  if (!cabinMount(build)) missing.push({ part: 'cabin', mounts: [...CABIN_MOUNTS] });
+  const bareAxles = AXLES.filter((axle) => build.parts[axle] !== 'wheel');
+  if (bareAxles.length) missing.push({ part: 'wheel', mounts: [...bareAxles] });
+  if (!missing.length) return { ok: true };
+  const needsCabin = missing.some((m) => m.part === 'cabin');
+  const wheelWord = bareAxles.length === 2 ? 'wheels' : 'a wheel';
+  const message = needsCabin
+    ? bareAxles.length
+      ? `Add a cabin and ${wheelWord}`
+      : 'Add a cabin'
+    : `Add ${wheelWord}`;
+  return { ok: false, missing, message };
+}
+
+/**
+ * Makes a build safe to use from untrusted input (a saved file, a message):
+ * keeps only known parts on mounts that accept them, and only parts the
+ * player owns. Applies the fitting rules, so the result is always legal.
+ */
+export function sanitiseBuild(input: unknown, owned: ReadonlySet<PartId>): Build {
+  let build = emptyBuild();
+  if (!input || typeof input !== 'object') return build;
+  const raw = input as { parts?: unknown; springs?: unknown };
+  const parts = raw.parts && typeof raw.parts === 'object' ? (raw.parts as Record<string, unknown>) : {};
+  // Cabin first so the roof can be fitted; then everything else; springs last.
+  const entries = Object.entries(parts).filter(
+    (entry): entry is [MountId, PartId] => isMountId(entry[0]) && isPartId(entry[1]) && owned.has(entry[1]),
+  );
+  entries.sort(([, a], [, b]) => Number(b === 'cabin') - Number(a === 'cabin'));
+  for (const [mount, part] of entries) {
+    if (part !== 'spring' && canFit(part, mount, build)) build = fit(build, part, mount);
+  }
+  const springs = raw.springs && typeof raw.springs === 'object' ? (raw.springs as Record<string, unknown>) : {};
+  for (const axle of AXLES) {
+    if (springs[axle] === true && owned.has('spring') && canFit('spring', axle, build)) build = fit(build, 'spring', axle);
+  }
+  return build;
+}

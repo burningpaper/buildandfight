@@ -1,0 +1,68 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function openGarage(page: Page, player: 'Player 1' | 'Player 2' = 'Player 1'): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('radio', { name: player }).click();
+  await page.getByRole('button', { name: 'Play alone' }).click();
+  await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeVisible();
+}
+
+test('picking a part shows every place it can go, and nowhere else', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('button', { name: /^Booster:/ }).click();
+  await expect(page.locator('.mount')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Cannon:/ }).click();
+  // rear deck, bonnet, cabin roof are free or swappable; the middle holds the cabin
+  await expect(page.locator('.mount')).toHaveCount(4);
+});
+
+test('parts can be fitted, swapped and removed by tapping', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('button', { name: /^Wing:/ }).click();
+  await page.getByRole('button', { name: 'Fit the wing to the bonnet' }).click();
+  await expect(page.locator('.part--wing')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Engine:/ }).click();
+  await page.getByRole('button', { name: 'Fit the engine to the bonnet' }).click();
+  await expect(page.locator('.part--wing')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Take the engine off the bonnet' }).click();
+  await expect(page.locator('.part[data-mount="bonnet"]')).toHaveCount(0);
+});
+
+test('a car needs a cabin and two wheels to leave', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('button', { name: 'Start again' }).click();
+  const go = page.locator('.garage__go');
+  await expect(go).toHaveText('Add a cabin and wheels');
+  await page.getByRole('button', { name: 'Fit the cabin to the middle' }).click();
+  await expect(go).toHaveText('Add wheels');
+  await page.getByRole('button', { name: /^Wheel:/ }).click();
+  await page.getByRole('button', { name: 'Fit the wheel to the back axle' }).click();
+  await page.getByRole('button', { name: 'Fit the wheel to the front axle' }).click();
+  await expect(go).toHaveText('Go and explore');
+});
+
+test('the build is still there after closing Safari and coming back', async ({ browser }) => {
+  const first = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  const page = await first.newPage();
+  await openGarage(page, 'Player 2');
+  await page.getByRole('button', { name: /^Cannon:/ }).click();
+  await page.getByRole('button', { name: 'Fit the cannon to the bonnet' }).click();
+  await page.waitForTimeout(800); // the garage batches saves for a moment
+  await first.close();
+
+  // A brand-new browser has no cache at all: only the server's save can bring it back.
+  const second = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  const again = await second.newPage();
+  await openGarage(again, 'Player 2');
+  await expect(again.locator('.part[data-mount="bonnet"].part--cannon')).toHaveCount(1);
+  await second.close();
+});
+
+test('drives what was built, and the garage button comes back', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await expect(page.getByRole('button', { name: 'Drive right' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Boost' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the garage' }).click();
+  await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeVisible();
+});

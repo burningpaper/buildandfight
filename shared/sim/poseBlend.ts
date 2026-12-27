@@ -1,0 +1,34 @@
+import type { VehiclePose } from './vehicle.ts';
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/** Blends angles the short way round, so 179° to -179° doesn't spin backwards. */
+export function lerpAngle(a: number, b: number, t: number): number {
+  const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + delta * t;
+}
+
+/** A pose part-way between two poses. Used for smooth drawing and for the other player's car. */
+export function blendPose(a: VehiclePose, b: VehiclePose, t: number): VehiclePose {
+  return {
+    ...b,
+    x: lerp(a.x, b.x, t),
+    y: lerp(a.y, b.y, t),
+    angle: lerpAngle(a.angle, b.angle, t),
+    vx: lerp(a.vx, b.vx, t),
+    vy: lerp(a.vy, b.vy, t),
+    wheels: b.wheels.map((wheel, i) => {
+      const from = a.wheels[i];
+      if (!from || from.mount !== wheel.mount) return wheel;
+      return {
+        ...wheel,
+        x: lerp(from.x, wheel.x, t),
+        y: lerp(from.y, wheel.y, t),
+        angle: lerpAngle(from.angle, wheel.angle, t),
+        compression: lerp(from.compression, wheel.compression, t),
+      };
+    }),
+  };
+}

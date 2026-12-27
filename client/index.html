@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Build and Fight" />
+    <meta name="theme-color" content="#1f2a55" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="preload" href="/fonts/lilita-one-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Build and Fight</title>
+  </head>
+  <body>
+    <div id="stage" aria-hidden="true"></div>
+    <main id="ui" class="ui-layer"></main>
+    <div id="turn-sideways" class="turn-sideways" role="alert" aria-live="assertive">
+      <svg class="turn-sideways__picture" viewBox="0 0 200 200" aria-hidden="true">
+        <path
+          class="turn-sideways__arrow"
+          d="M162 52A76 76 0 0 1 178 118"
+          fill="none"
+          stroke="#ffc928"
+          stroke-width="10"
+          stroke-linecap="round"
+        />
+        <path d="M164 116L180 134L192 110Z" fill="#ffc928" />
+        <g class="turn-sideways__device">
+          <rect x="68" y="42" width="64" height="116" rx="14" fill="#46569a" />
+          <rect x="75" y="54" width="50" height="90" rx="5" fill="#7fd0f5" />
+          <circle cx="100" cy="151" r="3.5" fill="#141a33" />
+        </g>
+      </svg>
+      <p class="turn-sideways__text">Turn me sideways</p>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

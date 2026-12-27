@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="882 352 136 142" width="136" height="142">
+<!-- Drawn for v1 to match chest-open.svg: same box, lid shut. -->
+<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#000" stop-opacity="0.06"/><stop offset="1" stop-color="#000" stop-opacity="0.48"/></linearGradient></defs>
+<path d="M882 408Q882 370 912 366H988Q1018 370 1018 408Z" fill="#c67a36"/>
+<path d="M882 408Q882 370 912 366H988Q1018 370 1018 408Z" fill="url(#shade)"/>
+<rect x="900" y="368" width="14" height="40" fill="#ffc928"/>
+<rect x="986" y="368" width="14" height="40" fill="#ffc928"/>
+<rect x="882" y="408" width="136" height="86" rx="10" fill="#c67a36"/>
+<rect x="882" y="408" width="136" height="86" rx="10" fill="url(#shade)" opacity=".5"/>
+<rect x="882" y="404" width="136" height="16" fill="#ffc928"/>
+<rect x="900" y="408" width="14" height="86" fill="#ffc928"/>
+<rect x="986" y="408" width="14" height="86" fill="#ffc928"/>
+<rect x="934" y="396" width="32" height="36" rx="7" fill="#ffc928"/>
+<circle cx="950" cy="414" r="6" fill="#5e3315"/>
+<path d="M896 382Q904 372 920 371" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round" fill="none"/>
+</svg>

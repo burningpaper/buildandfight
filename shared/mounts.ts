@@ -1,0 +1,68 @@
+/**
+ * Typed access to art/mounts.json: where each mount sits on the chassis, how
+ * big each part's art is, and how a part lines up with its mount.
+ * All numbers are chassis art units; 160 units = 1 metre.
+ */
+import mountsJson from '../art/mounts.json';
+import type { MountId, PartId } from './parts.ts';
+
+export type MountKind = 'top' | 'nose' | 'rear' | 'axle';
+
+export interface FixedMount {
+  x: number;
+  y: number;
+  kind: MountKind;
+}
+
+export interface MountsData {
+  unitsPerMetre: number;
+  chassis: { w: number; h: number };
+  mounts: Record<Exclude<MountId, 'cabinRoof'>, FixedMount> & {
+    cabinRoof: { kind: 'top'; parent: 'cabin'; offsetX: number; offsetY: number };
+  };
+  parts: Record<string, { w: number; h: number; anchorX?: number }>;
+  drawOrder: string[];
+}
+
+export const MOUNTS = mountsJson as MountsData;
+export const UNITS_PER_METRE = MOUNTS.unitsPerMetre;
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function partSize(part: PartId): { w: number; h: number; anchorX?: number } {
+  const size = MOUNTS.parts[part];
+  if (!size) throw new Error(`mounts.json has no size for ${part}`);
+  return size;
+}
+
+/** The cabin's art rectangle when it sits on a top mount. */
+export function cabinRect(cabinMount: Exclude<MountId, 'cabinRoof'>): Rect {
+  return placePart('cabin', MOUNTS.mounts[cabinMount]);
+}
+
+/** The cabin roof mount point, which moves with the cabin. */
+export function cabinRoofPoint(cabinMount: Exclude<MountId, 'cabinRoof'>): FixedMount {
+  const cabin = cabinRect(cabinMount);
+  const roof = MOUNTS.mounts.cabinRoof;
+  return { x: cabin.x + roof.offsetX, y: cabin.y + roof.offsetY, kind: 'top' };
+}
+
+/** Where a part's art goes, given its mount point (rules from the design). */
+export function placePart(part: PartId, mount: FixedMount): Rect {
+  const { w, h, anchorX } = partSize(part);
+  switch (mount.kind) {
+    case 'top':
+      return { x: mount.x - (anchorX ?? w / 2), y: mount.y - h, w, h };
+    case 'nose':
+      return { x: mount.x, y: mount.y - h / 2, w, h };
+    case 'rear':
+      return { x: mount.x - w, y: mount.y - h / 2, w, h };
+    case 'axle':
+      return { x: mount.x - w / 2, y: mount.y - h / 2, w, h };
+  }
+}

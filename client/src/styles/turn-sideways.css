@@ -1,0 +1,54 @@
+.turn-sideways {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--navy-800);
+}
+
+.turn-sideways__picture {
+  width: min(52vw, 240px);
+  height: auto;
+}
+
+.turn-sideways__text {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: clamp(28px, 8vw, 44px);
+}
+
+.turn-sideways__device {
+  transform-origin: 100px 100px;
+  animation: turn-sideways 2.4s var(--ease-out) infinite;
+}
+
+@keyframes turn-sideways {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  55%,
+  85% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (orientation: portrait) {
+  .turn-sideways {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-sideways__device {
+    animation: none;
+    transform: rotate(90deg);
+  }
+}

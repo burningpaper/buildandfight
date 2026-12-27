@@ -1,0 +1,427 @@
+/**
+ * A buggy in the physics world, built from a Build.
+ *
+ * The chassis is one rigid body. Every fitted part becomes a box fixture on
+ * that body with the part's real mass, so a heavy engine on the roof really
+ * does raise the centre of mass and make the car easier to tip. Wheels are
+ * separate bodies on wheel joints: the joint's spring is the suspension and
+ * its motor drives the car (spec §4: "suspension and a motor in one piece").
+ *
+ * Nothing here knows about drawing or input devices; the client reads
+ * `pose()` to draw, and tests drive it with `setControls()`.
+ */
+import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
+import { countPart, type Build } from '../build.ts';
+import { MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
+import { partPlacements } from '../placements.ts';
+import { CHASSIS_MASS_KG, PARTS, type AxleMountId } from '../parts.ts';
+import type { Tuning } from '../tuning.ts';
+import { CATEGORY, GROUND_FRICTION, type FixtureTag } from './physicsWorld.ts';
+
+/** The chassis body's origin, in chassis art units. */
+export const ORIGIN_ART = { x: 320, y: 220 };
+
+/** The buggy body outline from chassis.svg, simplified to a convex shape. */
+const CHASSIS_OUTLINE_ART: [number, number][] = [
+  [70, 204], [98, 178], [250, 172], [390, 172], [544, 204], [562, 236], [554, 262], [78, 262],
+];
+
+/** Parts' collision boxes are a little smaller than their art, so they don't snag. */
+const PART_BOX_SCALE = 0.85;
+
+export interface Controls {
+  left: boolean;
+  right: boolean;
+  boost: boolean;
+  hop: boolean;
+}
+
+export const NO_CONTROLS: Controls = { left: false, right: false, boost: false, hop: false };
+
+export interface WheelPose {
+  mount: AxleMountId;
+  x: number;
+  y: number;
+  angle: number;
+  /** How far the suspension is squashed, metres (positive = compressed). */
+  compression: number;
+}
+
+export interface VehiclePose {
+  x: number;
+  y: number;
+  angle: number;
+  vx: number;
+  vy: number;
+  wheels: WheelPose[];
+  boosting: boolean;
+  /** 0..1, how charged the booster is. */
+  boostCharge: number;
+  grounded: boolean;
+}
+
+/** Converts a point in chassis art units to chassis-local metres (y up). */
+export function artToLocal(x: number, y: number): Vec2 {
+  return new Vec2((x - ORIGIN_ART.x) / UNITS_PER_METRE, (ORIGIN_ART.y - y) / UNITS_PER_METRE);
+}
+
+function polygonArea(points: Vec2[]): number {
+  let twice = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
+    twice += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(twice) / 2;
+}
+
+function normaliseAngle(angle: number): number {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+
+interface WheelRig {
+  mount: AxleMountId;
+  body: Body;
+  joint: WheelJoint;
+  restLocalY: number;
+}
+
+export class Vehicle {
+  readonly chassis: Body;
+  private readonly wheels: WheelRig[] = [];
+  private readonly engines: number;
+  private readonly wings: number;
+  private readonly hasBooster: boolean;
+  readonly canHop: boolean;
+  private controls: Controls = NO_CONTROLS;
+  private motorSpeed = 0;
+  private boostTimeLeft = 0;
+  private rechargeTimeLeft = 0;
+  private upsideDownTime = 0;
+  private hopWasDown = false;
+  private boostWasDown = false;
+
+  constructor(
+    private readonly world: World,
+    readonly build: Build,
+    spawn: { x: number; y: number },
+    private readonly tuning: Tuning,
+    readonly owner: string,
+    /** A unique negative number per car, so a car's own pieces never collide. */
+    groupIndex: number,
+  ) {
+    this.engines = countPart(build, 'engine');
+    this.wings = countPart(build, 'wing');
+    this.hasBooster = build.parts.back === 'booster';
+    this.canHop = Object.values(build.springs).some(Boolean);
+
+    const filter = {
+      filterGroupIndex: groupIndex,
+      filterCategoryBits: CATEGORY.car,
+      filterMaskBits: CATEGORY.ground | CATEGORY.prop | CATEGORY.boss,
+    };
+
+    this.chassis = world.createBody({ type: 'dynamic', position: new Vec2(spawn.x, spawn.y) });
+    const outline = CHASSIS_OUTLINE_ART.map(([x, y]) => artToLocal(x, y));
+    this.chassis.createFixture(new Polygon(outline), {
+      ...filter,
+      density: CHASSIS_MASS_KG / polygonArea(outline),
+      friction: 0.6,
+      userData: { kind: 'car', owner, id: 'chassis' } satisfies FixtureTag,
+    });
+
+    for (const { part, rect, mount } of partPlacements(build)) {
+      if (part === 'wheel') continue;
+      const hw = (rect.w / 2 / UNITS_PER_METRE) * PART_BOX_SCALE;
+      const hh = (rect.h / 2 / UNITS_PER_METRE) * PART_BOX_SCALE;
+      const centre = artToLocal(rect.x + rect.w / 2, rect.y + rect.h / 2);
+      this.chassis.createFixture(new Box(hw, hh, centre), {
+        ...filter,
+        density: PARTS[part].massKg / (4 * hw * hh),
+        friction: 0.6,
+        userData: { kind: 'car', owner, id: `${part}@${mount}` } satisfies FixtureTag,
+      });
+      if (part === 'drill') this.addDrillSensor(hw, hh, centre, filter);
+    }
+
+    for (const mount of ['rearAxle', 'frontAxle'] as const) {
+      if (build.parts[mount] !== 'wheel') continue;
+      this.wheels.push(this.addWheel(mount, filter));
+    }
+  }
+
+  /**
+   * The drill "works by itself on contact" (spec §6). Its box rarely presses
+   * into a gentle rock pile, so a sensor a little bigger than the drill, mostly
+   * forward and down, decides what it is touching. Sensors push nothing.
+   */
+  private addDrillSensor(hw: number, hh: number, centre: Vec2, filter: object): void {
+    const reach = DRILL_SENSOR_REACH;
+    const sensorCentre = new Vec2(centre.x + reach / 2, centre.y - reach / 2);
+    this.chassis.createFixture(new Box(hw + reach / 2, hh + reach / 2, sensorCentre), {
+      ...filter,
+      isSensor: true,
+      density: 0,
+      userData: { kind: 'car', owner: this.owner, id: 'drill-sensor' } satisfies FixtureTag,
+    });
+  }
+
+  private addWheel(mount: AxleMountId, filter: object): WheelRig {
+    const { tuning } = this;
+    const axle = MOUNTS.mounts[mount];
+    const local = artToLocal(axle.x, axle.y);
+    const position = this.chassis.getWorldPoint(local);
+    const body = this.world.createBody({ type: 'dynamic', position });
+    const r = tuning.wheelRadiusM;
+    const springMass = this.build.springs[mount] ? PARTS.spring.massKg : 0;
+    body.createFixture(new Circle(r), {
+      ...filter,
+      density: (PARTS.wheel.massKg + springMass) / (Math.PI * r * r),
+      // Planck mixes friction as sqrt(a * b); this makes the mix equal tyreGrip.
+      friction: (tuning.tyreGrip * tuning.tyreGrip) / GROUND_FRICTION,
+      userData: { kind: 'wheel', owner: this.owner, id: mount } satisfies FixtureTag,
+    });
+    const joint = this.world.createJoint(
+      new WheelJoint(
+        {
+          enableMotor: true,
+          motorSpeed: 0,
+          maxMotorTorque: this.driveTorque(),
+          frequencyHz: tuning.suspensionHz,
+          dampingRatio: tuning.suspensionDamping,
+        },
+        this.chassis,
+        body,
+        position,
+        new Vec2(0, 1),
+      ),
+    ) as WheelJoint;
+    return { mount, body, joint, restLocalY: local.y };
+  }
+
+  /** Motor torque per wheel: more engines, more climbing power. */
+  driveTorque(): number {
+    return this.tuning.baseTorquePerWheel + this.engines * this.tuning.engineTorquePerWheel;
+  }
+
+  totalMass(): number {
+    return this.chassis.getMass() + this.wheels.reduce((sum, w) => sum + w.body.getMass(), 0);
+  }
+
+  /** Centre of mass of the chassis and parts, in chassis-local metres. */
+  localCentreOfMass(): Vec2 {
+    return this.chassis.getLocalCenter();
+  }
+
+  setControls(controls: Controls): void {
+    this.controls = controls;
+  }
+
+  isGrounded(): boolean {
+    return this.wheels.some((wheel) => touchesWorld(wheel.body)) || touchesWorld(this.chassis);
+  }
+
+  private wheelsOnGround(): boolean {
+    return this.wheels.some((wheel) => touchesWorld(wheel.body));
+  }
+
+  /** Call once per physics step, before world.step(). */
+  update(dt: number): void {
+    this.updateBooster(dt);
+    const onGround = this.wheelsOnGround();
+    this.updateMotors(dt, onGround);
+    if (onGround) this.updateHop();
+    else this.updateAirControl();
+    this.updateSelfRighting(dt);
+  }
+
+  private updateBooster(dt: number): void {
+    const pressed = this.controls.boost && !this.boostWasDown;
+    this.boostWasDown = this.controls.boost;
+    if (this.boostTimeLeft > 0) {
+      this.boostTimeLeft -= dt;
+      const forward = this.chassis.getWorldVector(new Vec2(1, 0));
+      this.chassis.applyForceToCenter(forward.mul(this.tuning.boosterForceN), true);
+      if (this.boostTimeLeft <= 0) this.rechargeTimeLeft = this.tuning.boosterRechargeSeconds;
+      return;
+    }
+    if (this.rechargeTimeLeft > 0) {
+      this.rechargeTimeLeft -= dt;
+      return;
+    }
+    if (pressed && this.hasBooster) this.boostTimeLeft = this.tuning.boosterSeconds;
+  }
+
+  isBoosting(): boolean {
+    return this.boostTimeLeft > 0;
+  }
+
+  boostCharge(): number {
+    if (!this.hasBooster) return 0;
+    if (this.boostTimeLeft > 0) return 0;
+    return 1 - Math.max(0, this.rechargeTimeLeft) / this.tuning.boosterRechargeSeconds;
+  }
+
+  private updateMotors(dt: number, onGround: boolean): void {
+    const { tuning } = this;
+    const throttle = Number(this.controls.right) - Number(this.controls.left);
+    // Clockwise spin (negative) drives the car to the right.
+    const target = -throttle * tuning.wheelTopSpin;
+    const maxChange = (tuning.wheelTopSpin / tuning.wheelSpinUpSeconds) * dt;
+    this.motorSpeed += Math.max(-maxChange, Math.min(maxChange, target - this.motorSpeed));
+
+    for (const { joint } of this.wheels) {
+      joint.setSpringFrequencyHz(tuning.suspensionHz);
+      joint.setSpringDampingRatio(tuning.suspensionDamping);
+      // Motors fight the booster if left on (spec §5), and in the air they
+      // would only twist the car, so the wheels roll freely then.
+      if (this.isBoosting() || !onGround) {
+        joint.enableMotor(false);
+        continue;
+      }
+      joint.enableMotor(true);
+      if (throttle === 0) {
+        // Hold still on hills instead of rolling back down.
+        this.motorSpeed = 0;
+        joint.setMotorSpeed(0);
+        joint.setMaxMotorTorque(this.driveTorque() * tuning.holdTorqueFraction);
+      } else {
+        joint.setMotorSpeed(this.motorSpeed);
+        joint.setMaxMotorTorque(this.driveTorque());
+      }
+    }
+  }
+
+  private updateHop(): void {
+    const pressed = this.controls.hop && !this.hopWasDown;
+    this.hopWasDown = this.controls.hop;
+    if (!pressed || !this.canHop) return;
+    for (const body of this.bodies()) {
+      const v = body.getLinearVelocity();
+      body.setLinearVelocity(new Vec2(v.x, Math.max(v.y, 0) + this.tuning.hopSpeed));
+    }
+  }
+
+  /**
+   * In the air: left/right lean the car back or forward towards a set angle,
+   * and with no button it gently levels itself (more firmly with wings).
+   * Both are a damped spring towards a target angle, so nothing spins wildly.
+   */
+  private updateAirControl(): void {
+    this.hopWasDown = this.controls.hop;
+    const { tuning } = this;
+    const angle = normaliseAngle(this.chassis.getAngle());
+    const spin = this.chassis.getAngularVelocity();
+    // Right leans the nose down (clockwise, negative), left lifts it.
+    const lean = Number(this.controls.left) - Number(this.controls.right);
+    const target = (lean * tuning.airTiltMaxDegrees * Math.PI) / 180;
+    const gain = lean !== 0 ? tuning.airTiltGain : tuning.airLevelGain + this.wings * tuning.wingLevelGain;
+    const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * spin;
+    this.chassis.applyTorque(this.chassis.getInertia() * accel, true);
+  }
+
+  /** Upside down and nearly still for a while? Turn back over (spec §5). */
+  private updateSelfRighting(dt: number): void {
+    const angle = Math.abs(normaliseAngle(this.chassis.getAngle()));
+    const speed = this.chassis.getLinearVelocity().length();
+    const upsideDown = angle > (100 * Math.PI) / 180;
+    const still = speed < this.tuning.flipMaxSpeed && Math.abs(this.chassis.getAngularVelocity()) < 1.5;
+    this.upsideDownTime = upsideDown && still ? this.upsideDownTime + dt : 0;
+    if (this.upsideDownTime >= this.tuning.flipAfterSeconds) this.flipUpright();
+  }
+
+  /** Lifts the car a little, sets it upright and stops it. */
+  flipUpright(): void {
+    const p = this.chassis.getPosition();
+    this.placeAt({ x: p.x, y: p.y + 1.2 });
+  }
+
+  /** Puts the whole car, wheels included, upright at a point (respawns use this too). */
+  placeAt(point: { x: number; y: number }): void {
+    const position = new Vec2(point.x, point.y);
+    this.chassis.setTransform(position, 0);
+    for (const wheel of this.wheels) {
+      const axle = MOUNTS.mounts[wheel.mount];
+      wheel.body.setTransform(Vec2.add(position, artToLocal(axle.x, axle.y)), 0);
+    }
+    for (const body of this.bodies()) {
+      body.setLinearVelocity(new Vec2(0, 0));
+      body.setAngularVelocity(0);
+      body.setAwake(true);
+    }
+    this.upsideDownTime = 0;
+    this.motorSpeed = 0;
+  }
+
+  pose(): VehiclePose {
+    const p = this.chassis.getPosition();
+    const v = this.chassis.getLinearVelocity();
+    return {
+      x: p.x,
+      y: p.y,
+      angle: this.chassis.getAngle(),
+      vx: v.x,
+      vy: v.y,
+      boosting: this.isBoosting(),
+      boostCharge: this.boostCharge(),
+      grounded: this.isGrounded(),
+      wheels: this.wheels.map((wheel) => {
+        const wp = wheel.body.getPosition();
+        const local = this.chassis.getLocalPoint(wp);
+        return {
+          mount: wheel.mount,
+          x: wp.x,
+          y: wp.y,
+          angle: wheel.body.getAngle(),
+          compression: local.y - wheel.restLocalY,
+        };
+      }),
+    };
+  }
+
+  bodies(): Body[] {
+    return [this.chassis, ...this.wheels.map((w) => w.body)];
+  }
+
+  /**
+   * What the drill is touching right now: the tags of every non-car fixture
+   * pressed against the drill. Empty when no drill is fitted.
+   */
+  drillTouching(): FixtureTag[] {
+    const touching: FixtureTag[] = [];
+    for (let edge = this.chassis.getContactList(); edge; edge = edge.next ?? null) {
+      const contact = edge.contact;
+      if (!contact.isTouching()) continue;
+      const a = contact.getFixtureA();
+      const b = contact.getFixtureB();
+      const tagA = a.getUserData() as FixtureTag | undefined;
+      const tagB = b.getUserData() as FixtureTag | undefined;
+      if (isDrill(tagA, this.owner) && tagB) touching.push(tagB);
+      else if (isDrill(tagB, this.owner) && tagA) touching.push(tagA);
+    }
+    return touching;
+  }
+
+  destroy(): void {
+    for (const body of this.bodies()) this.world.destroyBody(body);
+  }
+}
+
+function isDrill(tag: FixtureTag | undefined, owner: string): boolean {
+  return tag?.kind === 'car' && tag.owner === owner && tag.id === 'drill-sensor';
+}
+
+/** How far past its box the drill can feel, in metres. */
+const DRILL_SENSOR_REACH = 0.35;
+
+/** Is this body touching anything that isn't a car? */
+function touchesWorld(body: Body): boolean {
+  for (let edge = body.getContactList(); edge; edge = edge.next) {
+    const contact = edge.contact;
+    if (!contact.isTouching()) continue;
+    const other = contact.getFixtureA().getBody() === body ? contact.getFixtureB() : contact.getFixtureA();
+    const tag = other.getUserData() as FixtureTag | undefined;
+    if (tag?.kind === 'ground' || tag?.kind === 'prop') return true;
+  }
+  return false;
+}

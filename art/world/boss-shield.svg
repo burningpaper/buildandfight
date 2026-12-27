@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 490" width="600" height="490">
+<!-- Drawn for v1: the steel shield over the boss's red core. Same coordinates as boss.svg so it lies exactly on top. -->
+<defs><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fc"/><stop offset="0.4" stop-color="#aeb8ca"/><stop offset="0.55" stop-color="#7d879c"/><stop offset="1" stop-color="#4c556a"/></linearGradient><linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a859c"/><stop offset="0.35" stop-color="#454e63"/><stop offset="1" stop-color="#1d2231"/></linearGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#000" stop-opacity="0.06"/><stop offset="1" stop-color="#000" stop-opacity="0.48"/></linearGradient></defs>
+<g id="shield">
+<circle cx="330" cy="272" r="62" fill="url(#dark)"/>
+<circle cx="330" cy="272" r="56" fill="url(#steel)"/>
+<path d="M286 236L366 316M274 260L342 328M298 224L376 302" stroke="#4c556a" stroke-width="10" stroke-opacity=".35" stroke-linecap="round"/>
+<circle cx="330" cy="272" r="56" fill="url(#shade)" opacity=".6"/>
+<path d="M290 236Q306 220 330 218" stroke="#fff" stroke-opacity=".8" stroke-width="6" stroke-linecap="round" fill="none"/>
+<g fill="#20263a"><circle cx="330" cy="222" r="5"/><circle cx="380" cy="272" r="5"/><circle cx="330" cy="322" r="5"/><circle cx="280" cy="272" r="5"/></g>
+</g>
+<g id="cracks" fill="none" stroke="#141a33" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path class="crack-1" d="M330 272L352 248L362 252L376 236"/>
+<path class="crack-2" d="M330 272L304 290L300 306L286 314"/>
+<path class="crack-3" d="M330 272L338 300L356 310L360 326"/>
+</g>
+</svg>

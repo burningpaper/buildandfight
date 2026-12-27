@@ -1,0 +1,288 @@
+# Build and Fight — Implementation Plan
+
+> Source of truth: `SPEC.md`. Visual reference: `design/Build and Fight design.html`.
+> Where they disagree, the spec wins. This file is deleted when v1 is done.
+
+---
+
+## What the design file actually contains
+
+The spec talks about an `art/` folder with SVGs and a `mounts.json`, and a `reference/`
+folder of screenshots. Neither exists. Instead, everything is packed (twice, gzip +
+base64) inside the single design HTML. Unpacked, each of the three screens holds:
+
+| Found in the design | Becomes |
+|---|---|
+| `<symbol>`s: wheel, cabin, engine, cannon, booster, wing, armour, drill, shield, spring, propeller, magnet, chassis (buggy), flyer (helicopter) | `art/parts/*.svg` (keep `currentColor`; inline the shared `shade` / `steel` / `dark` / `gold` / `glass` / `tyre` gradients into each file) |
+| `SOCKETS`, `SIZE`, `ANCHOR` in the garage prototype script | `art/mounts.json` (positions in chassis art units, 160 = 1 m) |
+| Inline boss shapes in the boss screen | `art/world/boss.svg`, split into `tail`, `spikes`, `legBack`, `body`, `legFront`, `arm`, `jaw`, `head`, `eye`, `core` groups |
+| Sky, hills, trees, clouds, sun, ground, open chest + light beam, volcano | `art/world/*.svg` |
+| Nunito (latin, woff2) | `client/fonts/` (Lilita One is **not** embedded and must be downloaded once, OFL) |
+| The three rendered screens | `reference/1-garage.png`, `2-explore.png`, `3-boss.png` |
+
+**Mount data from the design** (chassis is 640 × 340 art units = 4.0 × 2.1 m):
+
+```
+deck  [172,186] top     mid [312,180] top     hood [452,200] top
+roof  [318, 72] top     nose [552,226] nose   rear [ 82,214] rear
+rw    [170,268] axle    fw  [462,268] axle
+```
+
+Top parts are centred on x and sit on y (cannon anchors at x+56, wing at x+88); nose
+parts hang right of x; rear parts hang left; all are vertically centred except top ones.
+The design pins the roof to the `mid` cabin; the spec lets the cabin move, so the roof
+is stored **relative to the cabin**: cabin top-left + (94, 8).
+
+**Design vs spec, resolved in favour of the spec**
+- Tray shows 10 parts ("x of 10 found"), not 12. No propeller, magnet or helicopter.
+- Both players drive buggies (orange `#ff7a1a`, blue `#3d8bff`).
+- Found-a-part card uses "Keep driving" / "Fit it now", not "Find the boss".
+- Explore screen gains a small garage button (the design only shows one on the boss screen).
+- Each axle needs a second slot for the spring; the design has one slot per mount.
+- The chest art is only drawn open, the boss core is only drawn open, so a closed chest and the boss shutter need drawing.
+
+---
+
+## Architecture in one page
+
+```
+client/   screens (HTML), render (Pixi), game loop, input, audio, net
+shared/   parts, mounts, rules, level data, boss sim, tuning, names, protocol
+server/   static files, ws rooms, profile store
+art/      SVGs + mounts.json (extracted from the design)
+tools/    extract-design.ts, (later) level preview helpers
+tests/    vitest (rules, physics, server) and playwright (two-player)
+data/     saved profiles (git-ignored)
+```
+
+Three ideas carry the whole build:
+
+1. **Physics lives in `shared/`, not `client/`.** The Planck world, the vehicle builder
+   and the boss state machine never import Pixi or the DOM. That lets Vitest drive a
+   car up a 25° slope with no screen, and later lets either device run the boss.
+2. **Intents and world state are separate from day one.** The local player emits
+   events (`openChest`, `hitBoss`, `rockSmashed`, `move`); the world applies them.
+   Solo play is a room with one player, so the two-player version is the same code
+   with a second sender, not a rewrite.
+3. **The server owns saves; the browser only caches.** Profiles are JSON files written
+   to a temp file and renamed. Chest and build changes go to the server first;
+   `localStorage` is a fallback for a fast first paint, never the real copy.
+
+---
+
+## Milestone 0: Foundations
+
+## Stage 1: Project scaffold and device shell
+Goal: An empty, landscape-only game page served from the Mac and opened on the iPad.
+- `.gitignore` (`data/`, `dist/`, `node_modules/`) ready for the repo supplied later, TypeScript strict, Vite, Vitest, ESLint + Prettier.
+- Folder layout above. `npm run dev`, `npm run play`, `npm test`, `npm run test:e2e`.
+- `server/` serves `dist/` and a `ws` endpoint on one port, binds to `0.0.0.0`, prints LAN IP, `<mac>.local` address and a terminal QR code.
+- Device shell: viewport meta, safe-area padding, no pinch/double-tap zoom, no selection, no bounce, "turn me sideways" overlay in portrait, pause on `visibilitychange`.
+- Fonts bundled locally (Nunito from the design, Lilita One downloaded once).
+Success Criteria:
+- `npm run play` prints three ways to connect; iPad Safari opens the page over Wi-Fi.
+- Rotating to portrait shows the overlay; pinching does nothing.
+- `npm test` runs (a trivial test) and lint is clean.
+Status: Complete (iPad hand-check still to do)
+
+## Stage 2: Extract the art
+Goal: `art/` and `reference/` exist exactly as the spec assumes.
+- `tools/extract-design.ts` unpacks the design HTML and writes part SVGs, world SVGs, the split boss SVG, `mounts.json` and reference PNGs. Re-runnable; output is committed.
+- Draw the closed chest and the boss shutter in matching style.
+Success Criteria:
+- Test: every part in `shared/parts.ts` has an SVG and a `mounts.json` size entry; every mount in the spec's table exists.
+- Test: each part SVG contains `currentColor` and no external references.
+- A throwaway page renders all parts in orange and blue side by side and matches the design.
+Status: Complete
+
+---
+
+## Milestone 1: Drive
+
+## Stage 3: Headless vehicle physics
+Goal: A Planck buggy that meets the spec's numbers without any rendering.
+- `shared/tuning.ts` with every number from spec §5 (gravity, step, torque, suspension, grip, booster, hop).
+- `shared/sim/vehicle.ts`: build chassis + part bodies from a build and `mounts.json` (mass and centre of mass from part positions), wheel joints with motors and springs, one collision group per car, cars don't collide with each other.
+- Behaviours: motors off while boosting; air tilt from left/right; gentle in-air levelling (stronger with a wing); self-righting after 2 s upside down and nearly still.
+Notes from building it: in the air, left/right lean the car towards ±35° instead of spinning it, so holding "right" through a jump can't flip it. The booster gap became 17 m in Stage 8, not 13 m (see `shared/level/features.ts`).
+Success Criteria (Vitest, fixed 1/60 step):
+- Top speed on flat ≈ 14 m/s (±1).
+- Cabin + 2 wheels, no engine, climbs a 25° slope.
+- From a 20° ramp: ~10 m without booster, ≥ 15 m with booster.
+- Upside-down car is upright within 3 s.
+- Adding an engine measurably raises climb speed.
+Status: Complete
+
+## Stage 4: Render it and drive it on the iPad
+Goal: Milestone 1 playable on a short hilly test track.
+- Pixi app at `min(devicePixelRatio, 2)`, camera scaled to screen height, fixed-step physics with render interpolation.
+- Part textures: load SVG, swap `currentColor`, rasterise at 3x; wheels spin, suspension visibly squashes, body tilts.
+- HTML controls: left, right, Boost; multi-touch (hold drive + boost together).
+- `?debug=1` slider panel bound live to `tuning.ts`.
+Success Criteria:
+- All Milestone 1 "done when" items, checked on a real iPad.
+- 60 fps on iPad with the debug overlay's fps counter.
+Status: Complete (iPad hand-check still to do)
+
+---
+
+## Milestone 2: Garage
+
+## Stage 5: Build rules
+Goal: All fitting rules as pure, tested functions in `shared/rules/build.ts`.
+- `mountsFor(part, build)`, `fit`, `remove`, `swap`, `canLeaveGarage(build) → {ok} | {missing: mount, message}`.
+- One cabin (fitting elsewhere moves it), roof exists only with a cabin and moves with it, removing the cabin removes the roof part, spring only on an axle with a wheel, one spring per axle.
+- `stats(build)` for the speed / firepower / toughness bars, derived from tuning, not hand-picked.
+Success Criteria:
+- Table-driven test: every part × every mount matches spec §5 exactly.
+- Tests for each rule above, including removing a wheel that has a spring.
+Status: Complete
+
+## Stage 6: Profiles, protocol, persistence
+Goal: The server saves each player's name, colour, collection and last build.
+- `shared/protocol.ts`: message types from spec §9 plus runtime validation (reject anything malformed, log it).
+- `server/profiles.ts`: one JSON per player in `data/`, write-temp-then-rename, load on boot, default profile for new players.
+- Client net layer with automatic reconnect; sends `build` on change; caches last profile locally.
+Success Criteria:
+- Tests: atomic write survives a simulated crash mid-write; invalid messages are rejected without crashing the server.
+- Close Safari, reopen: the build is still there. Restart the server: still there.
+Status: Complete
+
+## Stage 7: Garage screen
+Goal: The garage from `reference/1-garage.png`, driving exactly what was built.
+- Vehicle panel, parts tray (10 parts, unfound faded), stats bars, big yellow button, "Start again".
+- Tap a part → only valid mounts glow; tap a mount to fit. Drag-and-drop too. Yellow plus = empty, dark plus = swap, minus = remove.
+- Missing cabin or wheel: that mount pulses and the button says what to add.
+- iPhone layout: tray becomes one sideways-scrolling row. Buttons ≥ 64 px iPad / 48 px iPhone. Keyboard and screen-reader labels (the design already has good ones: "Fit the cannon to the bonnet").
+- Entrance, hover/focus, fit "clunk" animations; sound hooks.
+Success Criteria:
+- All Milestone 2 "done when" items.
+- Engine on vs off is obvious on the same hill.
+- Checked at 1194 × 834 and 844 × 390.
+Status: Complete (iPad hand-check still to do)
+
+---
+
+## Milestone 3: Explore
+
+## Stage 8: Green Hills as data
+Goal: The full 200 m level, built from data, that can never trap a player.
+- `shared/level/greenHills.ts`: ground points, objects (rocks, chests, gate), checkpoints at 0 / 60 / 95 / 160 m, the lower road under the gap, the cave side path and its 1 m step.
+- Wreck: car pops apart, respawns at last checkpoint after 3 s, nothing lost.
+Success Criteria (Vitest):
+- No ground segment is steeper than 25°.
+- Headless car clears the 13 m gap with booster, falls short without, and the lower road leads back to the main path.
+- A starter build with no drill and no spring can drive from 0 m to the boss gate.
+- A starter car reaches every chest in the way spec §7 describes.
+Status: Complete
+Notes from building it: the gap is 17 m (at full speed 14 m was cleared without the booster). The cave is layered under the road: drill the rocks, drop in, hop a 1 m step (its top corner bevelled 0.5 m), drop into the exit pit. Hop is 6 m/s, not 5: at 5 the step only worked from one exact spot. Checkpoints sit at 0 / 57 / ~110 / ~176 m, where they're on solid ground. A "Stuck? Back to the flag" button appears after 5 s of pushing without moving, so a driller with no spring is never trapped in the cave.
+
+## Stage 9: Chests and collections
+Goal: Chest rules (spec §7) implemented and tested harder than anything else.
+- `shared/rules/collection.ts`: pure `openChest(collection, chestId)`; server applies it, saves immediately, replies `collection` to that player only, `foundSomething` to the other.
+- Found-a-part moment: chest opens, light pours, part spins with its name, "Keep driving" / "Fit it now".
+- Tray lights up found parts.
+Success Criteria:
+- Tests: opening twice gives one part; Player 1 opening changes nothing for Player 2; collections carry between solo and together.
+- Found parts survive a server restart and an iPad restart.
+Status: Not Started
+
+## Stage 10: Explore HUD and feel
+Goal: The explore screen from `reference/2-explore.png`, feeling alive.
+- Health panel(s), drive buttons, action buttons only for fitted parts (Boost / Fire / Hop), drill is automatic, small garage button.
+- Cracked rocks smashed by drill contact. Hop from springs.
+- Effects: exhaust puffs, boost flames, wheel dust, drill sparks, screen shake on big hits; shake and flashes off under Reduce Motion.
+- Audio: unlocked on first tap; engine pitch follows speed; a sound for every action.
+Success Criteria:
+- All Milestone 3 "done when" items.
+- One full run takes 2–3 minutes on the iPad at 60 fps.
+Status: Not Started
+
+---
+
+## Milestone 4: Boss
+
+## Stage 11: Boss simulation
+Goal: Clankosaurus as a deterministic state machine in `shared/boss/`.
+- Phases: shutter (100) → core open 8 s → shutter closes, until core (300 solo / 450 duo) is gone.
+- Attacks one at a time, ≥ 2.5 s apart: Stomp (1.5 s warning, 4 m shockwave, 20) and Scrap spit (1 s warning, 3 lumps at last player position, 15 each). Below half health: brighter eye, slightly faster attacks.
+- Inputs are `hit(target, damage)` events, so a local or remote player feeds it the same way.
+Success Criteria (Vitest, simulated players):
+- Cannon-only player wins; drill + cannon wins clearly faster (target: at least 40% quicker).
+- Every attack has a warning state of at least 1 s; no two attacks closer than 2.5 s.
+- Boss damage persists through a player wreck.
+Status: Not Started
+
+## Stage 12: Combat
+Goal: Weapons and damage on the player side.
+- Cannon: one shot per 0.6 s per cannon, auto-aims at the nearest target within 35°.
+- Drill: 40 damage/s on the front leg. Cannon on shutter 2, on core 10.
+- Player health 100, regen after 5 s unhit; armour −40%, shield −25% and blocks scrap from the front.
+Success Criteria:
+- Unit tests for damage maths and auto-aim cone.
+- Shield-facing scrap does no damage in a physics test.
+Status: Not Started
+
+## Stage 13: Boss arena and win screen
+Goal: The fight from `reference/3-boss.png` and the "You did it" screen.
+- 25 m arena behind the gate; boss rig animated from the split SVG groups (head, jaw, arm, legs); shutter drawn and animated off.
+- Boss name and health bar at the top, hint line, "Back to garage".
+- "You did it": both vehicles, fireworks (reduced under Reduce Motion), Play again / Garage.
+Success Criteria:
+- All Milestone 4 "done when" items, checked by hand on the iPad.
+Status: Not Started
+
+---
+
+## Milestone 5: Two players
+
+## Stage 14: Rooms and joining
+Goal: Two devices in one room.
+- Start screen: title, two player buttons (renamable), Play alone / Play together.
+- New game → 4-letter code from a lookalike-free alphabet (no O/0, I/1/L…), QR code of the join URL. Join by scan or typed code.
+- `room` message: who's here, who is host, who is ready. Garage strip shows the partner's live build; start when both are ready.
+Success Criteria:
+- Tests: code alphabet, room join/leave, same player can't join twice.
+- Playwright (WebKit): two browsers join one room and each sees the other's build.
+Status: Not Started
+
+## Stage 15: Playing together
+Goal: Shared level and shared fight.
+- `move` at 20 Hz; remote car drawn ~100 ms behind with interpolation, using its real build.
+- Off-screen arrow to the partner. "Player 1 found something!" toast.
+- `rockSmashed` shared. Host runs the boss; others send `hitBoss`, host broadcasts `boss`.
+Success Criteria:
+- Playwright: one opens a chest; the other's chest is still closed.
+- Both players' hits move the same health bar on both screens.
+Status: Not Started
+
+## Stage 16: Drop-outs and rejoining
+Goal: Nobody loses anything when Wi-Fi blinks or Safari sleeps.
+- Rejoin token per device; "Waiting for Player 2" for up to 60 s with "Carry on alone".
+- Host migration: the other player becomes host and the boss continues from its last known state.
+- Reconnect on return from background.
+Success Criteria:
+- Playwright: one player reloads during the boss fight and rejoins with the right boss health.
+- Manual: switch the host's iPad off mid-fight; the other player carries on.
+Status: Not Started
+
+## Stage 17: Polish and hand-test pass
+Goal: v1 ready for the family.
+- Full iPhone pass, accessibility pass (contrast, labels, focus order), sound pass.
+- Story-style `README.md`, `.claude/DEVELOPER_LOGS.md` up to date.
+- The spec's 10-minute hand test with the child, notes captured.
+Success Criteria:
+- Full test suite and Playwright suite green.
+- Every spec "done when" item ticked.
+Status: Not Started
+
+---
+
+## Decisions (agreed 2026-12-27)
+
+1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
+2. **Climbing.** Engines are made clearly more powerful (per-engine torque raised above the spec's 150 N·m, tuned in Stage 3). Tests: a light no-engine car still climbs 25° (spec); every legal build with at least one engine climbs 25°. If a car stalls on a hill, show a picture hint to add an engine.
+3. **Boss entry.** The gate leads to the arena as its own scene; the fight starts when the first player enters; the second can drive in at any time.
+4. **Boss hint wording.** The boss's steel shutter is called a "shield" in all player-facing text (kept in `shared/names.ts`).
+5. **Fonts.** Lilita One downloaded once and bundled.
+6. **Git.** No repository yet. The user will supply one when the build is done; no `git init` or commits until then.

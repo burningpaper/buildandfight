@@ -1,0 +1,210 @@
+/**
+ * Draws a whole level from its data: earth, caves, grass and rock edges,
+ * trees, checkpoint flags, chests, cracked rocks and the boss gate.
+ *
+ * World units are metres with y flipped (Pixi's y points down). Things that
+ * change, like flags going up and rocks breaking, animate here, driven by
+ * update(dt), so the screen just says what happened.
+ */
+import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import type { GroundPoint } from '../../../shared/level/features.ts';
+import type { LevelData, LevelRock } from '../../../shared/level/greenHills.ts';
+import { requireTexture, type TextureSet } from './textures.ts';
+
+export const LEVEL_COLOURS = {
+  earth: '#8a5636',
+  earthDeep: '#6e4129',
+  cave: '#3a2418',
+  grass: '#35a45c',
+  grassLight: '#5cc97a',
+  rock: '#9b8f86',
+  pebble: '#704328',
+} as const;
+
+/** Sizes of the world art, in metres. */
+const ART_HEIGHT_M = { tree: 4.2, checkpoint: 2.6, chest: 1.3, gate: 7.2 } as const;
+
+interface Flag {
+  sprite: Sprite;
+  raisedFor: number;
+  raised: boolean;
+}
+
+interface Debris {
+  sprite: Sprite;
+  vx: number;
+  vy: number;
+  spin: number;
+  life: number;
+}
+
+export class LevelView {
+  readonly root = new Container();
+  readonly behind = new Container();
+  private readonly flags: Flag[] = [];
+  private readonly chests = new Map<string, Sprite>();
+  private readonly rocks = new Map<string, Sprite[]>();
+  private readonly debris: Debris[] = [];
+
+  constructor(
+    private readonly level: LevelData,
+    private readonly art: TextureSet,
+  ) {
+    this.root.addChild(this.behind);
+    for (const tree of level.trees) this.behind.addChild(this.standing('tree', tree.x, tree.y, ART_HEIGHT_M.tree * tree.scale));
+    this.behind.addChild(this.standing('boss-gate', level.gate.x, level.gate.y, ART_HEIGHT_M.gate));
+    this.root.addChild(drawGround(level));
+
+    level.checkpoints.forEach((checkpoint, index) => {
+      if (index === 0) return;
+      const sprite = this.standing('checkpoint', checkpoint.x, checkpoint.y, ART_HEIGHT_M.checkpoint);
+      sprite.alpha = 0.55;
+      this.behind.addChild(sprite);
+      this.flags[index] = { sprite, raisedFor: 0, raised: false };
+    });
+    for (const chest of level.chests) {
+      const sprite = this.standing('chest-closed', chest.x, chest.y, ART_HEIGHT_M.chest);
+      this.chests.set(chest.id, sprite);
+      this.root.addChild(sprite);
+    }
+    for (const rock of level.rocks) this.addRock(rock);
+  }
+
+  /** A checkpoint was reached: its flag goes up with a little bounce. */
+  raiseFlag(index: number): void {
+    const flag = this.flags[index];
+    if (!flag || flag.raised) return;
+    flag.raised = true;
+    flag.raisedFor = 0;
+    flag.sprite.alpha = 1;
+  }
+
+  /** Breaks a rock into pieces that tumble away and fade. */
+  smashRock(id: string): void {
+    const sprites = this.rocks.get(id);
+    if (!sprites) return;
+    this.rocks.delete(id);
+    for (const sprite of sprites) {
+      for (let i = 0; i < 6; i++) {
+        const piece = new Sprite(sprite.texture);
+        piece.anchor.set(0.5);
+        piece.width = sprite.width * 0.35;
+        piece.height = sprite.height * 0.3;
+        piece.position.set(sprite.x + (Math.random() - 0.5) * sprite.width, sprite.y - Math.random() * sprite.height);
+        this.root.addChild(piece);
+        this.debris.push({ sprite: piece, vx: (Math.random() - 0.3) * 5, vy: -3 - Math.random() * 4, spin: (Math.random() - 0.5) * 8, life: 1 });
+      }
+      sprite.destroy();
+    }
+  }
+
+  chestSprite(id: string): Sprite | undefined {
+    return this.chests.get(id);
+  }
+
+  update(dt: number): void {
+    for (const flag of this.flags) {
+      if (!flag?.raised || flag.raisedFor > 0.6) continue;
+      flag.raisedFor += dt;
+      const t = Math.min(1, flag.raisedFor / 0.6);
+      flag.sprite.scale.y = flag.sprite.scale.x * (1 + Math.sin(t * Math.PI) * 0.25);
+    }
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const piece = this.debris[i]!;
+      piece.vy += 12 * dt;
+      piece.sprite.x += piece.vx * dt;
+      piece.sprite.y += piece.vy * dt;
+      piece.sprite.rotation += piece.spin * dt;
+      piece.life -= dt;
+      piece.sprite.alpha = Math.max(0, piece.life);
+      if (piece.life <= 0) {
+        piece.sprite.destroy();
+        this.debris.splice(i, 1);
+      }
+    }
+  }
+
+  /** A sprite whose bottom centre stands at (x, y), `height` metres tall. */
+  private standing(name: string, x: number, y: number, height: number): Sprite {
+    const texture: Texture = requireTexture(this.art, name);
+    const sprite = new Sprite(texture);
+    sprite.anchor.set(0.5, 1);
+    sprite.scale.set(height / texture.height);
+    sprite.position.set(x, -y);
+    return sprite;
+  }
+
+  private addRock(rock: LevelRock): void {
+    const texture = requireTexture(this.art, 'rock-cracked');
+    const sprites = rock.parts.map((part) => {
+      const xs = part.map(([x]) => x);
+      const ys = part.map(([, y]) => y);
+      const left = Math.min(...xs);
+      const right = Math.max(...xs);
+      const top = Math.max(...ys);
+      const sprite = new Sprite(texture);
+      sprite.anchor.set(0.5, 0);
+      // Slightly bigger than the shape so the pile looks lumpy, not boxy.
+      sprite.width = (right - left) * 1.1;
+      sprite.height = (top - Math.min(...ys)) * 1.05;
+      sprite.position.set((left + right) / 2, -top - 0.15);
+      this.root.addChild(sprite);
+      return sprite;
+    });
+    this.rocks.set(rock.id, sprites);
+  }
+}
+
+function flip(points: readonly GroundPoint[]): number[] {
+  return points.flatMap(([x, y]) => [x, -y]);
+}
+
+function drawGround(level: LevelData): Graphics {
+  const g = new Graphics();
+  for (const shape of level.earth) g.poly(flip(shape)).fill(LEVEL_COLOURS.earth);
+  for (const shape of level.caves) g.poly(flip(shape)).fill(LEVEL_COLOURS.cave);
+  for (const stroke of level.strokes) {
+    if (stroke.style === 'grass') {
+      g.poly(flip(stroke.points), false).stroke({ color: LEVEL_COLOURS.grass, width: 0.36, join: 'round', cap: 'round' });
+      g.poly(flip(stroke.points.map(([x, y]) => [x, y + 0.08] as GroundPoint)), false).stroke({
+        color: LEVEL_COLOURS.grassLight,
+        width: 0.08,
+        join: 'round',
+        cap: 'round',
+      });
+    } else {
+      g.poly(flip(stroke.points), false).stroke({ color: LEVEL_COLOURS.rock, width: 0.22, join: 'round', cap: 'round' });
+    }
+  }
+  drawPebbles(g, level.earth[0] ?? [], level.caves);
+  return g;
+}
+
+/** Pebbles at steady spacing, a little below the top of the earth. */
+function drawPebbles(g: Graphics, outline: readonly GroundPoint[], caves: readonly GroundPoint[][]): void {
+  for (let i = 0; i < outline.length - 1; i++) {
+    const [ax, ay] = outline[i]!;
+    const [bx, by] = outline[i + 1]!;
+    if (Math.abs(bx - ax) < 0.5) continue;
+    const length = Math.hypot(bx - ax, by - ay);
+    for (let d = 2.5; d < length; d += 5.5) {
+      const t = d / length;
+      const x = ax + (bx - ax) * t;
+      const y = ay + (by - ay) * t;
+      const below = 1 + ((x * 7.3) % 2.2);
+      if (caves.some((cave) => inside(cave, x, y - below))) continue;
+      g.roundRect(x - 0.35, -y + below, 0.7, 0.26, 0.13).fill(LEVEL_COLOURS.pebble);
+    }
+  }
+}
+
+/** Even-odd point-in-polygon test. */
+function inside(polygon: readonly GroundPoint[], x: number, y: number): boolean {
+  let result = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i]!;
+    const [xj, yj] = polygon[j]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) result = !result;
+  }
+  return result;
+}

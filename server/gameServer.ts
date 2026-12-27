@@ -1,0 +1,156 @@
+/**
+ * What the server does with each message. It passes messages between devices
+ * and is the only thing that saves chests and builds (spec §9).
+ *
+ * Sockets are wrapped in a tiny `Peer` interface so tests can drive the
+ * server without a network.
+ */
+import { CHESTS } from '../shared/level/chests.ts';
+import { PROFILE_IDS, cleanName, type ProfileId } from '../shared/profile.ts';
+import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
+import { sanitiseBuild } from '../shared/rules/build.ts';
+import { openChest, ownedParts } from '../shared/rules/collection.ts';
+import type { ProfileStore } from './profileStore.ts';
+
+export interface Peer {
+  send(text: string): void;
+  close(): void;
+}
+
+export interface Session {
+  peer: Peer;
+  profile: ProfileId | null;
+  device: string | null;
+}
+
+/** Hooks the room logic (Milestone 5) plugs into. */
+export interface RoomHooks {
+  onMessage(session: Session, message: ClientMessage): boolean;
+  onLeave(session: Session): void;
+  othersInRoom(session: Session): Session[];
+  onProfileChanged(session: Session): void;
+}
+
+const NO_ROOMS: RoomHooks = {
+  onMessage: () => false,
+  onLeave: () => {},
+  othersInRoom: () => [],
+  onProfileChanged: () => {},
+};
+
+export function send(session: Session, message: ServerMessage): void {
+  try {
+    session.peer.send(JSON.stringify(message));
+  } catch (error) {
+    console.warn('[server] could not send to a device:', (error as Error).message);
+  }
+}
+
+export class GameServer {
+  readonly sessions = new Set<Session>();
+  rooms: RoomHooks = NO_ROOMS;
+
+  constructor(private readonly profiles: ProfileStore) {}
+
+  connect(peer: Peer): Session {
+    const session: Session = { peer, profile: null, device: null };
+    this.sessions.add(session);
+    return session;
+  }
+
+  disconnect(session: Session): void {
+    this.sessions.delete(session);
+    this.rooms.onLeave(session);
+  }
+
+  async receive(session: Session, text: string): Promise<void> {
+    const message = parseClient(text);
+    if (!message) {
+      console.warn('[server] dropped a malformed message:', text.slice(0, 120));
+      return;
+    }
+    try {
+      await this.handle(session, message);
+    } catch (error) {
+      console.error(`[server] failed to handle ${message.t}:`, error);
+      send(session, { t: 'error', message: 'Something went wrong saving that. Try again.' });
+    }
+  }
+
+  private async handle(session: Session, message: ClientMessage): Promise<void> {
+    if (message.t === 'hello') {
+      session.profile = message.profile;
+      session.device = message.device;
+      send(session, { t: 'profile', profile: await this.profiles.load(message.profile) });
+      return;
+    }
+    if (message.t === 'listPlayers') {
+      send(session, await this.playersMessage());
+      return;
+    }
+    if (message.t === 'rename') {
+      const profile = await this.profiles.update(message.profile, (p) => ({ ...p, name: cleanName(message.name, p.id) }));
+      this.sendToProfile(profile.id, { t: 'profile', profile });
+      const players = await this.playersMessage();
+      for (const other of this.sessions) send(other, players);
+      this.rooms.onProfileChanged(session);
+      return;
+    }
+    const id = session.profile;
+    if (!id) {
+      send(session, { t: 'error', message: 'Say hello first.' });
+      return;
+    }
+    switch (message.t) {
+      case 'build': {
+        const saved = await this.profiles.update(id, (p) => ({
+          ...p,
+          build: sanitiseBuild(message.build, ownedParts(p)),
+        }));
+        this.rooms.onMessage(session, { t: 'build', build: saved.build });
+        return;
+      }
+      case 'openChest':
+        await this.openChest(session, id, message.chestId);
+        return;
+      default:
+        if (!this.rooms.onMessage(session, message)) {
+          console.warn(`[server] ${message.t} arrived outside a room; ignored`);
+        }
+    }
+  }
+
+  /** Chest rules 2–4: save straight away, tell only the opener what, tell others only who. */
+  private async openChest(session: Session, id: ProfileId, chestId: string): Promise<void> {
+    if (!CHESTS.some((c) => c.id === chestId)) {
+      console.warn(`[server] ${id} tried to open unknown chest ${chestId}`);
+      return;
+    }
+    const [profile, result] = await this.profiles.transact(id, (p) => {
+      const opened = openChest(p, chestId);
+      return [{ ...p, ...opened.collection }, opened];
+    });
+    const part = result.kind === 'found' ? result.part : null;
+    this.sendToProfile(id, {
+      t: 'collection',
+      collection: { foundParts: profile.foundParts, openedChests: profile.openedChests },
+      found: part,
+      chestId,
+    });
+    if (part) {
+      for (const other of this.rooms.othersInRoom(session)) {
+        send(other, { t: 'foundSomething', by: id, name: profile.name });
+      }
+    }
+  }
+
+  private async playersMessage(): Promise<ServerMessage> {
+    const players = await Promise.all(PROFILE_IDS.map((id) => this.profiles.load(id)));
+    return { t: 'players', players: players.map((p) => ({ id: p.id, name: p.name, colour: p.colour })) };
+  }
+
+  /** The same profile can be open on more than one screen; keep them all in step. */
+  sendToProfile(id: ProfileId, message: ServerMessage): void {
+    for (const session of this.sessions) if (session.profile === id) send(session, message);
+  }
+}

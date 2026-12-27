@@ -1,0 +1,93 @@
+/**
+ * Every driving number in one place (spec §5 "Starting numbers").
+ * `?debug=1` puts sliders on these, so the object is deliberately mutable;
+ * tests take a fresh copy with `defaultTuning()` so they never see slider edits.
+ */
+export interface Tuning {
+  gravity: number;
+  /** Fixed physics step, seconds. */
+  step: number;
+  wheelRadiusM: number;
+  /** Wheel top spin, radians per second. */
+  wheelTopSpin: number;
+  /** Seconds to reach top spin from standing. */
+  wheelSpinUpSeconds: number;
+  /** Motor torque per wheel with no engine, N·m. */
+  baseTorquePerWheel: number;
+  /** Extra motor torque per wheel for each engine, N·m. Raised above the spec's 150 (agreed decision 2). */
+  engineTorquePerWheel: number;
+  /** Fraction of drive torque used to hold the car still when no button is pressed. */
+  holdTorqueFraction: number;
+  suspensionHz: number;
+  suspensionDamping: number;
+  tyreGrip: number;
+  boosterForceN: number;
+  boosterSeconds: number;
+  boosterRechargeSeconds: number;
+  hopSpeed: number;
+  /**
+   * In the air, holding left or right leans the car towards this angle
+   * (degrees) rather than spinning it, so a child holding "right" through a
+   * jump can never flip the car.
+   */
+  airTiltMaxDegrees: number;
+  /** How firmly the car leans towards the tilt angle (rad/s² per radian). */
+  airTiltGain: number;
+  /** In the air with no button, how gently the car levels itself (rad/s² per radian). */
+  airLevelGain: number;
+  /** Extra levelling for each wing. */
+  wingLevelGain: number;
+  flipAfterSeconds: number;
+  flipMaxSpeed: number;
+}
+
+export function defaultTuning(): Tuning {
+  return {
+    gravity: 10,
+    step: 1 / 60,
+    wheelRadiusM: 57 / 160,
+    wheelTopSpin: 40,
+    wheelSpinUpSeconds: 0.6,
+    baseTorquePerWheel: 120,
+    engineTorquePerWheel: 250,
+    holdTorqueFraction: 0.5,
+    suspensionHz: 6,
+    suspensionDamping: 0.7,
+    tyreGrip: 1.2,
+    boosterForceN: 2200,
+    boosterSeconds: 1.2,
+    boosterRechargeSeconds: 3,
+    // Spec says 5 m/s; at 5 the hop up the cave's 1 m step only worked from one exact spot.
+    hopSpeed: 6,
+    airTiltMaxDegrees: 35,
+    airTiltGain: 8,
+    airLevelGain: 1.5,
+    wingLevelGain: 3,
+    flipAfterSeconds: 2,
+    flipMaxSpeed: 0.6,
+  };
+}
+
+/** The live copy the game and the debug sliders share. */
+export const tuning: Tuning = defaultTuning();
+
+/** Slider ranges for `?debug=1`: [min, max, step]. */
+export const TUNING_RANGES: Partial<Record<keyof Tuning, [number, number, number]>> = {
+  wheelTopSpin: [10, 80, 1],
+  wheelSpinUpSeconds: [0.1, 2, 0.05],
+  baseTorquePerWheel: [20, 400, 5],
+  engineTorquePerWheel: [0, 600, 10],
+  holdTorqueFraction: [0, 1, 0.05],
+  suspensionHz: [1, 12, 0.25],
+  suspensionDamping: [0.05, 1.5, 0.05],
+  tyreGrip: [0.2, 3, 0.05],
+  boosterForceN: [0, 6000, 100],
+  boosterSeconds: [0.2, 4, 0.1],
+  boosterRechargeSeconds: [0.5, 10, 0.25],
+  hopSpeed: [0, 12, 0.25],
+  airTiltMaxDegrees: [0, 90, 1],
+  airTiltGain: [0, 30, 0.5],
+  airLevelGain: [0, 10, 0.25],
+  wingLevelGain: [0, 15, 0.25],
+  gravity: [2, 20, 0.5],
+};

@@ -1,0 +1,131 @@
+/**
+ * The on-screen driving buttons, plus keyboard keys for testing on a Mac.
+ *
+ * Each button tracks its own pointer, so several can be held at once
+ * (drive + boost, spec §6). Pointer capture keeps a button held even if the
+ * finger slides a little off it; lifting the finger always lets go.
+ */
+import { NO_CONTROLS, type Controls } from '../../../shared/sim/vehicle.ts';
+import type { PartId } from '../../../shared/parts.ts';
+import { partIconUrl } from '../ui/partIcons.ts';
+
+export type ControlName = keyof Controls | 'fire';
+export type HeldControls = Controls & { fire: boolean };
+
+const KEYS: Record<string, ControlName> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  Space: 'boost',
+  ShiftLeft: 'boost',
+  ArrowUp: 'hop',
+  KeyW: 'hop',
+  KeyF: 'fire',
+  Enter: 'fire',
+};
+
+const ARROW = (d: string) =>
+  `<svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export interface ActionButton {
+  control: 'boost' | 'fire' | 'hop';
+  label: string;
+  part: PartId;
+}
+
+export class TouchControls {
+  readonly element: HTMLElement;
+  private readonly held: HeldControls = { ...NO_CONTROLS, fire: false };
+  private readonly keyHeld = new Set<ControlName>();
+  private readonly buttons = new Map<ControlName, HTMLButtonElement>();
+  private readonly onKeyDown = (e: KeyboardEvent) => this.key(e, true);
+  private readonly onKeyUp = (e: KeyboardEvent) => this.key(e, false);
+  private readonly onBlur = () => this.releaseAll();
+
+  constructor(actions: ActionButton[], colour: string) {
+    this.element = document.createElement('div');
+    this.element.className = 'controls';
+    this.element.innerHTML = `
+      <div class="controls__drive">
+        <button type="button" class="drive-button" data-control="left" aria-label="Drive left">${ARROW('M15 5L8 12L15 19')}</button>
+        <button type="button" class="drive-button" data-control="right" aria-label="Drive right">${ARROW('M9 5L16 12L9 19')}</button>
+      </div>
+      <div class="controls__actions">
+        ${actions
+          .map(
+            (a) => `<button type="button" class="action-button" data-control="${a.control}">
+              <img src="${partIconUrl(a.part, colour)}" alt="" draggable="false" />
+              <span>${a.label}</span>
+            </button>`,
+          )
+          .join('')}
+      </div>`;
+    for (const button of this.element.querySelectorAll<HTMLButtonElement>('[data-control]')) {
+      const control = button.dataset.control as ControlName;
+      this.buttons.set(control, button);
+      this.wire(button, control);
+    }
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+  }
+
+  private wire(button: HTMLButtonElement, control: ControlName): void {
+    const press = (event: PointerEvent) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      this.set(control, true);
+    };
+    const release = () => this.set(control, false);
+    button.addEventListener('pointerdown', press);
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', release);
+    // Keyboard users: Space/Enter on a focused button presses it briefly.
+    button.addEventListener('click', (event) => {
+      if (event.detail === 0) {
+        this.set(control, true);
+        setTimeout(() => this.set(control, false), 150);
+      }
+    });
+  }
+
+  private key(event: KeyboardEvent, down: boolean): void {
+    const control = KEYS[event.code];
+    if (!control || (event.target as Element | null)?.closest('input, textarea')) return;
+    event.preventDefault();
+    if (down) this.keyHeld.add(control);
+    else this.keyHeld.delete(control);
+    this.set(control, down || this.keyHeld.has(control));
+  }
+
+  private set(control: ControlName, down: boolean): void {
+    this.held[control] = down;
+    this.buttons.get(control)?.classList.toggle('is-held', down);
+  }
+
+  releaseAll(): void {
+    for (const control of Object.keys(this.held) as ControlName[]) this.set(control, false);
+    this.keyHeld.clear();
+  }
+
+  read(): HeldControls {
+    return { ...this.held };
+  }
+
+  /** Shows how charged a button is (the booster's recharge ring). */
+  setCharge(control: ControlName, charge: number): void {
+    const button = this.buttons.get(control);
+    if (!button) return;
+    button.style.setProperty('--charge', String(charge));
+    button.classList.toggle('is-charging', charge < 1);
+  }
+
+  destroy(): void {
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
+    this.element.remove();
+  }
+}

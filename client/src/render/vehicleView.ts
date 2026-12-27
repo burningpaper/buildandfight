@@ -1,0 +1,108 @@
+/**
+ * Draws one car from its build and a pose. The body container lives in
+ * chassis art units (scaled down to metres); wheels are drawn separately at
+ * their own physics positions so the suspension visibly moves.
+ */
+import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import type { Build } from '../../../shared/build.ts';
+import { MOUNTS, UNITS_PER_METRE } from '../../../shared/mounts.ts';
+import type { AxleMountId, MountId } from '../../../shared/parts.ts';
+import { partPlacements } from '../../../shared/placements.ts';
+import { ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
+import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
+
+const ART_TO_METRES = 1 / UNITS_PER_METRE;
+
+function artSprite(texture: Texture, x: number, y: number): Sprite {
+  const sprite = new Sprite(texture);
+  sprite.scale.set(1 / TEXTURE_SCALE);
+  sprite.position.set(x, y);
+  return sprite;
+}
+
+export class VehicleView {
+  readonly root = new Container();
+  private readonly body = new Container();
+  private readonly flame = new Graphics();
+  private readonly wheels = new Map<AxleMountId, Sprite>();
+  private readonly springs = new Map<AxleMountId, Sprite>();
+  private flicker = 0;
+
+  constructor(build: Build, textures: TextureSet) {
+    this.body.scale.set(ART_TO_METRES);
+    this.body.pivot.set(ORIGIN_ART.x, ORIGIN_ART.y);
+    this.root.addChild(this.body);
+
+    const placements = partPlacements(build);
+    const order = MOUNTS.drawOrder;
+    const layerOf = (mount: MountId) => order.indexOf(mount);
+    this.drawFlame();
+    this.body.addChild(this.flame);
+
+    for (const layer of order) {
+      if (layer === 'chassis') {
+        this.body.addChild(artSprite(requireTexture(textures, 'chassis'), 0, 0));
+        continue;
+      }
+      if (layer === 'springs') {
+        for (const mount of ['rearAxle', 'frontAxle'] as const) {
+          if (!build.springs[mount]) continue;
+          const axle = MOUNTS.mounts[mount];
+          const spring = artSprite(requireTexture(textures, 'spring'), axle.x, axle.y);
+          spring.anchor.set(0.5, 1);
+          this.springs.set(mount, spring);
+          this.body.addChild(spring);
+        }
+        continue;
+      }
+      for (const p of placements) {
+        if (layerOf(p.mount) !== order.indexOf(layer) || p.part === 'wheel') continue;
+        this.body.addChild(artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y));
+      }
+    }
+
+    for (const mount of ['rearAxle', 'frontAxle'] as const) {
+      if (build.parts[mount] !== 'wheel') continue;
+      const wheel = new Sprite(requireTexture(textures, 'wheel'));
+      wheel.anchor.set(0.5);
+      wheel.scale.set(ART_TO_METRES / TEXTURE_SCALE);
+      this.wheels.set(mount, wheel);
+      this.root.addChild(wheel);
+    }
+    this.flame.visible = false;
+  }
+
+  /** The booster flame, using the shape from the explore reference picture. */
+  private drawFlame(): void {
+    this.flame
+      .poly([-54, 195.8, -119, 198.4, -150.2, 214, -119, 229.6, -54, 232.2])
+      .fill('#ff9d1f')
+      .poly([-54, 204.9, -90.4, 206.2, -108.6, 214, -90.4, 221.8, -54, 223.1])
+      .fill('#fff2a8');
+    this.flame.pivot.set(-54, 214);
+    this.flame.position.set(-54, 214);
+  }
+
+  update(pose: VehiclePose, dt: number): void {
+    this.body.position.set(pose.x, -pose.y);
+    this.body.rotation = -pose.angle;
+    for (const wheel of pose.wheels) {
+      const sprite = this.wheels.get(wheel.mount);
+      if (sprite) {
+        sprite.position.set(wheel.x, -wheel.y);
+        sprite.rotation = -wheel.angle;
+      }
+      const spring = this.springs.get(wheel.mount);
+      if (spring) spring.scale.y = (1 - wheel.compression * 1.6) / TEXTURE_SCALE;
+    }
+    this.flame.visible = pose.boosting;
+    if (pose.boosting) {
+      this.flicker += dt * 40;
+      this.flame.scale.set(0.85 + 0.25 * Math.abs(Math.sin(this.flicker)), 1);
+    }
+  }
+
+  destroy(): void {
+    this.root.destroy({ children: true });
+  }
+}

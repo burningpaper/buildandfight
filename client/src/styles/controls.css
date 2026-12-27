@@ -1,0 +1,247 @@
+.controls {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0 calc(28px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(28px + var(--safe-left));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.controls__drive,
+.controls__actions {
+  display: flex;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.controls__actions {
+  gap: 16px;
+}
+
+.drive-button {
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--navy-500);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 0 #2e3a73;
+  transition:
+    transform 90ms var(--ease-out),
+    box-shadow 90ms var(--ease-out),
+    background-color 120ms;
+}
+
+.action-button {
+  --charge: 1;
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border: 0;
+  border-radius: 50%;
+  background: #e6ebfa;
+  color: var(--navy-900);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 17px;
+  font-weight: 800;
+  box-shadow: 0 6px 0 #aab3d6;
+  transition:
+    transform 90ms var(--ease-out),
+    box-shadow 90ms var(--ease-out);
+}
+
+.action-button img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* The recharge ring: a yellow arc that fills back up after a boost. */
+.action-button::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(var(--yellow) calc(var(--charge) * 360deg), transparent 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.action-button.is-charging::after {
+  opacity: 1;
+}
+
+.action-button.is-charging img {
+  opacity: 0.5;
+}
+
+.drive-button.is-held,
+.action-button.is-held {
+  transform: translateY(5px) scale(0.97);
+  box-shadow: 0 1px 0 #2e3a73;
+}
+
+.drive-button.is-held {
+  background: #5667b3;
+}
+
+.action-button.is-held {
+  box-shadow: 0 1px 0 #aab3d6;
+}
+
+@media (hover: hover) {
+  .drive-button:hover {
+    background: #5263ad;
+  }
+}
+
+@media (max-height: 500px) {
+  .controls {
+    padding-bottom: calc(14px + var(--safe-bottom));
+  }
+  .drive-button {
+    width: 72px;
+    height: 72px;
+  }
+  .action-button {
+    width: 80px;
+    height: 80px;
+    font-size: 14px;
+  }
+  .action-button img {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-button,
+  .action-button {
+    transition: none;
+  }
+}
+
+.garage-button {
+  position: absolute;
+  top: calc(20px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: rgba(20, 26, 51, 0.82);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 110ms var(--ease-out);
+}
+
+.garage-button:active {
+  transform: translateX(-50%) scale(0.92);
+}
+
+@media (max-height: 500px) {
+  .garage-button {
+    top: calc(10px + var(--safe-top));
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* Notices at the top centre: "Checkpoint!", "Back in 3…", and the Stuck button. */
+.drive-notices {
+  position: absolute;
+  /* Just under the garage button, which owns the very top centre. */
+  top: calc(98px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.drive-notice {
+  margin: 0;
+  padding: 8px 22px;
+  border-radius: var(--radius-m);
+  background: var(--navy-900);
+  color: var(--text);
+  font-family: var(--font-title);
+  font-size: 26px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.drive-notice--pop {
+  animation: notice-pop 360ms var(--ease-out);
+}
+
+@keyframes notice-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.rescue-button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--yellow);
+  color: var(--navy-900);
+  font-size: 20px;
+  font-weight: 800;
+  box-shadow: 0 6px 0 var(--yellow-shadow);
+  animation: notice-pop 360ms var(--ease-out);
+  transition: transform 90ms var(--ease-out);
+}
+
+.rescue-button:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--yellow-shadow);
+}
+
+.rescue-button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (max-height: 500px) {
+  .drive-notices {
+    top: calc(66px + var(--safe-top));
+  }
+  .drive-notice {
+    font-size: 20px;
+  }
+  .rescue-button {
+    min-height: 48px;
+    font-size: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-notice--pop,
+  .rescue-button {
+    animation: none;
+  }
+}

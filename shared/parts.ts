@@ -1,0 +1,77 @@
+/**
+ * The ten v1 parts and the mounts that accept them (spec §5). This file is the
+ * single source of truth for "can this part go there?": the garage UI, the
+ * rules and the tests all ask it.
+ */
+
+export const PART_IDS = [
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield',
+] as const;
+export type PartId = (typeof PART_IDS)[number];
+
+export const MOUNT_IDS = [
+  'rearDeck', 'middle', 'bonnet', 'cabinRoof', 'nose', 'back', 'rearAxle', 'frontAxle',
+] as const;
+export type MountId = (typeof MOUNT_IDS)[number];
+export type AxleMountId = 'rearAxle' | 'frontAxle';
+
+export interface PartDef {
+  id: PartId;
+  name: string;
+  massKg: number;
+  /** Starter parts are always owned; chest parts must be found. */
+  source: 'start' | 'chest';
+  /** Shown under the part in the tray and read out by screen readers. */
+  does: string;
+}
+
+export const PARTS: Record<PartId, PartDef> = {
+  cabin: { id: 'cabin', name: 'Cabin', massKg: 20, source: 'start', does: 'Holds the driver and adds a roof mount' },
+  wheel: { id: 'wheel', name: 'Wheel', massKg: 8, source: 'start', does: 'Rolls, grips and drives the car along' },
+  engine: { id: 'engine', name: 'Engine', massKg: 30, source: 'start', does: 'Adds climbing and pulling power' },
+  cannon: { id: 'cannon', name: 'Cannon', massKg: 15, source: 'start', does: 'Fires forward' },
+  booster: { id: 'booster', name: 'Booster', massKg: 12, source: 'start', does: 'Short rocket push, then recharges' },
+  wing: { id: 'wing', name: 'Wing', massKg: 5, source: 'start', does: 'Steadies the car in the air' },
+  armour: { id: 'armour', name: 'Armour', massKg: 25, source: 'start', does: 'Takes 40% off damage' },
+  drill: { id: 'drill', name: 'Drill', massKg: 25, source: 'chest', does: 'Smashes cracked rocks and boss armour' },
+  spring: { id: 'spring', name: 'Spring', massKg: 6, source: 'chest', does: 'Adds a Hop button' },
+  shield: { id: 'shield', name: 'Shield', massKg: 20, source: 'chest', does: 'Takes 25% off damage and blocks scrap from the front' },
+};
+
+export const CHASSIS_MASS_KG = 100;
+
+const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', 'cannon', 'wing'];
+
+/** Which parts each mount accepts. Springs ride on axles in their own slot. */
+export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
+  rearDeck: TOP_PARTS,
+  middle: TOP_PARTS,
+  bonnet: TOP_PARTS,
+  cabinRoof: ['engine', 'cannon', 'wing'],
+  nose: ['armour', 'drill', 'shield'],
+  back: ['booster'],
+  rearAxle: ['wheel', 'spring'],
+  frontAxle: ['wheel', 'spring'],
+};
+
+export const MOUNT_NAMES: Record<MountId, string> = {
+  rearDeck: 'rear deck',
+  middle: 'middle',
+  bonnet: 'bonnet',
+  cabinRoof: 'cabin roof',
+  nose: 'nose',
+  back: 'back',
+  rearAxle: 'back axle',
+  frontAxle: 'front axle',
+};
+
+export const STARTER_PARTS: readonly PartId[] = PART_IDS.filter((id) => PARTS[id].source === 'start');
+export const CHEST_PARTS: readonly PartId[] = PART_IDS.filter((id) => PARTS[id].source === 'chest');
+
+export function isPartId(value: unknown): value is PartId {
+  return typeof value === 'string' && (PART_IDS as readonly string[]).includes(value);
+}
+
+export function isMountId(value: unknown): value is MountId {
+  return typeof value === 'string' && (MOUNT_IDS as readonly string[]).includes(value);
+}

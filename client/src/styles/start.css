@@ -1,0 +1,146 @@
+.start {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2.5vh, 24px);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: radial-gradient(ellipse at 50% 30%, #2c3a72, var(--navy-800) 70%);
+}
+
+.start__title {
+  font-size: clamp(44px, 11vh, 96px);
+  line-height: 1;
+  text-shadow: 0 6px 0 rgba(10, 14, 34, 0.45);
+  animation: title-bob 3s ease-in-out infinite;
+}
+
+.start__ask {
+  margin: 0;
+  font-size: clamp(18px, 3vh, 26px);
+  color: var(--text-soft);
+}
+
+.start__players {
+  display: flex;
+  gap: clamp(16px, 3vw, 32px);
+}
+
+.player-card {
+  position: relative;
+}
+
+.player-card__pick {
+  width: clamp(200px, 26vw, 300px);
+  height: clamp(130px, 26vh, 220px);
+  border: 5px solid transparent;
+  border-radius: var(--radius-l);
+  background: #2c3a72;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition:
+    transform 160ms var(--ease-spring),
+    border-color 160ms,
+    background-color 160ms;
+}
+
+.player-card__pick:hover {
+  background: #34447f;
+}
+
+.player-card.is-chosen .player-card__pick {
+  border-color: var(--player);
+  background: #34447f;
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.3);
+}
+
+.player-card__car {
+  width: 78%;
+  height: auto;
+  pointer-events: none;
+}
+
+.player-card.is-chosen .player-card__car {
+  animation: car-wiggle 900ms var(--ease-spring);
+}
+
+.player-card__name,
+.player-card__input {
+  font-family: var(--font-title);
+  font-size: clamp(22px, 4vh, 32px);
+}
+
+.player-card__input {
+  width: 80%;
+  text-align: center;
+  border: 0;
+  border-radius: 10px;
+  padding: 2px 6px;
+  color: var(--navy-900);
+  background: var(--text);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.player-card__rename {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--navy-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 #2e3a73;
+}
+
+.start__play {
+  display: flex;
+  gap: 20px;
+  margin-top: 6px;
+}
+
+.start__play .big-button {
+  min-width: 260px;
+}
+
+@keyframes title-bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes car-wiggle {
+  30% {
+    transform: rotate(-4deg) translateY(-6px);
+  }
+  60% {
+    transform: rotate(2deg);
+  }
+}
+
+@media (max-height: 500px) {
+  .start__play .big-button {
+    min-width: 200px;
+  }
+  .player-card__rename {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start__title,
+  .player-card.is-chosen .player-card__car {
+    animation: none;
+  }
+}

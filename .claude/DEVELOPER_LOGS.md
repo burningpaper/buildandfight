@@ -1,0 +1,145 @@
+# Developer logs
+
+A running trail of what changed, why, and what we chose. Newest first.
+
+---
+
+## 2026-12-27: Green Hills becomes a real place (Stage 8)
+
+**A side-on world has no forks.** A car always rides the top surface, so the
+spec's "lower road" and "side path" had to be built in layers. The booster
+gap lands on a rock *arch*; miss it and you fall onto a road that runs
+underneath and out into the valley. The cave sits under the road, plugged
+by a gentle mound of cracked rocks that anyone can drive over. Drill them
+and the road opens up beneath you.
+
+**The probes kept saying no.** The 14 m gap fell first: a downhill run-up
+gets every car to full speed, and at full speed the starter car sailed
+across without boosting. Measured properly, cars land 9–14 m out without
+the booster and 20–25 m with it, so the gap is now 17 m. Next, a car at full
+speed jumped clean over the 5 m cave hole, so it's 8 m. Then the 1 m step:
+a hop has to carry *both* axles past the corner, so it's a running jump. At
+the spec's 5 m/s it worked from one exact spot. A 6 m/s hop and a 0.5 m
+bevel on the corner widened that to a 2.5 m stretch, and a car with no
+spring still can't get up.
+
+**Nobody gets trapped.** A driller who skipped the spring can drop into the
+cave and then not get out. Rather than ruin the cave, `ExploreRun` notices
+5 s of pushing without moving and the screen offers "Stuck? Back to the
+flag". The cave's exit drops 2.3 m into a pit, so no one can sneak in the
+back way to grab the shield without drilling.
+
+**One rulebook for driving.** `shared/sim/exploreRun.ts` owns the car, the
+level bodies, checkpoints (crossed within 6 m of the flag and no more than
+2 m below it, so the lower road doesn't count as "over the gap"), wreck and
+come back after 3 s, the stuck check, and the drill. The drill got a
+slightly larger *sensor*: its box rarely pressed into a gentle rock pile, and
+the spec says it works "on contact". The client's `DriveSession` is now a
+thin pose-blending wrapper; `LevelView` draws earth, caves, grass, trees,
+flags, chests, rocks (which burst into tumbling pieces) and the gate.
+
+**Small catches from screenshots.** The "Stuck?" button showed the whole
+time, because `display: flex` beat the `hidden` attribute. There's now a
+global `[hidden] { display: none !important }` and an e2e test for it.
+Notices moved below the garage button, which owns the top centre.
+
+Checks: 179 unit tests (18 level, 11 explore-run), 6 WebKit e2e, types,
+lint, build. The old test track and terrain view are gone.
+
+---
+
+## 2026-12-27: Milestone 2, the garage (Stages 5–7)
+
+**One rulebook.** `shared/rules/build.ts` answers every "can this go there?"
+question as pure functions: `mountsFor`, `fit`, `remove`, `tapMount`,
+`canLeaveGarage`, `sanitiseBuild`. The garage, the server and the tests all
+call the same code. The spec's mount table is written out a second time in the
+tests, independently, so a typo in one place can't quietly agree with itself.
+Two rules the spec implied but didn't spell out: covering the cabin with
+another part removes the cabin *and* its roof part, and removing a wheel
+takes its spring with it.
+
+**The server is the real save.** Each profile is one JSON file in `data/`,
+written to a temp file, flushed, then renamed, so a crash leaves the old save
+or the new one, never half. Writes for one player queue up so quick taps can't
+interleave. A save that can't be read is set aside (never deleted) and the
+player starts fresh. Builds from the network are cleaned against what that
+player owns, so a found-part can't be faked into a build.
+
+**Chests, tested hardest.** `openChest` is a pure function over one player's
+collection, and the server only ever applies it to the opener. Tests prove that
+Player 1 opening a chest leaves Player 2's file untouched, that opening twice
+gives one part, and that found parts survive a server restart.
+
+**Garage design choices.**
+- The vehicle preview is SVG with real HTML buttons on the mounts, not Pixi:
+  crisp at any size, readable by screen readers ("Fit the cannon to the
+  bonnet"), and positioned in percentages of the same art units as the physics.
+- "Start again" would wipe a child's car with one tap, so it offers Undo for 6 s.
+- With no part picked, missing mounts pulse and the big button says what to add;
+  pressing it picks the missing part for you.
+- On iPhone the tray is one sideways-scrolling row and the yellow button moves
+  to the header.
+
+**A bug caught before it shipped.** The first Start screen made a profile
+client for both players just to show their names; each said "hello", so the
+server flipped the device between players. Names now come from a separate
+`listPlayers` message, and old profile clients are disposed properly.
+
+**Checks:** 150 unit tests; 5 WebKit end-to-end tests against the real server,
+including a build that survives a brand-new browser with no cache.
+
+---
+
+## 2026-12-27: Foundations and Milestone 1 (Stages 1–4)
+
+**The art was hiding.** The spec promised an `art/` folder and a `mounts.json`.
+Neither existed. Everything was packed twice over (gzip, then base64) inside the
+single design HTML, a page that unpacks itself in the browser. Rather than copy
+shapes out by hand, `tools/extract-design.ts` undoes both layers and writes the
+files the spec expected: 14 part SVGs, the world pieces, the boss split into
+named groups (`head`, `jaw`, `arm`, `legFront`…), and `mounts.json` built from the
+prototype's own `SOCKETS`, `SIZE` and `ANCHOR` constants. Run it again any time
+the design changes. Five pieces the design never drew were drawn to match:
+a closed chest, the boss's steel shield, a cracked rock, a checkpoint flag
+and the boss gate.
+
+**The roof had to learn to move.** The design pinned the cabin roof at one spot
+because its cabin only sat in the middle. The spec lets the cabin move, so the
+roof is stored as an offset from the cabin's corner (94, 8). A test checks the
+roof lands exactly where the design drew it when the cabin is in the middle.
+
+**Physics lives in `shared/`.** The car is a Planck body with one box fixture per
+part at the part's real mass, so an engine on the roof really does raise the
+centre of mass. Wheels hang on wheel joints, so the spring is the suspension and
+the motor drives it. Because none of it touches the screen, Vitest can drive a
+car up a 25° slope in a few milliseconds.
+
+**Two findings changed the design:**
+
+1. *Holding "right" in the air flipped every car.* The spec says left and right
+   tilt the car in the air. A child holds "right" all the time, so the car
+   spun nose-first into the ground. Now left/right lean the car towards ±35°,
+   like a spring, and letting go levels it. It still tilts; it just can't flip.
+2. *The 13 m gap could be crossed without the booster.* With a real car body,
+   the front wheels catch the far edge and the motors haul the car up. We
+   tested every build, run-up and button pattern: at 14 m, nothing crosses
+   without the booster and the starter build always crosses with it. The
+   numbers live in `JUMP` in `shared/level/features.ts`; the level and the
+   tests share them.
+
+**Engines are stronger** (250 N·m per wheel, up from 150), as agreed: heavy cars
+climb with an engine, and a bare cabin-and-wheels car still climbs 25°.
+
+**Device shell.** Landscape only (a "Turn me sideways" picture in portrait), no
+pinch or double-tap zoom, no bounce, no text selection, safe-area padding, and
+the game pauses when Safari goes to the background. Fonts are bundled
+(Nunito from the design, Lilita One downloaded once, both OFL).
+
+**Server.** One Node process serves `dist/` and a WebSocket on port 8080, refuses
+paths that try to escape `dist/`, and prints the LAN address, the Mac's
+`.local` name and a QR code. `npm run play` builds and starts it.
+
+**Checks:** 83 unit tests (rules for the art, mounts, server helpers, and the
+driving numbers), typecheck and lint clean, WebKit screenshots at iPad and
+iPhone sizes. Still to do by hand: drive it on a real iPad.

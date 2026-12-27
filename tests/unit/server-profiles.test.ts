@@ -1,0 +1,110 @@
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { ProfileStore } from '../../server/profileStore.ts';
+import { defaultProfile } from '../../shared/profile.ts';
+import { makeServer, tempDir } from '../support/fakeServer.ts';
+
+describe('ProfileStore', () => {
+  it('starts new players with a default profile', async () => {
+    const store = new ProfileStore(await tempDir());
+    expect(await store.load('p2')).toEqual(defaultProfile('p2'));
+  });
+
+  it('saves and reads back, even from a fresh store (a server restart)', async () => {
+    const dir = await tempDir();
+    await new ProfileStore(dir).update('p1', (p) => ({ ...p, name: 'Sam', foundParts: ['drill'] }));
+    const again = await new ProfileStore(dir).load('p1');
+    expect(again.name).toBe('Sam');
+    expect(again.foundParts).toEqual(['drill']);
+  });
+
+  it('keeps the old save if the computer crashes before the rename', async () => {
+    const dir = await tempDir();
+    await new ProfileStore(dir).update('p1', (p) => ({ ...p, name: 'Before' }));
+    const crashing = new ProfileStore(dir, { rename: () => Promise.reject(new Error('power cut')) });
+    await expect(crashing.update('p1', (p) => ({ ...p, name: 'After' }))).rejects.toThrow('power cut');
+    expect((await new ProfileStore(dir).load('p1')).name).toBe('Before');
+  });
+
+  it('queues quick changes so none are lost', async () => {
+    const store = new ProfileStore(await tempDir());
+    await Promise.all(
+      (['drill', 'spring', 'shield'] as const).map((part) =>
+        store.update('p1', (p) => ({ ...p, foundParts: [...p.foundParts, part] })),
+      ),
+    );
+    expect((await store.load('p1')).foundParts).toEqual(['drill', 'spring', 'shield']);
+  });
+
+  it('keeps an unreadable save aside instead of deleting it', async () => {
+    const dir = await tempDir();
+    await writeFile(path.join(dir, 'p1.json'), '{ this is not json');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await new ProfileStore(dir).load('p1')).toEqual(defaultProfile('p1'));
+    expect((await readdir(dir)).some((f) => f.startsWith('p1.unreadable-'))).toBe(true);
+    errors.mockRestore();
+  });
+
+  it('cleans saves that were edited by hand', async () => {
+    const dir = await tempDir();
+    const hacked = { name: '<b>Sam</b>', foundParts: ['drill', 'magnet', 'cabin'], openedChests: ['hilltop', 'nope'] };
+    await writeFile(path.join(dir, 'p1.json'), JSON.stringify(hacked));
+    const profile = await new ProfileStore(dir).load('p1');
+    expect(profile.name).toBe('bSam/b');
+    expect(profile.foundParts).toEqual(['drill']);
+    expect(profile.openedChests).toEqual(['hilltop']);
+  });
+});
+
+describe('GameServer saving', () => {
+  it('sends the profile after hello', async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    expect(ipad.last('profile')?.profile.id).toBe('p1');
+  });
+
+  it('refuses everything else before hello', async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    await ipad.say({ t: 'openChest', chestId: 'hilltop' });
+    expect(ipad.last('error')).toBeDefined();
+  });
+
+  it('ignores malformed messages without crashing', async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const junk of ['', 'not json', '[]', '{"t":"build"}', '{"t":"hitBoss","target":"core","damage":1e9}']) {
+      await ipad.say(junk);
+    }
+    expect(ipad.inbox).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('saves the build, cleaned to parts the player owns', async () => {
+    const { device, dir } = await makeServer();
+    const ipad = device();
+    await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    await ipad.say({ t: 'build', build: { parts: { middle: 'cabin', nose: 'drill', rearAxle: 'wheel' }, springs: {} } });
+    const saved = JSON.parse(await readFile(path.join(dir, 'p1.json'), 'utf8'));
+    expect(saved.build.parts).toEqual({ middle: 'cabin', rearAxle: 'wheel' });
+  });
+
+  it('renames, keeping names short and plain', async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    await ipad.say({ t: 'hello', profile: 'p2', device: 'ipad' });
+    await ipad.say({ t: 'rename', profile: 'p2', name: '   Captain   Wonderful Pants  ' });
+    expect(ipad.last('profile')?.profile.name).toBe('Captain Wonderfu');
+    expect(ipad.last('players')?.players.find((p) => p.id === 'p2')?.name).toBe('Captain Wonderfu');
+  });
+
+  it('lists both players before anyone says hello', async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    await ipad.say({ t: 'listPlayers' });
+    expect(ipad.last('players')?.players.map((p) => p.name)).toEqual(['Player 1', 'Player 2']);
+  });
+});

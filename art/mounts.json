@@ -1,0 +1,118 @@
+{
+  "$comment": "Extracted from the design by tools/extract-design.ts. Positions are chassis art units; 160 units = 1 metre. Placement: top parts sit on the mount with x centred (or at anchorX); nose parts hang right of it; back parts hang left; axle parts are centred. Nose and back parts are centred vertically.",
+  "unitsPerMetre": 160,
+  "chassis": {
+    "w": 640,
+    "h": 340
+  },
+  "mounts": {
+    "rearDeck": {
+      "x": 172,
+      "y": 186,
+      "kind": "top"
+    },
+    "middle": {
+      "x": 312,
+      "y": 180,
+      "kind": "top"
+    },
+    "bonnet": {
+      "x": 452,
+      "y": 200,
+      "kind": "top"
+    },
+    "nose": {
+      "x": 552,
+      "y": 226,
+      "kind": "nose"
+    },
+    "back": {
+      "x": 82,
+      "y": 214,
+      "kind": "rear"
+    },
+    "rearAxle": {
+      "x": 170,
+      "y": 268,
+      "kind": "axle"
+    },
+    "frontAxle": {
+      "x": 462,
+      "y": 268,
+      "kind": "axle"
+    },
+    "cabinRoof": {
+      "kind": "top",
+      "parent": "cabin",
+      "offsetX": 94,
+      "offsetY": 8
+    }
+  },
+  "parts": {
+    "wheel": {
+      "w": 124,
+      "h": 124
+    },
+    "cabin": {
+      "w": 176,
+      "h": 116
+    },
+    "engine": {
+      "w": 136,
+      "h": 104
+    },
+    "cannon": {
+      "w": 196,
+      "h": 82,
+      "anchorX": 56
+    },
+    "booster": {
+      "w": 136,
+      "h": 62
+    },
+    "wing": {
+      "w": 180,
+      "h": 92,
+      "anchorX": 88
+    },
+    "armour": {
+      "w": 78,
+      "h": 130
+    },
+    "drill": {
+      "w": 158,
+      "h": 104
+    },
+    "propeller": {
+      "w": 260,
+      "h": 84
+    },
+    "shield": {
+      "w": 66,
+      "h": 150
+    },
+    "magnet": {
+      "w": 126,
+      "h": 104
+    },
+    "spring": {
+      "w": 80,
+      "h": 140
+    }
+  },
+  "spring": {
+    "offsetY": -58
+  },
+  "drawOrder": [
+    "cabinRoof",
+    "middle",
+    "rearDeck",
+    "bonnet",
+    "back",
+    "nose",
+    "chassis",
+    "springs",
+    "rearAxle",
+    "frontAxle"
+  ]
+}

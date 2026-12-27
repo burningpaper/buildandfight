@@ -1,0 +1,135 @@
+/**
+ * This device's player: who they are, what they have found, what they built.
+ *
+ * The server's copy is the real one (Safari can clear browser storage), so
+ * the browser keeps only a cache for a fast start. Every change goes to the
+ * server; every `profile` or `collection` message from it wins.
+ */
+import type { Build } from '../../../shared/build.ts';
+import type { PartId } from '../../../shared/parts.ts';
+import { defaultProfile, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
+import { ownedParts } from '../../../shared/rules/collection.ts';
+import type { Connection } from './connection.ts';
+
+const DEVICE_KEY = 'bnf.device';
+const LAST_PROFILE_KEY = 'bnf.lastProfile';
+const profileKey = (id: ProfileId) => `bnf.profile.${id}`;
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // private browsing or storage switched off
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {
+    console.warn('[profile] could not cache in browser storage:', (error as Error).message);
+  }
+}
+
+export function deviceId(): string {
+  let id = readStorage(DEVICE_KEY);
+  if (!id) {
+    id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    writeStorage(DEVICE_KEY, id);
+  }
+  return id;
+}
+
+export function lastChosenProfile(): ProfileId | null {
+  const value = readStorage(LAST_PROFILE_KEY);
+  return value === 'p1' || value === 'p2' ? value : null;
+}
+
+export interface ChestOpened {
+  chestId: string;
+  found: PartId | null;
+}
+
+export class ProfileClient {
+  profile: Profile;
+  private readonly listeners = new Set<(p: Profile) => void>();
+  private readonly chestListeners = new Set<(c: ChestOpened) => void>();
+  private buildTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly unsubscribe: (() => void)[] = [];
+
+  constructor(
+    private readonly connection: Connection,
+    readonly id: ProfileId,
+  ) {
+    writeStorage(LAST_PROFILE_KEY, id);
+    const cached = readStorage(profileKey(id));
+    this.profile = cached ? safeParse(cached, id) : defaultProfile(id);
+    this.unsubscribe.push(
+      connection.onOpen(() => connection.send({ t: 'hello', profile: id, device: deviceId() })),
+      connection.on('profile', ({ profile }) => {
+        if (profile.id === id) this.replace(profile);
+      }),
+      connection.on('collection', ({ collection, found, chestId }) => {
+        this.replace({ ...this.profile, ...collection });
+        if (chestId) for (const listener of this.chestListeners) listener({ chestId, found });
+      }),
+    );
+  }
+
+  /** Stops listening; used when the device switches to the other player. */
+  dispose(): void {
+    if (this.buildTimer) {
+      clearTimeout(this.buildTimer);
+      this.connection.send({ t: 'build', build: this.profile.build });
+    }
+    for (const off of this.unsubscribe) off();
+    this.listeners.clear();
+    this.chestListeners.clear();
+  }
+
+  private replace(profile: Profile): void {
+    this.profile = profile;
+    writeStorage(profileKey(this.id), JSON.stringify(profile));
+    for (const listener of this.listeners) listener(profile);
+  }
+
+  onChange(listener: (p: Profile) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  onChestOpened(listener: (c: ChestOpened) => void): () => void {
+    this.chestListeners.add(listener);
+    return () => this.chestListeners.delete(listener);
+  }
+
+  owned(): Set<PartId> {
+    return ownedParts(this.profile);
+  }
+
+  /** Saves a build. Quick changes in the garage are batched into one save. */
+  saveBuild(build: Build): void {
+    this.replace({ ...this.profile, build });
+    if (this.buildTimer) clearTimeout(this.buildTimer);
+    this.buildTimer = setTimeout(() => {
+      this.buildTimer = null;
+      this.connection.send({ t: 'build', build: this.profile.build });
+    }, 250);
+  }
+
+  rename(name: string): void {
+    this.connection.send({ t: 'rename', profile: this.id, name });
+  }
+
+  openChest(chestId: string): void {
+    this.connection.send({ t: 'openChest', chestId });
+  }
+}
+
+function safeParse(text: string, id: ProfileId): Profile {
+  try {
+    return sanitiseProfile(JSON.parse(text), id);
+  } catch {
+    return defaultProfile(id);
+  }
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 720" width="520" height="720">
+<!-- Drawn for v1: the big boss gate at the end of Green Hills. 160 units = 1 m, so it is 4.5 m tall. -->
+<defs><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fc"/><stop offset="0.4" stop-color="#aeb8ca"/><stop offset="0.55" stop-color="#7d879c"/><stop offset="1" stop-color="#4c556a"/></linearGradient><linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a859c"/><stop offset="0.35" stop-color="#454e63"/><stop offset="1" stop-color="#1d2231"/></linearGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#000" stop-opacity="0.06"/><stop offset="1" stop-color="#000" stop-opacity="0.48"/></linearGradient></defs>
+<rect x="0" y="80" width="100" height="640" rx="18" fill="#22b389"/>
+<rect x="420" y="80" width="100" height="640" rx="18" fill="#22b389"/>
+<rect x="0" y="80" width="100" height="640" rx="18" fill="url(#shade)"/>
+<rect x="420" y="80" width="100" height="640" rx="18" fill="url(#shade)"/>
+<path d="M0 110Q260 -40 520 110V170Q260 30 0 170Z" fill="#168063"/>
+<g fill="#ffc928"><path d="M150 70L180 10L210 70Z"/><path d="M245 52L260 0L290 52Z" transform="translate(-15 0)"/><path d="M310 70L340 10L370 70Z"/></g>
+<rect id="door" x="100" y="160" width="320" height="560" fill="url(#dark)"/>
+<g stroke="#ffc928" stroke-width="22" opacity=".9"><path d="M100 640L180 720M180 640L260 720M260 640L340 720M340 640L420 720"/></g>
+<circle cx="260" cy="400" r="60" fill="#141a33"/>
+<circle cx="260" cy="400" r="40" fill="#ff4b5c"/>
+<circle cx="260" cy="400" r="16" fill="#fff2a8"/>
+<g fill="#0d4f3c"><circle cx="50" cy="200" r="9"/><circle cx="50" cy="660" r="9"/><circle cx="470" cy="200" r="9"/><circle cx="470" cy="660" r="9"/></g>
+</svg>
