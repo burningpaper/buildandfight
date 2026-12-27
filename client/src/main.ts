@@ -5,7 +5,9 @@ import './styles/start.css';
 import './styles/garage.css';
 import './styles/controls.css';
 import './styles/debug.css';
+import './styles/found.css';
 import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
+import type { PartId } from '../../shared/parts.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import { App } from './app.ts';
 import { DriveScreen } from './game/driveScreen.ts';
@@ -20,13 +22,20 @@ function showStart(app: App): void {
   void app.show(() => new StartScreen(app, { playAlone: (id: ProfileId) => showGarage(app, id) }));
 }
 
-function showGarage(app: App, id: ProfileId): void {
+/**
+ * The last checkpoint each player reached on this device, so a trip to the
+ * garage (say, to fit a part just found) doesn't send them back to the start.
+ */
+const lastCheckpoint = new Map<ProfileId, number>();
+
+function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
   const player = app.choosePlayer(id);
   void app.show(
     () =>
       new GarageScreen({
         ui: app.ui,
         player,
+        newPart,
         onGo: () => showDrive(app),
         onBack: () => showStart(app),
       }),
@@ -42,6 +51,14 @@ function showDrive(app: App): void {
       build: player.profile.build,
       colour: player.profile.colour,
       level: GREEN_HILLS,
+      startCheckpoint: lastCheckpoint.get(player.id) ?? 0,
+      onCheckpoint: (index) => lastCheckpoint.set(player.id, index),
+      chests: {
+        opened: player.profile.openedChests,
+        open: (chestId) => player.openChest(chestId),
+        onOpened: (listener) => player.onChestOpened(listener),
+      },
+      onFitNow: (part) => showGarage(app, player.id, part),
       onGarage: () => showGarage(app, player.id),
     }),
   );

@@ -288,6 +288,37 @@
   pointer-events: none;
 }
 
+/* A part just found: a "New!" badge and a soft yellow pulse. */
+.part-tile {
+  position: relative;
+}
+
+.part-tile.is-new {
+  animation: tile-new 1.6s ease-in-out infinite;
+}
+
+.part-tile.is-new::after {
+  content: 'New!';
+  position: absolute;
+  /* Inside the tile: the phone tray scrolls, and would clip anything outside. */
+  top: 4px;
+  right: 4px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--yellow);
+  color: var(--navy-900);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 2px 0 var(--yellow-shadow);
+  transform: rotate(6deg);
+}
+
+@keyframes tile-new {
+  50% {
+    box-shadow: 0 0 0 6px rgba(255, 201, 40, 0.35);
+  }
+}
+
 .part-tile:hover {
   background: #3e4d8c;
 }
@@ -477,6 +508,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .part-tile.is-new,
   .mount,
   .mount--missing,
   .garage__svg .part--new {

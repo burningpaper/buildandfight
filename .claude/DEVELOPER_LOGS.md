@@ -4,6 +4,39 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-27: Chests open (Stage 9), and the wheels sit right
+
+**The moment a chest opens.** The server had known how to open a chest
+since Stage 2. What was missing was the car *touching* one. `ExploreRun` now
+fires `chestTouched` when the car's centre is within 2.4 m sideways and
+between level with the chest's base and 2.5 m above it. "Level" does real
+work: a car on the cave floor sits 0.4 m below the shelf chest, so it has to
+hop up the step, and a car on the lower road can't grab the arch chest from
+underneath. Each chest fires once, and chests already open never fire.
+
+The screen opens the lid at once, with light pouring out, and asks the
+server. When the server replies with a part, the found-a-part dialog shows
+it spinning in a burst of rays, with "Keep driving" and "Fit it now". It's a
+proper modal: focus starts on Keep driving, Escape means the same, Tab stays
+inside. While it's up the car waits with no buttons held. Fit it now opens
+the garage with the part picked, marked "New!", and scrolled into view. The
+drive resumes from the last checkpoint, so fitting the spring found past the
+gap doesn't send you back to the start.
+
+**Black discs behind the wheels.** The design draws each wheel well as a
+full dark circle (radius 72) behind the body. Our wheels are radius 57, so
+the lower half of each well hung below the sill as a big black disc, and an
+empty car showed two whole black circles. `tools/extract-design.ts` now
+cuts each well off at the sill (y 262), leaving just the arch, as the
+reference picture shows it.
+
+Checks: 186 unit tests (7 new on chest touching), 12 WebKit e2e tests. The
+new one drives into the hilltop chest in a real browser, fits the drill,
+then confirms a brand-new browser still has it while Player 2's chest stays
+closed.
+
+---
+
 ## 2026-12-27: The garage gets room to breathe on iPhone
 
 The first real-device report: on a phone the car was a postage stamp,

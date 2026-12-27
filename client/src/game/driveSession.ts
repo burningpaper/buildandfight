@@ -17,8 +17,8 @@ export class DriveSession {
   private previous: VehiclePose;
   private current: VehiclePose;
 
-  constructor(build: Build, level: LevelData, tuning: Tuning, owner: string, startCheckpoint = 0) {
-    this.run = new ExploreRun(build, level, tuning, owner, startCheckpoint);
+  constructor(build: Build, level: LevelData, tuning: Tuning, owner: string, startCheckpoint = 0, openedChests: readonly string[] = []) {
+    this.run = new ExploreRun(build, level, tuning, owner, startCheckpoint, openedChests);
     this.current = this.run.car.pose();
     this.previous = this.current;
   }

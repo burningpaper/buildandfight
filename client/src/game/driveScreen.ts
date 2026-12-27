@@ -5,8 +5,10 @@
  */
 import { Container, type Application, type Ticker } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
+import type { PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/greenHills.ts';
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
+import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
@@ -17,6 +19,7 @@ import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange } from '../shell/deviceShell.ts';
 import { DebugPanel, debugEnabled } from '../ui/debugPanel.ts';
 import { DriveNotices } from '../ui/driveNotices.ts';
+import { FoundPart } from '../ui/foundPart.ts';
 import { DriveSession } from './driveSession.ts';
 import { FixedStep } from './fixedStep.ts';
 
@@ -39,6 +42,15 @@ export function garageButton(onGarage: () => void): HTMLButtonElement {
   return button;
 }
 
+/** How the drive screen talks to the server about chests (a ProfileClient fits). */
+export interface ChestLink {
+  /** Chests already open for this player when the drive starts. */
+  opened: readonly string[];
+  /** Asks the server to open a chest; it answers through onOpened. */
+  open(chestId: string): void;
+  onOpened(listener: (result: { chestId: string; found: PartId | null }) => void): () => void;
+}
+
 export interface DriveScreenOptions {
   app: Application;
   ui: HTMLElement;
@@ -49,6 +61,11 @@ export interface DriveScreenOptions {
   onGarage(): void;
   /** Told about rocks I smash, so the other player loses them too. */
   onRockSmashed?(id: string): void;
+  chests?: ChestLink;
+  /** Told each time a new checkpoint is reached. */
+  onCheckpoint?(index: number): void;
+  /** "Fit it now" on a found part: off to the garage with it. */
+  onFitNow?(part: PartId): void;
 }
 
 export class DriveScreen {
@@ -59,6 +76,8 @@ export class DriveScreen {
   private readonly carView: VehicleView;
   private readonly levelView: LevelView;
   private readonly notices: DriveNotices;
+  private found: FoundPart | null = null;
+  private readonly stopChests: () => void;
   private readonly controls: TouchControls;
   private readonly loop = new FixedStep(() => tuning.step);
   private readonly debug: DebugPanel | null;
@@ -78,13 +97,16 @@ export class DriveScreen {
     worldArt: Awaited<ReturnType<typeof worldTextures>>,
   ) {
     const { app, ui, build, colour, level } = options;
-    this.session = new DriveSession(build, level, tuning, 'me', options.startCheckpoint);
+    const opened = options.chests?.opened ?? [];
+    this.session = new DriveSession(build, level, tuning, 'me', options.startCheckpoint, opened);
     this.backdrop = new Backdrop(worldArt);
     this.levelView = new LevelView(level, worldArt);
     this.world.addChild(this.levelView.root);
     this.carView = new VehicleView(build, parts);
     this.world.addChild(this.carView.root);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
+    for (const id of opened) this.levelView.openChest(id, false);
+    this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result.chestId, result.found)) ?? (() => {});
     app.stage.addChild(this.backdrop.root, this.world);
 
     this.controls = new TouchControls(actionsFor(build), colour);
@@ -120,7 +142,8 @@ export class DriveScreen {
 
   private frame(dt: number): void {
     this.time += dt;
-    const held = this.controls.read();
+    // While the found-a-part moment is up, the car waits with no buttons held.
+    const held = this.found ? NO_CONTROLS : this.controls.read();
     const blend = this.loop.advance(dt, (step) => this.handle(this.session.step(held, step)));
     const pose = this.session.pose(blend);
     const { run } = this.session;
@@ -143,6 +166,11 @@ export class DriveScreen {
         case 'checkpoint':
           this.levelView.raiseFlag(event.index);
           this.notices.say('Checkpoint!');
+          this.options.onCheckpoint?.(event.index);
+          break;
+        case 'chestTouched':
+          this.levelView.openChest(event.id, true);
+          this.options.chests?.open(event.id);
           break;
         case 'rockSmashed':
           this.levelView.smashRock(event.id);
@@ -161,7 +189,24 @@ export class DriveScreen {
     }
   }
 
+  /** The server's answer to a chest: a part to celebrate, or nothing new. */
+  private chestOpened(chestId: string, found: PartId | null): void {
+    this.session.run.markChestOpen(chestId);
+    this.levelView.openChest(chestId, false);
+    if (!found || this.found) return;
+    this.controls.releaseAll();
+    this.found = new FoundPart(found, this.options.colour, (choice) => {
+      this.found = null;
+      if (choice === 'fitNow') this.options.onFitNow?.(found);
+    });
+    this.options.ui.appendChild(this.found.element);
+    this.found.focus();
+  }
+
   destroy(): void {
+    this.stopChests();
+    this.found?.close();
+    this.found = null;
     const { app } = this.options;
     app.ticker.remove(this.tick);
     window.removeEventListener('resize', this.resize);

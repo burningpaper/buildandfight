@@ -30,10 +30,22 @@ const CHECKPOINT_BELOW_Y = 2;
 const CHECKPOINT_STRETCH = 6;
 /** Cars spawn this far above the ground at a checkpoint. */
 const SPAWN_HEIGHT = 1.2;
+/**
+ * A car touches a chest when its centre is within this distance sideways
+ * (half a car plus half a chest)...
+ */
+export const CHEST_REACH_X = 2.4;
+/**
+ * ...and between level with the chest's base and this far above it. Level
+ * matters: a car on the cave floor sits 0.4 m *below* the shelf chest, so it
+ * has to hop up the step to get it, as the spec intends.
+ */
+export const CHEST_REACH_ABOVE = 2.5;
 
 export type ExploreEvent =
   | { type: 'checkpoint'; index: number }
   | { type: 'rockSmashed'; id: string }
+  | { type: 'chestTouched'; id: string }
   | { type: 'wrecked' }
   | { type: 'respawned' };
 
@@ -45,6 +57,8 @@ export class ExploreRun {
   private wreckTimeLeft = 0;
   private stuckSince = { x: 0, time: 0 };
   private time = 0;
+  /** Chests already open for this player, or touched and waiting on the server. */
+  private readonly openedChests: Set<string>;
 
   constructor(
     build: Build,
@@ -52,7 +66,9 @@ export class ExploreRun {
     readonly tuning: Tuning,
     owner: string,
     startCheckpoint = 0,
+    openedChests: readonly string[] = [],
   ) {
+    this.openedChests = new Set(openedChests);
     this.world = createPhysicsWorld(tuning);
     this.level = addLevel(this.world, data);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
@@ -97,6 +113,7 @@ export class ExploreRun {
     if (this.wrecked) return events;
 
     this.drill(dt, events);
+    this.touchChests(events);
     this.passCheckpoints(events);
     this.watchForStuck(controls);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
@@ -116,6 +133,16 @@ export class ExploreRun {
     return this.respawn();
   }
 
+  /** True once a chest is open for this player (or touched and on its way). */
+  isChestOpen(id: string): boolean {
+    return this.openedChests.has(id);
+  }
+
+  /** The server says this chest is open for me (say, opened on another screen). */
+  markChestOpen(id: string): void {
+    this.openedChests.add(id);
+  }
+
   /** The other player smashed a rock: it goes for me too (spec §9). */
   removeRock(id: string): boolean {
     return this.level.smashRock(id);
@@ -133,6 +160,19 @@ export class ExploreRun {
     const rockIds = new Set(this.car.drillTouching().filter((tag) => tag.kind === 'prop' && tag.id).map((tag) => tag.id!));
     for (const id of rockIds) {
       if (this.level.drillRock(id, dt)) events.push({ type: 'rockSmashed', id });
+    }
+  }
+
+  /** Chest rule 2: touching a chest you haven't opened opens it. Once only. */
+  private touchChests(events: ExploreEvent[]): void {
+    const { x, y } = this.car.pose();
+    for (const chest of this.data.chests) {
+      if (this.openedChests.has(chest.id)) continue;
+      const above = y - chest.y;
+      if (Math.abs(x - chest.x) < CHEST_REACH_X && above >= 0 && above <= CHEST_REACH_ABOVE) {
+        this.openedChests.add(chest.id);
+        events.push({ type: 'chestTouched', id: chest.id });
+      }
     }
   }
 

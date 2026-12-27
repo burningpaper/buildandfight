@@ -139,9 +139,29 @@ function pick(elements: string[], index: number): string {
   return element;
 }
 
+/** The chassis's bottom edge (its sill), where the wheel arches end. */
+const CHASSIS_SILL_Y = 262;
+
+/**
+ * The design draws each wheel well as a full dark circle (r 72) behind the
+ * body. Its lower half hangs below the sill, which shows as a big black disc
+ * behind a smaller wheel in the game. Cut each well off at the sill, leaving
+ * only the arch, as the reference picture shows it.
+ */
+export function trimWheelWells(body: string): string {
+  return body.replace(/<circle cx="([\d.]+)" cy="([\d.]+)" r="72" fill="#171b27"><\/circle>/g, (_all, cx: string, cy: string) => {
+    const x = Number(cx);
+    const halfChord = Math.sqrt(72 ** 2 - (CHASSIS_SILL_Y - Number(cy)) ** 2);
+    const left = (x - halfChord).toFixed(1);
+    const right = (x + halfChord).toFixed(1);
+    return `<path d="M${left} ${CHASSIS_SILL_Y}A72 72 0 1 1 ${right} ${CHASSIS_SILL_Y}Z" fill="#171b27"></path>`;
+  });
+}
+
 function extractParts(symbols: Map<string, { viewBox: string; body: string }>, gradients: Map<string, string>): void {
   for (const [id, { viewBox, body }] of symbols) {
-    write(`parts/${id}.svg`, standaloneSvg(viewBox, body, gradients));
+    const cleaned = id === 'chassis' ? trimWheelWells(body) : body;
+    write(`parts/${id}.svg`, standaloneSvg(viewBox, cleaned, gradients));
   }
 }
 

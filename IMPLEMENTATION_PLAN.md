@@ -185,7 +185,8 @@ Goal: Chest rules (spec §7) implemented and tested harder than anything else.
 Success Criteria:
 - Tests: opening twice gives one part; Player 1 opening changes nothing for Player 2; collections carry between solo and together.
 - Found parts survive a server restart and an iPad restart.
-Status: Not Started
+Status: Complete
+Notes from building it: the server side was already done in Stage 2. A car touches a chest when its centre is within 2.4 m sideways and between level with the chest's base and 2.5 m above it, so the cave chest needs the hop and the lower road can't reach the arch chest. The drive resumes from the last checkpoint after a trip to the garage. Found parts surviving a server restart is covered by the server-profiles tests plus an e2e test across two fresh browsers; the iPad-restart check is still a hand check.
 
 ## Stage 10: Explore HUD and feel
 Goal: The explore screen from `reference/2-explore.png`, feeling alive.

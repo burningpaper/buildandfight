@@ -22,12 +22,17 @@ export const LEVEL_COLOURS = {
 } as const;
 
 /** Sizes of the world art, in metres. */
-const ART_HEIGHT_M = { tree: 4.2, checkpoint: 2.6, chest: 1.3, gate: 7.2 } as const;
+const ART_HEIGHT_M = { tree: 4.2, checkpoint: 2.6, chest: 1.3, chestLight: 2.2, gate: 7.2 } as const;
 
 interface Flag {
   sprite: Sprite;
   raisedFor: number;
   raised: boolean;
+}
+
+interface ChestGlow {
+  light: Sprite;
+  age: number;
 }
 
 interface Debris {
@@ -45,6 +50,7 @@ export class LevelView {
   private readonly chests = new Map<string, Sprite>();
   private readonly rocks = new Map<string, Sprite[]>();
   private readonly debris: Debris[] = [];
+  private readonly glows: ChestGlow[] = [];
 
   constructor(
     private readonly level: LevelData,
@@ -98,11 +104,45 @@ export class LevelView {
     }
   }
 
-  chestSprite(id: string): Sprite | undefined {
-    return this.chests.get(id);
+  /**
+   * Opens a chest: the lid swaps to open and, when `celebrate` is set, light
+   * pours out of it and fades. Chests that were open before the drive began
+   * are simply drawn open.
+   */
+  openChest(id: string, celebrate: boolean): void {
+    const sprite = this.chests.get(id);
+    if (!sprite || sprite.texture === requireTexture(this.art, 'chest-open')) return;
+    const open = requireTexture(this.art, 'chest-open');
+    sprite.texture = open;
+    sprite.scale.set(ART_HEIGHT_M.chest / open.height);
+    if (!celebrate) return;
+    const light = new Sprite(requireTexture(this.art, 'chest-light'));
+    light.anchor.set(0.5, 1);
+    light.scale.set(ART_HEIGHT_M.chestLight / light.texture.height);
+    light.position.set(sprite.x, sprite.y - ART_HEIGHT_M.chest * 0.6);
+    light.alpha = 0;
+    this.root.addChildAt(light, this.root.getChildIndex(sprite));
+    this.glows.push({ light, age: 0 });
+  }
+
+  /** Where a chest is, in world metres, for the found-a-part moment. */
+  chestPosition(id: string): { x: number; y: number } | null {
+    const chest = this.level.chests.find((c) => c.id === id);
+    return chest ? { x: chest.x, y: chest.y } : null;
   }
 
   update(dt: number): void {
+    for (let i = this.glows.length - 1; i >= 0; i--) {
+      const glow = this.glows[i]!;
+      glow.age += dt;
+      // Up quickly, hold, then fade out over a few seconds.
+      glow.light.alpha = glow.age < 0.4 ? glow.age / 0.4 : Math.max(0, 1 - (glow.age - 2.5) / 2);
+      glow.light.scale.y = (ART_HEIGHT_M.chestLight / glow.light.texture.height) * (0.85 + 0.15 * Math.sin(glow.age * 4));
+      if (glow.age > 4.5) {
+        glow.light.destroy();
+        this.glows.splice(i, 1);
+      }
+    }
     for (const flag of this.flags) {
       if (!flag?.raised || flag.raisedFor > 0.6) continue;
       flag.raisedFor += dt;

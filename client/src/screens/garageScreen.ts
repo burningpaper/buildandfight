@@ -29,6 +29,8 @@ export interface GarageOptions {
   player: ProfileClient;
   onGo(build: Build): void;
   onBack(): void;
+  /** A part just found in a chest ("Fit it now"): picked and marked New. */
+  newPart?: PartId;
   /** Two-player: the strip under the vehicle shows the other player's build. */
   partnerStrip?: HTMLElement;
 }
@@ -58,8 +60,12 @@ export class GarageScreen implements Screen {
       this.root.classList.add('garage--together');
     }
     this.wire();
-    this.selected = this.firstMissingPart();
+    this.selected = options.newPart ?? this.firstMissingPart();
     this.render();
+    if (options.newPart) {
+      const tile = this.root.querySelector<HTMLElement>(`.part-tile[data-part="${options.newPart}"]`);
+      tile?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
     // The server may send a fresher profile (say, a chest found on another screen).
     this.stopListening = player.onChange((profile) => {
       this.build = profile.build;
@@ -263,10 +269,13 @@ export class GarageScreen implements Screen {
     for (const tile of this.root.querySelectorAll<HTMLButtonElement>('.part-tile')) {
       const part = tile.dataset.part as PartId;
       const have = owned.has(part);
+      const isNew = have && part === this.options.newPart;
       tile.classList.toggle('is-locked', !have);
+      tile.classList.toggle('is-new', isNew);
       tile.classList.toggle('is-selected', this.selected === part);
       tile.setAttribute('aria-pressed', String(this.selected === part));
-      tile.setAttribute('aria-label', have ? `${PARTS[part].name}: ${PARTS[part].does}` : `${PARTS[part].name}, not found yet`);
+      const label = have ? `${PARTS[part].name}${isNew ? ', just found' : ''}: ${PARTS[part].does}` : `${PARTS[part].name}, not found yet`;
+      tile.setAttribute('aria-label', label);
       tile.querySelector('.part-tile__name')!.textContent = have ? PARTS[part].name : 'Find chest';
     }
     this.root.querySelector('.garage__found')!.textContent = `${owned.size} of ${PART_IDS.length} found`;
