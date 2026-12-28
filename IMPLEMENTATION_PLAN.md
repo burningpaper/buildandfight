@@ -497,7 +497,10 @@ Success Criteria:
 - Tests: about 1,100 m to the gate; no flag more than 140 m from the next; 25–32 robots; the starter build (driven by the test bot) reaches the gate without being wrecked; a bare car with no engine or booster still drives the whole road; each chest still needs what it needs today (booster for the gap chest, drill and spring for the cave chest).
 - Screenshots of the new stretches at iPad and iPhone sizes.
 
-Status: In Progress
+Status: Complete. About 1,170 m to the gate, 28 robots, 14 flags (never more than 130 m apart), three booster gaps. The bot holds right and Fire and finishes in about 108 s with no wreck; the browser test takes 2 minutes. Changes from the outline:
+- No rock wall. Only the drill breaks rocks, so a wall across the road would stop every car without one. Bumpy stretches with small jumps fill that spot instead.
+- The second gap is the same 17 m as the first. A longer gap might be impossible even with the booster.
+- The cave had two faults that only showed up at full speed. The hole is now 10 m (a driller at 14 m/s sailed over 8 m), and the step is 10 m past the hole (a car falling into an already-open hole landed on the step's corner and bounced up it without a spring). The road over the cave now ends 3 m past the step, over a 7 m pit floor, so a slow car can't hang on the step's corner with its wheels in the air. That last one is the Rumbleball wedge from your tweaks list.
 
 ## Stage 29: Dusty Dunes, five times longer
 Goal: Dusty Dunes is about 1,100 m.

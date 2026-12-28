@@ -123,9 +123,10 @@ export class LevelBuilder {
     return this;
   }
 
-  /** A separate solid shape, such as an arch or a slab over a cave. */
+  /** A separate solid shape, such as an arch or a slab over a cave. A second "arch" becomes "arch-2". */
   solid(id: string, points: GroundPoint[]): this {
-    this.extraChains.push({ id, points, loop: true });
+    const taken = this.extraChains.filter((chain) => chain.id === id || chain.id.startsWith(`${id}-`)).length;
+    this.extraChains.push({ id: taken ? `${id}-${taken + 1}` : id, points, loop: true });
     return this;
   }
 
@@ -144,7 +145,8 @@ export class LevelBuilder {
     return this;
   }
 
-  flag(id: string, x: number, y: number): this {
+  /** A flag at `x`, on the road unless given a height (a flag on an arch, say). */
+  flag(id: string, x: number, y = this.heightAt(x)): this {
     this.flagList.push({ id, x, y });
     return this;
   }

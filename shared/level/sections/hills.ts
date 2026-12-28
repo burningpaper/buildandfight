@@ -27,6 +27,14 @@ import { JUMP, ramp, rampFoot, slope, type GroundPoint } from '../features.ts';
 
 const DEG = Math.PI / 180;
 
+/**
+ * The cave's hole in the road. A driller arriving at full speed (14 m/s)
+ * smashes the rocks while already climbing their mound, and sails over an
+ * 8 m hole; at 10 m it drops in. Much wider and the cave floor is long
+ * enough to build up speed and bump up the step without a spring (12 m does).
+ */
+const HOLE_WIDTH = 10;
+
 /** A chest a section can hold: its saved id and the part inside. */
 export interface ChestSpec {
   id: string;
@@ -115,7 +123,54 @@ export function boosterGap(b: LevelBuilder, options: { drop: number; rampAt: num
   b.cave([[farX, road], [archEnd, road], [archEnd, archCeiling], [farX, archCeiling]]);
   if (options.chest) b.chest({ ...options.chest, x: farX + 3.5, y: lip });
   if (options.flag) b.flag(options.flag, archTopEnd - 1.5, lip);
-  return { runUp, rampStart, lipX, lip, road, farX, archTopEnd, archEnd, archCeiling, archFoot };
+  return { runUp, runUpStart: down[0], rampStart, lipX, lip, road, farX, archTopEnd, archEnd, archCeiling, archFoot };
+}
+
+/** Three little bumps and a small jump: 4 m of flat, 12 m of bumps, 4 m of flat, then the jump and its landing. */
+export function bumpy(b: LevelBuilder) {
+  const [x0, y0] = b.end;
+  const points: GroundPoint[] = [[x0 + 4, y0], ...bumps(x0 + 4, y0, 3, 4, 0.3), [x0 + 20, y0]];
+  const jump = ramp(x0 + 20, y0, 12, 0.7);
+  const landing = jump.lip[0] + 0.7 / Math.tan(8 * DEG);
+  points.push(...jump.points, [landing, y0], [landing + 4, y0]);
+  b.road(points);
+  return { start: x0, jump: x0 + 20, end: landing + 4 };
+}
+
+/**
+ * Up a 20° slope (eased in at the foot and rounded at the top, so the
+ * suspension isn't kicked) by `height`, then `top` metres of flat. Ends on top.
+ */
+export function climb(b: LevelBuilder, options: { height: number; top: number; flat?: number }) {
+  const [x0, y0] = b.end;
+  const foot = x0 + (options.flat ?? 4);
+  const topY = y0 + options.height;
+  const points: GroundPoint[] = [[foot, y0], ...rampFoot(foot, y0, 20, 6)];
+  const from = points[points.length - 1]!;
+  const to = slope(from, 20, (topY - 0.6 - from[1]) / Math.sin(20 * DEG));
+  const [cx, cy] = to;
+  const topStart = cx + 3.4;
+  points.push(to, [cx + 1.2, cy + 0.35], [cx + 2.4, cy + 0.52], [topStart, topY], [topStart + options.top, topY]);
+  b.road(points);
+  return { start: x0, topStart, topEnd: topStart + options.top, top: topY };
+}
+
+/** Over a rounded edge and down at `degrees` (15° unless told) by `drop`, then `flat` metres on. */
+export function descend(b: LevelBuilder, options: { drop: number; degrees?: number; flat?: number }) {
+  const [x0, y0] = b.end;
+  const degrees = options.degrees ?? 15;
+  const edge: GroundPoint = [x0 + 2, y0 - 0.3];
+  const bottom = slope(edge, -degrees, (options.drop - 0.3) / Math.sin(degrees * DEG));
+  const end = bottom[0] + (options.flat ?? 4);
+  b.road([[x0 + 1, y0 - 0.1], edge, bottom, [end, bottom[1]]]);
+  return { start: x0, foot: bottom[0], end, bottom: bottom[1] };
+}
+
+/** A hill: `climb`, then `descend` back down to where it started. */
+export function hill(b: LevelBuilder, options: { height: number; top: number; flat?: number }) {
+  const up = climb(b, options);
+  const down = descend(b, { drop: options.height, flat: options.flat ?? 4 });
+  return { ...up, foot: down.foot, end: down.end };
 }
 
 /** Rolling humps, then flat to `length` metres from where it started. */
@@ -132,8 +187,7 @@ export function meadow(b: LevelBuilder, options: { length: number; humps: number
  */
 export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpec }) {
   const [hole0, road] = b.end;
-  /** Wide enough that a car at full speed can't bridge it once the rocks are gone. */
-  const hole1 = hole0 + 8;
+  const hole1 = hole0 + HOLE_WIDTH;
   /**
    * The step's top corner is cut at 45°. A hop has to carry both axles past
    * the corner, so it is a running jump. With a sharp corner the hop only
@@ -142,9 +196,17 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
    */
   const bevel = 0.5;
   const caveLeft = hole0 - 2;
-  const shelfX = [hole0 + 14, hole0 + 20] as const;
-  const slabEnd = hole0 + 21;
-  const exitRamp = hole0 + 22;
+  // The step stands 10 m past the hole. If the other player has already
+  // smashed the rocks, a car at full speed flies across the open hole; any
+  // nearer and it landed on the step's corner and bounced up it without a
+  // spring. At 10 m it lands on the floor and meets the step on its wheels.
+  const shelfX = [hole1 + 10, hole1 + 16] as const;
+  // The road over the cave ends 3 m past the step, and the exit pit's floor
+  // is 7 m wide. With them closer, a car that rolled slowly off the road
+  // (knocked back by the Rumbleball, say) fell almost straight down, caught
+  // its tail on the step's corner, and hung there with both wheels in the air.
+  const slabEnd = shelfX[1] + 3;
+  const exitRamp = shelfX[1] + 7;
   const caveCeiling = road - 0.8;
   const shelf = road - 4;
   const caveFloor = road - 5;

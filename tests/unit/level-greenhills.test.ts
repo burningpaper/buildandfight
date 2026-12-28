@@ -4,7 +4,7 @@
  * (and can't get where they shouldn't).
  */
 import { describe, expect, it } from 'vitest';
-import { GREEN_HILLS, HILLS, spawnAt } from '../../shared/level/greenHills.ts';
+import { GREEN_HILLS, HILLS, flagIndex, spawnAt } from '../../shared/level/greenHills.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { JUMP, type GroundPoint } from '../../shared/level/features.ts';
 import { CHESTS } from '../../shared/level/chests.ts';
@@ -12,7 +12,10 @@ import type { Build } from '../../shared/build.ts';
 import { bare, makeLevelRig, starterFull } from '../support/physicsHarness.ts';
 
 const level = GREEN_HILLS;
-const lipX = (): number => HILLS.x.lip;
+/** The flag on top of the climb before the spring chest's booster gap. */
+const beforeTheGap = () => spawnAt(level, flagIndex(level, 'spring-gap'));
+/** The flag in the meadow before the cave. */
+const beforeTheCave = () => spawnAt(level, flagIndex(level, 'before-the-cave'));
 
 function segments(points: GroundPoint[], loop = false): [GroundPoint, GroundPoint][] {
   const ring = loop ? [...points, points[0]!] : points;
@@ -35,7 +38,7 @@ interface Trip {
 }
 
 /**
- * Holds right, and boosts once on the ramp if the car has a booster.
+ * Holds right, and boosts on every booster ramp if the car has a booster.
  * Records the path so tests can ask where the car went.
  */
 function driveRight(build: Build, seconds: number, options: { boost?: boolean; smashRocks?: boolean; from?: { x: number; y: number } } = {}): Trip {
@@ -43,12 +46,10 @@ function driveRight(build: Build, seconds: number, options: { boost?: boolean; s
   if (options.smashRocks) rig.level.smashRock('cave-rocks');
   const path: [number, number][] = [];
   rig.run(0.5);
-  let boosted = false;
   const step = 0.1;
   for (let t = 0; t < seconds; t += step) {
     const { x } = rig.car.pose();
-    const boost = (options.boost ?? true) && !boosted && x > HILLS.x.rampStart + 1 && x < lipX();
-    if (boost) boosted = true;
+    const boost = (options.boost ?? true) && HILLS.gaps.some((gap) => x > gap.rampStart + 1 && x < gap.lip);
     const hop = x > HILLS.x.shelf[0] - 3.2 && x < HILLS.x.shelf[0] - 2.4;
     rig.run(step, { right: true, boost, hop }, () => {
       const pose = rig.car.pose();
@@ -82,9 +83,9 @@ describe('the shape of Green Hills', () => {
     }
   });
 
-  it('is about 200 m long', () => {
-    expect(level.gate.x).toBeGreaterThan(190);
-    expect(level.gate.x).toBeLessThan(215);
+  it('is about 1,100 m long', () => {
+    expect(level.gate.x).toBeGreaterThan(1000);
+    expect(level.gate.x).toBeLessThan(1250);
   });
 
   it('knows where its own lip is', () => {
@@ -92,23 +93,28 @@ describe('the shape of Green Hills', () => {
     expect(wall?.[0][0]).toBeCloseTo(HILLS.x.lip, 9);
   });
 
-  it('has the booster gap, with a long enough run-up', () => {
-    const gap = HILLS.x.archTopEnd - lipX();
-    expect(gap).toBeGreaterThan(JUMP.gapWidth);
-    const arch = level.chains.find((chain) => chain.id === 'arch')!;
-    expect(arch.points[1]![0] - lipX()).toBeCloseTo(JUMP.gapWidth, 5);
-    expect(HILLS.x.rampStart - (HILLS.x.hillTopEnd + 2 + (HILLS.hillTop - 0.3 - HILLS.runUp) / Math.tan((15 * Math.PI) / 180))).toBeGreaterThanOrEqual(JUMP.minRunUp - 3);
+  it('has three booster gaps, each with a long enough run-up and an arch on the far side', () => {
+    expect(HILLS.gaps).toHaveLength(3);
+    const arches = level.chains.filter((chain) => chain.id.startsWith('arch'));
+    expect(arches).toHaveLength(3);
+    HILLS.gaps.forEach((gap, i) => {
+      expect(gap.farX - gap.lip).toBeCloseTo(JUMP.gapWidth, 5);
+      expect(arches[i]!.points[1]![0]).toBeCloseTo(gap.farX, 9);
+      expect(gap.rampStart - gap.runUpStart).toBeGreaterThanOrEqual(JUMP.minRunUp - 3);
+    });
   });
 
   it('puts the cave step 1 m above the cave floor', () => {
     expect(HILLS.shelf - HILLS.caveFloor).toBeCloseTo(1, 5);
   });
 
-  it('has checkpoints in order, ending before the boss gate', () => {
+  it('has a flag at least every 140 m, in order, ending before the boss gate', () => {
     const xs = level.checkpoints.map((checkpoint) => checkpoint.x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    expect(xs.length).toBe(4);
-    expect(xs[3]!).toBeLessThan(level.gate.x);
+    expect(xs.length).toBeGreaterThanOrEqual(9);
+    for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!, level.checkpoints[i]!.id).toBeLessThanOrEqual(140);
+    expect(xs[xs.length - 1]!).toBeLessThan(level.gate.x);
+    expect(level.gate.x - xs[xs.length - 1]!).toBeLessThanOrEqual(140);
   });
 
   it('has a chest for each chest in the rules', () => {
@@ -117,12 +123,12 @@ describe('the shape of Green Hills', () => {
 });
 
 describe('driving Green Hills', () => {
-  it('a starter build reaches the boss gate', () => {
-    expect(driveRight(starterFull, 40).reachedX).toBeGreaterThan(level.gate.x);
+  it('a starter build reaches the boss gate, in about a minute and a half of holding right', () => {
+    expect(driveRight(starterFull, 130).reachedX).toBeGreaterThan(level.gate.x);
   });
 
   it('a bare car with no engine or booster still reaches the boss gate', () => {
-    expect(driveRight(bare, 60).reachedX).toBeGreaterThan(level.gate.x);
+    expect(driveRight(bare, 150).reachedX).toBeGreaterThan(level.gate.x);
   });
 
   it('passes the hilltop chest on the way', () => {
@@ -130,36 +136,36 @@ describe('driving Green Hills', () => {
   });
 
   it('lands on the arch with the booster', () => {
-    const trip = driveRight(starterFull, 20);
+    const trip = driveRight(starterFull, 12, { from: beforeTheGap() });
     expect(trip.maxYBetween(HILLS.x.archTopEnd - 6, HILLS.x.archTopEnd)).toBeGreaterThan(HILLS.lip);
   });
 
   it('falls to the lower road without the booster', () => {
-    const trip = driveRight(noBooster, 25);
+    const trip = driveRight(noBooster, 15, { from: beforeTheGap() });
     expect(trip.maxYBetween(HILLS.x.archTopEnd - 6, HILLS.x.archTopEnd)).toBeLessThan(HILLS.archCeiling);
     expect(trip.reachedX).toBeGreaterThan(HILLS.x.archTopEnd + 10);
   });
 
   it('falls short of the arch with the starter build if the booster is not used', () => {
-    const trip = driveRight(starterFull, 25, { boost: false });
+    const trip = driveRight(starterFull, 15, { boost: false, from: beforeTheGap() });
     expect(trip.maxYBetween(HILLS.x.archTopEnd - 6, HILLS.x.archTopEnd)).toBeLessThan(HILLS.archCeiling);
   });
 
   it('drives over the cracked rocks without dropping into the cave', () => {
-    const trip = driveRight(starterFull, 40);
-    expect(trip.maxYBetween(HILLS.x.hole[0], HILLS.x.hole[1])).toBeGreaterThan(HILLS.road);
+    const trip = driveRight(starterFull, 20, { from: beforeTheCave() });
+    expect(trip.maxYBetween(HILLS.x.hole[0], HILLS.x.hole[1])).toBeGreaterThan(HILLS.caveRoad);
     expect(trip.passed(HILLS.x.shelf[0] - 3, HILLS.caveFloor)).toBe(false);
   });
 
   it('drops into the cave once the rocks are smashed, hops to the third chest, and drives out', () => {
-    const trip = driveRight(withDrill, 40, { smashRocks: true, from: spawnAt(level, 2) });
+    const trip = driveRight(withDrill, 60, { smashRocks: true, from: beforeTheCave() });
     expect(trip.passed(HILLS.x.shelf[0] - 3, HILLS.caveFloor)).toBe(true);
     expect(trip.passed(level.chests[2]!.x, HILLS.shelf)).toBe(true);
     expect(trip.reachedX).toBeGreaterThan(level.gate.x);
   });
 
   it('a car in the cave with no spring cannot climb the step', () => {
-    const trip = driveRight(drillNoSpring, 25, { smashRocks: true, from: spawnAt(level, 2) });
+    const trip = driveRight(drillNoSpring, 25, { smashRocks: true, from: beforeTheCave() });
     expect(trip.passed(HILLS.x.shelf[0] - 3, HILLS.caveFloor)).toBe(true);
     expect(trip.reachedX).toBeLessThan(HILLS.x.shelf[0]);
   });

@@ -387,15 +387,15 @@ describe('after a robot is destroyed', () => {
 });
 
 describe('fighting through Green Hills', () => {
-  /** Holds right and Fire, boosts on the ramp: a simple player who never wiggles. */
+  /** Holds right and Fire, boosts on every ramp: a simple player who never wiggles. */
   function botControls(run: ExploreRun): RunControls {
     const { x } = run.car.pose();
-    return { ...NO_CONTROLS, right: true, fire: true, boost: x > HILLS.x.rampStart + 1 && x < HILLS.x.lip };
+    return { ...NO_CONTROLS, right: true, fire: true, boost: HILLS.gaps.some((gap) => x > gap.rampStart + 1 && x < gap.lip) };
   }
 
   it('the starter build fights its way from the start to the gate without being wrecked', () => {
     const r = runOn(GREEN_HILLS, starterFull);
-    const events = play(r, 120, botControls);
+    const events = play(r, 200, botControls);
     expect(events.some((e) => e.type === 'wrecked')).toBe(false);
     expect(events.filter((e) => e.type === 'robotDestroyed').map((e) => (e.type === 'robotDestroyed' ? e.id : ''))).toContain('snapjaw-gate');
     expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate.x - 2);
@@ -406,7 +406,7 @@ describe('fighting through Green Hills', () => {
 
   it('a car with no cannon and no drill cannot get past Snapjaw, so never finishes', () => {
     const r = runOn(GREEN_HILLS, bare);
-    const events = play(r, 90, botControls);
+    const events = play(r, 200, botControls);
     expect(events.some((e) => e.type === 'levelFinished')).toBe(false);
     expect(r.car.pose().x).toBeLessThan(GREEN_HILLS.robots.find((x) => x.kind === 'snapjaw')!.x);
   });

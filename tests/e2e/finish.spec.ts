@@ -7,7 +7,8 @@ import { expect, test } from '@playwright/test';
  * it appears. Reaching the gate shows the level-complete card.
  */
 test('driving to the gate finishes Green Hills, and the card leads back to the garage', async ({ page }) => {
-  test.setTimeout(180_000);
+  // Green Hills is about 1,100 m: two to three minutes of real driving.
+  test.setTimeout(420_000);
   await page.goto('/');
   await page.getByRole('radio', { name: 'Player 1' }).click();
   await page.getByRole('button', { name: 'Play alone' }).click();
@@ -23,7 +24,7 @@ test('driving to the gate finishes Green Hills, and the card leads back to the g
   const stuck = page.getByRole('button', { name: /Stuck\?/ });
   const done = page.getByRole('dialog', { name: 'Level complete!' });
   await hold();
-  const deadline = Date.now() + 150_000;
+  const deadline = Date.now() + 380_000;
   while (Date.now() < deadline && !(await done.isVisible())) {
     if (await keepDriving.isVisible()) await keepDriving.click();
     if (await stuck.isVisible()) await stuck.click();
