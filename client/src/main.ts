@@ -7,6 +7,7 @@ import './styles/controls.css';
 import './styles/debug.css';
 import './styles/found.css';
 import './styles/together.css';
+import './styles/map.css';
 import { FIRST_LEVEL, levelInfo, type LevelId } from '../../shared/level/levels.ts';
 import { levelData } from '../../shared/level/registry.ts';
 import { nextLevel } from '../../shared/rules/levels.ts';
@@ -17,9 +18,11 @@ import type { Place } from '../../shared/protocol.ts';
 import { App } from './app.ts';
 import { DriveScreen } from './game/driveScreen.ts';
 import { GarageReady } from './game/garageReady.ts';
+import { mapView, newPick } from './game/mapTogether.ts';
 import { clearResume, loadResume, saveResume, type Resume } from './net/resume.ts';
 import { createPixiStage } from './render/pixiStage.ts';
 import { GarageScreen } from './screens/garageScreen.ts';
+import { MapScreen } from './screens/mapScreen.ts';
 import { StartScreen } from './screens/startScreen.ts';
 import { TogetherScreen } from './screens/togetherScreen.ts';
 import { PartnerStrip } from './ui/partnerStrip.ts';
@@ -106,6 +109,7 @@ function rejoin(app: App, resume: Resume): void {
     clearTimeout(giveUp);
     if (!room) showStart(app);
     else if (resume.place === 'level') showDrive(app);
+    else if (resume.place === 'map') showMap(app, resume.profile);
     else showGarage(app, resume.profile);
   });
   app.room.join(resume.code);
@@ -120,7 +124,7 @@ function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
           ui: app.ui,
           player,
           newPart,
-          onGo: () => showDrive(app),
+          onGo: () => showMap(app, id),
           onBack: () => showStart(app),
         }),
     );
@@ -140,7 +144,7 @@ function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
       onBuildChanged: () => ready?.buildChanged(),
       onBack: () => showStart(app),
     });
-    ready = new GarageReady(app.room, garage, () => showDrive(app));
+    ready = new GarageReady(app.room, garage, () => showMap(app, id));
     const stopRedraw = player.onChange(() => strip.render());
     return {
       destroy() {
@@ -148,6 +152,61 @@ function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
         ready.destroy();
         strip.destroy();
         garage.destroy();
+      },
+    };
+  });
+}
+
+/** How long "Sam picked Dusty Dunes!" shows before the drive starts. */
+const PICK_NOTICE_MS = 1100;
+
+function showMap(app: App, id: ProfileId): void {
+  const player = app.choosePlayer(id);
+  const room = app.room;
+  const go = (level: LevelId) => {
+    currentLevel = level;
+    showDrive(app);
+  };
+  if (!room.room) {
+    void app.show(
+      () =>
+        new MapScreen({
+          ui: app.ui,
+          view: mapView(player.profile.finishedLevels, null),
+          onPick: go,
+          onGarage: () => showGarage(app, id),
+        }),
+    );
+    return;
+  }
+  // Together: a tap asks the room, and the room's answer takes everyone on the map.
+  room.setReady(false, 'map');
+  remember(app, id, 'map');
+  void app.show(() => {
+    const seen = room.room?.pick?.n ?? 0;
+    let leaving: ReturnType<typeof setTimeout> | null = null;
+    const map = new MapScreen({
+      ui: app.ui,
+      view: mapView(player.profile.finishedLevels, room.partner()),
+      onPick: (level) => room.pickLevel(level),
+      onGarage: () => showGarage(app, id),
+    });
+    const refresh = () => map.update(mapView(player.profile.finishedLevels, room.partner()));
+    const stopRoom = room.onChange(({ room: state }) => {
+      refresh();
+      const pick = newPick(state?.pick ?? null, seen);
+      if (!pick || leaving) return;
+      const name = pick.by === id ? 'You' : (room.partner()?.name ?? 'Your friend');
+      map.say(`${name} picked ${levelInfo(pick.level).name}!`);
+      leaving = setTimeout(() => go(pick.level), PICK_NOTICE_MS);
+    });
+    const stopProfile = player.onChange(refresh);
+    return {
+      destroy() {
+        if (leaving) clearTimeout(leaving);
+        stopRoom();
+        stopProfile();
+        map.destroy();
       },
     };
   });
@@ -185,12 +244,12 @@ function showDrive(app: App): void {
           player.finishLevel(level);
           lastCheckpoint.set(key, 0);
         },
-        // The level map comes next (Stage 23); until then, back to the garage.
-        onContinue: () => showGarage(app, player.id),
+        onContinue: () => showMap(app, player.id),
       },
       together: app.room.room ? app.room : undefined,
       onFitNow: (part) => showGarage(app, player.id, part),
       onGarage: () => showGarage(app, player.id),
+      onMap: () => showMap(app, player.id),
       onRestart: () => {
         // A fresh drive from the first flag. Found parts and opened chests are
         // saved on the server, so they stay; rocks come back unless the other

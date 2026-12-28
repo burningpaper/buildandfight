@@ -91,6 +91,11 @@ export class RoomClient {
     if (this.room) this.connection.send({ t: 'ready', ready, place, level });
   }
 
+  /** On the map together: this level, for both of us. The room tells everyone, me included. */
+  pickLevel(level: LevelId): void {
+    if (this.room) this.connection.send({ t: 'pickLevel', level });
+  }
+
   /** My car's position, 20 times a second while driving. Only sent if someone is there to see it. */
   sendMove(state: MoveState): void {
     if (this.partner()?.connected) this.connection.send({ t: 'move', state });

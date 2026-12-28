@@ -411,7 +411,12 @@ Success Criteria:
 - Playwright, together: player 1 picks and both browsers start the same level.
 - Screenshots at iPad and iPhone sizes, compared with the design's map.
 
-Status: Not Started
+Status: Complete
+Notes:
+- Built-but-locked stops say "Finish level N", not "Beat level N": there are no bosses yet, so "beat" would be the wrong word.
+- The prize pictures come from the design's level map (`npm run extract-prizes` → `art/prizes/`), not the part art, so they match the map exactly.
+- Picks are counted (`n`), so picking the same level for a second trip still moves both players. Someone arriving on the map later ignores old picks.
+- A pick of a level that isn't open for either player is refused on the server.
 
 ## Stage 24: Paddle wheels
 Goal: The Dusty Dunes prize, as a real part.

@@ -168,6 +168,8 @@ export class GameServer {
     }
     const profile = await this.profiles.update(id, (p) => ({ ...p, finishedLevels: finishLevel(p.finishedLevels, level) }));
     this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null });
+    // The other player's map opens the next level too.
+    this.rooms.onProfileChanged(profile);
   }
 
   private async playersMessage(): Promise<ServerMessage> {

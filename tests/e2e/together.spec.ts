@@ -1,3 +1,4 @@
+import { pickLevel } from './map.ts';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 /** Every browser a test opens, closed after it: left open, they slow later tests to a crawl. */
@@ -11,6 +12,12 @@ async function newDevice(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   opened.push(context);
   return context.newPage();
+}
+
+/** Both on the map together: Player 1 picks Green Hills, and both go there. */
+async function bothPick(one: Page, two: Page): Promise<void> {
+  await expect(two.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await pickLevel(one);
 }
 
 async function openAs(browser: Browser, player: 'Player 1' | 'Player 2'): Promise<Page> {
@@ -66,6 +73,7 @@ test('the game starts when both are ready', async ({ browser }) => {
 
   await one.getByRole('button', { name: 'Go and explore' }).click();
   await two.getByRole('button', { name: 'Go and explore' }).click();
+  await bothPick(one, two);
   await expect(one.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
   await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 });
@@ -102,6 +110,7 @@ test('driving together: an arrow follows the other car, and its finds are announ
   const { one, two } = await meet(browser);
   await one.getByRole('button', { name: 'Go and explore' }).click();
   await two.getByRole('button', { name: 'Go and explore' }).click();
+  await bothPick(one, two);
   await expect(one.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
   await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 
@@ -124,6 +133,7 @@ test('a reload mid-drive drops straight back into the game together', async ({ b
   const { one, two } = await meet(browser);
   await one.getByRole('button', { name: 'Go and explore' }).click();
   await two.getByRole('button', { name: 'Go and explore' }).click();
+  await bothPick(one, two);
   await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 
   await two.reload();
@@ -138,6 +148,7 @@ test('when the other player drops out: a banner waits, and "Carry on alone" puts
   const { one, two } = await meet(browser);
   await one.getByRole('button', { name: 'Go and explore' }).click();
   await two.getByRole('button', { name: 'Go and explore' }).click();
+  await bothPick(one, two);
   await expect(one.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 
   await two.context().close();

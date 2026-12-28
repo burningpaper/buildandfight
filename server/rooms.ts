@@ -13,7 +13,8 @@
  */
 import { DROP_GRACE_SECONDS } from '../shared/config.ts';
 import { PROFILE_IDS, type Profile, type ProfileId } from '../shared/profile.ts';
-import type { ClientMessage, Place, RoomMember, RoomState, ServerMessage } from '../shared/protocol.ts';
+import type { ClientMessage, LevelPick, Place, RoomMember, RoomState, ServerMessage } from '../shared/protocol.ts';
+import { openLevels } from '../shared/rules/levels.ts';
 import { newRoomCode, normaliseRoomCode } from '../shared/roomCode.ts';
 import type { Build } from '../shared/build.ts';
 import type { LevelId } from '../shared/level/levels.ts';
@@ -29,6 +30,7 @@ interface Member {
   ready: boolean;
   place: Place;
   level: LevelId | null;
+  finishedLevels: LevelId[];
   session: Session | null;
   cancelDrop: (() => void) | null;
 }
@@ -38,6 +40,7 @@ interface Room {
   host: ProfileId | null;
   members: Map<ProfileId, Member>;
   smashedRocks: Set<string>;
+  pick: LevelPick | null;
 }
 
 export interface RoomDeps {
@@ -110,13 +113,14 @@ export class Rooms implements RoomHooks {
     return [...room.members.values()].flatMap((m) => (m.session && m.session !== session ? [m.session] : []));
   }
 
-  /** A player was renamed: anyone in a room with them sees the new name. */
+  /** A player was renamed or finished a level: anyone in a room with them sees it. */
   onProfileChanged(profile: Profile): void {
     for (const room of this.rooms.values()) {
       const member = room.members.get(profile.id);
       if (!member) continue;
       member.name = profile.name;
       member.colour = profile.colour;
+      member.finishedLevels = profile.finishedLevels;
       this.broadcast(room);
     }
   }
@@ -128,7 +132,7 @@ export class Rooms implements RoomHooks {
     if (!id) return;
     this.leave(session, false);
     const code = newRoomCode(new Set(this.rooms.keys()), this.deps.random);
-    const room: Room = { code, host: id, members: new Map(), smashedRocks: new Set() };
+    const room: Room = { code, host: id, members: new Map(), smashedRocks: new Set(), pick: null };
     this.rooms.set(code, room);
     room.members.set(id, await this.newMember(id, session));
     this.bySession.set(session, room);
@@ -234,6 +238,17 @@ export class Rooms implements RoomHooks {
         member.level = message.state.level;
         this.toOthers(room, id, { t: 'move', from: id, state: message.state });
         return true;
+      case 'pickLevel': {
+        // Only a level that's open for this room: open for either player.
+        const finished = [...room.members.values()].map((m) => m.finishedLevels);
+        if (!openLevels(finished).has(message.level)) {
+          console.warn(`[rooms] ${id} picked ${message.level}, which isn't open in ${room.code}`);
+          return true;
+        }
+        room.pick = { level: message.level, by: id, n: (room.pick?.n ?? 0) + 1 };
+        this.broadcast(room);
+        return true;
+      }
       case 'rockSmashed':
         room.smashedRocks.add(message.rockId);
         this.toOthers(room, id, { t: 'rockSmashed', rockId: message.rockId });
@@ -264,6 +279,7 @@ export class Rooms implements RoomHooks {
       ready: false,
       place: 'garage',
       level: null,
+      finishedLevels: profile.finishedLevels,
       session,
       cancelDrop: null,
     };
@@ -292,8 +308,8 @@ function roomState(room: Room): RoomState {
   const members: RoomMember[] = PROFILE_IDS.flatMap((id) => {
     const m = room.members.get(id);
     return m
-      ? [{ profile: m.profile, name: m.name, colour: m.colour, ready: m.ready, connected: m.session !== null, place: m.place, level: m.level, build: m.build }]
+      ? [{ profile: m.profile, name: m.name, colour: m.colour, ready: m.ready, connected: m.session !== null, place: m.place, level: m.level, finishedLevels: m.finishedLevels, build: m.build }]
       : [];
   });
-  return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks] };
+  return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks], pick: room.pick };
 }

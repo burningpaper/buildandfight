@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DROP_GRACE_MS, Rooms } from '../../server/rooms.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import type { MoveState } from '../../shared/protocol.ts';
@@ -212,6 +212,37 @@ describe('rooms', () => {
     const { one, two } = await roomOfTwo();
     await one.say({ t: 'hello', profile: 'p2', device: 'p1-ipad' });
     expect(two.last('room')!.room.members.map((m) => m.profile)).toEqual(['p2']);
+  });
+});
+
+describe('picking a level together', () => {
+  it('tells both players which level was picked, and by whom', async () => {
+    const { one, two } = await roomOfTwo();
+    await two.say({ t: 'pickLevel', level: 'green-hills' });
+    expect(one.last('room')!.room.pick).toEqual({ level: 'green-hills', by: 'p2', n: 1 });
+    expect(two.last('room')!.room.pick).toEqual({ level: 'green-hills', by: 'p2', n: 1 });
+  });
+
+  it('counts each pick, so picking the same level again still moves everyone', async () => {
+    const { one } = await roomOfTwo();
+    await one.say({ t: 'pickLevel', level: 'green-hills' });
+    await one.say({ t: 'pickLevel', level: 'green-hills' });
+    expect(one.last('room')!.room.pick?.n).toBe(2);
+  });
+
+  it("ignores a pick of a level that isn't open for either player", async () => {
+    const { one } = await roomOfTwo();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await one.say({ t: 'pickLevel', level: 'dino-volcano' });
+    expect(one.last('room')!.room.pick).toBeNull();
+    warn.mockRestore();
+  });
+
+  it("shows each player's finished levels, and updates them when one finishes", async () => {
+    const { one, two } = await roomOfTwo();
+    expect(one.last('room')!.room.members.map((m) => m.finishedLevels)).toEqual([[], []]);
+    await two.say({ t: 'finishLevel', level: 'green-hills' });
+    expect(one.last('room')!.room.members[1]).toMatchObject({ profile: 'p2', finishedLevels: ['green-hills'] });
   });
 });
 

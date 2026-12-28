@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MOUNTS, cabinRoofPoint, placePart } from '../../shared/mounts.ts';
 import { MOUNT_IDS, PART_IDS } from '../../shared/parts.ts';
+import { LEVELS } from '../../shared/level/levels.ts';
 
 const art = (...p: string[]) => path.resolve(import.meta.dirname, '../../art', ...p);
 
@@ -101,5 +102,12 @@ describe('mounts.json', () => {
   it('matches the wheel radius in the spec (57 units)', () => {
     const wheel = readFileSync(art('parts', 'wheel.svg'), 'utf8');
     expect(wheel).toContain('r="57"');
+  });
+});
+
+describe('prize pictures on the level map', () => {
+  it.each(LEVELS.map((l) => [l.name, l.prizeArt]))('%s has its prize picture', (_name, prize) => {
+    const svg = readFileSync(art('prizes', `${prize}.svg`), 'utf8');
+    expect(svg).toMatch(/^<svg [^>]*viewBox="/);
   });
 });

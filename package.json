@@ -19,7 +19,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "extract-art": "tsx tools/extract-design.ts",
-    "extract-robots": "tsx tools/extract-robots.ts"
+    "extract-robots": "tsx tools/extract-robots.ts",
+    "extract-prizes": "tsx tools/extract-prizes.ts"
   },
   "dependencies": {
     "pixi.js": "^8.24.0",

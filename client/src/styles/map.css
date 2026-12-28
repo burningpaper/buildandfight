@@ -1,0 +1,335 @@
+/*
+ * The level map (design: Map.dc.html). A six-by-two board of stops on a
+ * winding road. Sizes scale with the screen, so the same board fits an iPad
+ * and a phone held sideways.
+ */
+.map {
+  --disc: clamp(64px, min(15vh, 11vw), 140px);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-top) + clamp(12px, 3vh, 28px)) calc(var(--safe-right) + clamp(16px, 3vw, 32px))
+    calc(var(--safe-bottom) + clamp(8px, 2vh, 20px)) calc(var(--safe-left) + clamp(16px, 3vw, 32px));
+  background: radial-gradient(ellipse at 50% 40%, #273469, var(--navy-800) 70%);
+  overflow: hidden;
+}
+
+.map__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  animation: map-drop 420ms var(--ease-out) both;
+}
+
+.map__title {
+  margin: 0;
+  font-size: clamp(30px, 6vh, 44px);
+  line-height: 1.05;
+  text-shadow: 0 4px 0 rgba(10, 14, 34, 0.45);
+}
+
+.map__sub {
+  margin: 6px 0 0;
+  font-size: clamp(15px, 2.6vh, 20px);
+  color: var(--text-soft);
+}
+
+.map__board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.map__road {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.map__road-bed,
+.map__road-dots {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map__road-bed {
+  stroke: #2c3a72;
+  stroke-width: calc(var(--disc) * 0.31);
+}
+
+.map__road-dots {
+  stroke: var(--yellow);
+  stroke-width: 6;
+  stroke-dasharray: 2 26;
+  animation: road-march 1.6s linear infinite;
+}
+
+.map__stops {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+}
+
+.map__stop-cell {
+  animation: stop-pop 460ms var(--ease-spring) both;
+  animation-delay: calc(120ms + var(--i) * 45ms);
+}
+
+/* ---------------------------------------------------------------- one stop */
+
+.map.is-settled .map__stop-cell {
+  animation: none;
+}
+
+.stop {
+  position: relative;
+  /* Room for the label underneath, centred on the disc. */
+  margin-bottom: clamp(36px, 8vh, 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 1.2vh, 10px);
+  width: calc(var(--disc) + 32px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.stop__disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--disc);
+  height: var(--disc);
+  border: calc(var(--disc) * 0.05) solid #fff;
+  border-radius: 50%;
+  background: var(--stop);
+  box-shadow: 0 8px 0 rgba(10, 14, 34, 0.35);
+  transition:
+    transform 180ms var(--ease-spring),
+    box-shadow 180ms,
+    filter 180ms;
+}
+
+.stop__prize {
+  width: 60%;
+  height: auto;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.18));
+}
+
+.stop__number {
+  position: absolute;
+  top: -9%;
+  left: -9%;
+  display: grid;
+  place-items: center;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--navy-900);
+  font-family: var(--font-title);
+  font-size: calc(var(--disc) * 0.19);
+  box-shadow: 0 3px 0 var(--yellow-shadow);
+}
+
+.stop__badge {
+  position: absolute;
+  right: -6%;
+  bottom: -4%;
+  display: grid;
+  place-items: center;
+  width: 32%;
+  height: 32%;
+  border-radius: 50%;
+  box-shadow: 0 3px 0 rgba(10, 14, 34, 0.35);
+}
+
+.stop__badge svg {
+  width: 58%;
+  height: 58%;
+}
+
+.stop__badge--done {
+  background: var(--teal);
+  color: #fff;
+}
+
+.stop__badge--lock {
+  background: var(--navy-900);
+  color: var(--text-soft);
+}
+
+.stop__partner {
+  position: absolute;
+  top: -14%;
+  right: -22%;
+  max-width: 120%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--partner);
+  color: #fff;
+  font-size: clamp(12px, 1.8vh, 15px);
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 0 rgba(10, 14, 34, 0.35);
+  animation: partner-bob 2.4s ease-in-out infinite;
+}
+
+/* The label hangs below the disc, so every disc sits at the same height on the road, one line of name or two. */
+.stop__label {
+  position: absolute;
+  top: calc(100% + clamp(4px, 1.2vh, 10px));
+  left: 50%;
+  width: calc(var(--disc) + 48px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.stop__name {
+  font-family: var(--font-title);
+  font-size: clamp(14px, 2.6vh, 21px);
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 0 2px 0 rgba(10, 14, 34, 0.45);
+}
+
+.stop__note {
+  font-size: clamp(11px, 1.8vh, 14px);
+  font-weight: 800;
+  color: var(--text-soft);
+}
+
+/* Open stops lift when pointed at; the newest glows so a child knows where to go. */
+.stop.is-open:hover .stop__disc,
+.stop.is-open:focus-visible .stop__disc {
+  transform: translateY(-6px) scale(1.06);
+  box-shadow: 0 14px 0 rgba(10, 14, 34, 0.3);
+}
+
+.stop.is-open:active .stop__disc {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 3px 0 rgba(10, 14, 34, 0.35);
+}
+
+.stop.is-newest .stop__disc {
+  animation: stop-glow 1.8s ease-in-out infinite;
+}
+
+.stop.is-locked .stop__disc,
+.stop.is-soon .stop__disc {
+  filter: saturate(0.35) brightness(0.62);
+  box-shadow: 0 6px 0 rgba(10, 14, 34, 0.3);
+}
+
+.stop.is-locked .stop__name,
+.stop.is-soon .stop__name {
+  color: var(--text-soft);
+}
+
+.stop.is-soon .stop__disc {
+  border-style: dashed;
+}
+
+.stop.is-wiggling .stop__disc {
+  animation: stop-wiggle 420ms ease-in-out;
+}
+
+.map__status {
+  min-height: 1.4em;
+  margin: 0;
+  text-align: center;
+  font-size: clamp(15px, 2.4vh, 19px);
+  font-weight: 800;
+  color: var(--yellow-light);
+}
+
+/* ---------------------------------------------------------------- motion */
+
+@keyframes map-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes stop-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) translateY(18px);
+  }
+}
+
+@keyframes road-march {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes stop-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 8px 0 rgba(10, 14, 34, 0.35),
+      0 0 0 0 rgba(255, 201, 40, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 8px 0 rgba(10, 14, 34, 0.35),
+      0 0 0 14px rgba(255, 201, 40, 0);
+  }
+}
+
+@keyframes stop-wiggle {
+  20% {
+    transform: rotate(-7deg);
+  }
+  45% {
+    transform: rotate(6deg);
+  }
+  70% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes partner-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map__top,
+  .map__stop-cell,
+  .map__road-dots,
+  .stop.is-newest .stop__disc,
+  .stop.is-wiggling .stop__disc,
+  .stop__partner {
+    animation: none;
+  }
+  .stop__disc {
+    transition: none;
+  }
+}

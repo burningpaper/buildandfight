@@ -1,3 +1,4 @@
+import { pickLevel } from './map.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 async function openGarage(page: Page, player: 'Player 1' | 'Player 2' = 'Player 1'): Promise<void> {
@@ -61,6 +62,7 @@ test('the build is still there after closing Safari and coming back', async ({ b
 test('drives what was built, and the garage button comes back', async ({ page }) => {
   await openGarage(page);
   await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Drive right' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Boost' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to the garage' }).click();
@@ -110,6 +112,7 @@ for (const [width, height] of [
     });
     expect(onTop, 'something covers the Go button').toBe(true);
     await go.click();
+    await pickLevel(page);
     await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
     await context.close();
   });

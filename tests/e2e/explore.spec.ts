@@ -1,3 +1,4 @@
+import { pickLevel } from './map.ts';
 import { expect, test } from '@playwright/test';
 
 test('exploring starts with a clear screen: no "Stuck?" button until you are stuck', async ({ page }) => {
@@ -5,6 +6,7 @@ test('exploring starts with a clear screen: no "Stuck?" button until you are stu
   await page.getByRole('radio', { name: 'Player 1' }).click();
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByRole('button', { name: /Stuck\?/ })).toBeHidden();
@@ -19,6 +21,7 @@ test('driving into the hilltop chest finds the drill, and "Fit it now" brings it
   await page.getByRole('radio', { name: 'Player 1' }).click();
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 
   // Hold "right" up the hill until the chest pops open.
@@ -55,6 +58,7 @@ test('starting the level again asks first, and "Keep going" changes nothing', as
   await page.getByRole('radio', { name: 'Player 1' }).click();
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
 
   const restart = page.getByRole('button', { name: 'Start the level again' });
   await restart.click();
@@ -78,6 +82,7 @@ test('Fire appears only with a cannon fitted, and works while driving', async ({
   await page.getByRole('radio', { name: 'Player 2' }).click();
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
 
   const fire = page.locator('[data-control="fire"]');
   const right = page.locator('[data-control="right"]');
@@ -102,6 +107,7 @@ test('Fire appears only with a cannon fitted, and works while driving', async ({
   await page.getByRole('button', { name: /^Cannon:/ }).click();
   await page.locator('.mount--remove').first().click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
   await expect(fire).toHaveCount(0);
   await context.close();

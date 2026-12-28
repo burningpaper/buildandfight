@@ -1,0 +1,109 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { pickLevel } from './map.ts';
+
+const opened: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(opened.splice(0).map((context) => context.close()));
+});
+
+async function device(browser: Browser, width = 1194, height = 834): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
+  opened.push(context);
+  return context.newPage();
+}
+
+async function toMap(page: Page, player: 'Player 1' | 'Player 2' = 'Player 1'): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('radio', { name: player }).click();
+  await page.getByRole('button', { name: 'Play alone' }).click();
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+}
+
+test('the map shows every level, with the open one ready to go', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page);
+  const stops = page.locator('.stop');
+  await expect(stops).toHaveCount(11);
+  const hills = page.getByRole('button', { name: /^Level 1, Green Hills\./ });
+  await expect(hills).toBeFocused();
+  await expect(hills).not.toHaveAttribute('aria-disabled');
+  await expect(page.getByRole('button', { name: /^Level 3, Dusty Dunes\. Deep sand slows you down\..*Coming soon\./ })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await expect(page.locator('.map')).toHaveClass(/is-settled/);
+  await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/map-ipad.png` });
+});
+
+test('a closed level says why, and starts nothing', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page);
+  // Marked aria-disabled, so Playwright won't tap it unless told; a finger can.
+  await page.getByRole('button', { name: /^Level 11, Dino Volcano\./ }).click({ force: true });
+  await expect(page.getByRole('status')).toHaveText('Dino Volcano is coming soon.');
+  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+});
+
+test('the keyboard picks a level, and the map button comes back to the map', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page);
+  await page.keyboard.press('Enter');
+  const back = page.getByRole('button', { name: 'Back to the map' });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await page.getByRole('button', { name: 'Garage' }).click();
+  await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
+});
+
+test('on a phone held sideways, every stop is on screen and none overlap', async ({ browser }) => {
+  const page = await device(browser, 932, 430);
+  await toMap(page);
+  const boxes = await page.locator('.stop__disc').evaluateAll((discs) =>
+    discs.map((d) => {
+      const r = d.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }),
+  );
+  for (const [i, a] of boxes.entries()) {
+    expect(a.left).toBeGreaterThanOrEqual(0);
+    expect(a.right).toBeLessThanOrEqual(932);
+    expect(a.bottom).toBeLessThanOrEqual(430);
+    for (const b of boxes.slice(i + 1)) {
+      const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      expect(apart, 'two stops overlap').toBe(true);
+    }
+  }
+  await expect(page.locator('.map')).toHaveClass(/is-settled/);
+  await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/map-iphone.png` });
+});
+
+test('together: either player picks, and both go to that level', async ({ browser }) => {
+  const one = await device(browser);
+  await one.goto('/');
+  await one.getByRole('radio', { name: 'Player 1' }).click();
+  await one.getByRole('button', { name: 'Play together' }).click();
+  await one.getByRole('button', { name: 'New game' }).click();
+  const label = await one.getByRole('img', { name: /^Game code/ }).getAttribute('aria-label');
+  const code = label!.replace('Game code ', '').replace(/ /g, '');
+  const two = await device(browser);
+  await two.goto(`/?join=${code}`);
+  await two.getByRole('radio', { name: 'Player 2' }).click();
+  await two.getByRole('button', { name: `Join game ${code}` }).click();
+
+  await one.getByRole('button', { name: 'Go and explore' }).click();
+  await two.getByRole('button', { name: 'Go and explore' }).click();
+  await expect(one.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await pickLevel(two);
+  await expect(one.getByRole('status')).toHaveText('Player 2 picked Green Hills!');
+  await expect(two.getByRole('status')).toHaveText('You picked Green Hills!');
+  await expect(one.getByRole('button', { name: 'Back to the map' })).toBeVisible();
+  await expect(two.getByRole('button', { name: 'Back to the map' })).toBeVisible();
+
+  // Player 1 goes back to the map: Player 2 is shown on Green Hills, and a reload stays on the map.
+  await one.getByRole('button', { name: 'Back to the map' }).click();
+  await expect(one.getByRole('button', { name: /Green Hills\..*Player 2 is here\./ })).toBeVisible();
+  await one.reload();
+  await expect(one.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+});

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 124" width="124" height="124">
+<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"></stop><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"></stop><stop offset="0.6" stop-color="#000" stop-opacity="0.06"></stop><stop offset="1" stop-color="#000" stop-opacity="0.48"></stop></linearGradient></defs>
+<circle cx="62" cy="62" r="60" fill="#e23645"></circle><path d="M62 2Q20 62 62 122Q104 62 62 2Z" fill="#fff"></path><path d="M62 2Q48 62 62 122Q76 62 62 2Z" fill="#ffc928"></path><circle cx="62" cy="62" r="60" fill="url(#shade)"></circle><path d="M20 44Q28 20 50 13" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"></path>
+</svg>

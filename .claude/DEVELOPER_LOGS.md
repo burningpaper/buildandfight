@@ -4,6 +4,40 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: A map to pick from (Stage 23)
+
+**What happened.** Tapping Go in the garage used to drop you straight into
+Green Hills, because there was nowhere else to go. Now Go opens the level
+map: eleven stops along a winding road, the first six along the bottom and
+five back along the top, just like the design. Green Hills glows. The rest
+are dimmed, with a padlock and "Coming soon", because they aren't built yet.
+
+**Small touches.** Tap a closed stop and it wiggles and tells you why,
+instead of silently doing nothing. A small child will tap everything, and
+every tap deserves an answer. A finished level gets a teal tick. The road's
+dotted centre line marches slowly along (and stops under Reduce Motion).
+Driving has a new map button next to the garage one, and "Level complete!"
+now leads back to the map.
+
+**Together.** Both players see the same open levels: a level open for
+either of you is open for both. Whoever taps first takes everyone on the map
+there, and the other screen says "Sam picked Green Hills!" for a second
+before the drive starts. The server checks the level really is open before
+it passes the pick on. Picks are numbered, so a second trip to the same
+level still counts. Someone arriving at the map later knows to ignore the
+pick from last time. If the other player is already out driving, a name tag
+on their stop shows where they are.
+
+**Choices.** The road isn't a fixed picture. It's drawn through the middles
+of the stops after they're laid out, so it fits any screen, from an iPad to
+a phone held sideways. One catch: a two-line name like "Whispering Woods"
+pushed its disc up and broke the line. So the labels now hang below the
+discs, outside the layout. The prize pictures are cut from the design's map
+by `npm run extract-prizes`, the same way the parts and robots are.
+
+---
+
+
 ## 2026-12-28: There's a way out of Green Hills now (Stage 22)
 
 **What happened.** Until today, reaching the gate did nothing: you parked

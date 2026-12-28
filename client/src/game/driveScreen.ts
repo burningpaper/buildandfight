@@ -55,6 +55,17 @@ export function garageButton(onGarage: () => void): HTMLButtonElement {
   return button;
 }
 
+/** Back to the level map, to pick another level. */
+function mapButton(onMap: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'garage-button map-button';
+  button.setAttribute('aria-label', 'Back to the map');
+  button.innerHTML = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M9 4V17.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>`;
+  button.addEventListener('click', onMap);
+  return button;
+}
+
 /** Starts the level again from the very beginning (after asking). */
 function restartButton(onRestart: () => void): HTMLButtonElement {
   const button = document.createElement('button');
@@ -84,6 +95,8 @@ export interface DriveScreenOptions {
   level: LevelData;
   startCheckpoint?: number;
   onGarage(): void;
+  /** Back to the level map. Without it, no map button. */
+  onMap?(): void;
   /** Start the level again from the first flag. Without it, there's no restart button. */
   onRestart?(): void;
   chests?: ChestLink;
@@ -171,6 +184,7 @@ export class DriveScreen {
     const top = document.createElement('div');
     top.className = 'drive-top';
     top.appendChild(garageButton(options.onGarage));
+    if (options.onMap) top.appendChild(mapButton(options.onMap));
     if (options.onRestart) top.appendChild(restartButton(() => this.askRestart()));
     ui.appendChild(top);
     ui.appendChild(this.healthPanel.element);
@@ -333,7 +347,7 @@ export class DriveScreen {
     this.confirm?.close();
     this.confirm = null;
     this.controls.releaseAll();
-    this.complete = new LevelComplete(levelInfo(level.id), finish.next, 'Back to the garage', () => {
+    this.complete = new LevelComplete(levelInfo(level.id), finish.next, 'Back to the map', () => {
       this.complete = null;
       finish.onContinue();
     });

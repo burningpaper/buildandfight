@@ -1,3 +1,4 @@
+import { pickLevel } from './map.ts';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -11,6 +12,7 @@ test('driving to the gate finishes Green Hills, and the card leads back to the g
   await page.getByRole('radio', { name: 'Player 1' }).click();
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 
   const hold = async () => {
@@ -31,6 +33,8 @@ test('driving to the gate finishes Green Hills, and the card leads back to the g
   await expect(done).toBeVisible();
   await expect(done).toContainText('Green Hills');
   await expect(done.getByRole('button')).toBeFocused();
-  await done.getByRole('button', { name: 'Back to the garage' }).click();
-  await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
+  await done.getByRole('button', { name: 'Back to the map' }).click();
+  // Back on the map, Green Hills has its tick. (Its next level isn't built yet.)
+  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Level 1, Green Hills\..* Finished\./ })).toBeVisible();
 });

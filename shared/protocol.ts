@@ -44,7 +44,16 @@ export interface RoomMember {
   place: Place;
   /** The level they're in, when out driving. */
   level: LevelId | null;
+  /** Levels they've finished: with mine, they decide which levels are open. */
+  finishedLevels: LevelId[];
   build: Build;
+}
+
+/** A level someone picked on the map. `n` counts picks, so picking the same level again still counts. */
+export interface LevelPick {
+  level: LevelId;
+  by: ProfileId;
+  n: number;
 }
 
 export interface RoomState {
@@ -52,6 +61,8 @@ export interface RoomState {
   host: ProfileId | null;
   members: RoomMember[];
   smashedRocks: string[];
+  /** The latest level picked on the map; everyone on the map goes there. */
+  pick: LevelPick | null;
 }
 
 export type ClientMessage =
@@ -61,6 +72,7 @@ export type ClientMessage =
   | { t: 'build'; build: Build }
   | { t: 'openChest'; chestId: string }
   | { t: 'finishLevel'; level: LevelId }
+  | { t: 'pickLevel'; level: LevelId }
   | { t: 'createRoom' }
   | { t: 'join'; code: string }
   | { t: 'leaveRoom' }
@@ -144,6 +156,8 @@ export function parseClient(text: string): ClientMessage | null {
       return isBuildShape(m.build) ? { t: 'build', build: m.build } : null;
     case 'openChest':
       return isShortString(m.chestId, 32) ? { t: 'openChest', chestId: m.chestId } : null;
+    case 'pickLevel':
+      return isLevelId(m.level) ? { t: 'pickLevel', level: m.level } : null;
     case 'finishLevel':
       return isLevelId(m.level) ? { t: 'finishLevel', level: m.level } : null;
     case 'createRoom':
