@@ -5,11 +5,14 @@
  * Tap a part, then tap a glowing mount, or drag the part onto the mount.
  * Yellow plus: empty mount. Dark plus: swap. Minus: take it off.
  * Every change goes through shared/rules/build.ts and is saved straight away.
+ *
+ * A Car / Helicopter switch picks the body. A helicopter has no axles, so its
+ * wheels and springs come off, and come back if you switch to the car again.
  */
-import type { Build } from '../../../shared/build.ts';
-import { PARTS, PART_IDS, MOUNT_NAMES, type MountId, type PartId } from '../../../shared/parts.ts';
+import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
+import { PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId } from '../../../shared/parts.ts';
 import { mountPoint } from '../../../shared/placements.ts';
-import { canLeaveGarage, mountsFor, occupant, tapMount } from '../../../shared/rules/build.ts';
+import { AXLES, canFit, canLeaveGarage, fit, mountsFor, occupant, switchBody, tapMount } from '../../../shared/rules/build.ts';
 import { buildStats } from '../../../shared/rules/stats.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import type { Profile } from '../../../shared/profile.ts';
@@ -39,6 +42,11 @@ export interface GarageOptions {
 
 type MountState = 'empty' | 'swap' | 'remove' | 'missing';
 
+const BODY_LABELS: Record<Body, { name: string; art: 'chassis' | 'flyer' }> = {
+  car: { name: 'Car', art: 'chassis' },
+  helicopter: { name: 'Helicopter', art: 'flyer' },
+};
+
 export class GarageScreen implements Screen {
   private readonly root = document.createElement('section');
   private build: Build;
@@ -51,6 +59,8 @@ export class GarageScreen implements Screen {
   /** Set while this player is ready and waiting for the other one. */
   private waitingLabel: string | null = null;
   private readonly stopListening: () => void;
+  /** The car's wheels and springs, kept while you try the helicopter. */
+  private parkedAxles: Pick<Build, 'parts' | 'springs'> | null = null;
 
   constructor(private readonly options: GarageOptions) {
     const { player } = options;
@@ -97,6 +107,7 @@ export class GarageScreen implements Screen {
             <div class="garage__beam garage__beam--left"></div>
             <div class="garage__beam garage__beam--right"></div>
             <div class="garage__car"></div>
+            ${this.bodySwitch(profile.colour)}
           </div>
           <div class="garage__stats"></div>
         </section>
@@ -110,7 +121,21 @@ export class GarageScreen implements Screen {
       <div class="toast" role="status" hidden><span>Started again.</span><button type="button" class="toast__action">Undo</button></div>`;
   }
 
+  private bodySwitch(colour: string): string {
+    const options = BODIES.map((body) => {
+      const { name, art } = BODY_LABELS[body];
+      return `<button type="button" role="radio" class="body-switch__option" data-body="${body}" aria-checked="false">
+        <img src="${partIconUrl(art, colour)}" alt="" draggable="false" /><span>${name}</span>
+      </button>`;
+    }).join('');
+    return `<div class="body-switch" role="radiogroup" aria-label="Vehicle body">${options}</div>`;
+  }
+
   private wire(): void {
+    for (const option of this.root.querySelectorAll<HTMLButtonElement>('.body-switch__option')) {
+      option.addEventListener('click', () => this.switchTo(option.dataset.body as Body));
+      option.addEventListener('keydown', (event) => this.onSwitchKey(event));
+    }
     const tray = this.root.querySelector<HTMLElement>('.garage__tray')!;
     tray.innerHTML = PART_IDS.map(
       (id) => `
@@ -158,6 +183,56 @@ export class GarageScreen implements Screen {
     this.justFitted = null;
   }
 
+  private switchTo(body: Body): void {
+    if (bodyOf(this.build) === body) return;
+    let next = switchBody(this.build, body);
+    if (body === 'helicopter') {
+      this.parkedAxles = { parts: { rearAxle: this.build.parts.rearAxle, frontAxle: this.build.parts.frontAxle }, springs: { ...this.build.springs } };
+    } else {
+      next = this.unparkAxles(next);
+    }
+    this.change(next);
+    this.selected = this.firstMissingPart();
+    this.render();
+    this.playSwap();
+    this.root.querySelector<HTMLElement>(`.body-switch__option[data-body="${body}"]`)?.focus();
+  }
+
+  /**
+   * Puts the car's wheels and springs back, if they still fit and are still
+   * owned. With nothing parked (the page was reloaded as a helicopter), plain
+   * wheels go on, so the car can drive straight away.
+   */
+  private unparkAxles(build: Build): Build {
+    const parked = this.parkedAxles ?? { parts: { rearAxle: 'wheel', frontAxle: 'wheel' }, springs: {} };
+    this.parkedAxles = null;
+    const owned = this.options.player.owned();
+    let next = build;
+    for (const axle of AXLES) {
+      const part = parked.parts[axle];
+      if (part && owned.has(part) && canFit(part, axle, next)) next = fit(next, part, axle);
+      if (parked.springs[axle] && owned.has('spring') && canFit('spring', axle, next)) next = fit(next, 'spring', axle);
+    }
+    return next;
+  }
+
+  /** Arrow keys move between Car and Helicopter, as in any radio group. */
+  private onSwitchKey(event: KeyboardEvent): void {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const index = BODIES.indexOf(bodyOf(this.build));
+    this.switchTo(BODIES[(index + step + BODIES.length) % BODIES.length]!);
+  }
+
+  private playSwap(): void {
+    const car = this.root.querySelector<HTMLElement>('.garage__car');
+    if (!car) return;
+    car.classList.remove('is-swapping');
+    void car.offsetWidth;
+    car.classList.add('is-swapping');
+  }
+
   private change(build: Build): void {
     this.build = build;
     this.options.player.saveBuild(build);
@@ -172,8 +247,8 @@ export class GarageScreen implements Screen {
 
   private startAgain(): void {
     this.undoBuild = this.build;
-    this.change(emptyBuild());
-    this.selected = 'cabin';
+    this.change(switchBody(emptyBuild(), bodyOf(this.build)));
+    this.selected = this.firstMissingPart() ?? 'cabin';
     this.render();
     const toast = this.root.querySelector<HTMLElement>('.toast')!;
     toast.hidden = false;
@@ -289,6 +364,12 @@ export class GarageScreen implements Screen {
       tile.setAttribute('aria-label', label);
       tile.querySelector('.part-tile__name')!.textContent = have ? PARTS[part].name : 'Find chest';
     }
+    const body = bodyOf(this.build);
+    for (const option of this.root.querySelectorAll<HTMLButtonElement>('.body-switch__option')) {
+      const on = option.dataset.body === body;
+      option.setAttribute('aria-checked', String(on));
+      option.tabIndex = on ? 0 : -1;
+    }
     this.root.querySelector('.garage__found')!.textContent = `${owned.size} of ${PART_IDS.length} found`;
     this.root.querySelector('.garage__hint')!.textContent = this.hint();
     this.renderStats();
@@ -334,6 +415,7 @@ export class GarageScreen implements Screen {
   private hint(): string {
     const part = this.selected;
     if (!part) return 'Pick a part, then tap a mount';
+    if (bodyOf(this.build) === 'helicopter' && (isRolling(part) || part === 'spring')) return 'Helicopters have skids, not wheels';
     if (part === 'spring' && !mountsFor('spring', this.build).length) return 'Fit a wheel first';
     if (part === 'cabin') return 'Tap a spot for the cabin';
     return `Tap a spot to fit the ${PARTS[part].name.toLowerCase()}`;

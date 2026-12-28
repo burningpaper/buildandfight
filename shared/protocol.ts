@@ -111,6 +111,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (!numbers.every((k) => isFiniteNumber(v[k]))) return false;
   if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;
+  if (v.lifting !== undefined && typeof v.lifting !== 'boolean') return false;
   return v.wheels.every(
     (w) =>
       isObject(w) &&

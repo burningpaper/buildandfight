@@ -40,6 +40,27 @@ export function partSize(part: PartId): { w: number; h: number; anchorX?: number
   return size;
 }
 
+/**
+ * The helicopter's pictures, in chassis art units. The design's flyer body
+ * (flyer.svg, 460×250) is drawn 1.3× bigger so the car's mounts land in the
+ * same places on it: the deck and middle on its back, the bonnet over the
+ * cockpit, the nose at the front, the booster at the tail. The rotor
+ * (propeller.svg at 1.8×) sits on a mast high enough to clear a cannon on a
+ * cabin roof.
+ */
+export const HELICOPTER_ART = {
+  body: { x: 54, y: 45, w: 598, h: 325 },
+  mast: { x: 305, y: 82, w: 14, h: 104 },
+  rotor: { x: 78, y: -62, w: 468, h: 151 },
+} as const;
+
+/**
+ * The helicopter's booster spot. The car's sits behind its boot, but the
+ * helicopter's tail sweeps up there, so a booster would float in the air;
+ * this one tucks it under the tail boom, its back end behind the body.
+ */
+export const HELICOPTER_BACK_MOUNT: FixedMount = { x: 215, y: 240, kind: 'rear' };
+
 /** The cabin's art rectangle when it sits on a top mount. */
 export function cabinRect(cabinMount: Exclude<MountId, 'cabinRoof'>): Rect {
   return placePart('cabin', MOUNTS.mounts[cabinMount]);

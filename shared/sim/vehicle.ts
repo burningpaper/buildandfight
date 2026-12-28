@@ -7,15 +7,19 @@
  * separate bodies on wheel joints: the joint's spring is the suspension and
  * its motor drives the car (spec §4: "suspension and a motor in one piece").
  *
+ * A helicopter body has no wheels: its hull, tail and skids are fixtures on
+ * the same chassis, and a Rotor (flight.ts) flies it.
+ *
  * Nothing here knows about drawing or input devices; the client reads
  * `pose()` to draw, and tests drive it with `setControls()`.
  */
 import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
-import { countPart, type Build } from '../build.ts';
-import { MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
+import { countPart, isHelicopter, type Build } from '../build.ts';
+import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
-import { CHASSIS_MASS_KG, PARTS, isRolling, type AxleMountId, type PartId } from '../parts.ts';
+import { CHASSIS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, type PartId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
+import { Rotor } from './flight.ts';
 import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
@@ -26,6 +30,24 @@ const CHASSIS_OUTLINE_ART: [number, number][] = [
   [70, 204], [98, 178], [250, 172], [390, 172], [544, 204], [562, 236], [554, 262], [78, 262],
 ];
 
+/**
+ * The helicopter's shapes, traced from flyer.svg and placed as HELICOPTER_ART
+ * draws it (1.3× and moved), so they match the picture: the hull, the tail
+ * boom, and the skids it lands on.
+ */
+function flyerToArt([x, y]: [number, number]): [number, number] {
+  const { body } = HELICOPTER_ART;
+  return [body.x + x * 1.3, body.y + y * 1.3];
+}
+const HULL_FLYER: [number, number][] = [[112, 146], [200, 98], [318, 92], [396, 156], [330, 204], [176, 204]];
+const TAIL_FLYER: [number, number][] = [[12, 72], [44, 66], [130, 112], [130, 150], [34, 126]];
+const SKIDS_FLYER: [number, number][] = [[84, 230], [336, 230], [336, 240], [84, 240]];
+const HULL_ART = HULL_FLYER.map(flyerToArt);
+const TAIL_ART = TAIL_FLYER.map(flyerToArt);
+const SKIDS_ART = SKIDS_FLYER.map(flyerToArt);
+/** Skids slide a little on the ground rather than gripping like tyres. */
+const SKID_FRICTION = 0.5;
+
 /** Parts' collision boxes are a little smaller than their art, so they don't snag. */
 const PART_BOX_SCALE = 0.85;
 
@@ -34,9 +56,11 @@ export interface Controls {
   right: boolean;
   boost: boolean;
   hop: boolean;
+  /** Helicopters only: climb. Optional, so car code and tests can leave it out. */
+  lift?: boolean;
 }
 
-export const NO_CONTROLS: Controls = { left: false, right: false, boost: false, hop: false };
+export const NO_CONTROLS: Controls = { left: false, right: false, boost: false, hop: false, lift: false };
 
 export interface WheelPose {
   mount: AxleMountId;
@@ -58,6 +82,8 @@ export interface VehiclePose {
   /** 0..1, how charged the booster is. */
   boostCharge: number;
   grounded: boolean;
+  /** Helicopters: climbing under Lift right now. Optional, as older devices don't send it. */
+  lifting?: boolean;
 }
 
 /** Converts a point in chassis art units to chassis-local metres (y up). */
@@ -105,6 +131,8 @@ export class Vehicle {
   private readonly wings: number;
   private readonly hasBooster: boolean;
   readonly canHop: boolean;
+  /** Set for a helicopter body: it flies instead of driving. */
+  readonly rotor: Rotor | null = null;
   private controls: Controls = NO_CONTROLS;
   private motorSpeed = 0;
   private boostTimeLeft = 0;
@@ -134,13 +162,19 @@ export class Vehicle {
     };
 
     this.chassis = world.createBody({ type: 'dynamic', position: new Vec2(spawn.x, spawn.y) });
-    const outline = CHASSIS_OUTLINE_ART.map(([x, y]) => artToLocal(x, y));
-    this.chassis.createFixture(new Polygon(outline), {
-      ...filter,
-      density: CHASSIS_MASS_KG / polygonArea(outline),
-      friction: 0.6,
-      userData: { kind: 'car', owner, id: 'chassis' } satisfies FixtureTag,
-    });
+    if (isHelicopter(build)) {
+      this.addHelicopterBody(filter);
+      const skidsY = artToLocal(0, Math.max(...SKIDS_ART.map(([, y]) => y))).y;
+      this.rotor = new Rotor(this.chassis, world, tuning, this.engines, skidsY);
+    } else {
+      const outline = CHASSIS_OUTLINE_ART.map(([x, y]) => artToLocal(x, y));
+      this.chassis.createFixture(new Polygon(outline), {
+        ...filter,
+        density: CHASSIS_MASS_KG / polygonArea(outline),
+        friction: 0.6,
+        userData: { kind: 'car', owner, id: 'chassis' } satisfies FixtureTag,
+      });
+    }
 
     for (const { part, rect, mount } of partPlacements(build)) {
       if (isRolling(part)) continue;
@@ -159,6 +193,26 @@ export class Vehicle {
     for (const mount of ['rearAxle', 'frontAxle'] as const) {
       if (!isRolling(build.parts[mount])) continue;
       this.wheels.push(this.addWheel(mount, filter));
+    }
+  }
+
+  /** The hull (with the rotor's weight), the tail boom and the skids. */
+  private addHelicopterBody(filter: object): void {
+    const hull = HULL_ART.map(([x, y]) => artToLocal(x, y));
+    const tail = TAIL_ART.map(([x, y]) => artToLocal(x, y));
+    const skids = SKIDS_ART.map(([x, y]) => artToLocal(x, y));
+    const shapes: [string, Vec2[], number, number][] = [
+      ['chassis', hull, (CHASSIS_MASS_KG * 0.85 + ROTOR_MASS_KG) / polygonArea(hull), 0.6],
+      ['tail', tail, (CHASSIS_MASS_KG * 0.1) / polygonArea(tail), 0.6],
+      ['skids', skids, (CHASSIS_MASS_KG * 0.05) / polygonArea(skids), SKID_FRICTION],
+    ];
+    for (const [id, points, density, friction] of shapes) {
+      this.chassis.createFixture(new Polygon(points), {
+        ...filter,
+        density,
+        friction,
+        userData: { kind: 'car', owner: this.owner, id } satisfies FixtureTag,
+      });
     }
   }
 
@@ -241,6 +295,11 @@ export class Vehicle {
   /** Call once per physics step, before world.step(). */
   update(dt: number): void {
     this.updateBooster(dt);
+    if (this.rotor) {
+      this.rotor.update({ left: this.controls.left, right: this.controls.right, lift: this.controls.lift ?? false }, dt);
+      this.updateSelfRighting(dt);
+      return;
+    }
     const onGround = this.wheelsOnGround();
     this.updateMotors(dt, onGround);
     this.updateSand();
@@ -411,6 +470,7 @@ export class Vehicle {
     }
     this.upsideDownTime = 0;
     this.motorSpeed = 0;
+    this.rotor?.reset();
   }
 
   pose(): VehiclePose {
@@ -425,6 +485,7 @@ export class Vehicle {
       boosting: this.isBoosting(),
       boostCharge: this.boostCharge(),
       grounded: this.isGrounded(),
+      lifting: this.rotor?.isLifting() ?? false,
       wheels: this.wheels.map((wheel) => {
         const wp = wheel.body.getPosition();
         const local = this.chassis.getLocalPoint(wp);

@@ -11,6 +11,7 @@ import type { Build } from '../build.ts';
 import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
+import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
@@ -112,6 +113,7 @@ export class ExploreRun {
     this.robots = new RobotSquad(this.world, data.robots);
     this.hazards = new Hazards(this.world, data.hazards);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
+    if (this.car.rotor) this.car.rotor.ceilingM = data.flightCeilingM ?? DEFAULT_FLIGHT_CEILING_M;
     this.cannons = new Cannons(cannonMounts(build));
     this.resetStuck();
   }

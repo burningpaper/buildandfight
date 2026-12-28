@@ -829,7 +829,14 @@ Success Criteria:
 - E2E: switch to the helicopter, bolt on a cannon, play; switch back and the wheels return.
 - Screenshots on iPad and iPhone.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- The helicopter reuses the car's mounts. The design's flyer body is drawn 1.3× bigger (`HELICOPTER_ART` in shared/mounts.ts) so each mount lands in the right place on it. The rotor sits on a mast above the tallest roof part, and in the garage it looks like it's spinning (not under Reduce Motion).
+- The switch is a radio group in the bottom-left corner of the vehicle area, clear of the hint and the rotor on iPad and iPhone. Arrow keys move between Car and Helicopter, and the vehicle dips and springs back when it changes.
+- Wheels and springs are put aside while you try the helicopter, and go back on when you return to the car. After a reload, Car puts on plain wheels. Start again keeps the body you chose.
+- The start screen and the partner strip draw helicopters too, because they use the same picture.
+- Until Stage 46 the Go button says "Helicopters can’t fly yet", so nobody drives a wheel-less car into a level. The "play" part of the E2E check moves to Stage 46.
 
 ## Stage 46: Flying
 Goal: The helicopter flies, fights and lands, in every existing level.
@@ -841,7 +848,15 @@ Success Criteria:
 - Unit: the starter helicopter climbs and lands; it can't go above the height limit on Green Hills; it finishes Green Hills when flown by the test bot; wrecks and respawns work.
 - E2E: the Lift button shows only for the helicopter.
 
-Status: Not Started
+Status: Complete
+Notes:
+- The model lives in shared/sim/flight.ts (a `Rotor` on the chassis). Lift pushes up just hard enough to reach a target climb or sink speed, so it hovers when you let go and never shoots past the ceiling: the climb fades out over the last 1.5 m.
+- Height is measured from an "eased" ground: over a gap or a cliff it falls at 1 m/s, so the helicopter doesn't dive into the pit after it. Slow enough to clear the Green Hills arch; above the ceiling it sinks at full speed.
+- Snapjaw has a tall invisible wall (16 m) that only cars and helicopters touch, so you can't fly over the boss: you still have to fight it.
+- Up arrow and W mean Lift for a helicopter. The Lift button is the biggest, in yellow, and the downdraught blows dust under a low helicopter.
+- The booster has its own spot on a helicopter, under the tail boom (the car's spot left it floating behind the tail).
+- A batched garage save is sent when the page closes (`pagehide`), so a quick close no longer loses the last change.
+- Balance: a starter helicopter is easier than a car. Flown high and firing, the test bot gets through every level with no wrecks (a car takes 2–3). Left for Stage 49, with the user's choice of fix.
 
 ## Stage 47: Cloud Islands (simulation)
 Goal: The level's ground, gusts, chests and robots, playable by car and by helicopter.

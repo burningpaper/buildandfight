@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { bodyOf, cloneBuild, demoBuild, emptyBuild, isHelicopter, type Build } from '../../shared/build.ts';
 import { CHASSIS_MASS_KG, PART_IDS, ROTOR_MASS_KG, STARTER_PARTS } from '../../shared/parts.ts';
+import { HELICOPTER_ART, MOUNTS, placePart } from '../../shared/mounts.ts';
+import { partPlacements } from '../../shared/placements.ts';
 import { sanitiseProfile } from '../../shared/profile.ts';
 import { canFit, canLeaveGarage, fit, mountsFor, sanitiseBuild, switchBody } from '../../shared/rules/build.ts';
 import { buildStats, totalMassKg } from '../../shared/rules/stats.ts';
@@ -120,5 +122,21 @@ describe('stats', () => {
     expect(heli.toughness).toBe(car.toughness);
     const noEngine = fit(switchBody(emptyBuild(), 'helicopter'), 'cabin', 'middle');
     expect(buildStats(noEngine, tuning).speed).toBe(0);
+  });
+});
+
+describe('where parts sit on a helicopter', () => {
+  const backOf = (build: Build) => partPlacements(fit(build, 'booster', 'back')).find((p) => p.mount === 'back')!.rect;
+
+  it('tucks the booster under the tail, touching the body, not floating behind it', () => {
+    const { body } = HELICOPTER_ART;
+    const booster = backOf(switchBody(emptyBuild(), 'helicopter'));
+    // Its front end is over the body, and it hangs no lower than the skids.
+    expect(booster.x + booster.w).toBeGreaterThan(body.x + 100);
+    expect(booster.y + booster.h).toBeLessThan(body.y + body.h * 0.9);
+  });
+
+  it('leaves a car’s booster where it was', () => {
+    expect(backOf(emptyBuild())).toEqual(placePart('booster', MOUNTS.mounts.back));
   });
 });

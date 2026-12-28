@@ -65,6 +65,22 @@
   pointer-events: none;
 }
 
+/* A helicopter's Lift: the button held most, so the biggest, in yellow. */
+.action-button--lift {
+  width: 128px;
+  height: 128px;
+  background: var(--yellow);
+  box-shadow: 0 6px 0 var(--yellow-shadow);
+}
+
+.action-button--lift img {
+  width: 72px;
+}
+
+.action-button--lift.is-held {
+  box-shadow: 0 1px 0 var(--yellow-shadow);
+}
+
 /* The recharge ring: a yellow arc that fills back up after a boost. */
 .action-button::after {
   content: '';
@@ -122,6 +138,13 @@
   .action-button img {
     width: 36px;
     height: 36px;
+  }
+  .action-button--lift {
+    width: 92px;
+    height: 92px;
+  }
+  .action-button--lift img {
+    width: 52px;
   }
 }
 

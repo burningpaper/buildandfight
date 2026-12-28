@@ -4,6 +4,9 @@
  * up and back, and fades. One Graphics, redrawn each frame: there are never
  * more than a few dozen puffs.
  *
+ * A helicopter climbing low over the ground blows puffs out to both sides
+ * from under it (`blow`), with the same puffs.
+ *
  * With Reduce Motion on there are far fewer, and they don't swell.
  */
 import { Graphics } from 'pixi.js';
@@ -67,6 +70,27 @@ export class DustView {
       }
     }
     this.draw(dt);
+  }
+
+  /**
+   * A rotor's downdraught: puffs blown out both ways along the ground under
+   * it. `strength` 0..1 (1 when skimming the ground). Call before `update`,
+   * which draws them.
+   */
+  blow(dt: number, under: { x: number; y: number }, strength: number): void {
+    this.owed += (this.calm ? RATE / 4 : RATE) * 1.5 * strength * dt;
+    while (this.owed >= 1) {
+      this.owed -= 1;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      this.puffs.push({
+        x: under.x + side * (0.2 + Math.random() * 0.4),
+        y: under.y + 0.1,
+        vx: side * (1.5 + Math.random() * 1.5),
+        vy: 0.2 + Math.random() * 0.4,
+        age: 0,
+        size: 0.16 + Math.random() * 0.1,
+      });
+    }
   }
 
   private draw(dt: number): void {

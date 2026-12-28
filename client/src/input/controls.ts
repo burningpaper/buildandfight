@@ -29,9 +29,10 @@ const ARROW = (d: string) =>
   `<svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export interface ActionButton {
-  control: 'boost' | 'fire' | 'hop';
+  control: 'boost' | 'fire' | 'hop' | 'lift';
   label: string;
-  part: PartId;
+  /** The picture on the button: a part, or the helicopter's rotor. */
+  part: PartId | 'propeller';
 }
 
 export class TouchControls {
@@ -43,7 +44,11 @@ export class TouchControls {
   private readonly onKeyUp = (e: KeyboardEvent) => this.key(e, false);
   private readonly onBlur = () => this.releaseAll();
 
+  /** Up and W mean Hop for a car; a helicopter has no hop, so for it they mean Lift. */
+  private readonly upMeansLift: boolean;
+
   constructor(actions: ActionButton[], colour: string) {
+    this.upMeansLift = actions.some((a) => a.control === 'lift');
     this.element = document.createElement('div');
     this.element.className = 'controls';
     this.element.innerHTML = `
@@ -54,7 +59,7 @@ export class TouchControls {
       <div class="controls__actions">
         ${actions
           .map(
-            (a) => `<button type="button" class="action-button" data-control="${a.control}">
+            (a) => `<button type="button" class="action-button action-button--${a.control}" data-control="${a.control}">
               <img src="${partIconUrl(a.part, colour)}" alt="" draggable="false" />
               <span>${a.label}</span>
             </button>`,
@@ -96,7 +101,8 @@ export class TouchControls {
   }
 
   private key(event: KeyboardEvent, down: boolean): void {
-    const control = KEYS[event.code];
+    const mapped = KEYS[event.code];
+    const control = mapped === 'hop' && this.upMeansLift ? 'lift' : mapped;
     if (!control || (event.target as Element | null)?.closest('input, textarea')) return;
     event.preventDefault();
     if (down) this.keyHeld.add(control);

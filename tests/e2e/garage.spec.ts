@@ -8,6 +8,27 @@ async function openGarage(page: Page, player: 'Player 1' | 'Player 2' = 'Player 
   await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeVisible();
 }
 
+/**
+ * Builds are saved, and every test here plays as Player 1, so a test that
+ * changes the car puts it back. A helicopter test ends by switching back to the car and checking, after a reload, that the
+ * server really has the car, so the tests after it start from a car.
+ */
+async function backToCar(page: Page): Promise<void> {
+  await page.getByRole('radio', { name: 'Car' }).click();
+  await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(2);
+  await expectSaved(page, () => expect(page.getByRole('radio', { name: 'Car' })).toHaveAttribute('aria-checked', 'true', { timeout: 1000 }));
+}
+
+/** Reloads Player 1's garage until `check` passes: the server has the build. */
+async function expectSaved(page: Page, check: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    await page.reload();
+    await page.getByRole('radio', { name: 'Player 1' }).click();
+    await page.getByRole('button', { name: 'Play alone' }).click();
+    await check();
+  }).toPass({ timeout: 10_000 });
+}
+
 test('picking a part shows every place it can go, and nowhere else', async ({ page }) => {
   await openGarage(page);
   await page.getByRole('button', { name: /^Booster:/ }).click();
@@ -40,6 +61,10 @@ test('a car needs a cabin and two wheels to leave', async ({ page }) => {
   await page.getByRole('button', { name: 'Fit the wheel to the back axle' }).click();
   await page.getByRole('button', { name: 'Fit the wheel to the front axle' }).click();
   await expect(go).toHaveText('Go and explore');
+  // Undo brings the whole car back, so the tests after this one start with it.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.part--booster')).toHaveCount(1);
+  await expectSaved(page, () => expect(page.locator('.part--booster')).toHaveCount(1, { timeout: 1000 }));
 });
 
 test('the build is still there after closing Safari and coming back', async ({ browser }) => {
@@ -65,6 +90,7 @@ test('drives what was built, and the garage button comes back', async ({ page })
   await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Drive right' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Boost' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lift' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to the garage' }).click();
   await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeVisible();
 });
@@ -117,3 +143,107 @@ for (const [width, height] of [
     await context.close();
   });
 }
+
+test('switching to the helicopter takes the wheels off, keeps the rest, and gives them back', async ({ page }) => {
+  await openGarage(page);
+  const car = page.getByRole('radio', { name: 'Car' });
+  const helicopter = page.getByRole('radio', { name: 'Helicopter' });
+  await expect(car).toHaveAttribute('aria-checked', 'true');
+  const wheelsBefore = await page.locator('.part[data-mount$="Axle"]').count();
+  expect(wheelsBefore).toBe(2);
+
+  await helicopter.click();
+  await expect(helicopter).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.vehicle--helicopter .vehicle__rotor')).toHaveCount(1);
+  await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Wheel:/ }).click();
+  await expect(page.locator('.mount')).toHaveCount(0);
+  await expect(page.locator('.garage__hint')).toHaveText('Helicopters have skids, not wheels');
+  await page.getByRole('button', { name: /^Wing:/ }).click();
+  await page.getByRole('button', { name: 'Fit the wing to the bonnet' }).click();
+  await expect(page.locator('.part--wing')).toHaveCount(1);
+
+  // Arrow keys work like any radio group, and the car comes back with its wheels.
+  await helicopter.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(car).toHaveAttribute('aria-checked', 'true');
+  await expect(car).toBeFocused();
+  await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(2);
+  await expect(page.locator('.part--wing')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Wing:/ }).click();
+  await page.getByRole('button', { name: 'Take the wing off the bonnet' }).click();
+  await backToCar(page);
+});
+
+test('a helicopter needs an engine, and Start again keeps it a helicopter', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('radio', { name: 'Helicopter' }).click();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.getByRole('radio', { name: 'Helicopter' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.garage__go')).toHaveText('Add an engine to turn the rotor');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await backToCar(page);
+});
+
+test('on a phone, the helicopter fits and its spots never overlap', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 838, height: 319 }, hasTouch: true });
+  const page = await context.newPage();
+  await openGarage(page);
+  await page.getByRole('radio', { name: 'Helicopter' }).click();
+  for (const part of [/^Cannon:/, /^Engine:/]) {
+    await page.getByRole('button', { name: part }).click();
+    const boxes = await page.locator('.mount').evaluateAll((mounts) =>
+      mounts.map((mount) => mount.getBoundingClientRect().toJSON() as DOMRect),
+    );
+    expect(boxes.length).toBeGreaterThan(1);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i]!;
+        const b = boxes[j]!;
+        expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `spots ${i} and ${j} overlap`).toBe(true);
+      }
+    }
+  }
+  await backToCar(page);
+  await context.close();
+});
+
+test('a helicopter saved last time becomes a car with plain wheels', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('radio', { name: 'Helicopter' }).click();
+  await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(0);
+  await page.waitForTimeout(500); // let the save reach the server
+  await page.reload();
+  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await page.getByRole('button', { name: 'Play alone' }).click();
+  await expect(page.getByRole('radio', { name: 'Helicopter' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'Car' }).click();
+  await expect(page.locator('.part--wheel')).toHaveCount(2);
+  await expect(page.locator('.garage__go')).not.toContainText('wheel');
+  await backToCar(page);
+});
+
+test('a helicopter flies in a level: it has a Lift button and no Hop, and comes back to the garage', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openGarage(page);
+  await page.getByRole('radio', { name: 'Helicopter' }).click();
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
+  const lift = page.getByRole('button', { name: 'Lift' });
+  await expect(lift).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hop' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Fire' })).toBeVisible();
+  // Up on the keyboard means Lift for a helicopter.
+  await page.keyboard.down('ArrowUp');
+  await expect(lift).toHaveClass(/is-held/);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowUp');
+  await expect(lift).not.toHaveClass(/is-held/);
+  await page.getByRole('button', { name: 'Back to the garage' }).click();
+  await expect(page.getByRole('radio', { name: 'Helicopter' })).toHaveAttribute('aria-checked', 'true');
+  expect(errors).toEqual([]);
+  await backToCar(page);
+});

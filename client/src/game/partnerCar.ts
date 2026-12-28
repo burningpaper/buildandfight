@@ -6,6 +6,7 @@
  * It looks like their build in their colour, and is redrawn when they come
  * back from the garage with something new fitted.
  */
+import { prefersReducedMotion } from '../shell/deviceShell.ts';
 import { Container } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
@@ -70,7 +71,7 @@ export class PartnerCar {
       // Another change may have arrived while the art loaded; only the newest counts.
       if (this.destroyed || look !== this.drawnLook) return;
       this.view?.destroy();
-      this.view = new VehicleView(build, textures);
+      this.view = new VehicleView(build, textures, prefersReducedMotion());
       this.root.addChild(this.view.root);
     } catch (error) {
       console.error("[partner] couldn't draw the other player's car:", error);

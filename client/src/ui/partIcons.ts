@@ -12,7 +12,8 @@ const SVGS = import.meta.glob('../../../art/parts/*.svg', {
 
 const cache = new Map<string, string>();
 
-export function partIconUrl(part: PartId | 'chassis', colour: string): string {
+/** A part, or one of the body pictures: the car's chassis, the helicopter's flyer body and its propeller rotor. */
+export function partIconUrl(part: PartId | 'chassis' | 'flyer' | 'propeller', colour: string): string {
   const key = `${part}:${colour}`;
   let url = cache.get(key);
   if (!url) {

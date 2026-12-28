@@ -74,6 +74,8 @@ export interface LevelData {
   scenery?: { kind: 'cactus' | 'skeleton' | 'pine'; x: number; y: number; scale: number }[];
   /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles). */
   hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[] };
+  /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
+  flightCeilingM?: number;
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
   walls: [GroundPoint, GroundPoint][];
   bounds: { left: number; right: number; bottom: number };

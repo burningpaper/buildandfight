@@ -2,10 +2,15 @@
  * Draws one car from its build and a pose. The body container lives in
  * chassis art units (scaled down to metres); wheels are drawn separately at
  * their own physics positions so the suspension visibly moves.
+ *
+ * A helicopter is drawn the same way with the design's flyer body in place
+ * of the chassis, and a rotor on a mast behind every part. Seen side-on, a
+ * spinning rotor's blades seem to shrink and grow; they spin faster while it
+ * climbs. With Reduce Motion on the blades stay still.
  */
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import type { Build } from '../../../shared/build.ts';
-import { MOUNTS, UNITS_PER_METRE } from '../../../shared/mounts.ts';
+import { isHelicopter, type Build } from '../../../shared/build.ts';
+import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE } from '../../../shared/mounts.ts';
 import { isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements } from '../../../shared/placements.ts';
 import { PIVOT_IN_ART } from '../../../shared/sim/cannon.ts';
@@ -30,8 +35,15 @@ export class VehicleView {
   /** One per cannon, in the order the sim's Cannons lists them. */
   private readonly turrets: Sprite[] = [];
   private flicker = 0;
+  /** The helicopter's rotor blades, or null for a car. */
+  private rotor: Sprite | null = null;
+  private rotorTurn = 0;
 
-  constructor(build: Build, textures: TextureSet) {
+  constructor(
+    build: Build,
+    textures: TextureSet,
+    private readonly calm = false,
+  ) {
     this.body.scale.set(ART_TO_METRES);
     this.body.pivot.set(ORIGIN_ART.x, ORIGIN_ART.y);
     this.root.addChild(this.body);
@@ -42,8 +54,17 @@ export class VehicleView {
     const layerOf = (mount: MountId) => order.indexOf(mount);
     this.drawFlame();
     this.body.addChild(this.flame);
+    const helicopter = isHelicopter(build);
+    if (helicopter) this.addRotor(textures);
 
     for (const layer of order) {
+      if (layer === 'chassis' && helicopter) {
+        const { x, y, w } = HELICOPTER_ART.body;
+        const flyer = artSprite(requireTexture(textures, 'flyer'), x, y);
+        flyer.scale.set(w / flyer.texture.width);
+        this.body.addChild(flyer);
+        continue;
+      }
       if (layer === 'chassis') {
         this.body.addChild(artSprite(requireTexture(textures, 'chassis'), 0, 0));
         continue;
@@ -85,6 +106,17 @@ export class VehicleView {
     this.flame.visible = false;
   }
 
+  /** The mast and rotor, at the back of the body so roof parts sit in front of the mast. */
+  private addRotor(textures: TextureSet): void {
+    const { mast, rotor } = HELICOPTER_ART;
+    const pole = new Graphics().roundRect(mast.x, mast.y, mast.w, mast.h, 5).fill('#8a94a9');
+    const blades = artSprite(requireTexture(textures, 'propeller'), rotor.x + rotor.w / 2, rotor.y);
+    blades.anchor.set(0.5, 0);
+    blades.scale.set(rotor.w / blades.texture.width);
+    this.rotor = blades;
+    this.body.addChild(pole, blades);
+  }
+
   /** The booster flame, using the shape from the explore reference picture. */
   private drawFlame(): void {
     this.flame
@@ -120,11 +152,22 @@ export class VehicleView {
       const spring = this.springs.get(wheel.mount);
       if (spring) spring.scale.y = (1 - wheel.compression * 1.6) / TEXTURE_SCALE;
     }
+    this.spinRotor(pose, dt);
     this.flame.visible = pose.boosting;
     if (pose.boosting) {
       this.flicker += dt * 40;
       this.flame.scale.set(0.85 + 0.25 * Math.abs(Math.sin(this.flicker)), 1);
     }
+  }
+
+  private spinRotor(pose: VehiclePose, dt: number): void {
+    const rotor = this.rotor;
+    if (!rotor || this.calm) return;
+    // Idling on the ground it turns slowly; flying, fast; climbing, fastest.
+    const speed = pose.grounded && !pose.lifting ? 6 : pose.lifting ? 26 : 18;
+    this.rotorTurn += speed * dt;
+    const size = HELICOPTER_ART.rotor.w / rotor.texture.width;
+    rotor.scale.x = size * (0.25 + 0.75 * Math.abs(Math.cos(this.rotorTurn)));
   }
 
   /**

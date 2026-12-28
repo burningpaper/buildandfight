@@ -65,7 +65,12 @@ export class ProfileClient {
     writeStorage(LAST_PROFILE_KEY, id);
     const cached = readStorage(profileKey(id));
     this.profile = cached ? safeParse(cached, id) : defaultProfile(id);
+    // Closing Safari (or reloading) straight after a tap in the garage would
+    // otherwise lose that last change, still waiting in the batch.
+    const sendNow = () => this.sendWaitingBuild();
+    window.addEventListener('pagehide', sendNow);
     this.unsubscribe.push(
+      () => window.removeEventListener('pagehide', sendNow),
       connection.onOpen(() => connection.send({ t: 'hello', profile: id, device: deviceId() })),
       connection.on('profile', ({ profile }) => {
         if (profile.id === id) this.replace(profile);
@@ -79,10 +84,7 @@ export class ProfileClient {
 
   /** Stops listening; used when the device switches to the other player. */
   dispose(): void {
-    if (this.buildTimer) {
-      clearTimeout(this.buildTimer);
-      this.connection.send({ t: 'build', build: this.profile.build });
-    }
+    this.sendWaitingBuild();
     for (const off of this.unsubscribe) off();
     this.listeners.clear();
     this.chestListeners.clear();
@@ -116,6 +118,14 @@ export class ProfileClient {
       this.buildTimer = null;
       this.connection.send({ t: 'build', build: this.profile.build });
     }, 250);
+  }
+
+  /** Sends a batched build now, if one is waiting. */
+  private sendWaitingBuild(): void {
+    if (!this.buildTimer) return;
+    clearTimeout(this.buildTimer);
+    this.buildTimer = null;
+    this.connection.send({ t: 'build', build: this.profile.build });
   }
 
   rename(name: string): void {

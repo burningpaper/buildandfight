@@ -50,6 +50,9 @@ import {
 
 const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball, blockhead, snapjaw };
 
+/** How high above the ground Snapjaw's snapping reaches: above any level's flight ceiling. */
+const SNAP_REACH_M = 16;
+
 export class RobotSquad {
   readonly robots: Robot[];
   readonly rockets: Rocket[] = [];
@@ -317,13 +320,25 @@ export class RobotSquad {
     return robot;
   }
 
-  /** Snapjaw is a solid block: no car gets past until it's destroyed. */
+  /**
+   * Snapjaw is a solid block: no car gets past until it's destroyed. Above
+   * it, up to SNAP_REACH_M, it snaps at anything flying over, so a
+   * helicopter can't skip it either: that part is a wall only vehicles feel.
+   */
   private addBlock(robot: Robot): Body {
     const body = this.world.createBody({ type: 'static', position: new Vec2(robot.x, robot.y + SNAPJAW.height / 2) });
+    const tag = { kind: 'boss', id: robot.id } satisfies FixtureTag;
     body.createFixture(new PlanckBox(SNAPJAW.halfWidth, SNAPJAW.height / 2), {
       friction: 0.4,
       filterCategoryBits: CATEGORY.boss,
-      userData: { kind: 'boss', id: robot.id } satisfies FixtureTag,
+      userData: tag,
+    });
+    const airHalf = (SNAP_REACH_M - SNAPJAW.height) / 2;
+    body.createFixture(new PlanckBox(SNAPJAW.halfWidth, airHalf, new Vec2(0, SNAPJAW.height / 2 + airHalf)), {
+      friction: 0.4,
+      filterCategoryBits: CATEGORY.boss,
+      filterMaskBits: CATEGORY.car,
+      userData: tag,
     });
     return body;
   }

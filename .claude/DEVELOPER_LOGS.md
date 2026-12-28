@@ -4,6 +4,34 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 46: The helicopter flies
+
+Hold Lift and the rotor bites: dust blows out from under the skids, the helicopter rises, and lets go of the ground. Let go and it hangs there, sinking only slowly, like a kid treading water. Lean on right and it tips its nose and goes.
+
+The trick was not to simulate a real rotor. A real rotor gives a force and the craft does what it does; kids want it to do what they mean. So the rotor asks a simpler question every frame: how fast *should* I be climbing? While Lift is held, quickly; once you let go, a gentle sink. Then it pushes just hard enough to get there. More engines push harder, more weight makes it slower, and nothing ever spins out of control.
+
+Ground levels have a 4 m ceiling, and that was where the surprises were. Height is measured to the ground below, so flying off a cliff suddenly put the helicopter "too high", and it dived into the pit after the ground. Now it remembers the ground it was over and lets that memory sink at 1 m/s. Just slow enough to hop the Green Hills arch. And once above the ceiling, it sinks at full speed rather than drifting, so a long downhill can't lift it out of reach.
+
+The first test pilot found the cheat at once: fly over everything. It finished every level without firing a shot, sailing over Snapjaw. Snapjaw now has a tall wall only vehicles can feel. You still have to fight the boss.
+
+Even so, a helicopter is easier than a car: flown high with the cannon going, the test pilot never wrecks. That's a question for the next balance pass.
+
+Two late finds. The booster floated in mid-air behind the tail: it used the car's spot, behind the boot, and the helicopter's tail sweeps up there. It now has its own spot, tucked under the tail boom. And a garage change made in the last quarter-second before Safari closed never reached the server, because quick taps are batched. Now the waiting save goes out as the page closes. That fix showed up a test that had been leaving Player 1 with a bare car all along, without anyone noticing: the lost save had been covering for it.
+
+---
+
+## 2026-12-28 — Stage 45: Car or Helicopter on the build screen
+
+The garage has a new choice in the corner of the vehicle area: Car or Helicopter. Tap Helicopter and the car dips, springs back, and becomes the orange helicopter from the design, rotor spinning above, with every part still bolted where it was.
+
+The design's helicopter body is smaller than the car's chassis. Drawn 1.3× bigger, the car's mount points land almost exactly where they belong on it: the deck and middle on its back, the bonnet over the cockpit, the booster at the tail. So the helicopter uses the same mounts, rules and tap-to-fit as the car, with no second layout to learn or keep in step. The rotor sits on a mast tall enough to clear a cannon on a cabin roof.
+
+The first screenshots put the switch in the panel's title row. On iPad it squeezed the hint until it was cut off, and on iPhone it sat on top of the rotor. The floor of the stage, bottom left, was empty on both screens, so that's where it lives now.
+
+Wheels aren't lost when you try the helicopter: they're put aside and go back on when you return to the car. After a reload, Car puts on plain wheels, so you're never stuck with a car that can't drive. The Go button says "Helicopters can't fly yet" until flying arrives in the next stage.
+
+---
+
 ## 2026-12-28 — Stage 44: a build can be a helicopter
 
 Cloud Islands is next, and the user wants helicopters for it, built in the garage like cars. The first step is invisible but it matters most: a build now has a body, either a car or a helicopter.

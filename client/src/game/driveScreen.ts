@@ -4,7 +4,7 @@
  * returns (checkpoint, rock smashed, wreck, respawn) become what you see.
  */
 import { Container, type Application, type Ticker } from 'pixi.js';
-import type { Build } from '../../../shared/build.ts';
+import { isHelicopter, type Build } from '../../../shared/build.ts';
 import type { PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
@@ -47,8 +47,13 @@ export function actionsFor(build: Build): ActionButton[] {
   if (build.parts.back === 'booster') actions.push({ control: 'boost', label: 'Boost', part: 'booster' });
   if (Object.values(build.parts).includes('cannon')) actions.push({ control: 'fire', label: 'Fire', part: 'cannon' });
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
+  // Last, so it sits under the right thumb.
+  if (isHelicopter(build)) actions.push({ control: 'lift', label: 'Lift', part: 'propeller' });
   return actions;
 }
+
+/** A climbing helicopter blows dust off the ground when it's this close to it, metres. */
+const DOWNDRAUGHT_REACH_M = 3;
 
 /** How far a car is drawn into the sand when it's fully sunk, in metres. */
 const SINK_DRAWN_M = 1;
@@ -196,7 +201,7 @@ export class DriveScreen {
       this.partner = new PartnerCar(options.together, level.id);
       this.world.addChild(this.partner.root);
     }
-    this.carView = new VehicleView(build, parts);
+    this.carView = new VehicleView(build, parts, prefersReducedMotion());
     this.world.addChild(this.dust.root, this.carView.root, this.hazardView.root, this.explosion.root);
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
@@ -417,6 +422,12 @@ export class DriveScreen {
 
   /** Dust behind each wheel on sand. */
   private kickUpDust(dt: number, pose: ReturnType<DriveSession['pose']>): void {
+    const rotor = this.session.car.rotor;
+    const groundY = rotor?.groundY() ?? null;
+    if (rotor && pose.lifting && groundY !== null && !this.session.run.wrecked) {
+      const height = rotor.groundClearance() ?? Infinity;
+      if (height < DOWNDRAUGHT_REACH_M) this.dust.blow(dt, { x: pose.x, y: groundY }, 1 - height / DOWNDRAUGHT_REACH_M);
+    }
     const sandy = new Set(this.session.run.wrecked ? [] : this.session.car.wheelsKickingUp());
     const wheels = pose.wheels.filter((wheel) => sandy.has(wheel.mount));
     this.dust.update(dt, wheels, pose.vx);

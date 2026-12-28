@@ -1,0 +1,199 @@
+/**
+ * How a helicopter flies (Stage 46). A Vehicle with a helicopter body hands
+ * its chassis to a Rotor, and the Rotor pushes it about each step.
+ *
+ * It is built to be easy for a child, not realistic:
+ * - Hold Lift and it climbs at a steady speed; let go and it sinks gently,
+ *   never drops like a stone.
+ * - Left and right push it towards a top speed. With neither pressed it
+ *   slows down and hovers in place.
+ * - It leans a little into the way it is going, and always levels itself, so
+ *   it can't spin or flip.
+ * - Engines are what turn the rotor: more engines climb harder, more weight
+ *   climbs slower, but every helicopter that can leave the garage can climb.
+ * - On ground levels it can only fly so high above the ground (the level's
+ *   flight ceiling), so robots can still reach it and it can't skip the level.
+ *
+ * Every push is a force towards a target speed (force = mass × gain × the
+ * speed still missing), capped, which keeps the motion smooth and stable.
+ */
+import { Vec2, type Body, type World } from 'planck';
+import type { Tuning } from '../tuning.ts';
+import { groundBelow } from './physicsWorld.ts';
+
+export interface FlightControls {
+  left: boolean;
+  right: boolean;
+  lift: boolean;
+}
+
+/** How high above the ground a helicopter may fly when a level doesn't say. */
+export const DEFAULT_FLIGHT_CEILING_M = 4;
+
+export const FLIGHT = {
+  /** Climbing speed while Lift is held, m/s. */
+  climbSpeed: 4.5,
+  /** Sinking speed after letting go, m/s. */
+  sinkSpeed: 2.5,
+  /** How quickly the vertical speed follows its target (per second). */
+  verticalGain: 4,
+  /** Climbing push for one engine on a 250 kg helicopter, m/s² over hovering. */
+  climbAccel: 5,
+  /** Extra climbing push for each engine after the first. */
+  climbAccelPerEngine: 1.5,
+  /** Climbing push lost for every 100 kg over 250 kg. */
+  climbAccelPer100Kg: 2,
+  minClimbAccel: 2,
+  maxClimbAccel: 8,
+  /** Top speed along the level, m/s (a car's is about 14), plus a little per engine. */
+  topSpeed: 9.5,
+  topSpeedPerEngine: 0.5,
+  /** How quickly the speed along the level follows its target (per second). */
+  pushGain: 2.5,
+  /** The most it can speed up or slow down along the level, m/s². */
+  pushAccel: 7,
+  /** At top speed it leans this far into the way it is going, degrees. */
+  leanDegrees: 14,
+  /** How firmly it levels itself (rad/s² per radian). */
+  levelGain: 14,
+  /** How far below the skids to look for the ground, metres. */
+  groundSearchM: 60,
+  /**
+   * The ceiling is measured from the ground, but not from the bottom of a gap
+   * or a cliff: when the ground drops away by more than this in one step...
+   */
+  suddenDropM: 1,
+  /**
+   * ...the ground it measures from eases down at this speed instead, m/s.
+   * Slower than it sinks, so after a cliff it is never told to climb.
+   */
+  dropEase: 1,
+} as const;
+
+const REFERENCE_MASS_KG = 250;
+/** How far below the ceiling the climb starts to ease off, metres. */
+const CEILING_EASE_M = 1.5;
+
+export class Rotor {
+  /** How high above the ground it may fly, metres. */
+  ceilingM = DEFAULT_FLIGHT_CEILING_M;
+  private lifting = false;
+  /** The real ground under the skids, as last measured. */
+  private groundUnderY: number | null = null;
+  /** The ground the ceiling is measured from: the real ground, eased over gaps and cliffs. */
+  private ceilingGroundY: number | null = null;
+
+  constructor(
+    private readonly chassis: Body,
+    private readonly world: World,
+    private readonly tuning: Tuning,
+    private readonly engines: number,
+    /** The skids' lowest point below the chassis origin, metres (negative). */
+    private readonly skidsLocalY: number,
+  ) {}
+
+  /** True while it is climbing under Lift: the renderer blows a downdraught. */
+  isLifting(): boolean {
+    return this.lifting;
+  }
+
+  /** How hard it can climb: more engines help, more weight hurts. */
+  climbAccel(): number {
+    const mass = this.chassis.getMass();
+    const accel =
+      FLIGHT.climbAccel +
+      (this.engines - 1) * FLIGHT.climbAccelPerEngine -
+      ((mass - REFERENCE_MASS_KG) / 100) * FLIGHT.climbAccelPer100Kg;
+    return Math.max(FLIGHT.minClimbAccel, Math.min(FLIGHT.maxClimbAccel, accel));
+  }
+
+  /** The real ground under it, as last measured (null before the first step or over a bottomless gap). */
+  groundY(): number | null {
+    return this.groundUnderY;
+  }
+
+  topSpeed(): number {
+    return FLIGHT.topSpeed + this.engines * FLIGHT.topSpeedPerEngine;
+  }
+
+  /** Metres from the skids to the real ground right under them, or null if none is in reach. */
+  groundClearance(): number | null {
+    return this.groundUnderY === null ? null : this.skidsY() - this.groundUnderY;
+  }
+
+  private skidsY(): number {
+    return this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY)).y;
+  }
+
+  /** Metres from the skids down to the ground the ceiling is measured from. */
+  heightAboveGround(): number {
+    if (this.ceilingGroundY === null) this.sense(0);
+    return this.skidsY() - (this.ceilingGroundY ?? this.skidsY());
+  }
+
+  /**
+   * Looks at the ground below. Over a gap or off a cliff the ground falls
+   * away suddenly; the ceiling's ground eases down after it instead, so the
+   * helicopter isn't told it is far too high and dropped into the gap.
+   */
+  private sense(dt: number): void {
+    const skids = this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY));
+    const ground = groundBelow(this.world, skids.x, skids.y + 0.05, FLIGHT.groundSearchM);
+    this.groundUnderY = ground;
+    const previous = this.ceilingGroundY;
+    if (previous === null) this.ceilingGroundY = ground;
+    else if (ground === null) return;
+    else if (ground >= previous - FLIGHT.suddenDropM * Math.max(1, dt * 60)) this.ceilingGroundY = ground;
+    else this.ceilingGroundY = Math.max(ground, previous - FLIGHT.dropEase * dt);
+  }
+
+  /** Forget the ground it was flying over: it has just been put somewhere new. */
+  reset(): void {
+    this.groundUnderY = null;
+    this.ceilingGroundY = null;
+    this.lifting = false;
+  }
+
+  update(controls: FlightControls, dt: number): void {
+    this.sense(dt);
+    if (this.engines < 1) return;
+    const mass = this.chassis.getMass();
+    const velocity = this.chassis.getLinearVelocity();
+    this.pushUpAndDown(controls, mass, velocity.y);
+    this.pushAlong(controls, mass, velocity.x);
+    this.level(velocity.x);
+  }
+
+  private pushUpAndDown(controls: FlightControls, mass: number, vy: number): void {
+    const height = this.heightAboveGround();
+    const roomAbove = this.ceilingM - height;
+    // The climb fades out over the last metre and a half, so it glides up to
+    // the ceiling instead of overshooting; above it (after a cliff, or going
+    // downhill), it sinks.
+    const climb = controls.lift ? FLIGHT.climbSpeed * Math.max(0, Math.min(1, roomAbove / CEILING_EASE_M)) : 0;
+    const target = controls.lift && roomAbove > 0 ? climb : -FLIGHT.sinkSpeed;
+    this.lifting = controls.lift && roomAbove > 0;
+    const accel = Math.min(this.climbAccel(), FLIGHT.verticalGain * (target - vy));
+    // Never pull it down harder than gravity: letting go means sinking, not diving.
+    const force = Math.max(0, mass * (this.tuning.gravity + accel));
+    this.chassis.applyForceToCenter(new Vec2(0, force), true);
+  }
+
+  private pushAlong(controls: FlightControls, mass: number, vx: number): void {
+    const throttle = Number(controls.right) - Number(controls.left);
+    const target = throttle * this.topSpeed();
+    const accel = Math.max(-FLIGHT.pushAccel, Math.min(FLIGHT.pushAccel, FLIGHT.pushGain * (target - vx)));
+    this.chassis.applyForceToCenter(new Vec2(mass * accel, 0), true);
+  }
+
+  /** Leans into the way it is going (nose down going right), and levels itself. */
+  private level(vx: number): void {
+    const lean = Math.max(-1, Math.min(1, vx / this.topSpeed()));
+    const target = (-lean * FLIGHT.leanDegrees * Math.PI) / 180;
+    const angle = Math.atan2(Math.sin(this.chassis.getAngle()), Math.cos(this.chassis.getAngle()));
+    const spin = this.chassis.getAngularVelocity();
+    const gain = FLIGHT.levelGain;
+    const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * spin;
+    this.chassis.applyTorque(this.chassis.getInertia() * accel, true);
+  }
+}
