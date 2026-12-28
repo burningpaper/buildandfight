@@ -1,7 +1,8 @@
 /**
- * Rules every built level keeps, whatever it looks like: gentle enough
- * slopes, flags in order, robots on the ground and out of reach of every
- * flag, chests on the ground, and Snapjaw last before the gate.
+ * Rules every built level keeps, whatever it looks like: about 1,100 m long
+ * with 25–32 robots, gentle enough slopes, a flag at least every 140 m,
+ * robots on the ground and out of reach of every flag, chests on the
+ * ground, and Snapjaw last before the gate.
  */
 import { describe, expect, it } from 'vitest';
 import type { GroundPoint } from '../../shared/level/features.ts';
@@ -33,11 +34,23 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, lev
     }
   });
 
-  it('has its flags in order, starting at x = 0 and ending before the gate', () => {
+  it('is about 1,100 m long (decision 9: five times the first levels)', () => {
+    expect(level.gate.x).toBeGreaterThan(1000);
+    expect(level.gate.x).toBeLessThan(1250);
+  });
+
+  it('has 25 to 32 robots: about three times the first levels', () => {
+    expect(level.robots.length).toBeGreaterThanOrEqual(25);
+    expect(level.robots.length).toBeLessThanOrEqual(32);
+  });
+
+  it('has its flags in order, starting at x = 0, never more than 140 m apart, ending before the gate', () => {
     const xs = level.checkpoints.map((c) => c.x);
     expect(xs[0]).toBe(0);
     expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+    for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!, level.checkpoints[i]!.id).toBeLessThanOrEqual(140);
     expect(xs[xs.length - 1]!).toBeLessThan(level.gate.x);
+    expect(level.gate.x - xs[xs.length - 1]!).toBeLessThanOrEqual(140);
   });
 
   it('keeps every robot out of reach of every flag, so nobody comes back into a fight', () => {

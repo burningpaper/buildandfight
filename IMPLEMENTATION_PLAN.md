@@ -511,7 +511,11 @@ Success Criteria:
 - The same tests as Stage 28, plus: driving straight through any pit never sinks a car, and paddle wheels are clearly quicker over the whole level than plain wheels.
 - Screenshots at iPad and iPhone sizes.
 
-Status: Not Started
+Status: Complete. About 1,090 m to the gate, 32 robots, 15 flags (never more than 136 m apart), 9 sinking pits. Holding right and Fire, the starter car fights through in about 142 s without sinking or being wrecked. Paddle wheels are quicker: 103 s against 120 s on a bare car. Rules learned along the way, now checked by tests:
+- No pit is wider than 8 m. Sinking builds up the whole time you're in a pit, at 3 m/s, so a wider pit swallows a car that never stops.
+- No pit is steeper than 18°. A 6 m pit 0.8 m deep is 23° at its sides, and a crawling car couldn't climb out. Short pits are now 7 m wide and 0.7 m deep.
+- Pits are at least 18 m apart, and there is sand between a pit and the next rock shelf. Climbing a shelf straight out of a pit, the starter car sank every time.
+- The long climb to the skeleton is a smooth sandy slope, never steeper than 10°, so plain wheels make it too.
 
 ## Stage 30: Long levels play well
 Goal: Long levels stay smooth and fair in the real game.
@@ -523,7 +527,7 @@ Success Criteria:
 - tsc, eslint, all unit tests and the full Playwright suite pass.
 - A hand check on the iPad: the full level at 60 fps, alone and together.
 
-Status: Not Started
+Status: In Progress
 
 ---
 

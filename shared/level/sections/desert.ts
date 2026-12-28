@@ -70,3 +70,21 @@ export function sinkingPit(b: LevelBuilder, options: { width: number; depth: num
   b.road(dunes(x0, y0, 1, options.width, -options.depth), { surface: 'sinking', style: 'sinking' });
   return { pit: [x0, x0 + options.width] as const };
 }
+
+/**
+ * A long smooth slope of sand, up (or down, with a negative `rise`) over
+ * `length`, eased in and out so it has no kinks. Its steepest point is
+ * `rise × π / (2 × length)`: keep that near 10° (length ≈ 9 × rise) and
+ * plain wheels still make it up, slowly, while paddle wheels romp up it.
+ */
+export function sandSlope(b: LevelBuilder, options: { rise: number; length: number }) {
+  const [x0, y0] = b.end;
+  const points: GroundPoint[] = [];
+  for (let s = 1; s <= 20; s++) {
+    const t = s / 20;
+    points.push([x0 + t * options.length, y0 + (options.rise * (1 - Math.cos(Math.PI * t))) / 2]);
+  }
+  b.road(points, { surface: 'sand', style: 'sand' });
+  const steepest = (Math.atan((options.rise * Math.PI) / (2 * options.length)) * 180) / Math.PI;
+  return { start: x0, end: x0 + options.length, top: y0 + options.rise, steepest };
+}

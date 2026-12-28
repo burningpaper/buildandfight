@@ -37,20 +37,35 @@ function play(level: LevelData, build: Build, seconds: number, player: Player = 
 const happened = (p: Play, type: ExploreEvent['type']) => p.events.filter(({ e }) => e.type === type);
 
 describe('the shape of Dusty Dunes', () => {
-  it('is mostly sand, with rock stretches and two sinking pits', () => {
+  it('is mostly sand, with rock stretches and plenty of sinking pits', () => {
     const surfaces = DUSTY_DUNES.chains.map((c) => c.surface ?? 'rock');
     expect(surfaces).toContain('sand');
     expect(surfaces).toContain('rock');
-    expect(surfaces.filter((s) => s === 'sinking')).toHaveLength(2);
+    expect(surfaces.filter((s) => s === 'sinking').length).toBeGreaterThanOrEqual(6);
+    expect(DUNES.pits).toHaveLength(surfaces.filter((s) => s === 'sinking').length);
+  });
+
+  it('keeps every pit fair: at most 8 m across, no steeper than 18°, and 18 m from the next', () => {
+    const pitChains = DUSTY_DUNES.chains.filter((c) => c.surface === 'sinking');
+    for (const chain of pitChains) {
+      const width = chain.points[chain.points.length - 1]![0] - chain.points[0]![0];
+      expect(width, chain.id).toBeLessThanOrEqual(8);
+      for (let i = 1; i < chain.points.length; i++) {
+        const [ax, ay] = chain.points[i - 1]!;
+        const [bx, by] = chain.points[i]!;
+        expect((Math.atan2(Math.abs(by - ay), bx - ax) * 180) / Math.PI, chain.id).toBeLessThanOrEqual(18);
+      }
+    }
+    for (let i = 1; i < DUNES.pits.length; i++) expect(DUNES.pits[i]![0] - DUNES.pits[i - 1]![1]).toBeGreaterThanOrEqual(18);
+  });
+
+  it('climbs to the skeleton on a long sandy slope no steeper than about 10°', () => {
+    expect(DUNES.climb.steepest).toBeLessThanOrEqual(10);
+    expect(DUNES.x.chest).toBeGreaterThan(DUNES.climb.end);
   });
 
   it('hides paddle wheels in the skeleton chest', () => {
     expect(DUSTY_DUNES.chests).toEqual([expect.objectContaining({ id: 'skeleton', part: 'paddle' })]);
-  });
-
-  it('is about 200 m from the start to the gate', () => {
-    expect(DUSTY_DUNES.gate.x).toBeGreaterThan(180);
-    expect(DUSTY_DUNES.gate.x).toBeLessThan(240);
   });
 
   it('has the desert robots: Zipbugs, Buzzbolts, a Rumbleball, a Blockhead, then Snapjaw', () => {
@@ -111,14 +126,31 @@ describe('playing Dusty Dunes through', () => {
     expect(happened(p, 'wrecked')).toHaveLength(0);
     expect(happened(p, 'levelFinished')).toHaveLength(1);
     expect(happened(p, 'chestTouched').map(({ e }) => (e.type === 'chestTouched' ? e.id : ''))).toEqual(['skeleton']);
-    // A child takes a few minutes; holding right and Fire, it's well under a minute.
-    expect(p.seconds).toBeLessThan(120);
+    // A child takes a few minutes; holding right and Fire, it's about two and a half.
+    expect(p.seconds).toBeLessThan(200);
   });
 
-  it('a bare car with no engine or booster still drives the whole road', () => {
+  it('a bare car with no engine or booster still drives the whole road, and never sinks', () => {
     const p = play(QUIET, bare, 300);
     expect(happened(p, 'levelFinished')).toHaveLength(1);
     expect(happened(p, 'sunk')).toHaveLength(0);
+  });
+
+  it('the starter build drives straight through every pit without sinking', () => {
+    const p = play(QUIET, starterFull, 300);
+    expect(happened(p, 'levelFinished')).toHaveLength(1);
+    expect(happened(p, 'sunk')).toHaveLength(0);
+  });
+
+  it('paddle wheels are clearly quicker over the whole level, and up the long climb', () => {
+    const whole = (build: Build) => play(QUIET, build, 300).seconds;
+    expect(whole(withPaddles(bare))).toBeLessThan(whole(bare) * 0.92);
+    expect(whole(withPaddles(starterFull))).toBeLessThan(whole(starterFull));
+    const climb = (build: Build) => {
+      const reached = (x: number) => play(QUIET, build, 300, holdRight, 0, (run) => run.car.pose().x > x).seconds;
+      return reached(DUNES.climb.end) - reached(DUNES.climb.start);
+    };
+    expect(climb(withPaddles(bare))).toBeLessThan(climb(bare));
   });
 
   it('a car with no cannon and no drill cannot get past Snapjaw', () => {

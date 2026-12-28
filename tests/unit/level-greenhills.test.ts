@@ -83,11 +83,6 @@ describe('the shape of Green Hills', () => {
     }
   });
 
-  it('is about 1,100 m long', () => {
-    expect(level.gate.x).toBeGreaterThan(1000);
-    expect(level.gate.x).toBeLessThan(1250);
-  });
-
   it('knows where its own lip is', () => {
     const wall = level.walls.find(([a, b]) => a[1] === HILLS.lip && b[1] === HILLS.road);
     expect(wall?.[0][0]).toBeCloseTo(HILLS.x.lip, 9);
@@ -106,15 +101,6 @@ describe('the shape of Green Hills', () => {
 
   it('puts the cave step 1 m above the cave floor', () => {
     expect(HILLS.shelf - HILLS.caveFloor).toBeCloseTo(1, 5);
-  });
-
-  it('has a flag at least every 140 m, in order, ending before the boss gate', () => {
-    const xs = level.checkpoints.map((checkpoint) => checkpoint.x);
-    expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    expect(xs.length).toBeGreaterThanOrEqual(9);
-    for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!, level.checkpoints[i]!.id).toBeLessThanOrEqual(140);
-    expect(xs[xs.length - 1]!).toBeLessThan(level.gate.x);
-    expect(level.gate.x - xs[xs.length - 1]!).toBeLessThanOrEqual(140);
   });
 
   it('has a chest for each chest in the rules', () => {
