@@ -4,6 +4,37 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: Dusty Dunes, the road (Stage 25)
+
+**What happened.** Level 3 exists and can be played from start to gate,
+though it still wears Green Hills' clothes until the next stage. Finishing
+Green Hills now opens it, and the map says so: "Finish Green Hills".
+
+**Building it.** The desert is one long road made of stretches: rock at the
+start, flat sand with a Zipbug swarm, two dunes, a fast rock shelf, a
+sinking pit, two more dunes under a pair of Buzzbolts, the rock floor
+inside the dinosaur skeleton where the paddle wheels wait, a ridge with a
+Rumbleball on top, a second pit, a Blockhead on rock, and Snapjaw at the
+gate. Each stretch says what it's made of, and stretches of the same stuff
+merge into one physics chain, so the wheels roll smoothly from one to the next.
+
+**Sinking pits.** A pit is a shallow hollow of sinking sand. It holds every
+car to a crawl of 3 m/s (6 m/s if you boost, or ride paddle wheels).
+Sitting in one starts it swallowing you, and after 4 seconds you're gone.
+There's no wreck and no penalty, just back to the last flag. Keep driving
+and you're out long before that. We chose a timer over real sinking
+physics because it's predictable. A child learns "don't stop in the dark
+sand" in one go, and the screen can show the car going down in plenty of
+time (that's the next stage).
+
+**The tests.** The rules every level must keep are now written once and run
+on every built level: slopes no steeper than 25°, flags in order, robots on
+the ground and out of reach of every flag, Snapjaw last. A bot holding right
+and Fire gets through the desert in about 39 seconds with no wreck. The
+no-engine car drives the whole road too.
+
+---
+
 ## 2026-12-28: Paddle wheels, and the first sand (Stage 24)
 
 **What happened.** The Dusty Dunes prize exists before Dusty Dunes does.

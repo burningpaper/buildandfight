@@ -447,7 +447,14 @@ Success Criteria:
 - Unit: sand slows a car down and the pits pull. Starter parts are enough: the bot reaches the gate without being wrecked and in 2 to 5 minutes of play. Every slope on the main path is within what the sand table says a car can climb (25°).
 - Unit: placement checks for the new level (robots on the ground, checkpoints out of robot range, chest reachable).
 
-Status: Not Started
+Status: Complete
+Notes:
+- The road is built from stretches of rock, sand and sinking sand. Neighbouring stretches of the same ground merge into one physics chain.
+- Sinking pits hold every car to 3 m/s (6 m/s boosting or on paddle wheels). Sitting in one for 4 s swallows the car: no wreck, straight back to the last flag, like the "Stuck?" button. Driving straight through never sinks a car.
+- No route choice yet: one road, with rock stretches as the fast bits. A rock ledge over a pit for boosters would be the way to add one.
+- About 220 m to the gate. The bot (hold right and Fire) finishes in about 39 s of simulated time without a wreck; a bare car with no engine drives the whole road.
+- The placement checks now run on every built level (tests/unit/levels-built.test.ts).
+- Locked stops on the map name the level that opens them ("Finish Green Hills"), since unbuilt levels are skipped.
 
 ## Stage 26: Dusty Dunes on screen
 Goal: It looks like the design's desert artboard.

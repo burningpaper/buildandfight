@@ -45,6 +45,12 @@ export interface Tuning {
   sandSlowdown: number;
   /** A paddle wheel's radius: the wheel's tyre plus most of its paddles. */
   paddleRadiusM: number;
+  /** Top speed in a sinking pit (m/s). Faster than this, the sand holds you back. */
+  sinkSpeed: number;
+  /** ...while boosting, or on paddle wheels. */
+  sinkFastSpeed: number;
+  /** How hard the pit holds back a car going faster than that (per second). */
+  sinkHold: number;
 }
 
 export function defaultTuning(): Tuning {
@@ -75,6 +81,9 @@ export function defaultTuning(): Tuning {
     sandSlowdown: 45,
     // The paddles reach 72 art units out against the tyre's 57; letting them dig in a little keeps the car low.
     paddleRadiusM: 66 / 160,
+    sinkSpeed: 3,
+    sinkFastSpeed: 6,
+    sinkHold: 6,
   };
 }
 

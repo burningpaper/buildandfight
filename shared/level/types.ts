@@ -15,7 +15,8 @@ export interface LevelChain {
 
 export interface LevelStroke {
   points: GroundPoint[];
-  style: 'grass' | 'rock';
+  /** Grass and rock in Green Hills; sand, sinking sand and rock in the desert. */
+  style: 'grass' | 'rock' | 'sand' | 'sinking';
 }
 
 export interface LevelRock {

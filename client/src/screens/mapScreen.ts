@@ -45,6 +45,15 @@ function prizeUrl(name: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replaceAll('currentColor', '#ff7a1a'))}`;
 }
 
+/**
+ * The level whose finish opens this one: the built level before it. Levels
+ * in between that aren't built yet are skipped (shared/rules/levels.ts).
+ */
+function opener(level: LevelInfo): string {
+  const before = LEVELS.slice(0, level.number - 1).filter((l) => isBuilt(l.id));
+  return before[before.length - 1]?.name ?? `level ${level.number - 1}`;
+}
+
 /** Where a stop sits on the 6-column, 2-row board. */
 function cell(level: LevelInfo): { row: number; column: number } {
   return level.number <= 6 ? { row: 2, column: level.number } : { row: 1, column: 13 - level.number };
@@ -156,7 +165,7 @@ export class MapScreen {
     item.style.setProperty('--i', String(index));
     if (index === LEVELS.length - 1) item.dataset.last = '';
 
-    const note = state === 'soon' ? 'Coming soon' : state === 'locked' ? `Finish level ${level.number - 1}` : '';
+    const note = state === 'soon' ? 'Coming soon' : state === 'locked' ? `Finish ${opener(level)}` : '';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `stop is-${state}${finished ? ' is-finished' : ''}${newest ? ' is-newest' : ''}`;
@@ -184,7 +193,7 @@ export class MapScreen {
   private label(level: LevelInfo, state: StopState, finished: boolean, partner?: string): string {
     const parts = [`Level ${level.number}, ${level.name}. ${level.change}. Prize: ${level.prize.toLowerCase()}.`];
     if (finished) parts.push('Finished.');
-    if (state === 'locked') parts.push(`Finish level ${level.number - 1} to open it.`);
+    if (state === 'locked') parts.push(`Finish ${opener(level)} to open it.`);
     if (state === 'soon') parts.push('Coming soon.');
     if (partner) parts.push(`${partner} is here.`);
     return parts.join(' ');
@@ -207,7 +216,7 @@ export class MapScreen {
       this.options.onPick(level.id);
       return;
     }
-    this.say(state === 'soon' ? `${level.name} is coming soon.` : `Finish level ${level.number - 1} to open ${level.name}.`);
+    this.say(state === 'soon' ? `${level.name} is coming soon.` : `Finish ${opener(level)} to open ${level.name}.`);
     button.classList.remove('is-wiggling');
     void button.offsetWidth; // restart the animation
     button.classList.add('is-wiggling');

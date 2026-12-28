@@ -1,0 +1,76 @@
+/**
+ * Rules every built level keeps, whatever it looks like: gentle enough
+ * slopes, flags in order, robots on the ground and out of reach of every
+ * flag, chests on the ground, and Snapjaw last before the gate.
+ */
+import { describe, expect, it } from 'vitest';
+import type { GroundPoint } from '../../shared/level/features.ts';
+import { LEVEL_DATA } from '../../shared/level/registry.ts';
+import type { LevelData } from '../../shared/level/types.ts';
+import { ExploreRun } from '../../shared/sim/exploreRun.ts';
+import { groundBelow } from '../../shared/sim/physicsWorld.ts';
+import { CHECKPOINT_MARGIN, ROBOTS, SNAPJAW } from '../../shared/sim/robots/index.ts';
+import { defaultTuning } from '../../shared/tuning.ts';
+import { bare } from '../support/physicsHarness.ts';
+
+const LEVELS = [...LEVEL_DATA.values()];
+
+function segments(points: GroundPoint[], loop = false): [GroundPoint, GroundPoint][] {
+  const ring = loop ? [...points, points[0]!] : points;
+  return ring.slice(1).map((b, i) => [ring[i]!, b]);
+}
+
+const isWall = (level: LevelData, a: GroundPoint, b: GroundPoint) => level.walls.some(([wa, wb]) => wa === a && wb === b);
+
+describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, level) => {
+  it('has no slope steeper than 25° except wall faces', () => {
+    for (const chain of level.chains) {
+      for (const [a, b] of segments(chain.points, chain.loop)) {
+        if (isWall(level, a, b)) continue;
+        const degrees = (Math.atan2(Math.abs(b[1] - a[1]), Math.abs(b[0] - a[0])) * 180) / Math.PI;
+        expect(degrees, `${chain.id} ${a} → ${b}`).toBeLessThanOrEqual(25.01);
+      }
+    }
+  });
+
+  it('has its flags in order, starting at x = 0 and ending before the gate', () => {
+    const xs = level.checkpoints.map((c) => c.x);
+    expect(xs[0]).toBe(0);
+    expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+    expect(xs[xs.length - 1]!).toBeLessThan(level.gate.x);
+  });
+
+  it('keeps every robot out of reach of every flag, so nobody comes back into a fight', () => {
+    for (const placement of level.robots) {
+      for (const checkpoint of level.checkpoints) {
+        if (Math.abs(placement.y - checkpoint.y) >= 4) continue;
+        expect(Math.abs(placement.x - checkpoint.x), `${placement.id} near ${checkpoint.id}`).toBeGreaterThan(
+          ROBOTS[placement.kind].dangerRange + CHECKPOINT_MARGIN,
+        );
+      }
+    }
+  });
+
+  it('stands every robot, chest and flag on the ground', () => {
+    const run = new ExploreRun(bare, level, defaultTuning(), 'me');
+    const things = [...run.robots.robots, ...level.chests, ...level.checkpoints];
+    for (const thing of things) {
+      const ground = groundBelow(run.world, thing.x, thing.y + 0.5, 1);
+      expect(ground, thing.id).not.toBeNull();
+      expect(thing.y, thing.id).toBeCloseTo(ground!, 1);
+    }
+  });
+
+  it('puts Snapjaw last, across the road just before the gate', () => {
+    const snapjaw = level.robots.find((r) => r.kind === 'snapjaw')!;
+    expect(snapjaw.x + SNAPJAW.halfWidth).toBeLessThan(level.gate.x);
+    expect(Math.max(...level.robots.map((r) => r.x))).toBe(snapjaw.x);
+  });
+
+  it('gives every robot, chest and flag its own name', () => {
+    for (const list of [level.robots, level.chests, level.checkpoints]) {
+      const ids = list.map((thing) => thing.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+});

@@ -33,6 +33,10 @@ export const STUCK_DISTANCE = 0.75;
  */
 const CHECKPOINT_BELOW_Y = 2;
 const CHECKPOINT_STRETCH = 6;
+/** Sitting in a sinking pit this long swallows the car: back to the last checkpoint, no harm done. */
+export const SINK_SECONDS = 4;
+/** Out of the pit, the sand lets go this many times faster than it took hold. */
+const UNSINK_RATE = 2;
 /** Cars spawn this far above the ground at a checkpoint. */
 const SPAWN_HEIGHT = 1.2;
 /**
@@ -65,6 +69,7 @@ export type ExploreEvent =
   | { type: 'chestTouched'; id: string }
   | { type: 'levelFinished' }
   | { type: 'wrecked' }
+  | { type: 'sunk' }
   | { type: 'respawned' };
 
 export class ExploreRun {
@@ -74,6 +79,7 @@ export class ExploreRun {
   private checkpointIndex = 0;
   private reachedGate = false;
   private wreckTimeLeft = 0;
+  private sinkTime = 0;
   private stuckSince = { x: 0, time: 0 };
   private time = 0;
   /** Chests already open for this player, or touched and waiting on the server. */
@@ -118,6 +124,11 @@ export class ExploreRun {
     return this.wreckTimeLeft > 0;
   }
 
+  /** How far the car has sunk into a pit, 0 to 1. At 1 it's swallowed. */
+  get sinkDepth(): number {
+    return Math.min(1, this.sinkTime / SINK_SECONDS);
+  }
+
   /** Seconds until a wrecked car comes back; 0 when it isn't wrecked. */
   get wreckSecondsLeft(): number {
     return this.wreckTimeLeft;
@@ -156,6 +167,7 @@ export class ExploreRun {
     this.passCheckpoints(events);
     this.reachGate(events);
     this.watchForStuck(controls);
+    this.sink(dt, events);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
   }
@@ -205,6 +217,7 @@ export class ExploreRun {
 
   private respawn(): ExploreEvent {
     this.wreckTimeLeft = 0;
+    this.sinkTime = 0;
     this.health.reset();
     this.cannons.reset();
     for (const body of this.car.bodies()) body.setActive(true);
@@ -316,6 +329,17 @@ export class ExploreRun {
       this.reachedGate = true;
       events.push({ type: 'levelFinished' });
     }
+  }
+
+  /**
+   * Sinking pits (LEVELS.md, Dusty Dunes) swallow a car that stays in them.
+   * Keep driving and you're out long before. A swallowed car just comes back
+   * at the last checkpoint, as after the "Stuck?" button: no wreck, no waiting.
+   */
+  private sink(dt: number, events: ExploreEvent[]): void {
+    this.sinkTime = this.car.inSinkingSand() ? this.sinkTime + dt : Math.max(0, this.sinkTime - UNSINK_RATE * dt);
+    if (this.sinkTime < SINK_SECONDS) return;
+    events.push({ type: 'sunk' }, this.respawn());
   }
 
   private watchForStuck(controls: Controls): void {

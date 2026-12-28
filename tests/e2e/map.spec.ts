@@ -26,14 +26,22 @@ test('the map shows every level, with the open one ready to go', async ({ browse
   const stops = page.locator('.stop');
   await expect(stops).toHaveCount(11);
   const hills = page.getByRole('button', { name: /^Level 1, Green Hills\./ });
-  await expect(hills).toBeFocused();
   await expect(hills).not.toHaveAttribute('aria-disabled');
-  await expect(page.getByRole('button', { name: /^Level 3, Dusty Dunes\. Deep sand slows you down\..*Coming soon\./ })).toHaveAttribute(
+  // The furthest open level has the focus: Green Hills, or Dusty Dunes once another test finished it.
+  await expect(page.locator('.stop.is-newest')).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Level 2, Whispering Woods\..*Coming soon\./ })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.map')).toHaveClass(/is-settled/);
+  await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/map-ipad.png` });
+});
+
+test('a built level that is still closed says which level opens it', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page, 'Player 2');
+  await expect(page.getByRole('button', { name: /^Level 3, Dusty Dunes\. Deep sand slows you down\..*Finish Green Hills to open it\./ })).toHaveAttribute(
     'aria-disabled',
     'true',
   );
-  await expect(page.locator('.map')).toHaveClass(/is-settled/);
-  await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/map-ipad.png` });
+  await expect(page.getByText('Finish Green Hills', { exact: true })).toBeVisible();
 });
 
 test('a closed level says why, and starts nothing', async ({ browser }) => {

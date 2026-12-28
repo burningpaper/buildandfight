@@ -15,8 +15,14 @@ export const CATEGORY = {
 
 export const GROUND_FRICTION = 1;
 
-/** What the ground is made of, where it isn't ordinary earth. */
-export type Surface = 'sand';
+/**
+ * What the ground is made of, where it isn't ordinary earth: sand, or the
+ * sinking sand of a pit, which is sand that also holds you back and swallows
+ * a car that stops in it.
+ */
+export type Surface = 'sand' | 'sinking';
+
+export const isSandy = (surface: Surface | null | undefined): boolean => surface === 'sand' || surface === 'sinking';
 
 /** What rolls on an axle. */
 export type Tread = 'wheel' | 'paddle';
@@ -48,11 +54,11 @@ const tagOf = (fixture: Fixture) => fixture.getUserData() as FixtureTag | null;
 /** The grip for a wheel touching sand, or null to leave the touch as it is. */
 function wheelGrip(a: Fixture, b: Fixture, tuning: Tuning): number | null {
   const [wheel, ground] = tagOf(a)?.kind === 'wheel' ? [tagOf(a), tagOf(b)] : [tagOf(b), tagOf(a)];
-  if (wheel?.kind !== 'wheel' || ground?.surface !== 'sand') return null;
+  if (wheel?.kind !== 'wheel' || !isSandy(ground?.surface)) return null;
   return wheel.tread === 'paddle' ? tuning.tyreGrip : tuning.sandGrip;
 }
 
-/** The surface under a body: sand if any of its touches is sand. */
+/** The surface under a body: the first unusual one among its touches. */
 export function touchingSurface(body: Body): Surface | null {
   for (let edge = body.getContactList(); edge; edge = edge.next) {
     const contact = edge.contact;

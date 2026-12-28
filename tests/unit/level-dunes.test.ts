@@ -1,0 +1,128 @@
+/**
+ * Dusty Dunes (LEVELS.md, level 3), checked without a screen: the sand, the
+ * sinking pits, the paddle-wheel chest, and a simple player who holds right
+ * and Fire getting from the start to the gate.
+ */
+import { describe, expect, it } from 'vitest';
+import type { Build } from '../../shared/build.ts';
+import { DUNES, DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
+import type { LevelData } from '../../shared/level/types.ts';
+import { ExploreRun, SINK_SECONDS, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
+import { defaultTuning } from '../../shared/tuning.ts';
+import { bare, starterFull } from '../support/physicsHarness.ts';
+
+const STEP = 1 / 60;
+const QUIET: LevelData = { ...DUSTY_DUNES, robots: [] };
+const withPaddles = (build: Build): Build => ({ parts: { ...build.parts, rearAxle: 'paddle', frontAxle: 'paddle' }, springs: {} });
+
+type Player = (run: ExploreRun) => RunControls;
+const holdRight: Player = () => ({ ...NO_CONTROLS, right: true, fire: true });
+
+interface Play {
+  run: ExploreRun;
+  events: { t: number; e: ExploreEvent }[];
+  seconds: number;
+}
+
+/** Plays until the level is finished, `until` says stop, or time runs out. */
+function play(level: LevelData, build: Build, seconds: number, player: Player = holdRight, from = 0, until?: (run: ExploreRun) => boolean): Play {
+  const run = new ExploreRun(build, level, defaultTuning(), 'me', from);
+  const events: Play['events'] = [];
+  let t = 0;
+  for (; t < seconds && !run.finished && !until?.(run); t += STEP) for (const e of run.step(player(run), STEP)) events.push({ t, e });
+  return { run, events, seconds: t };
+}
+
+const happened = (p: Play, type: ExploreEvent['type']) => p.events.filter(({ e }) => e.type === type);
+
+describe('the shape of Dusty Dunes', () => {
+  it('is mostly sand, with rock stretches and two sinking pits', () => {
+    const surfaces = DUSTY_DUNES.chains.map((c) => c.surface ?? 'rock');
+    expect(surfaces).toContain('sand');
+    expect(surfaces).toContain('rock');
+    expect(surfaces.filter((s) => s === 'sinking')).toHaveLength(2);
+  });
+
+  it('hides paddle wheels in the skeleton chest', () => {
+    expect(DUSTY_DUNES.chests).toEqual([expect.objectContaining({ id: 'skeleton', part: 'paddle' })]);
+  });
+
+  it('is about 200 m from the start to the gate', () => {
+    expect(DUSTY_DUNES.gate.x).toBeGreaterThan(180);
+    expect(DUSTY_DUNES.gate.x).toBeLessThan(240);
+  });
+
+  it('has the desert robots: Zipbugs, Buzzbolts, a Rumbleball, a Blockhead, then Snapjaw', () => {
+    const kinds = new Set(DUSTY_DUNES.robots.map((r) => r.kind));
+    expect([...kinds].sort()).toEqual(['blockhead', 'buzzbolt', 'rumbleball', 'snapjaw', 'zipbug']);
+  });
+});
+
+describe('sinking pits', () => {
+  const [pitLeft, pitRight] = DUNES.x.pit1;
+  const pitMiddle = (pitLeft + pitRight) / 2;
+  /** Drives into the first pit and lets go of everything in the middle. */
+  const stopInPit: Player = (run) => ({ ...NO_CONTROLS, right: run.car.pose().x < pitMiddle });
+
+  it('swallows a car that stops in one, and puts it back at the last flag', () => {
+    const run = new ExploreRun(starterFull, QUIET, defaultTuning(), 'me', 1);
+    const events: ExploreEvent[] = [];
+    for (let t = 0; t < 30 && !events.some((e) => e.type === 'sunk'); t += STEP) events.push(...run.step(stopInPit(run), STEP));
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['sunk', 'respawned']));
+    expect(events.some((e) => e.type === 'wrecked')).toBe(false);
+    expect(run.car.pose().x).toBeLessThan(pitLeft);
+    expect(run.lastCheckpoint).toBe(1);
+    expect(run.sinkDepth).toBe(0);
+  });
+
+  it('takes about 4 s of standing still, and the car can see it coming', () => {
+    const p = play(QUIET, starterFull, 30, stopInPit, 1, (run) => run.sinkDepth > 0.5);
+    expect(p.run.sinkDepth).toBeGreaterThan(0.5);
+    const entered = play(QUIET, starterFull, 30, stopInPit, 1, (run) => run.car.inSinkingSand()).seconds;
+    const swallowed = play(QUIET, starterFull, 30, stopInPit, 1, (run) => run.sinkDepth >= 1).seconds;
+    expect(swallowed - entered).toBeGreaterThan(SINK_SECONDS - 0.5);
+  });
+
+  it("doesn't swallow a car that keeps driving", () => {
+    for (const build of [starterFull, bare]) {
+      const p = play(QUIET, build, 20, holdRight, 1, (run) => run.car.pose().x > pitRight + 4);
+      expect(happened(p, 'sunk')).toHaveLength(0);
+      expect(p.run.car.pose().x).toBeGreaterThan(pitRight);
+    }
+  });
+
+  it('holds cars to a crawl; boosting or paddle wheels get through faster', () => {
+    const crossing = (build: Build, boost: boolean) => {
+      const player: Player = (run) => ({ ...NO_CONTROLS, right: true, boost: boost && run.car.inSinkingSand() });
+      const start = play(QUIET, build, 20, player, 1, (run) => run.car.inSinkingSand()).seconds;
+      return play(QUIET, build, 20, player, 1, (run) => run.car.pose().x > pitRight).seconds - start;
+    };
+    const plain = crossing(starterFull, false);
+    expect(plain).toBeGreaterThan(1.5);
+    expect(crossing(starterFull, true)).toBeLessThan(plain);
+    expect(crossing(withPaddles(starterFull), false)).toBeLessThan(plain);
+  });
+});
+
+describe('playing Dusty Dunes through', () => {
+  it('the starter build fights its way from the start to the gate without being wrecked', () => {
+    const p = play(DUSTY_DUNES, starterFull, 300);
+    expect(happened(p, 'wrecked')).toHaveLength(0);
+    expect(happened(p, 'levelFinished')).toHaveLength(1);
+    expect(happened(p, 'chestTouched').map(({ e }) => (e.type === 'chestTouched' ? e.id : ''))).toEqual(['skeleton']);
+    // A child takes a few minutes; holding right and Fire, it's well under a minute.
+    expect(p.seconds).toBeLessThan(120);
+  });
+
+  it('a bare car with no engine or booster still drives the whole road', () => {
+    const p = play(QUIET, bare, 300);
+    expect(happened(p, 'levelFinished')).toHaveLength(1);
+    expect(happened(p, 'sunk')).toHaveLength(0);
+  });
+
+  it('a car with no cannon and no drill cannot get past Snapjaw', () => {
+    const p = play(DUSTY_DUNES, bare, 120);
+    expect(happened(p, 'levelFinished')).toHaveLength(0);
+  });
+});

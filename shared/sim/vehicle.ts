@@ -16,7 +16,7 @@ import { MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
 import { CHASSIS_MASS_KG, PARTS, isRolling, type AxleMountId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
-import { CATEGORY, GROUND_FRICTION, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
+import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
 export const ORIGIN_ART = { x: 320, y: 220 };
@@ -239,6 +239,7 @@ export class Vehicle {
     const onGround = this.wheelsOnGround();
     this.updateMotors(dt, onGround);
     this.updateSand();
+    this.updateSinking();
     if (onGround) this.updateHop();
     else this.updateAirControl();
     this.updateSelfRighting(dt);
@@ -305,14 +306,35 @@ export class Vehicle {
   private updateSand(): void {
     const share = this.tuning.sandSlowdown / Math.max(1, this.wheels.length);
     for (const { body, tread } of this.wheels) {
-      if (tread === 'paddle' || touchingSurface(body) !== 'sand') continue;
+      if (tread === 'paddle' || !isSandy(touchingSurface(body))) continue;
       body.applyForceToCenter(body.getLinearVelocity().clone().mul(-share), true);
     }
   }
 
+  /**
+   * A sinking pit holds every car to a crawl: 3 m/s, or 6 m/s boosting or on
+   * paddle wheels. Faster than that, it pulls the whole car back.
+   */
+  private updateSinking(): void {
+    if (!this.inSinkingSand()) return;
+    const { tuning } = this;
+    const paddles = this.wheels.some((w) => w.tread === 'paddle');
+    const cap = this.isBoosting() || paddles ? tuning.sinkFastSpeed : tuning.sinkSpeed;
+    const velocity = this.chassis.getLinearVelocity();
+    const speed = velocity.length();
+    if (speed <= cap) return;
+    const pull = (tuning.sinkHold * (speed - cap) * this.totalMass()) / speed;
+    this.chassis.applyForceToCenter(velocity.clone().mul(-pull), true);
+  }
+
+  /** True while any wheel (or the car's body) is in a sinking pit. */
+  inSinkingSand(): boolean {
+    return [this.chassis, ...this.wheels.map((w) => w.body)].some((body) => touchingSurface(body) === 'sinking');
+  }
+
   /** The axles whose wheels are in sand right now: the renderer kicks up dust there. */
   wheelsInSand(): AxleMountId[] {
-    return this.wheels.filter((w) => touchingSurface(w.body) === 'sand').map((w) => w.mount);
+    return this.wheels.filter((w) => isSandy(touchingSurface(w.body))).map((w) => w.mount);
   }
 
   private updateHop(): void {
