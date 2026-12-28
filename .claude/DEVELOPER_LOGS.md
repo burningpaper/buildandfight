@@ -4,6 +4,16 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Cars blow up
+
+Asked for by the user: a wrecked car used to just vanish for three seconds. Now it explodes. There's a white flash, an orange fireball, a ring of air punching outwards and a spray of sparks. Then the car flies apart: every picture it's drawn from (chassis, cabin, engine, cannons, wheels, springs) is copied where it was and thrown up and away, spinning, to bounce once, cool to scorched grey and fade. Black smoke rolls up, and the screen shakes and settles.
+
+It's all drawing (`client/src/render/explosionView.ts`), set off by the sim's `wrecked` event; the sim itself is unchanged. The car's view hands over its pieces with their exact positions, so the debris is always the car you built. Everything is gone before the car comes back at the flag. With Reduce Motion on, nothing flies and nothing shakes: the pieces flash and fade where they stand.
+
+Not yet: the other player's car doesn't explode on your screen, because a wreck isn't part of what's sent between devices.
+
+---
+
 ## 2026-12-28 — Stage 37: Frozen Peak
 
 Level 4 is built: 1,200 m of mountain. You climb in snowy steps with icy terraces between, top out at the peak, then ride a 260 m icy slide down to the pine trees where the spiked wheels are hidden. After that come a frozen lake, two icy ledges, a crevasse to jump, and Snapjaw at the gate.

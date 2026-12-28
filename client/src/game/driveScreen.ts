@@ -14,6 +14,7 @@ import type { RoomClient } from '../net/roomClient.ts';
 import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { DustView } from '../render/dustView.ts';
+import { ExplosionView } from '../render/explosionView.ts';
 import { themeFor } from '../render/themes.ts';
 import { LevelCards } from '../ui/levelCards.ts';
 import { Camera } from '../render/camera.ts';
@@ -136,6 +137,8 @@ export class DriveScreen {
   private readonly carView: VehicleView;
   private readonly levelView: LevelView;
   private readonly dust: DustView;
+  /** The car blowing apart when robots wreck it. */
+  private readonly explosion = new ExplosionView(prefersReducedMotion());
   private readonly cards: LevelCards;
   /** When "Keep driving!" was last said, so a sinking car isn't told every frame. */
   private sinkWarnedAt = -Infinity;
@@ -188,7 +191,7 @@ export class DriveScreen {
       this.world.addChild(this.partner.root);
     }
     this.carView = new VehicleView(build, parts);
-    this.world.addChild(this.dust.root, this.carView.root);
+    this.world.addChild(this.dust.root, this.carView.root, this.explosion.root);
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
     this.world.addChild(this.shellView.root);
@@ -296,6 +299,10 @@ export class DriveScreen {
     this.cards.update(dt);
     this.camera.follow(pose.x, pose.y, pose.vx, dt);
     this.camera.apply(this.world);
+    this.explosion.update(dt);
+    const shake = this.explosion.shakeOffset();
+    this.world.x += shake.x * this.world.scale.x;
+    this.world.y += shake.y * this.world.scale.y;
     const { width, height } = this.options.app.screen;
     this.partner?.update(dt, this.camera, width, height);
     this.dropout?.update(dt);
@@ -352,14 +359,18 @@ export class DriveScreen {
         case 'pickupTaken':
           this.notices.say('+25 health', 1);
           break;
-        case 'wrecked':
+        case 'wrecked': {
           this.notices.wreckCountdown(this.session.run.wreckSecondsLeft);
+          const { x, y } = this.session.car.pose();
+          this.explosion.blowUp(this.carView.pieces(), x, -y);
           break;
+        }
         case 'sunk':
           this.justSunk = true;
           this.notices.say('The sand swallowed you! Back to the flag.', 2);
           break;
         case 'respawned': {
+          this.explosion.clear();
           const spawn = this.session.run.spawnPoint();
           this.camera.snapTo(spawn.x, spawn.y);
           if (!this.justSunk) this.notices.say('Go!', 0.8);
@@ -434,6 +445,7 @@ export class DriveScreen {
 
   destroy(): void {
     this.stopChests();
+    this.explosion.clear();
     for (const stop of this.stopTogether) stop();
     this.partner?.destroy();
     this.dropout?.destroy();

@@ -127,7 +127,43 @@ export class VehicleView {
     }
   }
 
+  /**
+   * Every picture the car is made of (chassis, parts, wheels, springs), each
+   * with where it is right now, in the coordinates of the layer the car is
+   * drawn on. The explosion copies these and throws them apart.
+   */
+  pieces(): CarPiece[] {
+    const layer = this.root.parent;
+    if (!layer) return [];
+    const sprites = [...this.body.children, ...this.wheels.values()].filter((child): child is Sprite => child instanceof Sprite);
+    return sprites.map((sprite) => {
+      const parent = sprite.parent!;
+      const at = layer.toLocal(parent.toGlobal(sprite.position));
+      const inBody = parent === this.body;
+      return {
+        texture: sprite.texture,
+        anchor: { x: sprite.anchor.x, y: sprite.anchor.y },
+        x: at.x,
+        y: at.y,
+        rotation: sprite.rotation + (inBody ? this.body.rotation : 0),
+        scaleX: sprite.scale.x * (inBody ? this.body.scale.x : 1),
+        scaleY: sprite.scale.y * (inBody ? this.body.scale.y : 1),
+      };
+    });
+  }
+
   destroy(): void {
     this.root.destroy({ children: true });
   }
+}
+
+/** One picture of the car, frozen where it was: see `VehicleView.pieces`. */
+export interface CarPiece {
+  texture: Texture;
+  anchor: { x: number; y: number };
+  x: number;
+  y: number;
+  rotation: number;
+  scaleX: number;
+  scaleY: number;
 }
