@@ -27,7 +27,7 @@ export function addLevel(world: World, level: LevelData): LevelBodies {
     body.createFixture(new Chain(chain.points.map(toVec), chain.loop ?? false), {
       friction: GROUND_FRICTION,
       filterCategoryBits: CATEGORY.ground,
-      userData: { kind: 'ground', id: chain.id } satisfies FixtureTag,
+      userData: { kind: 'ground', id: chain.id, ...(chain.surface ? { surface: chain.surface } : {}) } satisfies FixtureTag,
     });
     return body;
   });

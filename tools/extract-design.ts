@@ -187,6 +187,8 @@ function extractMounts(garage: string): void {
     if (id === 'none') continue;
     parts[id] = anchors[id] === undefined ? { w, h } : { w, h, anchorX: anchors[id] };
   }
+  // Paddle wheels came later, from the level map (tools/extract-prizes.ts): the wheel's 124 plus its paddles.
+  parts.paddle = { w: 144, h: 144 };
 
   const mountsJson = {
     $comment:

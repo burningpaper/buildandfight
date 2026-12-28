@@ -3,7 +3,7 @@ import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
  * Tiny driving rig for headless physics tests: make a world, lay ground,
  * drop a car on it, hold some buttons, and run time forward.
  */
-import { addGround, createPhysicsWorld, stepWorld } from '../../shared/sim/physicsWorld.ts';
+import { addGround, createPhysicsWorld, stepWorld, type Surface } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from '../../shared/sim/vehicle.ts';
 import type { Build } from '../../shared/build.ts';
 import { defaultTuning, type Tuning } from '../../shared/tuning.ts';
@@ -40,9 +40,15 @@ export interface Rig {
 
 let nextGroup = -1;
 
-export function makeRig(build: Build, ground: Point[], spawn = { x: 0, y: 1.2 }, tuning = defaultTuning()): Rig {
+export function makeRig(
+  build: Build,
+  ground: Point[],
+  spawn = { x: 0, y: 1.2 },
+  tuning = defaultTuning(),
+  surface?: Surface,
+): Rig {
   const world = createPhysicsWorld(tuning);
-  addGround(world, ground);
+  addGround(world, ground, surface);
   const car = new Vehicle(world, build, spawn, tuning, 'test', nextGroup--);
   let time = 0;
   return {

@@ -1,4 +1,4 @@
-import { Chain, Vec2, World, type Body } from 'planck';
+import { Chain, Vec2, World, type Body, type Contact, type Fixture } from 'planck';
 import type { Tuning } from '../tuning.ts';
 
 /**
@@ -15,25 +15,62 @@ export const CATEGORY = {
 
 export const GROUND_FRICTION = 1;
 
+/** What the ground is made of, where it isn't ordinary earth. */
+export type Surface = 'sand';
+
+/** What rolls on an axle. */
+export type Tread = 'wheel' | 'paddle';
+
 export interface FixtureTag {
   kind: 'ground' | 'car' | 'wheel' | 'prop' | 'boss' | 'shot';
   /** Which player's car, for car and wheel fixtures. */
   owner?: string;
   /** Rock id, chest id, boss part, and so on. */
   id?: string;
+  /** Ground only: sand, or ordinary ground when left out. */
+  surface?: Surface;
+  /** Wheel only: a plain wheel or a paddle wheel. */
+  tread?: Tread;
 }
 
 export function createPhysicsWorld(tuning: Tuning): World {
-  return new World({ gravity: new Vec2(0, -tuning.gravity) });
+  const world = new World({ gravity: new Vec2(0, -tuning.gravity) });
+  // Grip is set per touch, so sand can take it away from a wheel but not from a paddle wheel.
+  world.on('pre-solve', (contact: Contact) => {
+    const grip = wheelGrip(contact.getFixtureA(), contact.getFixtureB(), tuning);
+    if (grip !== null) contact.setFriction(grip);
+  });
+  return world;
 }
 
-/** Adds a line of ground through the given points (metres, y up). */
-export function addGround(world: World, points: readonly [number, number][]): Body {
+const tagOf = (fixture: Fixture) => fixture.getUserData() as FixtureTag | null;
+
+/** The grip for a wheel touching sand, or null to leave the touch as it is. */
+function wheelGrip(a: Fixture, b: Fixture, tuning: Tuning): number | null {
+  const [wheel, ground] = tagOf(a)?.kind === 'wheel' ? [tagOf(a), tagOf(b)] : [tagOf(b), tagOf(a)];
+  if (wheel?.kind !== 'wheel' || ground?.surface !== 'sand') return null;
+  return wheel.tread === 'paddle' ? tuning.tyreGrip : tuning.sandGrip;
+}
+
+/** The surface under a body: sand if any of its touches is sand. */
+export function touchingSurface(body: Body): Surface | null {
+  for (let edge = body.getContactList(); edge; edge = edge.next) {
+    const contact = edge.contact;
+    if (!contact.isTouching()) continue;
+    const other = contact.getFixtureA().getBody() === body ? contact.getFixtureB() : contact.getFixtureA();
+    const surface = tagOf(other)?.surface;
+    if (surface) return surface;
+  }
+  return null;
+}
+
+/** Adds a line of ground through the given points (metres, y up), optionally of sand. */
+export function addGround(world: World, points: readonly [number, number][], surface?: Surface): Body {
   const body = world.createBody({ type: 'static' });
   body.createFixture(new Chain(points.map(([x, y]) => new Vec2(x, y)), false), {
     friction: GROUND_FRICTION,
     filterCategoryBits: CATEGORY.ground,
-    userData: { kind: 'ground' } satisfies FixtureTag,
+    userData: { kind: 'ground', ...(surface ? { surface } : {}) } satisfies FixtureTag,
   });
   return body;
 }

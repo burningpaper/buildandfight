@@ -39,6 +39,12 @@ export interface Tuning {
   wingLevelGain: number;
   flipAfterSeconds: number;
   flipMaxSpeed: number;
+  /** Tyre grip on sand (LEVELS.md §4). Paddle wheels keep the normal grip. */
+  sandGrip: number;
+  /** Sand's pull against a wheel: force = this × speed, shared out per wheel in the sand (LEVELS.md §4). */
+  sandSlowdown: number;
+  /** A paddle wheel's radius: the wheel's tyre plus most of its paddles. */
+  paddleRadiusM: number;
 }
 
 export function defaultTuning(): Tuning {
@@ -65,6 +71,10 @@ export function defaultTuning(): Tuning {
     wingLevelGain: 3,
     flipAfterSeconds: 2,
     flipMaxSpeed: 0.6,
+    sandGrip: 0.8,
+    sandSlowdown: 45,
+    // The paddles reach 72 art units out against the tyre's 57; letting them dig in a little keeps the car low.
+    paddleRadiusM: 66 / 160,
   };
 }
 

@@ -14,9 +14,9 @@ import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'p
 import { countPart, type Build } from '../build.ts';
 import { MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
-import { CHASSIS_MASS_KG, PARTS, type AxleMountId } from '../parts.ts';
+import { CHASSIS_MASS_KG, PARTS, isRolling, type AxleMountId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
-import { CATEGORY, GROUND_FRICTION, type FixtureTag } from './physicsWorld.ts';
+import { CATEGORY, GROUND_FRICTION, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
 export const ORIGIN_ART = { x: 320, y: 220 };
@@ -81,9 +81,16 @@ function normaliseAngle(angle: number): number {
 
 interface WheelRig {
   mount: AxleMountId;
+  tread: Tread;
   body: Body;
   joint: WheelJoint;
   restLocalY: number;
+  /**
+   * The plain wheel's radius over this one's. A bigger paddle wheel spins
+   * this much slower, with this much more torque, so it drives at the same
+   * speed and pull as a wheel on ordinary ground.
+   */
+  gearing: number;
 }
 
 export class Vehicle {
@@ -131,7 +138,7 @@ export class Vehicle {
     });
 
     for (const { part, rect, mount } of partPlacements(build)) {
-      if (part === 'wheel') continue;
+      if (isRolling(part)) continue;
       const hw = (rect.w / 2 / UNITS_PER_METRE) * PART_BOX_SCALE;
       const hh = (rect.h / 2 / UNITS_PER_METRE) * PART_BOX_SCALE;
       const centre = artToLocal(rect.x + rect.w / 2, rect.y + rect.h / 2);
@@ -145,7 +152,7 @@ export class Vehicle {
     }
 
     for (const mount of ['rearAxle', 'frontAxle'] as const) {
-      if (build.parts[mount] !== 'wheel') continue;
+      if (!isRolling(build.parts[mount])) continue;
       this.wheels.push(this.addWheel(mount, filter));
     }
   }
@@ -172,14 +179,15 @@ export class Vehicle {
     const local = artToLocal(axle.x, axle.y);
     const position = this.chassis.getWorldPoint(local);
     const body = this.world.createBody({ type: 'dynamic', position });
-    const r = tuning.wheelRadiusM;
+    const tread: Tread = this.build.parts[mount] === 'paddle' ? 'paddle' : 'wheel';
+    const r = tread === 'paddle' ? tuning.paddleRadiusM : tuning.wheelRadiusM;
     const springMass = this.build.springs[mount] ? PARTS.spring.massKg : 0;
     body.createFixture(new Circle(r), {
       ...filter,
-      density: (PARTS.wheel.massKg + springMass) / (Math.PI * r * r),
+      density: (PARTS[tread].massKg + springMass) / (Math.PI * r * r),
       // Planck mixes friction as sqrt(a * b); this makes the mix equal tyreGrip.
       friction: (tuning.tyreGrip * tuning.tyreGrip) / GROUND_FRICTION,
-      userData: { kind: 'wheel', owner: this.owner, id: mount } satisfies FixtureTag,
+      userData: { kind: 'wheel', owner: this.owner, id: mount, tread } satisfies FixtureTag,
     });
     const joint = this.world.createJoint(
       new WheelJoint(
@@ -196,7 +204,7 @@ export class Vehicle {
         new Vec2(0, 1),
       ),
     ) as WheelJoint;
-    return { mount, body, joint, restLocalY: local.y };
+    return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r };
   }
 
   /** Motor torque per wheel: more engines, more climbing power. */
@@ -230,6 +238,7 @@ export class Vehicle {
     this.updateBooster(dt);
     const onGround = this.wheelsOnGround();
     this.updateMotors(dt, onGround);
+    this.updateSand();
     if (onGround) this.updateHop();
     else this.updateAirControl();
     this.updateSelfRighting(dt);
@@ -270,7 +279,7 @@ export class Vehicle {
     const maxChange = (tuning.wheelTopSpin / tuning.wheelSpinUpSeconds) * dt;
     this.motorSpeed += Math.max(-maxChange, Math.min(maxChange, target - this.motorSpeed));
 
-    for (const { joint } of this.wheels) {
+    for (const { joint, gearing } of this.wheels) {
       joint.setSpringFrequencyHz(tuning.suspensionHz);
       joint.setSpringDampingRatio(tuning.suspensionDamping);
       // Motors fight the booster if left on (spec §5), and in the air they
@@ -284,12 +293,26 @@ export class Vehicle {
         // Hold still on hills instead of rolling back down.
         this.motorSpeed = 0;
         joint.setMotorSpeed(0);
-        joint.setMaxMotorTorque(this.driveTorque() * tuning.holdTorqueFraction);
+        joint.setMaxMotorTorque((this.driveTorque() * tuning.holdTorqueFraction) / gearing);
       } else {
-        joint.setMotorSpeed(this.motorSpeed);
-        joint.setMaxMotorTorque(this.driveTorque());
+        joint.setMotorSpeed(this.motorSpeed * gearing);
+        joint.setMaxMotorTorque(this.driveTorque() / gearing);
       }
     }
+  }
+
+  /** Sand drags at plain wheels (force = slowdown × speed, shared between the wheels). Paddle wheels push through. */
+  private updateSand(): void {
+    const share = this.tuning.sandSlowdown / Math.max(1, this.wheels.length);
+    for (const { body, tread } of this.wheels) {
+      if (tread === 'paddle' || touchingSurface(body) !== 'sand') continue;
+      body.applyForceToCenter(body.getLinearVelocity().clone().mul(-share), true);
+    }
+  }
+
+  /** The axles whose wheels are in sand right now: the renderer kicks up dust there. */
+  wheelsInSand(): AxleMountId[] {
+    return this.wheels.filter((w) => touchingSurface(w.body) === 'sand').map((w) => w.mount);
   }
 
   private updateHop(): void {

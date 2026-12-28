@@ -6,7 +6,7 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
 import { MOUNTS, UNITS_PER_METRE } from '../../../shared/mounts.ts';
-import type { AxleMountId, MountId } from '../../../shared/parts.ts';
+import { isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements } from '../../../shared/placements.ts';
 import { ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
@@ -56,14 +56,16 @@ export class VehicleView {
         continue;
       }
       for (const p of placements) {
-        if (layerOf(p.mount) !== order.indexOf(layer) || p.part === 'wheel') continue;
+        if (layerOf(p.mount) !== order.indexOf(layer) || isRolling(p.part)) continue;
         this.body.addChild(artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y));
       }
     }
 
     for (const mount of ['rearAxle', 'frontAxle'] as const) {
-      if (build.parts[mount] !== 'wheel') continue;
-      const wheel = new Sprite(requireTexture(textures, 'wheel'));
+      const rolling = build.parts[mount];
+      if (!rolling || !isRolling(rolling)) continue;
+      // A plain wheel or a paddle wheel: both turn with the physics wheel.
+      const wheel = new Sprite(requireTexture(textures, rolling));
       wheel.anchor.set(0.5);
       wheel.scale.set(ART_TO_METRES / TEXTURE_SCALE);
       this.wheels.set(mount, wheel);

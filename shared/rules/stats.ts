@@ -21,7 +21,7 @@ export function totalMassKg(build: Build): number {
 }
 
 export function buildStats(build: Build, tuning: Tuning): BuildStats {
-  const wheels = countPart(build, 'wheel');
+  const wheels = countPart(build, 'wheel') + countPart(build, 'paddle');
   const torque = wheels * (tuning.baseTorquePerWheel + countPart(build, 'engine') * tuning.engineTorquePerWheel);
   const pull = torque / totalMassKg(build); // N·m per kg: how hard the car pulls itself along
   const speed = wheels === 0 ? 0 : 10 + pull * 12 + countPart(build, 'booster') * 15 + countPart(build, 'wing') * 4;

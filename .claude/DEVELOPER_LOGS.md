@@ -4,6 +4,32 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: Paddle wheels, and the first sand (Stage 24)
+
+**What happened.** The Dusty Dunes prize exists before Dusty Dunes does.
+Paddle wheels are a new chest part that goes on an axle in place of a wheel.
+Springs fit on them, they count as wheels for leaving the garage, and they
+roll with the design's gold paddles turning round.
+
+**The sand had to come first.** A prize that beats sand means nothing
+without sand to beat, so ground can now be marked as sand. On sand a plain
+wheel grips less (0.8 instead of 1.2) and feels a drag of 45 × its speed,
+the numbers from LEVELS.md. Paddle wheels ignore both. The grip is set each
+time a wheel touches the ground (Planck's pre-solve), so the same patch of
+sand can be slippery for one car and solid for the next.
+
+**What it feels like.** On flat sand the difference is small: about 13 m/s
+instead of 14. Sand hills are where it shows. A car with no engine climbs
+about 10 m up a 20° sandy slope on wheels, and twice that on paddles. That
+lines up with the plan for the level: rolling dunes, where the prize really
+helps but starter parts still get you through.
+
+**A catch.** The paddles make the wheel bigger, and a bigger wheel spinning
+at the same rate goes faster. So a paddle wheel is geared: it spins slower
+with more torque, and on ordinary ground it drives just like a wheel.
+
+---
+
 ## 2026-12-28: A map to pick from (Stage 23)
 
 **What happened.** Tapping Go in the garage used to drop you straight into

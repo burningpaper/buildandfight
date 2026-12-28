@@ -1,11 +1,11 @@
 /**
- * The ten v1 parts and the mounts that accept them (spec §5). This file is the
+ * The parts (spec §5, plus the level prizes from LEVELS.md §3) and the mounts that accept them (spec §5). This file is the
  * single source of truth for "can this part go there?": the garage UI, the
  * rules and the tests all ask it.
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -36,7 +36,15 @@ export const PARTS: Record<PartId, PartDef> = {
   drill: { id: 'drill', name: 'Drill', massKg: 25, source: 'chest', does: 'Smashes cracked rocks and boss armour' },
   spring: { id: 'spring', name: 'Spring', massKg: 6, source: 'chest', does: 'Adds a Hop button' },
   shield: { id: 'shield', name: 'Shield', massKg: 20, source: 'chest', does: 'Takes 25% off damage and blocks scrap from the front' },
+  paddle: { id: 'paddle', name: 'Paddle wheel', massKg: 11, source: 'chest', does: 'A wheel that sand can’t slow down' },
 };
+
+/** Parts that roll on an axle: a car needs one on each axle to leave the garage. */
+export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle'];
+
+export function isRolling(part: PartId | undefined): boolean {
+  return part !== undefined && ROLLING_PARTS.includes(part);
+}
 
 export const CHASSIS_MASS_KG = 100;
 
@@ -50,8 +58,8 @@ export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   cabinRoof: ['engine', 'cannon', 'wing'],
   nose: ['armour', 'drill', 'shield'],
   back: ['booster'],
-  rearAxle: ['wheel', 'spring'],
-  frontAxle: ['wheel', 'spring'],
+  rearAxle: ['wheel', 'paddle', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spring'],
 };
 
 export const MOUNT_NAMES: Record<MountId, string> = {

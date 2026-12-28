@@ -1,5 +1,6 @@
 /** The shape of a level, as data: every level is built from these. Metres, x right, y up. */
 import type { PartId } from '../parts.ts';
+import type { Surface } from '../sim/physicsWorld.ts';
 import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
@@ -8,6 +9,8 @@ export interface LevelChain {
   id: string;
   points: GroundPoint[];
   loop?: boolean;
+  /** Sand slows wheels and grips less (LEVELS.md §4). Ordinary ground when left out. */
+  surface?: Surface;
 }
 
 export interface LevelStroke {

@@ -9,6 +9,7 @@ import {
   MOUNT_IDS,
   isMountId,
   isPartId,
+  isRolling,
   type AxleMountId,
   type MountId,
   type PartId,
@@ -37,8 +38,8 @@ export function canFit(part: PartId, mount: MountId, build: Build): boolean {
   if (!MOUNT_ACCEPTS[mount].includes(part)) return false;
   if (mount === 'cabinRoof') return cabinMount(build) !== null && part !== 'cabin';
   if (part === 'cabin') return CABIN_MOUNTS.includes(mount);
-  if (part === 'spring') return isAxle(mount) && build.parts[mount] === 'wheel';
-  if (part === 'wheel') return isAxle(mount);
+  if (part === 'spring') return isAxle(mount) && isRolling(build.parts[mount]);
+  if (isRolling(part)) return isAxle(mount);
   return true;
 }
 
@@ -83,7 +84,7 @@ export function remove(build: Build, mount: MountId, slot: 'part' | 'spring' = '
   const part = next.parts[mount];
   delete next.parts[mount];
   if (part === 'cabin') delete next.parts.cabinRoof;
-  if (part === 'wheel' && isAxle(mount)) delete next.springs[mount];
+  if (isRolling(part) && isAxle(mount)) delete next.springs[mount];
   return next;
 }
 
@@ -97,11 +98,11 @@ export type LeaveCheck =
   | { ok: true }
   | { ok: false; missing: { part: PartId; mounts: MountId[] }[]; message: string };
 
-/** To leave the garage you need a cabin and two wheels (spec §5). */
+/** To leave the garage you need a cabin and two wheels (spec §5). A paddle wheel counts as a wheel. */
 export function canLeaveGarage(build: Build): LeaveCheck {
   const missing: { part: PartId; mounts: MountId[] }[] = [];
   if (!cabinMount(build)) missing.push({ part: 'cabin', mounts: [...CABIN_MOUNTS] });
-  const bareAxles = AXLES.filter((axle) => build.parts[axle] !== 'wheel');
+  const bareAxles = AXLES.filter((axle) => !isRolling(build.parts[axle]));
   if (bareAxles.length) missing.push({ part: 'wheel', mounts: [...bareAxles] });
   if (!missing.length) return { ok: true };
   const needsCabin = missing.some((m) => m.part === 'cabin');

@@ -429,7 +429,12 @@ Success Criteria:
 - Unit: on a sand test strip, a paddle car is clearly faster than a wheeled car. On normal ground they're about the same.
 - Garage screenshot with paddle wheels fitted.
 
-Status: Not Started
+Status: Complete
+Notes:
+- Sand came forward from Stage 25: a ground chain can be `surface: 'sand'`. The world sets grip per touch (pre-solve), so sand takes grip from wheels but not from paddle wheels, and plain wheels in sand feel a drag of 45 × speed.
+- Measured: on flat sand plain wheels top out near 13 m/s (14 on ground), matching LEVELS.md. Up a 20° sand slope the no-engine car climbs 9.7 m on wheels and 20.8 m on paddles in 8 s.
+- A paddle wheel is bigger (its paddles), so it's geared: it spins slower with more torque, and drives at the same speed as a wheel on ordinary ground.
+- Art comes from the level map's paddle (`npm run extract-prizes` writes it to `art/parts/` too).
 
 ## Stage 25: Dusty Dunes (simulation)
 Goal: Level 3 is playable from start to gate.
