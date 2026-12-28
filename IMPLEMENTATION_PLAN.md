@@ -856,7 +856,7 @@ Notes:
 - Up arrow and W mean Lift for a helicopter. The Lift button is the biggest, in yellow, and the downdraught blows dust under a low helicopter.
 - The booster has its own spot on a helicopter, under the tail boom (the car's spot left it floating behind the tail).
 - A batched garage save is sent when the page closes (`pagehide`), so a quick close no longer loses the last change.
-- Balance: a starter helicopter is easier than a car. Flown high and firing, the test bot gets through every level with no wrecks (a car takes 2–3). Left for Stage 49, with the user's choice of fix.
+- Balance: a starter helicopter is easier than a car. Flown high and firing, the test bot gets through every level with no wrecks (a car takes 2–3). Left for Stage 49: the user chose anti-air.
 
 ## Stage 47: Cloud Islands (simulation)
 Goal: The level's ground, gusts, chests and robots, playable by car and by helicopter.
@@ -882,6 +882,13 @@ Status: Not Started
 ## Stage 49: Feel and balance
 Goal: Fun in both bodies, and the existing levels still fair.
 - Tune lift, the height limit and gust strength from play. The balance tests also run a helicopter on every level.
+- Anti-air (the user's choice, 28 Dec 2026), so flying high is no longer safe:
+  - Robots notice a helicopter at any height up to the ceiling (today only within 4 m up or down).
+  - Buzzbolts climb to a helicopter's height and keep shooting (today they hover at 2.5 m).
+  - Boingos leap high enough to reach a low helicopter.
+  - Blockhead's rockets lock on to helicopters more tightly.
+  - Zipbugs and Rumbleballs stay ground threats. No new robot art.
+  - Target: the test bot wrecks a helicopter about as often as a car (2–3 times a level).
 
 Success Criteria:
 - Balance tests pass for car and helicopter on every level.
