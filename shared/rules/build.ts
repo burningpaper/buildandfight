@@ -38,6 +38,8 @@ export function canFit(part: PartId, mount: MountId, build: Build): boolean {
   if (!MOUNT_ACCEPTS[mount].includes(part)) return false;
   // A helicopter has skids where the axles would be: nothing fits there.
   if (isHelicopter(build) && isAxle(mount)) return false;
+  // Only a helicopter has a mast.
+  if (mount === 'rotor') return isHelicopter(build);
   if (mount === 'cabinRoof') return cabinMount(build) !== null && part !== 'cabin';
   if (part === 'cabin') return CABIN_MOUNTS.includes(mount);
   if (part === 'spring') return isAxle(mount) && isRolling(build.parts[mount]);
@@ -98,12 +100,14 @@ export function tapMount(build: Build, part: PartId, mount: MountId): Build {
 
 /**
  * Swaps the body. Everything that fits the new body stays put; a helicopter
- * has no axles, so wheels and springs come off.
+ * has no axles, so wheels and springs come off, and a car has no mast, so a
+ * turbo rotor does.
  */
 export function switchBody(build: Build, body: Body): Build {
   const next = cloneBuild(build);
   if (body === 'car') {
     delete next.body;
+    delete next.parts.rotor;
     return next;
   }
   next.body = 'helicopter';

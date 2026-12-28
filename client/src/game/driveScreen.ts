@@ -13,6 +13,7 @@ import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
+import { CloudsView } from '../render/cloudsView.ts';
 import { DustView } from '../render/dustView.ts';
 import { ExplosionView } from '../render/explosionView.ts';
 import { HazardView } from '../render/hazardView.ts';
@@ -140,7 +141,7 @@ export class DriveScreen {
   private readonly session: DriveSession;
   private readonly backdrop: Backdrop;
   private readonly world = new Container();
-  private readonly camera = new Camera();
+  private readonly camera: Camera;
   private readonly carView: VehicleView;
   private readonly levelView: LevelView;
   private readonly dust: DustView;
@@ -148,13 +149,15 @@ export class DriveScreen {
   private readonly explosion = new ExplosionView(prefersReducedMotion());
   /** The level's snowballs and icicles. */
   private readonly hazardView = new HazardView(prefersReducedMotion());
+  /** Windmills, wind and the sea of cloud, on Cloud Islands. */
+  private readonly cloudsView: CloudsView | null;
   /** Falling snow, on levels whose theme has it. */
   private readonly snowfall: Snowfall | null;
   private readonly cards: LevelCards;
   /** When "Keep driving!" was last said, so a sinking car isn't told every frame. */
   private sinkWarnedAt = -Infinity;
-  /** Set when the sand swallows the car, so the respawn doesn't talk over it. */
-  private justSunk = false;
+  /** Set when the sand or the clouds swallow the car, so the respawn doesn't talk over it. */
+  private justSwallowed = false;
   private readonly shellView = new ShellView(prefersReducedMotion());
   private readonly robotView: RobotView;
   private readonly healthPanel = new HealthPanel();
@@ -192,9 +195,12 @@ export class DriveScreen {
     this.session = new DriveSession(build, level, tuning, 'me', options.startCheckpoint, opened);
     const theme = themeFor(level.id);
     this.backdrop = new Backdrop(worldArt, theme);
-    this.levelView = new LevelView(level, worldArt, theme);
+    this.camera = new Camera(theme.viewHeightM);
+    this.levelView = new LevelView(level, worldArt, theme, prefersReducedMotion());
+    this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
     this.dust = new DustView(theme.dust, prefersReducedMotion());
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
+    if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
     this.world.addChild(this.levelView.root, this.robotView.root);
     if (options.together) {
       // Under my car, so mine is always the one in front.
@@ -205,6 +211,7 @@ export class DriveScreen {
     this.world.addChild(this.dust.root, this.carView.root, this.hazardView.root, this.explosion.root);
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
+    if (this.cloudsView) this.world.addChild(this.cloudsView.front);
     this.world.addChild(this.shellView.root);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
@@ -311,9 +318,14 @@ export class DriveScreen {
     this.notices.showRescue(run.stuck);
     this.notices.update(dt);
     this.cards.update(dt);
-    this.camera.follow(pose.x, pose.y, pose.vx, dt);
+    this.camera.follow(pose.x, pose.y, pose.vx, dt, this.session.car.rotor?.heightAboveGround() ?? 0);
     this.camera.apply(this.world);
     this.hazardView.update(run.hazards, dt, this.camera.leftEdge());
+    this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, {
+      left: this.camera.leftEdge(),
+      width: this.camera.visibleWidth(),
+      bottom: this.camera.bottomEdge(),
+    });
     this.explosion.update(dt);
     const shake = this.explosion.shakeOffset();
     this.world.x += shake.x * this.world.scale.x;
@@ -393,15 +405,19 @@ export class DriveScreen {
           break;
         }
         case 'sunk':
-          this.justSunk = true;
+          this.justSwallowed = true;
           this.notices.say('The sand swallowed you! Back to the flag.', 2);
+          break;
+        case 'fell':
+          this.justSwallowed = true;
+          this.notices.say('Into the clouds! Back to the flag.', 2);
           break;
         case 'respawned': {
           this.explosion.clear();
           const spawn = this.session.run.spawnPoint();
           this.camera.snapTo(spawn.x, spawn.y);
-          if (!this.justSunk) this.notices.say('Go!', 0.8);
-          this.justSunk = false;
+          if (!this.justSwallowed) this.notices.say('Go!', 0.8);
+          this.justSwallowed = false;
           break;
         }
       }

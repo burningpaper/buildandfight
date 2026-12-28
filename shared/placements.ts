@@ -1,6 +1,6 @@
 /** Where each fitted part's art sits on the chassis. Physics, renderer and garage all use this. */
 import { isHelicopter, type Build } from './build.ts';
-import { HELICOPTER_BACK_MOUNT, MOUNTS, cabinRoofPoint, placePart, type FixedMount, type Rect } from './mounts.ts';
+import { HELICOPTER_BACK_MOUNT, HELICOPTER_ROTOR_MOUNT, MOUNTS, cabinRoofPoint, placePart, type FixedMount, type Rect } from './mounts.ts';
 import type { MountId, PartId } from './parts.ts';
 import { cabinMount } from './rules/build.ts';
 
@@ -10,17 +10,23 @@ export interface Placement {
   rect: Rect;
 }
 
-/** The point a mount sits at, or null for the roof when there is no cabin. */
+/** The point a mount sits at, or null when it isn't there: the roof without a cabin, the mast on a car. */
 export function mountPoint(build: Build, mount: MountId): FixedMount | null {
+  if (mount === 'rotor') return isHelicopter(build) ? HELICOPTER_ROTOR_MOUNT : null;
   if (mount === 'back' && isHelicopter(build)) return HELICOPTER_BACK_MOUNT;
   if (mount !== 'cabinRoof') return MOUNTS.mounts[mount];
   const cabin = cabinMount(build);
-  return cabin && cabin !== 'cabinRoof' ? cabinRoofPoint(cabin) : null;
+  return cabin && cabin !== 'cabinRoof' && cabin !== 'rotor' ? cabinRoofPoint(cabin) : null;
 }
 
+/**
+ * Every bolted-on part and its box. A turbo rotor isn't here: it replaces the
+ * helicopter's own blades, so it is drawn and weighed as part of the body.
+ */
 export function partPlacements(build: Build): Placement[] {
   const placements: Placement[] = [];
   for (const [mount, part] of Object.entries(build.parts) as [MountId, PartId][]) {
+    if (mount === 'rotor') continue;
     const point = mountPoint(build, mount);
     if (point) placements.push({ mount, part, rect: placePart(part, point) });
   }

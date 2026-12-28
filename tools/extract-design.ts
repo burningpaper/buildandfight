@@ -191,6 +191,8 @@ function extractMounts(garage: string): void {
   parts.paddle = { w: 144, h: 144 };
   // Spiked wheels came from the level map too: the wheel's 124 plus its spikes.
   parts.spikes = { w: 172, h: 172 };
+  // The turbo rotor was drawn for the game (Stage 47), the size of the propeller at 1.8x.
+  parts.turbo = { w: 468, h: 151 };
 
   const mountsJson = {
     $comment:

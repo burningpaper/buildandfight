@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
+import { PARTS } from '../../shared/parts.ts';
 import { fit, switchBody } from '../../shared/rules/build.ts';
 import { DEFAULT_FLIGHT_CEILING_M, FLIGHT } from '../../shared/sim/flight.ts';
 import { flatGround, makeRig, starterFull } from '../support/physicsHarness.ts';
@@ -56,6 +57,22 @@ describe('climbing and sinking', () => {
     rig.run(1);
     rig.run(6, { lift: true });
     expect(skidsHeight(rig)).toBeGreaterThan(10);
+  });
+
+  it('a turbo rotor climbs faster, and flies about 2 m higher', () => {
+    const climb = (build: Build) => {
+      const rig = makeRig(build, flatGround(), { x: 0, y: 1.5 });
+      rig.run(1);
+      rig.run(0.8, { lift: true });
+      const early = skidsHeight(rig);
+      rig.run(6, { lift: true });
+      return { early, top: skidsHeight(rig), weight: rig.car.totalMass() };
+    };
+    const plain = climb(heli);
+    const turbo = climb(fit(heli, 'turbo', 'rotor'));
+    expect(turbo.early).toBeGreaterThan(plain.early * 1.2);
+    expect(turbo.top - plain.top).toBeCloseTo(FLIGHT.turboCeilingM, 0);
+    expect(turbo.weight - plain.weight).toBeCloseTo(PARTS.turbo.massKg, 1);
   });
 
   it('sinks gently when let go, and lands on its skids', () => {

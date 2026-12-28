@@ -29,6 +29,8 @@ const SPEC_TABLE: Record<MountId, PartId[]> = {
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'spring'],
+  // Only a helicopter has a mast, and these tests build a car.
+  rotor: [],
 };
 
 describe('which parts go where', () => {

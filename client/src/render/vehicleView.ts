@@ -55,7 +55,7 @@ export class VehicleView {
     this.drawFlame();
     this.body.addChild(this.flame);
     const helicopter = isHelicopter(build);
-    if (helicopter) this.addRotor(textures);
+    if (helicopter) this.addRotor(textures, build.parts.rotor === 'turbo' ? 'turbo' : 'propeller');
 
     for (const layer of order) {
       if (layer === 'chassis' && helicopter) {
@@ -107,10 +107,10 @@ export class VehicleView {
   }
 
   /** The mast and rotor, at the back of the body so roof parts sit in front of the mast. */
-  private addRotor(textures: TextureSet): void {
+  private addRotor(textures: TextureSet, art: 'propeller' | 'turbo'): void {
     const { mast, rotor } = HELICOPTER_ART;
     const pole = new Graphics().roundRect(mast.x, mast.y, mast.w, mast.h, 5).fill('#8a94a9');
-    const blades = artSprite(requireTexture(textures, 'propeller'), rotor.x + rotor.w / 2, rotor.y);
+    const blades = artSprite(requireTexture(textures, art), rotor.x + rotor.w / 2, rotor.y);
     blades.anchor.set(0.5, 0);
     blades.scale.set(rotor.w / blades.texture.width);
     this.rotor = blades;

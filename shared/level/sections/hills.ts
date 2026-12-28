@@ -267,11 +267,11 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
 }
 
 /** A last stretch with a gentle rise, the gate, and the end wall. `length` from start to wall. */
-export function gateRun(b: LevelBuilder, options: { length: number; flag: string }) {
+export function gateRun(b: LevelBuilder, options: { length: number; flag: string; wallHeight?: number }) {
   const [x0, y0] = b.end;
   const end = x0 + options.length;
   b.road([[x0 + 12, y0], [x0 + 16, y0 + 0.4], [x0 + 20, y0 + 0.6], [end, y0 + 0.6]]);
   b.flag(options.flag, x0 + 11, y0);
-  b.finish(6);
+  b.finish(6, options.wallHeight);
   return { start: x0, end };
 }

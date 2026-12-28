@@ -48,11 +48,13 @@ export class LevelView {
   private readonly rocks = new Map<string, Sprite[]>();
   private readonly debris: Debris[] = [];
   private readonly glows: ChestGlow[] = [];
+  private clock = 0;
 
   constructor(
     private readonly level: LevelData,
     private readonly art: TextureSet,
     theme: LevelTheme = GREEN_HILLS_THEME,
+    private readonly calm = false,
   ) {
     this.root.addChild(this.behind);
     for (const tree of level.trees) this.behind.addChild(this.standing('tree', tree.x, tree.y, ART_HEIGHT_M.tree * tree.scale));
@@ -135,6 +137,8 @@ export class LevelView {
   }
 
   update(dt: number): void {
+    this.clock += dt;
+    if (!this.calm) this.bobSkyChests();
     for (let i = this.glows.length - 1; i >= 0; i--) {
       const glow = this.glows[i]!;
       glow.age += dt;
@@ -164,6 +168,13 @@ export class LevelView {
         piece.sprite.destroy();
         this.debris.splice(i, 1);
       }
+    }
+  }
+
+  /** Chests in the sky float gently up and down. */
+  private bobSkyChests(): void {
+    for (const chest of this.level.chests) {
+      if (chest.sky) this.chests.get(chest.id)!.y = -chest.y + Math.sin(this.clock * 1.8 + chest.x) * 0.15;
     }
   }
 
@@ -206,6 +217,7 @@ function drawGround(level: LevelData, theme: LevelTheme): Graphics {
   const g = new Graphics();
   const colours = theme.ground;
   for (const shape of level.earth) g.poly(flip(shape)).fill(colours.earth);
+  if (colours.earthShade) for (const shape of level.earthShade ?? []) g.poly(flip(shape)).fill(colours.earthShade);
   for (const shape of level.caves) g.poly(flip(shape)).fill(colours.cave);
   for (const stroke of level.strokes) {
     if (stroke.points.length < 2) continue;
@@ -223,7 +235,7 @@ function drawGround(level: LevelData, theme: LevelTheme): Graphics {
       cap: 'round',
     });
   }
-  drawPebbles(g, level.earth[0] ?? [], level.caves, colours.pebble);
+  for (const shape of level.earth) drawPebbles(g, shape, level.caves, colours.pebble);
   return g;
 }
 
@@ -264,6 +276,7 @@ function drawPebbles(g: Graphics, outline: readonly GroundPoint[], caves: readon
       const x = ax + (bx - ax) * t;
       const y = ay + (by - ay) * t;
       const below = 1 + ((x * 7.3) % 2.2);
+      if (!inside(outline, x, y - below - 0.3)) continue;
       if (caves.some((cave) => inside(cave, x, y - below))) continue;
       g.roundRect(x - 0.35, -y + below, 0.7, 0.26, 0.13).fill(colour);
     }

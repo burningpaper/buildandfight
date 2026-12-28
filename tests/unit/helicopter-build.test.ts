@@ -140,3 +140,29 @@ describe('where parts sit on a helicopter', () => {
     expect(backOf(emptyBuild())).toEqual(placePart('booster', MOUNTS.mounts.back));
   });
 });
+
+describe('the turbo rotor', () => {
+  const turboHelicopter = (): Build => fit(helicopter(), 'turbo', 'rotor');
+
+  it('fits the mast of a helicopter, and nothing on a car', () => {
+    expect(mountsFor('turbo', helicopter())).toEqual(['rotor']);
+    expect(mountsFor('turbo', demoBuild())).toEqual([]);
+    expect(canFit('engine', 'rotor', helicopter())).toBe(false);
+  });
+
+  it('comes off when the helicopter becomes a car, and never gets saved on one', () => {
+    expect(switchBody(turboHelicopter(), 'car').parts.rotor).toBeUndefined();
+    const cheeky = { parts: { ...demoBuild().parts, rotor: 'turbo' }, springs: {} };
+    expect(sanitiseBuild(cheeky, everything).parts.rotor).toBeUndefined();
+  });
+
+  it('is only kept in a save by someone who has found it', () => {
+    expect(sanitiseBuild(turboHelicopter(), everything).parts.rotor).toBe('turbo');
+    expect(sanitiseBuild(turboHelicopter(), starters).parts.rotor).toBeUndefined();
+  });
+
+  it('replaces the blades, so it adds weight but no box to bump into things', () => {
+    expect(totalMassKg(turboHelicopter())).toBeGreaterThan(totalMassKg(helicopter()));
+    expect(partPlacements(turboHelicopter()).map((p) => p.mount)).not.toContain('rotor');
+  });
+});

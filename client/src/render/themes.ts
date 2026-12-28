@@ -3,7 +3,7 @@
  * colours of its ground. The shapes come from the design's artboards
  * (Explore for Green Hills, LevelDesert for Dusty Dunes), in the artboard's
  * own pixels: 834 tall, scaled to the screen by the backdrop. Frozen Peak's
- * come from LevelIce.
+ * come from LevelIce, and Cloud Islands' from LevelClouds.
  *
  * A level without a theme of its own wears Green Hills', so a new level is
  * playable before its scenery is drawn.
@@ -50,8 +50,12 @@ export interface LevelTheme {
   sunAt: { x: number; y: number };
   clouds: boolean;
   rows: BackdropRow[];
+  /** Metres of world from top to bottom of the screen; the camera's usual when left out. */
+  viewHeightM?: number;
   ground: {
     earth: string;
+    /** The shaded side of a floating island. */
+    earthShade?: string;
     cave: string;
     pebble: string;
     strokes: Record<LevelStroke['style'], StrokeStyle>;
@@ -176,10 +180,51 @@ export const FROZEN_PEAK_THEME: LevelTheme = {
   snowfall: true,
 };
 
+/**
+ * LevelClouds: a sky from blue to pink with a low pale sun, more islands
+ * floating far off, and purple rock under bright grass.
+ */
+export const CLOUD_ISLANDS_THEME: LevelTheme = {
+  sky: { top: '#6f8cf0', bottom: '#ffd6ec' },
+  sun: { kind: 'disc', colour: '#fff6cf', radius: 64 },
+  sunAt: { x: 0.82, y: 0.56 },
+  clouds: true,
+  // Room above for the chests in the sky, and below for the clouds.
+  viewHeightM: 13,
+  rows: [
+    {
+      kind: 'shapes',
+      repeat: 1300,
+      parallax: 0.12,
+      shapes: [
+        { path: 'M420 310H540L526 332L494 343L480 370L463 341L434 330ZM1010 250H1140L1125 275L1091 287L1075 315L1057 284L1026 273Z', colour: '#a78abb' },
+        { path: 'M480 370L494 343L526 332L540 310H492ZM1075 315L1091 287L1125 275L1140 250H1088Z', colour: '#8f72a6' },
+        { path: 'M416 300L424 294H536L544 300V314L536 320H424L416 314ZM1006 240L1014 234H1136L1144 240V254L1136 260H1014L1006 254Z', colour: '#8fcfa6' },
+      ],
+    },
+  ],
+  ground: {
+    earth: '#8d6a9c',
+    earthShade: '#6d4f80',
+    cave: '#4c3560',
+    pebble: '#7a5a8c',
+    strokes: {
+      grass: { colour: '#46b35d', width: 0.42, light: '#8fe09a' },
+      rock: { colour: '#6d4f80', width: 0.22 },
+      sand: { colour: '#46b35d', width: 0.42, light: '#8fe09a' },
+      sinking: { colour: '#6d4f80', width: 0.3 },
+      snow: SNOW,
+      ice: ICE,
+    },
+  },
+  dust: '#ffffff',
+};
+
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'green-hills': GREEN_HILLS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
   'frozen-peak': FROZEN_PEAK_THEME,
+  'cloud-islands': CLOUD_ISLANDS_THEME,
 };
 
 export function themeFor(level: LevelId): LevelTheme {

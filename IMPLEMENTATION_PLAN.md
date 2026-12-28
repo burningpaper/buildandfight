@@ -868,7 +868,9 @@ Goal: The level's ground, gusts, chests and robots, playable by car and by helic
 Success Criteria:
 - Unit: the level rules (levels-built); the starter car and the starter helicopter both finish; every gap a car must cross has a gust; every sky chest can be reached by helicopter.
 
-Status: Not Started
+Status: Complete
+- The prize is a new part, the turbo rotor (the user's choice): helicopters climb faster and fly 2 m higher. Cars can't fit it.
+- A fall costs no wreck: straight back to the flag. Puffing gusts shift their timing after each fall, so nobody falls in step with one for ever.
 
 ## Stage 48: Cloud Islands on screen
 Goal: It looks like the design's Clouds screen.
@@ -877,7 +879,9 @@ Goal: It looks like the design's Clouds screen.
 Success Criteria:
 - Screenshots on iPad and iPhone next to the design screen.
 
-Status: Not Started
+Status: Complete
+- The level shows 13 m of height (others show 10), and on every level the camera looks down when a helicopter flies high, so its pilot always sees the ground.
+- Browser tests can run in parallel parts: build once, then `E2E_PORT=8101 E2E_BUILT=1 playwright test <files>` for each part.
 
 ## Stage 49: Feel and balance
 Goal: Fun in both bodies, and the existing levels still fair.

@@ -59,6 +59,8 @@ export class GarageScreen implements Screen {
   /** Set while this player is ready and waiting for the other one. */
   private waitingLabel: string | null = null;
   private readonly stopListening: () => void;
+  /** The helicopter's turbo rotor, kept while you try the car. */
+  private parkedRotor: PartId | null = null;
   /** The car's wheels and springs, kept while you try the helicopter. */
   private parkedAxles: Pick<Build, 'parts' | 'springs'> | null = null;
 
@@ -188,11 +190,16 @@ export class GarageScreen implements Screen {
     let next = switchBody(this.build, body);
     if (body === 'helicopter') {
       this.parkedAxles = { parts: { rearAxle: this.build.parts.rearAxle, frontAxle: this.build.parts.frontAxle }, springs: { ...this.build.springs } };
+      if (this.parkedRotor && this.options.player.owned().has(this.parkedRotor)) next = fit(next, this.parkedRotor, 'rotor');
+      this.parkedRotor = null;
     } else {
+      this.parkedRotor = this.build.parts.rotor ?? null;
       next = this.unparkAxles(next);
     }
     this.change(next);
-    this.selected = this.firstMissingPart();
+    // Someone holding a turbo rotor switched so they could fit it: keep it in hand.
+    const canFitNow = this.selected !== null && this.selected === 'turbo' && body === 'helicopter' && !next.parts.rotor;
+    if (!canFitNow) this.selected = this.firstMissingPart();
     this.render();
     this.playSwap();
     this.root.querySelector<HTMLElement>(`.body-switch__option[data-body="${body}"]`)?.focus();
@@ -416,6 +423,7 @@ export class GarageScreen implements Screen {
     const part = this.selected;
     if (!part) return 'Pick a part, then tap a mount';
     if (bodyOf(this.build) === 'helicopter' && (isRolling(part) || part === 'spring')) return 'Helicopters have skids, not wheels';
+    if (part === 'turbo' && bodyOf(this.build) === 'car') return 'Switch to the helicopter to fit this';
     if (part === 'spring' && !mountsFor('spring', this.build).length) return 'Fit a wheel first';
     if (part === 'cabin') return 'Tap a spot for the cabin';
     return `Tap a spot to fit the ${PARTS[part].name.toLowerCase()}`;

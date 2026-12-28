@@ -4,6 +4,20 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stages 47 and 48: Cloud Islands
+
+Drive off the edge of the first island and nothing catches you, until something does. The wind takes the car, carries it up over the pink, and sets it down on the next island as if it had been planned all along.
+
+Each gust is a path through the air. A car that strays near it is lifted and pushed along it. Some blow all the time; others puff and rest, so you wait for your moment. Miss, and you drop into the cloud and come back at the last flag, with no explosion and no wreck. The first test driver found a nasty trap there: it returned, drove off at exactly the same point in the puff's rhythm, and fell again, for ever. Now every fall nudges the rhythm along.
+
+Chests hang in the sky with a glow round them. One holds the turbo rotor, a gold three-blade rotor only a helicopter can wear: it climbs faster and flies two metres higher on every level.
+
+The look comes from the design's Clouds screen: blue sky fading to pink, purple rock under bright grass, turning windmills, dashed streaks that swell and fade with each puff. Filming a helicopter's flight showed what the unit tests couldn't: at full height the ground had left the screen, and the pilot was shooting at things nobody could see. So the camera now looks down as you climb, on every level. This level also shows 13 m of world instead of 10, and a far bank of cloud always lies along the bottom, so a gap never looks like empty paper.
+
+The browser tests used to run one after another for over five minutes. They can now run in parts, each with its own port and its own saves.
+
+---
+
 ## 2026-12-28 — Stage 46: The helicopter flies
 
 Hold Lift and the rotor bites: dust blows out from under the skids, the helicopter rises, and lets go of the ground. Let go and it hangs there, sinking only slowly, like a kid treading water. Lean on right and it tips its nose and goes.

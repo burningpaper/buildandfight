@@ -24,6 +24,8 @@ function main(): void {
   const gradients = readGradients(page);
   mkdirSync(OUT, { recursive: true });
   for (const level of LEVELS) {
+    // Cloud Islands' turbo rotor isn't in the design (its helicopter became a body): it was drawn by hand.
+    if (level.prizeArt === 'turbo') continue;
     const match = page.match(new RegExp(`<symbol id="p-${level.prizeArt}" viewBox="([^"]+)"[^>]*>([\\s\\S]*?)</symbol>`));
     if (!match?.[1] || match[2] === undefined) throw new Error(`the map has no picture for ${level.prizeArt} (${level.name})`);
     const svg = standaloneSvg(match[1], match[2], gradients);

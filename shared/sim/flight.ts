@@ -43,8 +43,13 @@ export const FLIGHT = {
   climbAccelPerEngine: 1.5,
   /** Climbing push lost for every 100 kg over 250 kg. */
   climbAccelPer100Kg: 2,
+  /** A turbo rotor climbs this many times as fast, pushes this much harder (m/s²)... */
+  turboClimb: 1.4,
+  turboClimbAccel: 3,
+  /** ...and flies this much above any level's ceiling, metres. */
+  turboCeilingM: 2,
   minClimbAccel: 2,
-  maxClimbAccel: 8,
+  maxClimbAccel: 9,
   /** Top speed along the level, m/s (a car's is about 14), plus a little per engine. */
   topSpeed: 9.5,
   topSpeedPerEngine: 0.5,
@@ -75,7 +80,7 @@ const REFERENCE_MASS_KG = 250;
 const CEILING_EASE_M = 1.5;
 
 export class Rotor {
-  /** How high above the ground it may fly, metres. */
+  /** How high above the ground the level lets helicopters fly, metres. */
   ceilingM = DEFAULT_FLIGHT_CEILING_M;
   private lifting = false;
   /** The real ground under the skids, as last measured. */
@@ -90,7 +95,13 @@ export class Rotor {
     private readonly engines: number,
     /** The skids' lowest point below the chassis origin, metres (negative). */
     private readonly skidsLocalY: number,
+    private readonly turbo = false,
   ) {}
+
+  /** How high this one may fly: the level's ceiling, and a bit more with a turbo rotor. */
+  highestM(): number {
+    return this.ceilingM + (this.turbo ? FLIGHT.turboCeilingM : 0);
+  }
 
   /** True while it is climbing under Lift: the renderer blows a downdraught. */
   isLifting(): boolean {
@@ -102,6 +113,7 @@ export class Rotor {
     const mass = this.chassis.getMass();
     const accel =
       FLIGHT.climbAccel +
+      (this.turbo ? FLIGHT.turboClimbAccel : 0) +
       (this.engines - 1) * FLIGHT.climbAccelPerEngine -
       ((mass - REFERENCE_MASS_KG) / 100) * FLIGHT.climbAccelPer100Kg;
     return Math.max(FLIGHT.minClimbAccel, Math.min(FLIGHT.maxClimbAccel, accel));
@@ -166,11 +178,12 @@ export class Rotor {
 
   private pushUpAndDown(controls: FlightControls, mass: number, vy: number): void {
     const height = this.heightAboveGround();
-    const roomAbove = this.ceilingM - height;
+    const roomAbove = this.highestM() - height;
     // The climb fades out over the last metre and a half, so it glides up to
     // the ceiling instead of overshooting; above it (after a cliff, or going
     // downhill), it sinks.
-    const climb = controls.lift ? FLIGHT.climbSpeed * Math.max(0, Math.min(1, roomAbove / CEILING_EASE_M)) : 0;
+    const climbSpeed = FLIGHT.climbSpeed * (this.turbo ? FLIGHT.turboClimb : 1);
+    const climb = controls.lift ? climbSpeed * Math.max(0, Math.min(1, roomAbove / CEILING_EASE_M)) : 0;
     const target = controls.lift && roomAbove > 0 ? climb : -FLIGHT.sinkSpeed;
     this.lifting = controls.lift && roomAbove > 0;
     const accel = Math.min(this.climbAccel(), FLIGHT.verticalGain * (target - vy));

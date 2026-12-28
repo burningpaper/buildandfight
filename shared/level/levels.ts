@@ -51,7 +51,7 @@ export const LEVELS: readonly LevelInfo[] = [
   info('deep-sea', 'Deep Sea', 'Slow and floaty', 'Propeller', 'propeller'),
   info('giants-playroom', "Giant's Playroom", 'Everything is huge', 'Bouncy wheels', 'ball'),
   info('skyscraper-site', 'Skyscraper Site', 'Platforms swing and lift', 'Grabber', 'grab'),
-  info('cloud-islands', 'Cloud Islands', 'Wind pushes you', 'Helicopter', 'flyer'),
+  info('cloud-islands', 'Cloud Islands', 'Let the wind carry your jumps', 'Turbo rotor', 'turbo'),
   info('moon-base', 'Moon Base', 'Low gravity', 'Hover pads', 'hover'),
   info('dino-volcano', 'Dino Volcano', 'The lava rises', 'Walking robot', 'walker'),
 ];

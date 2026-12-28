@@ -35,6 +35,8 @@ export interface LevelMarker {
 /** A chest and the part inside it. Chest ids are unique across every level. */
 export interface LevelChest extends LevelMarker {
   part: PartId;
+  /** It floats in the sky (Cloud Islands) instead of standing on the ground. */
+  sky?: boolean;
 }
 
 /**
@@ -55,12 +57,25 @@ export interface LevelIcicle {
   y: number;
 }
 
+/**
+ * A gust of wind (Cloud Islands) that carries a car along its path, left to
+ * right. Each point is where the middle of the car goes.
+ */
+export interface LevelGust {
+  id: string;
+  path: GroundPoint[];
+  /** Blows for `blow` seconds, then rests for `rest`. A gust without this never stops. */
+  puffs?: { blow: number; rest: number };
+}
+
 export interface LevelData {
   id: LevelId;
   chains: LevelChain[];
   strokes: LevelStroke[];
   /** Solid earth to draw, back to front. */
   earth: GroundPoint[][];
+  /** The shaded sides of floating islands, drawn over the earth (Cloud Islands). */
+  earthShade?: GroundPoint[][];
   /** Dark hollows drawn over the earth. */
   caves: GroundPoint[][];
   rocks: LevelRock[];
@@ -71,9 +86,13 @@ export interface LevelData {
   gate: { x: number; y: number };
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
-  scenery?: { kind: 'cactus' | 'skeleton' | 'pine'; x: number; y: number; scale: number }[];
+  scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill'; x: number; y: number; scale: number }[];
   /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles). */
   hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[] };
+  /** Wind to ride from island to island (Cloud Islands). */
+  gusts?: LevelGust[];
+  /** The top of the sea of cloud. Fall this low and you're back at the last flag. */
+  cloudSeaY?: number;
   /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
   flightCeilingM?: number;
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */

@@ -19,6 +19,7 @@ import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
 import { CHASSIS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, type PartId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
+import { GUST, type Wind } from './gusts.ts';
 import { Rotor } from './flight.ts';
 import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
@@ -165,7 +166,7 @@ export class Vehicle {
     if (isHelicopter(build)) {
       this.addHelicopterBody(filter);
       const skidsY = artToLocal(0, Math.max(...SKIDS_ART.map(([, y]) => y))).y;
-      this.rotor = new Rotor(this.chassis, world, tuning, this.engines, skidsY);
+      this.rotor = new Rotor(this.chassis, world, tuning, this.engines, skidsY, build.parts.rotor === 'turbo');
     } else {
       const outline = CHASSIS_OUTLINE_ART.map(([x, y]) => artToLocal(x, y));
       this.chassis.createFixture(new Polygon(outline), {
@@ -198,11 +199,12 @@ export class Vehicle {
 
   /** The hull (with the rotor's weight), the tail boom and the skids. */
   private addHelicopterBody(filter: object): void {
+    const turbo = this.build.parts.rotor === 'turbo' ? PARTS.turbo.massKg : 0;
     const hull = HULL_ART.map(([x, y]) => artToLocal(x, y));
     const tail = TAIL_ART.map(([x, y]) => artToLocal(x, y));
     const skids = SKIDS_ART.map(([x, y]) => artToLocal(x, y));
     const shapes: [string, Vec2[], number, number][] = [
-      ['chassis', hull, (CHASSIS_MASS_KG * 0.85 + ROTOR_MASS_KG) / polygonArea(hull), 0.6],
+      ['chassis', hull, (CHASSIS_MASS_KG * 0.85 + ROTOR_MASS_KG + turbo) / polygonArea(hull), 0.6],
       ['tail', tail, (CHASSIS_MASS_KG * 0.1) / polygonArea(tail), 0.6],
       ['skids', skids, (CHASSIS_MASS_KG * 0.05) / polygonArea(skids), SKID_FRICTION],
     ];
@@ -409,6 +411,23 @@ export class Vehicle {
         return isSandy(surface) || surface === 'snow';
       })
       .map((w) => w.mount);
+  }
+
+  /**
+   * Wind carrying the vehicle (see gusts.ts): it takes the weight and brings
+   * the speed towards the wind's. A helicopter already holds itself up, so
+   * the wind hurries it along, and only lifts it when it is below the gust. Call once per step, after update().
+   */
+  blow(wind: Wind): void {
+    const { gravity } = this.tuning;
+    const v = this.chassis.getLinearVelocity();
+    const along = Math.max(0, Math.min(GUST.maxPush, GUST.gain * (wind.vx - v.x)));
+    const rise = Math.min(GUST.maxLift, GUST.gain * (wind.vy - v.y));
+    const lift = this.rotor ? (wind.vy > 0 ? Math.max(0, rise) : 0) : Math.max(0, gravity + rise);
+    for (const body of this.bodies()) {
+      const mass = body.getMass();
+      body.applyForceToCenter(new Vec2(along * mass, lift * mass), true);
+    }
   }
 
   private updateHop(): void {

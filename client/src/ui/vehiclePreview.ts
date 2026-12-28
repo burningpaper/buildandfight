@@ -15,18 +15,26 @@ function image(href: string, x: number, y: number, w: number, h: number, extra =
 }
 
 /** The rotor and its mast, behind every part, so roof parts sit in front of the mast. */
-function rotorLayers(colour: string): string[] {
+function rotorLayers(build: Build, colour: string): string[] {
   const { mast, rotor } = HELICOPTER_ART;
+  const turbo = build.parts.rotor === 'turbo';
   return [
     `<rect class="vehicle__mast" x="${mast.x}" y="${mast.y}" width="${mast.w}" height="${mast.h}" rx="5" fill="#8a94a9"/>`,
-    image(partIconUrl('propeller', colour), rotor.x, rotor.y, rotor.w, rotor.h, 'class="vehicle__rotor"'),
+    image(
+      partIconUrl(turbo ? 'turbo' : 'propeller', colour),
+      rotor.x,
+      rotor.y,
+      rotor.w,
+      rotor.h,
+      turbo ? 'class="vehicle__rotor part--turbo" data-mount="rotor"' : 'class="vehicle__rotor"',
+    ),
   ];
 }
 
 export function vehicleSvg(build: Build, colour: string, className = ''): string {
   const placements = partPlacements(build);
   const helicopter = isHelicopter(build);
-  const layers: string[] = helicopter ? rotorLayers(colour) : [];
+  const layers: string[] = helicopter ? rotorLayers(build, colour) : [];
   for (const layer of MOUNTS.drawOrder) {
     if (layer === 'chassis' && helicopter) {
       const { x, y, w, h } = HELICOPTER_ART.body;

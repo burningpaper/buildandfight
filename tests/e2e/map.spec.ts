@@ -52,6 +52,13 @@ test('Frozen Peak is built, and Dusty Dunes opens it', async ({ browser }) => {
   await expect(page.getByText('Finish Dusty Dunes', { exact: true })).toBeVisible();
 });
 
+test('Cloud Islands is built, and Frozen Peak opens it', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page, 'Player 2');
+  const islands = page.getByRole('button', { name: /^Level 9, Cloud Islands\. Let the wind carry your jumps\..*Finish Frozen Peak to open it\./ });
+  await expect(islands).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('a closed level says why, and starts nothing', async ({ browser }) => {
   const page = await device(browser);
   await toMap(page);

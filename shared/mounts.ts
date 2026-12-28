@@ -17,7 +17,8 @@ export interface FixedMount {
 export interface MountsData {
   unitsPerMetre: number;
   chassis: { w: number; h: number };
-  mounts: Record<Exclude<MountId, 'cabinRoof'>, FixedMount> & {
+  /** The car's mounts, from the design. The helicopter's own are below. */
+  mounts: Record<Exclude<MountId, 'cabinRoof' | 'rotor'>, FixedMount> & {
     cabinRoof: { kind: 'top'; parent: 'cabin'; offsetX: number; offsetY: number };
   };
   parts: Record<string, { w: number; h: number; anchorX?: number }>;
@@ -61,13 +62,19 @@ export const HELICOPTER_ART = {
  */
 export const HELICOPTER_BACK_MOUNT: FixedMount = { x: 215, y: 240, kind: 'rear' };
 
+/**
+ * The top of the mast, where a turbo rotor goes. It takes the place of the
+ * ordinary blades (`HELICOPTER_ART.rotor`) rather than sitting on top of them.
+ */
+export const HELICOPTER_ROTOR_MOUNT: FixedMount = { x: 312, y: -20, kind: 'top' };
+
 /** The cabin's art rectangle when it sits on a top mount. */
-export function cabinRect(cabinMount: Exclude<MountId, 'cabinRoof'>): Rect {
+export function cabinRect(cabinMount: Exclude<MountId, 'cabinRoof' | 'rotor'>): Rect {
   return placePart('cabin', MOUNTS.mounts[cabinMount]);
 }
 
 /** The cabin roof mount point, which moves with the cabin. */
-export function cabinRoofPoint(cabinMount: Exclude<MountId, 'cabinRoof'>): FixedMount {
+export function cabinRoofPoint(cabinMount: Exclude<MountId, 'cabinRoof' | 'rotor'>): FixedMount {
   const cabin = cabinRect(cabinMount);
   const roof = MOUNTS.mounts.cabinRoof;
   return { x: cabin.x + roof.offsetX, y: cabin.y + roof.offsetY, kind: 'top' };

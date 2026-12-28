@@ -5,12 +5,12 @@
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
 export const MOUNT_IDS = [
-  'rearDeck', 'middle', 'bonnet', 'cabinRoof', 'nose', 'back', 'rearAxle', 'frontAxle',
+  'rearDeck', 'middle', 'bonnet', 'cabinRoof', 'nose', 'back', 'rearAxle', 'frontAxle', 'rotor',
 ] as const;
 export type MountId = (typeof MOUNT_IDS)[number];
 export type AxleMountId = 'rearAxle' | 'frontAxle';
@@ -38,6 +38,7 @@ export const PARTS: Record<PartId, PartDef> = {
   shield: { id: 'shield', name: 'Shield', massKg: 20, source: 'chest', does: 'Takes 25% off damage and blocks scrap from the front' },
   paddle: { id: 'paddle', name: 'Paddle wheel', massKg: 11, source: 'chest', does: 'A wheel that sand can’t slow down' },
   spikes: { id: 'spikes', name: 'Spiked wheel', massKg: 10, source: 'chest', does: 'A wheel that grips on ice' },
+  turbo: { id: 'turbo', name: 'Turbo rotor', massKg: 10, source: 'chest', does: 'Helicopters climb faster and fly higher' },
 };
 
 /** Parts that roll on an axle: a car needs one on each axle to leave the garage. */
@@ -63,6 +64,8 @@ export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'spring'],
+  // The top of a helicopter's mast. A car has none (see `canFit`).
+  rotor: ['turbo'],
 };
 
 export const MOUNT_NAMES: Record<MountId, string> = {
@@ -74,6 +77,7 @@ export const MOUNT_NAMES: Record<MountId, string> = {
   back: 'back',
   rearAxle: 'back axle',
   frontAxle: 'front axle',
+  rotor: 'mast',
 };
 
 export const STARTER_PARTS: readonly PartId[] = PART_IDS.filter((id) => PARTS[id].source === 'start');

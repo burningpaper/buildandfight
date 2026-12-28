@@ -24,7 +24,7 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelChain, LevelChest, LevelData, LevelIcicle, LevelMarker, LevelRock, LevelSnowball, LevelStroke } from './types.ts';
+import type { LevelChain, LevelChest, LevelData, LevelGust, LevelIcicle, LevelMarker, LevelRock, LevelSnowball, LevelStroke } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -39,13 +39,21 @@ export interface RoadOptions {
 /** How far below the lowest ground the level's floor (and the wreck line) sits. */
 const FLOOR_BELOW = 30;
 
+/** How far the clouds lie below the lowest ground of a level of islands. */
+const CLOUDS_BELOW = 6;
+/** An island's sides go straight down this far before its underside slopes in. */
+const ISLAND_SIDE = 1;
+
 const same = (a: GroundPoint | undefined, b: GroundPoint | undefined) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
 
 export class LevelBuilder {
   /** The road so far, split into chains wherever the surface changes. */
   private readonly roadChains: { surface: Surface | null; points: GroundPoint[] }[] = [];
   private readonly extraChains: LevelChain[] = [];
-  private readonly skylinePoints: GroundPoint[] = [];
+  private skylinePoints: GroundPoint[] = [];
+  /** The tops of the floating islands already finished (see `gap`). Empty for a level in one piece. */
+  private readonly islandTops: GroundPoint[][] = [];
+  private readonly gustList: LevelGust[] = [];
   private readonly strokeList: LevelStroke[] = [];
   private readonly caveList: GroundPoint[][] = [];
   private readonly rockList: LevelRock[] = [];
@@ -211,13 +219,32 @@ export class LevelBuilder {
     return this;
   }
 
+  /**
+   * Ends this floating island here and starts another, `width` metres on and
+   * `rise` metres higher. A level with a gap in it is all islands, over a sea
+   * of cloud.
+   */
+  gap(width: number, rise = 0): this {
+    const next: GroundPoint = [this.x + width, this.y + rise];
+    this.islandTops.push(this.skylinePoints);
+    this.skylinePoints = [next];
+    this.roadChains.push({ surface: this.baseSurface, points: [next] });
+    return this;
+  }
+
+  gust(gust: LevelGust): this {
+    this.gustList.push(gust);
+    return this;
+  }
+
   /** The height of the road at `x`, for standing robots and chests on it. */
   heightAt(x: number): number {
-    const points = this.roadChains.flatMap((chain) => chain.points);
-    for (let i = 1; i < points.length; i++) {
-      const [ax, ay] = points[i - 1]!;
-      const [bx, by] = points[i]!;
-      if (x >= ax && x <= bx && bx > ax) return ay + ((x - ax) / (bx - ax)) * (by - ay);
+    for (const { points } of this.roadChains) {
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1]!;
+        const [bx, by] = points[i]!;
+        if (x >= ax && x <= bx && bx > ax) return ay + ((x - ax) / (bx - ax)) * (by - ay);
+      }
     }
     throw new Error(`${this.id}: no road at x = ${x}`);
   }
@@ -234,18 +261,25 @@ export class LevelBuilder {
 
   build(): LevelData {
     if (!this.gateAt) throw new Error(`${this.id}: the level has no gate; call finish()`);
+    const islands = this.islandTops.length ? [...this.islandTops, this.skylinePoints] : [];
+    const undersides = islands.map(undersideOf);
     const chains: LevelChain[] = [
       ...this.roadChains.map(({ surface, points }, i) => ({ id: `ground-${i + 1}`, points, ...(surface ? { surface } : {}) })),
       ...this.extraChains,
+      ...undersides.map((points, i) => ({ id: `underside-${i + 1}`, points })),
     ];
     const right = this.x;
     const lowest = Math.min(...chains.flatMap((chain) => chain.points.map(([, y]) => y)));
+    const lowestTop = Math.min(...islands.flatMap((top) => top.map(([, y]) => y)));
     const bottom = Math.min(-40, Math.floor(lowest - FLOOR_BELOW));
     return {
       id: this.id,
       chains,
       strokes: this.strokeList,
-      earth: [[...this.skylinePoints, [right, bottom], [this.startX, bottom]]],
+      earth: islands.length
+        ? islands.map((top, i) => [...top, ...undersides[i]!])
+        : [[...this.skylinePoints, [right, bottom], [this.startX, bottom]]],
+      ...(islands.length ? { earthShade: undersides.map(shadeOf) } : {}),
       caves: this.caveList,
       rocks: this.rockList,
       chests: this.chestList,
@@ -255,7 +289,9 @@ export class LevelBuilder {
       trees: this.treeList,
       ...(this.sceneryList.length ? { scenery: this.sceneryList } : {}),
       ...(this.snowballList.length || this.icicleList.length ? { hazards: { snowballs: this.snowballList, icicles: this.icicleList } } : {}),
-      walls: this.wallsOf(chains),
+      ...(this.gustList.length ? { gusts: this.gustList } : {}),
+      ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
+      walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],
       bounds: { left: this.startX, right, bottom },
     };
   }
@@ -274,4 +310,30 @@ export class LevelBuilder {
     }
     return walls;
   }
+}
+
+const segmentsOf = (points: GroundPoint[]): [GroundPoint, GroundPoint][] => points.slice(1).map((b, i) => [points[i]!, b]);
+
+/**
+ * The rocky underside of a floating island, from its right edge round to its
+ * left: straight sides, then a lopsided point hanging below the middle.
+ */
+function undersideOf(top: GroundPoint[]): GroundPoint[] {
+  // The level's end walls stand on the island's edges: skip up past them.
+  const left = top[0]![0];
+  const right = top[top.length - 1]![0];
+  const edgeY = (x: number) => Math.min(...top.filter((p) => p[0] === x).map((p) => p[1]));
+  const width = right - left;
+  const base = Math.min(...top.map(([, y]) => y)) - ISLAND_SIDE;
+  const depth = Math.max(4, Math.min(12, width * 0.16));
+  const at = (share: number, down: number): GroundPoint => [left + width * share, base - depth * down];
+  return [[right, edgeY(right)], [right, base], at(0.88, 0.45), at(0.68, 0.6), at(0.56, 1), at(0.4, 0.75), at(0.2, 0.5), [left, base], [left, edgeY(left)]];
+}
+
+/** The right-hand side of an underside, down to its point: the side the light misses. */
+function shadeOf(underside: GroundPoint[]): GroundPoint[] {
+  const [, corner, ...rest] = underside;
+  const point = rest[2]!;
+  const right = corner![0];
+  return [corner!, ...rest.slice(0, 3), [point[0] + (right - point[0]) * 0.2, corner![1]]];
 }

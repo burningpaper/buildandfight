@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
+import { CLOUD_ISLANDS } from '../../shared/level/cloudIslands.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
 import { FROZEN_PEAK, PEAK } from '../../shared/level/frozenPeak.ts';
 import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
@@ -64,7 +65,7 @@ function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunCo
   return { run, wrecks };
 }
 
-describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK])('$id', (level) => {
+describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS])('$id', (level) => {
   it('a player who just drives past the robots never gets to the gate', () => {
     const { run, wrecks } = play(starterFull, level, driver);
     expect(run.finished).toBe(false);

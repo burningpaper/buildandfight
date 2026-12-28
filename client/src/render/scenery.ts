@@ -1,6 +1,7 @@
 /**
  * Things to look at that nothing touches: Dusty Dunes' cacti and the
  * dinosaur skeleton the paddle-wheel chest sits in, and Frozen Peak's pines.
+ * (Cloud Islands' windmills turn, so they're in cloudsView.ts.)
  * Traced from the design's LevelDesert and LevelIce artboards, where a car
  * is about 67 px to the metre.
  */
@@ -24,7 +25,7 @@ export function drawScenery(items: readonly SceneryItem[]): Graphics {
   for (const item of items) {
     if (item.kind === 'cactus') drawCactus(g, item);
     else if (item.kind === 'pine') drawPine(g, item);
-    else drawSkeleton(g, item);
+    else if (item.kind === 'skeleton') drawSkeleton(g, item);
   }
   return g;
 }

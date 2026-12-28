@@ -12,6 +12,7 @@ import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
+import { Gusts } from './gusts.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
@@ -55,6 +56,10 @@ export const GATE_REACH_X = 2;
  */
 export const CHEST_REACH_ABOVE = 2.5;
 
+/** A chest in the sky opens when the car's middle is this close to its middle, up or down. */
+const SKY_CHEST_REACH_Y = 2.2;
+const CHEST_MIDDLE = 0.65;
+
 /** The car's controls plus the Fire button, which belongs to the run, not the car. */
 export type RunControls = Controls & { fire?: boolean };
 
@@ -73,6 +78,7 @@ export type ExploreEvent =
   | { type: 'levelFinished' }
   | { type: 'wrecked' }
   | { type: 'sunk' }
+  | { type: 'fell' }
   | { type: 'respawned' };
 
 export class ExploreRun {
@@ -95,6 +101,8 @@ export class ExploreRun {
   readonly robots: RobotSquad;
   /** The level's other dangers: snowballs and icicles. */
   readonly hazards: Hazards;
+  /** The level's wind. */
+  readonly gusts: Gusts;
   /** Extra things to shoot at, for tests. */
   practiceTargets: Target[] = [];
 
@@ -112,6 +120,7 @@ export class ExploreRun {
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots);
     this.hazards = new Hazards(this.world, data.hazards);
+    this.gusts = new Gusts(data.gusts);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
     if (this.car.rotor) this.car.rotor.ceilingM = data.flightCeilingM ?? DEFAULT_FLIGHT_CEILING_M;
     this.cannons = new Cannons(cannonMounts(build));
@@ -162,6 +171,7 @@ export class ExploreRun {
     // Held in a robot's claws, the car can't drive (it can still fire).
     this.car.setControls(this.wrecked || this.robots.holding() ? NO_CONTROLS : controls);
     this.car.update(dt);
+    if (!this.wrecked) this.blow(dt);
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
     if (this.wrecked) return events;
@@ -176,6 +186,7 @@ export class ExploreRun {
     this.reachGate(events);
     this.watchForStuck(controls);
     this.sink(dt, events);
+    this.fallIntoClouds(events);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
   }
@@ -230,6 +241,7 @@ export class ExploreRun {
     this.cannons.reset();
     this.robots.sendHome();
     this.hazards.reset();
+    this.gusts.letGo();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
     this.resetStuck();
@@ -307,7 +319,8 @@ export class ExploreRun {
     for (const chest of this.data.chests) {
       if (this.openedChests.has(chest.id)) continue;
       const above = y - chest.y;
-      if (Math.abs(x - chest.x) < CHEST_REACH_X && above >= 0 && above <= CHEST_REACH_ABOVE) {
+      const level = chest.sky ? Math.abs(above - CHEST_MIDDLE) < SKY_CHEST_REACH_Y : above >= 0 && above <= CHEST_REACH_ABOVE;
+      if (Math.abs(x - chest.x) < CHEST_REACH_X && level) {
         this.openedChests.add(chest.id);
         events.push({ type: 'chestTouched', id: chest.id });
       }
@@ -353,6 +366,23 @@ export class ExploreRun {
     this.sinkTime = this.car.inSinkingSand() ? this.sinkTime + dt : Math.max(0, this.sinkTime - UNSINK_RATE * dt);
     if (this.sinkTime < SINK_SECONDS) return;
     events.push({ type: 'sunk' }, this.respawn());
+  }
+
+  /** The wind carries the car along, if it is in a gust. */
+  private blow(dt: number): void {
+    const { x, y } = this.car.pose();
+    const wind = this.gusts.step(dt, x, y);
+    if (wind) this.car.blow(wind);
+  }
+
+  /**
+   * Cloud Islands: missing an island drops you into the sea of cloud, and
+   * puts you straight back at the last flag. No wreck, no waiting.
+   */
+  private fallIntoClouds(events: ExploreEvent[]): void {
+    const { cloudSeaY } = this.data;
+    if (cloudSeaY === undefined || this.car.pose().y > cloudSeaY) return;
+    events.push({ type: 'fell' }, this.respawn());
   }
 
   private watchForStuck(controls: Controls): void {

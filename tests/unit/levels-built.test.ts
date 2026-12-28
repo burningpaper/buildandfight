@@ -64,14 +64,15 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, lev
     }
   });
 
-  it('stands every robot, chest and flag on the ground', () => {
+  it('stands every robot, flag and ordinary chest on the ground, and floats sky chests well above it', () => {
     const run = new ExploreRun(bare, level, defaultTuning(), 'me');
-    const things = [...run.robots.robots, ...level.chests, ...level.checkpoints];
+    const things = [...run.robots.robots, ...level.chests.filter((c) => !c.sky), ...level.checkpoints];
     for (const thing of things) {
       const ground = groundBelow(run.world, thing.x, thing.y + 0.5, 1);
       expect(ground, thing.id).not.toBeNull();
       expect(thing.y, thing.id).toBeCloseTo(ground!, 1);
     }
+    for (const chest of level.chests.filter((c) => c.sky)) expect(groundBelow(run.world, chest.x, chest.y, 5), chest.id).toBeNull();
   });
 
   it('puts Snapjaw last, across the road just before the gate', () => {

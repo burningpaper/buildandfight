@@ -2,13 +2,14 @@
  * The levels that have been built, by id. A level on the map with no entry
  * here says "Coming soon". Adding a level is adding it to this list.
  */
+import { CLOUD_ISLANDS } from './cloudIslands.ts';
 import { DUSTY_DUNES } from './dustyDunes.ts';
 import { FROZEN_PEAK } from './frozenPeak.ts';
 import { GREEN_HILLS } from './greenHills.ts';
 import type { LevelId } from './levels.ts';
 import type { LevelData } from './types.ts';
 
-const BUILT: readonly LevelData[] = [GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK];
+const BUILT: readonly LevelData[] = [GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS];
 
 export const LEVEL_DATA: ReadonlyMap<LevelId, LevelData> = new Map(BUILT.map((level) => [level.id, level]));
 
