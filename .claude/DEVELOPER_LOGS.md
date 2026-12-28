@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 37: Frozen Peak
+
+Level 4 is built: 1,200 m of mountain. You climb in snowy steps with icy terraces between, top out at the peak, then ride a 260 m icy slide down to the pine trees where the spiked wheels are hidden. After that come a frozen lake, two icy ledges, a crevasse to jump, and Snapjaw at the gate.
+
+The trick that made it quick to build: the level's base ground is snow, which grips like ordinary ground. So Green Hills' climbs, descents and booster gap work here unchanged, and only the ice needed new sections. Their one rule is that icy ground never climbs steeper than 8°, because a car setting off on ice has almost no grip.
+
+The balance took a few passes, and taught something. Only Snapjaw actually blocks the road, so a car that just drives is only stopped when damage piles up between two flags. Spread thinly, the robots never wrecked anyone. Bunched into three busy stretches, they wreck a driver 4 times, while a car firing on the move gets through with 3 wrecks.
+
+An honest finding about the prize: spiked wheels only matter when you set off on ice. On an empty level they're barely quicker. With robots knocking you about, they're 11% quicker and save a wreck.
+
+---
+
 ## 2026-12-28 — Stage 36: spiked wheels and ice
 
 A break from robots: the kids get new levels, starting with Frozen Peak and Moon Base. Their artwork was there all along, in the design canvas, which has a screen for every level. Only the desert screen had been copied into the repo, and I'd wrongly said the others were missing. The Ice and Moon screens now sit in `design/` beside it.

@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
+import { FROZEN_PEAK, PEAK } from '../../shared/level/frozenPeak.ts';
 import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
 import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
@@ -38,10 +39,16 @@ const FULL_BUILD = {
   springs: { rearAxle: true, frontAxle: true },
 } as Build;
 
+/** The booster gaps on each level, by where the ramp starts and where its lip is. */
+const GAPS: Record<string, readonly { rampStart: number; lip: number }[]> = {
+  'green-hills': HILLS.gaps,
+  'frozen-peak': PEAK.gaps,
+};
+
 /** Boosts over every gap, and through sinking sand. */
 function boosting(run: ExploreRun): boolean {
   const { x } = run.car.pose();
-  return run.car.inSinkingSand() || (run.data.id === 'green-hills' && HILLS.gaps.some((gap) => x > gap.rampStart + 1 && x < gap.lip));
+  return run.car.inSinkingSand() || (GAPS[run.data.id] ?? []).some((gap) => x > gap.rampStart + 1 && x < gap.lip);
 }
 
 const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right: true, boost: boosting(run) });
@@ -57,7 +64,7 @@ function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunCo
   return { run, wrecks };
 }
 
-describe.each([GREEN_HILLS, DUSTY_DUNES])('$id', (level) => {
+describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK])('$id', (level) => {
   it('a player who just drives past the robots never gets to the gate', () => {
     const { run, wrecks } = play(starterFull, level, driver);
     expect(run.finished).toBe(false);

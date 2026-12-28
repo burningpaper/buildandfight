@@ -22,6 +22,7 @@ export function drawScenery(items: readonly SceneryItem[]): Graphics {
   g.scale.set(1 / CM);
   for (const item of items) {
     if (item.kind === 'cactus') drawCactus(g, item);
+    else if (item.kind === 'pine') drawPine(g, item);
     else drawSkeleton(g, item);
   }
   return g;
@@ -31,6 +32,20 @@ export function drawScenery(items: readonly SceneryItem[]): Graphics {
 function placer(item: SceneryItem, ax: number, ay: number): (px: number, py: number) => [number, number] {
   const k = item.scale / PX_PER_M;
   return (px, py) => [(item.x + (px - ax) * k) * CM, -(item.y + (ay - py) * k) * CM];
+}
+
+/**
+ * A snowy pine, after the Ice artboard's: a brown trunk under two green
+ * tiers, each with snow on top. Anchored at the foot of the trunk.
+ */
+function drawPine(g: Graphics, item: SceneryItem): void {
+  const at = placer(item, 0, 0);
+  const poly = (points: [number, number][], colour: string) => g.poly(points.flatMap(([x, y]) => at(x, y))).fill(colour);
+  poly([[-7, 0], [7, 0], [7, -24], [-7, -24]], '#7a4a2a');
+  poly([[-52, -24], [52, -24], [0, -100]], '#2e7d6b');
+  poly([[-26, -62], [0, -100], [26, -62], [12, -68], [0, -60], [-12, -68]], '#f4f9ff');
+  poly([[-40, -72], [40, -72], [0, -140]], '#2e7d6b');
+  poly([[-20, -106], [0, -140], [20, -106], [8, -112], [0, -104], [-8, -112]], '#f4f9ff');
 }
 
 /** A saguaro: a trunk with two arms, and a light stripe down it. */

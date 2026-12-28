@@ -700,7 +700,14 @@ Success Criteria:
 - Balance tests as for the other levels: driving past never reaches the gate, while firing on the move does, with no more than 6 wrecks. No flag is a trap.
 - The starter build can finish without spiked wheels, and spiked wheels make it clearly quicker.
 
-Status: Not Started
+Status: Complete
+Notes:
+- About 1,200 m to the gate, 58 robots, 11 flags. Up the mountain in snowy 20° steps with icy terraces and two gentle icy ramps (6.7°), a 26 m peak, a 260 m icy slide (9° at its steepest), the chest behind the pines at the bottom, the frozen lake, two icy ledges, the crevasse (Green Hills' booster gap, on snow), rolling ice, and the gate.
+- The level's base ground is snow (`LevelBuilder.baseSurface`), so Green Hills' climbs, descents and booster gap work here unchanged.
+- Balance (starter build): driving past is wrecked 4 times and never reaches the gate; firing on the move finishes in about 174 s with 3 wrecks. On spiked wheels: about 155 s with 2 wrecks.
+- Spiked wheels only help when setting off on ice. At full speed ice doesn't slow a car, so with no robots they're barely quicker (3% flag to flag). With robots stopping you, they're about 11% quicker. The test checks the run with robots.
+- Only Snapjaw is solid: a Blockhead at the top of an icy ramp didn't stop a car that just drives. What wrecks a driver is damage piling up between two flags, so the robots are bunched into three busy stretches (the high terraces, the frozen lake, the run to the gate).
+- Until Stage 38 the level wears Green Hills' sky and earth, with white snow and pale blue ice edges and simple pines.
 
 ## Stage 38: Frozen Peak on screen
 Goal: It looks like the design's Ice screen (`design/Level ice.html`).

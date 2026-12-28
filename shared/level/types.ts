@@ -15,8 +15,8 @@ export interface LevelChain {
 
 export interface LevelStroke {
   points: GroundPoint[];
-  /** Grass and rock in Green Hills; sand, sinking sand and rock in the desert. */
-  style: 'grass' | 'rock' | 'sand' | 'sinking';
+  /** Grass and rock in Green Hills; sand, sinking sand and rock in the desert; snow and ice on Frozen Peak. */
+  style: 'grass' | 'rock' | 'sand' | 'sinking' | 'snow' | 'ice';
 }
 
 export interface LevelRock {
@@ -53,7 +53,7 @@ export interface LevelData {
   gate: { x: number; y: number };
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
-  scenery?: { kind: 'cactus' | 'skeleton'; x: number; y: number; scale: number }[];
+  scenery?: { kind: 'cactus' | 'skeleton' | 'pine'; x: number; y: number; scale: number }[];
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
   walls: [GroundPoint, GroundPoint][];
   bounds: { left: number; right: number; bottom: number };

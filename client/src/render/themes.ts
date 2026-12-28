@@ -61,6 +61,9 @@ export interface LevelTheme {
 
 const GRASS: StrokeStyle = { colour: '#35a45c', width: 0.36, light: '#5cc97a' };
 const GREY_ROCK: StrokeStyle = { colour: '#9b8f86', width: 0.22 };
+/** Frozen Peak's ground, worn by every theme so any level can use it (Stage 38 gives the peak its own look). */
+const SNOW: StrokeStyle = { colour: '#f4f9ff', width: 0.4, light: '#ffffff' };
+const ICE: StrokeStyle = { colour: '#9fd4f5', width: 0.3, light: '#e2f4ff' };
 
 export const GREEN_HILLS_THEME: LevelTheme = {
   sky: { top: '#7fd0f5', bottom: '#7fd0f5' },
@@ -75,7 +78,7 @@ export const GREEN_HILLS_THEME: LevelTheme = {
     earth: '#8a5636',
     cave: '#3a2418',
     pebble: '#704328',
-    strokes: { grass: GRASS, rock: GREY_ROCK, sand: GRASS, sinking: GREY_ROCK },
+    strokes: { grass: GRASS, rock: GREY_ROCK, sand: GRASS, sinking: GREY_ROCK, snow: SNOW, ice: ICE },
   },
   dust: '#e6d3b3',
 };
@@ -109,6 +112,8 @@ export const DUSTY_DUNES_THEME: LevelTheme = {
       sand: { colour: '#f7c877', width: 0.36, light: '#fbe0ad' },
       rock: { colour: '#b9683f', width: 0.16, light: '#e09a72', slab: 0.9 },
       sinking: { colour: '#8a4e17', width: 0.3 },
+      snow: SNOW,
+      ice: ICE,
     },
   },
   dust: '#fbe0ad',

@@ -58,6 +58,12 @@ export class LevelBuilder {
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
   private readonly startX: number;
+  /**
+   * What ground is made of when a section doesn't say: ordinary ground,
+   * unless the level sets it (Frozen Peak's is snow). Lets one level reuse
+   * another's sections on its own ground.
+   */
+  baseSurface: Surface | null = null;
 
   /**
    * Starts the level with a wall at `x` (so nobody drives off the left end),
@@ -90,6 +96,11 @@ export class LevelBuilder {
     return this.end[1];
   }
 
+  /** How the level's ground edge is drawn when a section doesn't say. */
+  get edgeStyle(): StrokeStyle {
+    return this.defaultStyle;
+  }
+
   /** Ordinary ground: the wheels touch it, the earth is drawn up to it, and its edge is stroked. */
   road(points: GroundPoint[], options: RoadOptions = {}): this {
     const from = this.end;
@@ -102,7 +113,7 @@ export class LevelBuilder {
 
   /** Ground the wheels touch but that isn't the top of the earth: a lower road, a cave floor. */
   roadOnly(points: GroundPoint[], surface?: Surface): this {
-    const kind = surface ?? null;
+    const kind = surface ?? this.baseSurface;
     const last = this.roadChains[this.roadChains.length - 1]!;
     if (last.surface === kind) last.points.push(...points.filter((p, i) => !(i === 0 && same(p, last.points[last.points.length - 1]))));
     else this.roadChains.push({ surface: kind, points: [this.end, ...points] });

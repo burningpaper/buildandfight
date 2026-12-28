@@ -116,9 +116,9 @@ export function boosterGap(b: LevelBuilder, options: { drop: number; rampAt: num
 
   b.roadOnly([[lipX, road], [archEnd + 2, road]]);
   b.skyline([[lipX, road], [farX, road], ...arch.slice(1, 4), [archEnd, road], [archEnd + 2, road]]);
-  b.stroke('grass', [[lipX, road], [farX, road]]);
-  b.stroke('grass', arch.slice(1, 4));
-  b.stroke('grass', [[archEnd, road], [archEnd + 2, road]]);
+  b.stroke(b.edgeStyle, [[lipX, road], [farX, road]]);
+  b.stroke(b.edgeStyle, arch.slice(1, 4));
+  b.stroke(b.edgeStyle, [[archEnd, road], [archEnd + 2, road]]);
   b.solid('arch', arch);
   b.cave([[farX, road], [archEnd, road], [archEnd, archCeiling], [farX, archCeiling]]);
   if (options.chest) b.chest({ ...options.chest, x: farX + 3.5, y: lip });
@@ -230,7 +230,7 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
   b.roadOnly(floor);
   b.allowSteep(floor[4]!, floor[5]!);
   b.skyline(slab.slice(0, 2));
-  b.stroke('grass', slab.slice(0, 2));
+  b.stroke(b.edgeStyle, slab.slice(0, 2));
   b.stroke('rock', floor.slice(1));
   b.solid('slab', slab);
   b.cave([
