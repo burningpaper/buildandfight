@@ -55,11 +55,14 @@ function buildDustyDunes() {
   pit(8);
   const dunes2 = sand(b, { flat: 6, count: 2 });
   b.robot('buzzbolt', dunes2.start + 14).robot('buzzbolt', dunes2.start + 26);
+  // Packs (Stage 33b): most robots come in mixed groups now.
+  swarm(b, dunes2.start + 20);
 
   // ------------------------------------------------ soft dunes
   const soft = sand(b, { flat: 10, count: 3, width: 18, height: 1.5 });
   b.flag('soft-dunes', soft.start + 4);
   swarm(b, soft.dunesStart + 26);
+  b.robot('buzzbolt', soft.dunesStart + 32);
   b.scenery('cactus', soft.dunesStart + 18, b.heightAt(soft.dunesStart + 18), 0.8);
 
   // ------------------------------------------------ a run of pits, short and long
@@ -69,7 +72,7 @@ function buildDustyDunes() {
   sand(b, { flat: 20 });
   pit(8);
   const between = rock(b, 20);
-  b.robot('blockhead', between.start + 12);
+  b.robot('blockhead', between.start + 12).robot('buzzbolt', between.start + 6);
   pit(7);
   const afterPits = sand(b, { flat: 18, count: 2, width: 16, height: 1.6 });
   b.robot('buzzbolt', afterPits.dunesStart + 8);
@@ -79,6 +82,7 @@ function buildDustyDunes() {
   // ------------------------------------------------ the long sandy climb to the skeleton
   const up = sandSlope(b, { rise: 5, length: 46 });
   b.robot('buzzbolt', up.start + 30);
+  swarm(b, up.start + 20, 2);
   sand(b, { flat: 8 });
   const skeleton = rock(b, 22);
   b.flag('skeleton', skeleton.start + 3);
@@ -93,6 +97,7 @@ function buildDustyDunes() {
   const rolling = sand(b, { flat: 14, count: 4, width: 16, height: 2 });
   b.robot('buzzbolt', rolling.dunesStart + 12).robot('buzzbolt', rolling.dunesStart + 46);
   swarm(b, rolling.dunesStart + 38, 5);
+  b.robot('blockhead', rolling.dunesStart + 30).robot('rumbleball', rolling.dunesStart + 54);
   const restRock = rock(b, 16);
   b.flag('rolling-dunes', restRock.start + 8);
 
@@ -108,12 +113,13 @@ function buildDustyDunes() {
   pit(7);
   sand(b, { flat: 6 });
   const shelf3 = rockShelf(b, { height: 1.2, length: 20 });
-  b.robot('blockhead', shelf3.topEnd - 1, 0);
+  b.robot('blockhead', shelf3.topEnd - 1, 0).robot('buzzbolt', shelf3.topEnd - 8);
   sand(b, { flat: 20 });
 
   // ------------------------------------------------ the dune sea, and a mesa to rest on
   const sea = sand(b, { count: 3, width: 18, height: 2.2 });
-  b.robot('buzzbolt', sea.start + 27);
+  b.robot('buzzbolt', sea.start + 27).robot('blockhead', sea.start + 36);
+  swarm(b, sea.start + 12, 2);
   swarm(b, sea.start + 44);
   const seaRock = rock(b, 16);
   b.flag('dune-sea', seaRock.start + 10);
@@ -130,17 +136,18 @@ function buildDustyDunes() {
 
   // ------------------------------------------------ the Rumbleball ridges
   const ridge = sand(b, { count: 1, height: 2.4, flatAfter: 2 });
-  b.robot('rumbleball', ridge.start + 8, 0, 'rumbleball-ridge');
+  b.robot('rumbleball', ridge.start + 8, 0, 'rumbleball-ridge').robot('buzzbolt', ridge.start + 4);
   pit(8);
   const gap = sand(b, { flat: 22 });
   b.flag('ridges', gap.start + 14);
   const ridge2 = sand(b, { count: 1, width: 20, height: 2.6, flatAfter: 10 });
-  b.robot('rumbleball', ridge2.start + 10, 0, 'rumbleball-ridge-2');
+  b.robot('rumbleball', ridge2.start + 10, 0, 'rumbleball-ridge-2').robot('buzzbolt', ridge2.start + 16);
 
   // ------------------------------------------------ Blockhead rock, a last pit, and the gate
   const blockRock = rock(b, 40);
   b.flag('blockhead-rock', blockRock.start + 4);
-  b.robot('blockhead', blockRock.start + 26, 0, 'blockhead-rock');
+  b.robot('blockhead', blockRock.start + 26, 0, 'blockhead-rock').robot('rumbleball', blockRock.start + 34);
+  swarm(b, blockRock.start + 19);
   b.scenery('cactus', blockRock.start + 34, b.y, 0.7);
   const lastDunes = sand(b, { flat: 8, count: 2, width: 16, height: 1.8, flatAfter: 4 });
   b.robot('buzzbolt', lastDunes.dunesStart + 10).robot('buzzbolt', lastDunes.dunesStart + 24);

@@ -52,6 +52,10 @@ function buildGreenHills() {
   const practice = boosterGap(b, { drop: 3.2, rampAt: 25 });
   gaps.push(practice);
   b.robotAt({ id: 'blockhead-run-up', kind: 'blockhead', x: practice.rampStart - 5, y: practice.runUp + 0.5 });
+  // Packs (Stage 33b): most robots come in mixed groups now.
+  b.robot('zipbug', 38.5, 0.3).robot('zipbug', 39.8, 0.3);
+  b.robot('boingo', practice.rampStart - 14, 0.5);
+  swarm(b, practice.rampStart - 11, 2);
   b.tree(practice.rampStart - 9, practice.runUp, 1);
 
   // Calm: a long meadow to breathe in.
@@ -61,19 +65,21 @@ function buildGreenHills() {
 
   // Two rolling hills under a cloud of Buzzbolts.
   const roll1 = hill(b, { height: 3, top: 10, flat: 10 });
-  b.robot('buzzbolt', roll1.topStart + 4);
+  b.robot('buzzbolt', roll1.topStart + 4).robot('boingo', roll1.topStart + 8, 0.5);
   b.flag('rolling-hills', roll1.foot + 6);
   const roll2 = hill(b, { height: 4.5, top: 14, flat: 6 });
   b.robot('buzzbolt', roll2.topStart + 9);
+  swarm(b, roll2.topStart + 2);
   b.tree(roll2.topStart + 2, roll2.top, 1);
 
   // Bumps and little jumps, with a Boingo bouncing on each.
   const bumps1 = bumpy(b);
-  b.robot('boingo', bumps1.start + 14, 0.5);
+  b.robot('boingo', bumps1.start + 14, 0.5).robot('buzzbolt', bumps1.start + 8);
   const between = meadow(b, { length: 14, humps: 0, humpWidth: 1, humpHeight: 0 });
   b.flag('bumps', between.start + 7);
   const bumps2 = bumpy(b);
-  b.robot('boingo', bumps2.start + 14, 0.5);
+  b.robot('boingo', bumps2.start + 14, 0.5).robot('buzzbolt', bumps2.start + 8);
+  swarm(b, bumps2.start + 9.5, 2);
   meadow(b, { length: 20, humps: 0, humpWidth: 1, humpHeight: 0 });
 
   // Up to the second booster gap. The spring chest waits on its arch.
@@ -82,11 +88,14 @@ function buildGreenHills() {
   const springGap = boosterGap(b, { drop: 3.2, rampAt: 25, chest: { id: 'over-the-gap', part: 'spring' }, flag: 'over-the-gap' });
   gaps.push(springGap);
   b.robotAt({ id: 'blockhead-2', kind: 'blockhead', x: springGap.rampStart - 5, y: springGap.runUp + 0.5 });
+  b.robotAt({ id: 'boingo-run-up-2', kind: 'boingo', x: springGap.rampStart - 12, y: springGap.runUp + 0.5 });
+  b.robotAt({ id: 'buzzbolt-run-up-2', kind: 'buzzbolt', x: springGap.rampStart - 9, y: springGap.runUp });
 
   // The valley swarm (their heights pick the valley, not the arch above it), then calm.
   const valley = meadow(b, { length: 11, humps: 1, humpWidth: 10, humpHeight: 1.2 });
   for (const dx of [1.4, 2.7, 4]) b.robotAt({ id: `zipbug-v${dx}`, kind: 'zipbug', x: valley.start + dx, y: springGap.road + 0.5 });
   b.robotAt({ id: 'boingo-valley', kind: 'boingo', x: valley.start + 7.4, y: springGap.road + 0.5 });
+  b.robotAt({ id: 'buzzbolt-valley', kind: 'buzzbolt', x: valley.start + 9, y: springGap.road });
   b.tree(springGap.archEnd + 6, springGap.road + 0.5, 0.8);
   const calm2 = meadow(b, { length: 50, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.tree(calm2.start + 30, b.y, 1.1);
@@ -95,17 +104,20 @@ function buildGreenHills() {
   // The big hill: a Rumbleball waits at the top, ready to roll down at you.
   const big = hill(b, { height: 6, top: 16, flat: 16 });
   b.robot('rumbleball', big.topStart + 3, 0, 'rumbleball-hill');
+  b.robot('buzzbolt', big.topStart + 7);
   b.flag('big-hill', big.end - 2);
 
   // Twin hills with a swarm between, then the third booster gap.
   const twin1 = hill(b, { height: 3.5, top: 8, flat: 8 });
-  b.robot('buzzbolt', twin1.topStart + 2);
+  b.robot('buzzbolt', twin1.topStart + 2).robot('boingo', twin1.topStart + 6, 0.5);
   swarm(b, twin1.foot + 2, 4);
   const twin2 = climb(b, { height: 3.5, top: 8 });
   b.flag('twin-hills', twin2.topEnd - 1);
   const lastGap = boosterGap(b, { drop: 3.2, rampAt: 26 });
   gaps.push(lastGap);
   b.robotAt({ id: 'blockhead-3', kind: 'blockhead', x: lastGap.rampStart - 5, y: lastGap.runUp + 0.5 });
+  b.robotAt({ id: 'rumbleball-run-up-3', kind: 'rumbleball', x: lastGap.rampStart - 10.5, y: lastGap.runUp + 0.5 });
+  for (const dx of [8, 9.3]) b.robotAt({ id: `zipbug-run-up-3-${dx}`, kind: 'zipbug', x: lastGap.rampStart - dx, y: lastGap.runUp + 0.5 });
 
   // Calm before the cave.
   const calm3 = meadow(b, { length: 60, humps: 2, humpWidth: 20, humpHeight: 0.7 });
@@ -121,12 +133,14 @@ function buildGreenHills() {
   b.flag('after-the-cave', after.start + 22);
   const bumps3 = bumpy(b);
   swarm(b, bumps3.start + 12, 5);
+  b.robot('boingo', bumps3.start + 4, 0.5);
   const gauntlet1 = hill(b, { height: 4, top: 12, flat: 8 });
   b.robot('buzzbolt', gauntlet1.topStart + 2).robot('buzzbolt', gauntlet1.topEnd + 4);
+  b.robot('blockhead', gauntlet1.topStart + 7, 0.5);
   const breather = meadow(b, { length: 24, humps: 1, humpWidth: 14, humpHeight: 0.6 });
   b.flag('gauntlet', breather.start + 18);
   const gauntlet2 = hill(b, { height: 3, top: 14, flat: 10 });
-  b.robot('blockhead', gauntlet2.topStart + 8, 0.5);
+  b.robot('blockhead', gauntlet2.topStart + 8, 0.5).robot('boingo', gauntlet2.topStart + 3, 0.5).robot('buzzbolt', gauntlet2.topStart + 12);
   meadow(b, { length: 30, humps: 0, humpWidth: 1, humpHeight: 0 });
 
   // On the flat before the gate.

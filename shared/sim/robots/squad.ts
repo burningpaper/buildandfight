@@ -14,11 +14,14 @@ import type { Target } from '../cannon.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { moveBullets, type Bullet } from './bullets.ts';
 import { ROCKET, moveRockets, type Rocket } from './rockets.ts';
+
+/** After its launch, a rocket climbs for about this long before it turns on the car. */
+const ROCKET_CLIMB_SECONDS = 0.3;
 import { groundNear } from './ground.ts';
 import {
   DRILL_DPS_ON_ROBOTS,
-  DRILL_HIT_ON_ROBOTS,
-  DRILL_HIT_REARM_SECONDS,
+  RAM,
+  RAMMING_KINDS,
   PICKUP_HEAL,
   PICKUP_REACH,
   ROBOT_SIGHT_UP_DOWN,
@@ -33,6 +36,7 @@ import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './me
 import { buzzbolt, zipbug } from './small.ts';
 import { snapjaw } from './snapjaw.ts';
 import {
+  CAR_HALF_LENGTH,
   CAR_RIDE_HEIGHT,
   type Box,
   type Brain,
@@ -64,9 +68,11 @@ export class RobotSquad {
 
   /**
    * Living robots, and rockets in flight, as things the cannon can aim at.
-   * Rockets are urgent: the cannon shoots them down before anything else.
+   * A rocket that's coming at the car (`car`) is urgent: the cannon shoots
+   * it down before anything else. One still climbing off its launcher isn't
+   * yet, so a Blockhead's open moment isn't all spent on its rockets.
    */
-  targets(): Target[] {
+  targets(car?: { x: number; y: number }): Target[] {
     const robots = this.living().map((r) => ({
       id: r.id,
       x: r.x,
@@ -80,7 +86,7 @@ export class RobotSquad {
       y: rocket.y,
       radius: ROCKET.radius,
       shellDamage: SHELL_DAMAGE_ON_ROBOTS,
-      urgent: true,
+      urgent: car !== undefined && comingAt(rocket, car),
     }));
     return [...rockets, ...robots];
   }
@@ -133,6 +139,7 @@ export class RobotSquad {
       boingoRecovers(robot);
     }
     this.drill(dt, prey);
+    this.rams(dt, prey);
     moveRockets(this.rockets, dt, this.world, prey, this.events);
     moveBullets(this.bullets, dt, this.world, prey);
     this.collectPickups(prey);
@@ -224,20 +231,34 @@ export class RobotSquad {
   // ---------------------------------------------------------------- drill and pickups
 
   /**
-   * The drill grinds anything it overlaps. A robot that doesn't block the road
-   * is only touched for a moment as the car drives through, so the first
-   * touch is a big hit: the drill smashes straight through a Blockhead's shield.
+   * The drill grinds anything it overlaps, straight through a Blockhead's
+   * shield. It's steady, not a smash: you have to stay on a robot, and
+   * touching one hurts (see `rams`).
    */
   private drill(dt: number, prey: Prey): void {
     const box = prey.alive() ? prey.drillBox : null;
+    if (!box) return;
     for (const robot of this.living()) {
-      robot.drillRearm = Math.max(0, robot.drillRearm - dt);
-      if (!box || !overlaps(box, this.shape(robot))) continue;
+      if (!overlaps(box, this.shape(robot))) continue;
       this.wake(robot);
-      let amount = DRILL_DPS_ON_ROBOTS * dt;
-      if (!ROBOTS[robot.kind].blocks && robot.drillRearm === 0) amount += DRILL_HIT_ON_ROBOTS;
-      robot.drillRearm = DRILL_HIT_REARM_SECONDS;
-      this.damage(robot, this.damageFor(robot, amount));
+      this.damage(robot, this.damageFor(robot, DRILL_DPS_ON_ROBOTS * dt));
+    }
+  }
+
+  /** Touching an awake robot's body hurts the car and shoves it back (RAM). */
+  private rams(dt: number, prey: Prey): void {
+    const car = carBox(prey);
+    for (const robot of this.living()) {
+      if (!RAMMING_KINDS.includes(robot.kind)) continue;
+      robot.touchRearm = Math.max(0, robot.touchRearm - dt);
+      // A Boingo in the air isn't rammed: its landing is the attack.
+      if (!prey.alive() || robot.state === 'asleep' || robot.touchRearm > 0 || robot.lift > 0.05) continue;
+      if (!overlaps(car, this.shape(robot))) continue;
+      robot.touchRearm = RAM.rearm;
+      const from = { x: robot.x, y: robot.y + robot.lift + ROBOTS[robot.kind].centreHeight };
+      prey.hurt({ amount: RAM.damage, from, shieldBlocks: false });
+      prey.shove((prey.x >= robot.x ? 1 : -1) * RAM.shove, 1.5);
+      this.events.push({ type: 'robotAttacked', id: robot.id, attack: 'bump', ...from });
     }
   }
 
@@ -281,7 +302,7 @@ export class RobotSquad {
       cooldown: 0,
       recoil: 0,
       open: 0,
-      drillRearm: 0,
+      touchRearm: 0,
       fromX: placement.x,
       toX: placement.x,
       shots: 0,
@@ -324,6 +345,17 @@ export class RobotSquad {
   private living(): Robot[] {
     return this.robots.filter((r) => r.state !== 'destroyed');
   }
+}
+
+/** A rocket past its launch, heading towards the car. */
+function comingAt(rocket: Rocket, car: { x: number; y: number }): boolean {
+  const towards = (car.x - rocket.x) * rocket.vx + (car.y - rocket.y) * rocket.vy > 0;
+  return rocket.age > ROCKET.launchSeconds + ROCKET_CLIMB_SECONDS && towards;
+}
+
+/** The car's body as a box, from its centre. */
+function carBox(prey: Prey): Box {
+  return { minX: prey.x - CAR_HALF_LENGTH, maxX: prey.x + CAR_HALF_LENGTH, minY: prey.y - CAR_RIDE_HEIGHT, maxY: prey.y + 0.9 };
 }
 
 function overlaps(a: Box, b: Box): boolean {

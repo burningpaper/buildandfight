@@ -73,8 +73,8 @@ export interface Robot {
   recoil: number;
   /** Seconds its weak spot is open and glowing red. */
   open: number;
-  /** Seconds until the drill's big first-touch hit works on it again. */
-  drillRearm: number;
+  /** Seconds until touching it hurts the car again (ram damage). */
+  touchRearm: number;
   /** A leap or charge in progress: where it started and where it's going. */
   fromX: number;
   toX: number;
@@ -95,7 +95,7 @@ export interface Pickup {
   y: number;
 }
 
-export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'salvo' | 'grab';
+export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'salvo' | 'grab' | 'bump';
 
 export type RobotEvent =
   | { type: 'robotWoke'; id: string }

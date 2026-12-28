@@ -7,9 +7,11 @@
  *
  * Milestone 9 made them dangerous. Driving past used to be safe: they gave up
  * once you were by, they hit softly, and your health crept back. Now they
- * chase you until you're well clear, they hit hard (a starter car, with its
- * armour, is wrecked in about ten hits), and they're about half as tough
- * again, so they take a real fight.
+ * chase you until you're well clear. Stage 33b went further, after
+ * playtesting found a built-up car still breezed through: they're three
+ * times as tough as the first robots were again (no robot dies to one
+ * shell), a big hit is about 20 (a car without armour lasts five or six),
+ * and they attack more often.
  */
 export type RobotKind = 'zipbug' | 'buzzbolt' | 'boingo' | 'rumbleball' | 'blockhead' | 'snapjaw';
 
@@ -33,12 +35,12 @@ export interface RobotStats {
 }
 
 export const ROBOTS: Record<RobotKind, RobotStats> = {
-  zipbug: { health: 10, radius: 0.45, centreHeight: 0.35, wakeRange: 11, dangerRange: 11, dropChance: 0.25, blocks: false },
-  buzzbolt: { health: 30, radius: 0.6, centreHeight: 2.5, wakeRange: 10, dangerRange: 10, dropChance: 0.45, blocks: false },
-  boingo: { health: 60, radius: 0.65, centreHeight: 0.9, wakeRange: 9, dangerRange: 9, dropChance: 0.6, blocks: false },
-  rumbleball: { health: 90, radius: 0.7, centreHeight: 0.7, wakeRange: 14, dangerRange: 12, dropChance: 0.7, blocks: false },
-  blockhead: { health: 150, radius: 1.0, centreHeight: 1.1, wakeRange: 14, dangerRange: 14, dropChance: 0.8, blocks: false },
-  snapjaw: { health: 300, radius: 1.3, centreHeight: 1.6, wakeRange: 12, dangerRange: 8, dropChance: 1, blocks: true },
+  zipbug: { health: 20, radius: 0.45, centreHeight: 0.35, wakeRange: 11, dangerRange: 11, dropChance: 0.25, blocks: false },
+  buzzbolt: { health: 60, radius: 0.6, centreHeight: 2.5, wakeRange: 10, dangerRange: 10, dropChance: 0.45, blocks: false },
+  boingo: { health: 120, radius: 0.65, centreHeight: 0.9, wakeRange: 9, dangerRange: 9, dropChance: 0.6, blocks: false },
+  rumbleball: { health: 180, radius: 0.7, centreHeight: 0.7, wakeRange: 14, dangerRange: 12, dropChance: 0.7, blocks: false },
+  blockhead: { health: 300, radius: 1.0, centreHeight: 1.1, wakeRange: 14, dangerRange: 14, dropChance: 0.8, blocks: false },
+  snapjaw: { health: 450, radius: 1.3, centreHeight: 1.6, wakeRange: 12, dangerRange: 8, dropChance: 1, blocks: true },
 };
 
 /** Robots don't notice cars more than this far above or below them. */
@@ -54,10 +56,10 @@ export const CHECKPOINT_MARGIN = 3;
 /** Small: swarms at the car. Drive over it, or one shell. */
 export const ZIPBUG = {
   speed: 6,
-  bite: 10,
+  bite: 15,
   /** Moving faster than this towards a Zipbug squashes it. */
   squashSpeed: 2,
-  cooldown: 1,
+  cooldown: 0.7,
   recoilSpeed: 4,
   recoilSeconds: 0.4,
   maxStepUp: 0.5,
@@ -77,16 +79,18 @@ export const BUZZBOLT = {
   /** A little slower than a car at full speed, so it can be outrun. */
   speed: 6,
   /** From one burst's glow starting to the next one's. */
-  interval: 2.5,
+  interval: 2,
   warning: 0.8,
   shots: 4,
   /** Seconds between the shots of a burst. */
   shotGap: 0.12,
   shotSpeed: 14,
   /** Each shot: a whole burst that hits is about one big robot hit. */
-  shotDamage: 4,
+  shotDamage: 8,
   /** The shots land spread across this much of the car, front to back. */
   spread: 0.9,
+  /** After a hop bumps it, the next bump counts only after this long. */
+  bumpRearm: 0.6,
 };
 
 /** Medium: leaps and squashes. Drive under it, then hit it when it lands. */
@@ -95,9 +99,9 @@ export const BOINGO = {
   warning: 0.8,
   airSeconds: 1.1,
   height: 3,
-  damage: 18,
+  damage: 26,
   dizzySeconds: 1.5,
-  cooldown: 1,
+  cooldown: 0.6,
   /** Further away than `trigger`, it hops after the car, this far at a time... */
   hop: 5,
   hopSeconds: 0.6,
@@ -117,17 +121,17 @@ export const RUMBLEBALL = {
   warning: 0.8,
   speed: 10,
   range: 14,
-  damage: 18,
+  damage: 26,
   /** Further away than `trigger`, it rolls after the car this fast. */
   followSpeed: 4,
   /** Gentle enough that a ram on the exit ramp doesn't wedge the car in the pit. */
   shove: 3,
-  /** Driving into its spikes while it sits or spins: a small hit and a push back. */
-  spikes: 8,
+  /** Driving into its spikes while it sits or spins: a ram-sized hit and a push back. */
+  spikes: 13,
   spikeShove: 5,
   spikeCooldown: 1,
   /** Crashing into a wall costs it half its health... */
-  wallDamage: 45,
+  wallDamage: 90,
   /** ...and leaves it stunned, taking double damage. */
   stunSeconds: 2.5,
   rest: 1.5,
@@ -169,7 +173,7 @@ export const SNAPJAW = {
   /** Its claws reach this far beyond its front. */
   reach: 1.8,
   warning: 1,
-  damagePerSecond: 10,
+  damagePerSecond: 14,
   /** Swap left and right this many times to wiggle free... */
   wiggles: 6,
   /** ...or hurt it this much while held... */
@@ -194,14 +198,22 @@ export function timerOnWaking(kind: RobotKind): number {
   return 0;
 }
 
-/** The drill hurts robots this much a second while it overlaps them... */
-export const DRILL_DPS_ON_ROBOTS = 40;
 /**
- * ...and a robot that doesn't block the road takes this much at the first
- * touch, as a car drives straight through it. Re-armed after a second.
+ * The drill grinds robots this much a second while it overlaps them. It
+ * used to smash any robot on first touch, which made a drill car plough
+ * through a level without a fight (Stage 33b); now it's a trade, as
+ * touching a robot hurts you too (RAM).
  */
-export const DRILL_HIT_ON_ROBOTS = 150;
-export const DRILL_HIT_REARM_SECONDS = 1;
+export const DRILL_DPS_ON_ROBOTS = 80;
+/**
+ * Touching a robot's body hurts the car and shoves it back, at most once
+ * every `rearm` seconds per robot, so you can't just plough past. Only for
+ * robots without a touch attack of their own (Zipbugs bite, Rumbleball's
+ * spikes, Snapjaw grabs; a Buzzbolt flies too high to touch except by a
+ * hop, which is your attack).
+ */
+export const RAM = { damage: 13, shove: 5, rearm: 0.5 };
+export const RAMMING_KINDS: readonly RobotKind[] = ['boingo', 'blockhead'];
 export const SHELL_DAMAGE_ON_ROBOTS = 10;
 export const PICKUP_HEAL = 25;
 export const PICKUP_REACH = 1.6;

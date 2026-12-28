@@ -228,7 +228,7 @@ export class ExploreRun {
 
   /** Everything the cannon can aim at right now. */
   targets(): Target[] {
-    return [...this.practiceTargets, ...this.robots.targets()];
+    return [...this.practiceTargets, ...this.robots.targets(this.car.pose())];
   }
 
   /** The car as the robots see it. Its hurts land in `events`. */

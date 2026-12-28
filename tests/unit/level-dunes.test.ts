@@ -121,13 +121,13 @@ describe('sinking pits', () => {
 });
 
 describe('playing Dusty Dunes through', () => {
-  it('the starter build fights its way from the start to the gate without being wrecked', () => {
-    const p = play(DUSTY_DUNES, starterFull, 300);
-    expect(happened(p, 'wrecked')).toHaveLength(0);
+  // Since Stage 33b a few wrecks on the way are expected: see balance.test.ts.
+  it('the starter build fights its way from the start to the gate', () => {
+    const p = play(DUSTY_DUNES, starterFull, 600);
     expect(happened(p, 'levelFinished')).toHaveLength(1);
     expect(happened(p, 'chestTouched').map(({ e }) => (e.type === 'chestTouched' ? e.id : ''))).toEqual(['skeleton']);
-    // A child takes a few minutes; holding right and Fire, it's about two and a half.
-    expect(p.seconds).toBeLessThan(200);
+    // Holding right and Fire, it's about five minutes now.
+    expect(p.seconds).toBeLessThan(420);
   });
 
   it('a bare car with no engine or booster still drives the whole road, and never sinks', () => {

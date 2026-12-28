@@ -604,6 +604,39 @@ Notes:
 - Balance, drive and fire: Green Hills 76 damage (down from 104: rockets get shot down, while the old ground bolt didn't), Dusty Dunes 150. Still no wrecks.
 
 
+## Stage 33b: Way harder
+Goal: Robots make you struggle. Driving past them, or ploughing through them with the drill, gets you wrecked; getting through takes stopping and fighting.
+
+Why: playtesting after Stage 33 found it far too easy. With Player 1's real build (two cannons, drill, booster, springs, paddles), a driver that only holds right finishes Dusty Dunes without firing a shot: the drill smashes 31 of 34 robots on contact, and it takes only 25 damage across the whole level.
+
+Decisions (asked 28 Dec): the drill grinds, not smashes; "Hard"; all four levers; do it now, before lasers.
+
+- The drill grinds. There's no instant first-touch hit any more, only steady grinding while you push into a robot. It still smashes rocks.
+- Ram damage. Touching any awake robot's body hurts your car and shoves it back, once every half second. This applies to the drill too, so ramming is a trade, not a free kill. Zipbugs can still be squashed, but each squash costs you a bite.
+- Much tougher robots, about 3× today's health, so no robot dies to one shell, not even a Zipbug. Snapjaw scales to match.
+- Hit harder, more often. A car without armour is wrecked in about 5–6 big hits. Attacks come more often: shorter Buzzbolt and Blockhead intervals, Rumbleballs resting less, Zipbugs biting faster. Bullets and rockets hit harder.
+- More robots, in packs. Each level's robots are regrouped into ambushes of 3–5 mixed kinds, with quieter stretches between, so you fight several at once. The robot count rule is raised to match. Flags stay safe: nobody respawns into a fight.
+- The numbers are tuned with test drivers on both levels, using Player 1's real build and the starter build.
+
+Success Criteria (revised while tuning, see notes):
+- Balance tests on both levels with the starter build (tests/unit/balance.test.ts), every driver pressing "stuck" when wedged, as a player would:
+  - a driver that only holds right is wrecked at least 3 times and never reaches the gate;
+  - a driver that holds right and Fire (boosting at gaps) reaches the gate, wrecked no more than 6 times.
+- Player 1's full build on Dusty Dunes: firing gets it to the gate; driving past is wrecked at least 3 times.
+- No respawn trap: starting at any flag and standing still, the car is never wrecked within 5 s.
+- Vitest: the drill grinds instead of one-shotting; a robot's touch hurts with a cooldown; no robot dies to a single shell; packs keep the flag-safety rule.
+- Screenshots of a pack on iPad and iPhone.
+
+Notes from tuning:
+- 3× health was far too much: nobody finished. Settled on 2× (Zipbug 20 up to Blockhead 300; Snapjaw 450), with hits about 30% harder than before.
+- Firing on the move works best. The probe's "stop and fight" bot finishes both levels but with 13–14 wrecks, so standing still near a pack is punished. The planned "fighter finishes with 1–4 wrecks" criterion was dropped: on the move gets 1 wreck on Green Hills and 5 on Dusty Dunes.
+- With the full build, drive-only finishes Dusty Dunes after about 16 wrecks, because robots stay hurt between lives. So "never finishes" is only required of the starter build.
+- The full build stalls in Green Hills' cave on its paddles. That's not new (it never finished Green Hills), so Green Hills isn't in its check.
+- Bugs found on the way: a Boingo landing on higher ground was buried inside the hill, where shells couldn't reach it. It now looks for the ground from the top of its leap. And a rocket counts as "urgent" for the cannon only once it's heading for the car, so the cannon keeps shooting the Blockhead during its open moment.
+- Three Blockheads were taken back out of places where a pack sat on a climb (Green Hills' big hill, two Dusty Dunes stretches).
+
+Status: Complete
+
 ## Stage 34: Lasers
 Goal: A beam you have to jump or boost through.
 - Snapjaw sweeps a laser along the road as you come up to the gate: first a thin aiming line for 1 s, then a beam sweeping along the ground. Hop over it or boost through it.

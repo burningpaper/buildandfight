@@ -1,10 +1,17 @@
 /**
- * Are the robots dangerous? Two simple players on each level, as a check on
- * the numbers (Milestone 9): one who only holds right, and one who fights.
- * Driving past robots used to be safe. It must not be any more, while a
- * player who fights back still gets to the gate.
+ * Are the robots dangerous? Simple players on each level, as a check on the
+ * numbers (Milestone 9, made much harder in Stage 33b).
+ *
+ * - A player who only holds right is wrecked over and over, and never gets
+ *   to the gate.
+ * - A player who keeps moving and keeps firing gets there, but not for free.
+ * - Nobody is wrecked just for coming back at a flag.
+ *
+ * Like a real player, each one presses the "stuck" button when the car is
+ * wedged and going nowhere.
  */
 import { describe, expect, it } from 'vitest';
+import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
 import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
@@ -14,8 +21,22 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 
 const STEP = 1 / 60;
-/** Close enough that a fighter stops to deal with a robot. */
-const STOP_FOR_ROBOT_M = 9;
+const LONGEST_RUN_S = 600;
+
+/** Every part fitted: two cannons, a drill, a booster, paddles and springs. */
+const FULL_BUILD = {
+  parts: {
+    rearDeck: 'cabin',
+    rearAxle: 'paddle',
+    frontAxle: 'paddle',
+    bonnet: 'engine',
+    cabinRoof: 'cannon',
+    middle: 'cannon',
+    back: 'booster',
+    nose: 'drill',
+  },
+  springs: { rearAxle: true, frontAxle: true },
+} as Build;
 
 /** Boosts over every gap, and through sinking sand. */
 function boosting(run: ExploreRun): boolean {
@@ -23,40 +44,48 @@ function boosting(run: ExploreRun): boolean {
   return run.car.inSinkingSand() || (run.data.id === 'green-hills' && HILLS.gaps.some((gap) => x > gap.rampStart + 1 && x < gap.lip));
 }
 
-function robotClose(run: ExploreRun): boolean {
-  const { x, y } = run.car.pose();
-  return run.robots.robots.some(
-    (r) => r.state !== 'asleep' && r.state !== 'destroyed' && Math.abs(r.x - x) < STOP_FOR_ROBOT_M && Math.abs(r.y - y) < 5,
-  );
-}
-
 const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right: true, boost: boosting(run) });
+const gunner = (run: ExploreRun): RunControls => ({ ...driver(run), fire: true });
 
-/** Holds Fire, and stops while a robot is close (unless one is holding the car). */
-const fighter = (run: ExploreRun): RunControls => ({
-  ...NO_CONTROLS,
-  right: !robotClose(run) || run.robots.holding(),
-  fire: true,
-  boost: boosting(run),
-});
-
-function play(level: LevelData, player: (run: ExploreRun) => RunControls, seconds: number, untilWrecks = Infinity) {
-  const run = new ExploreRun(starterFull, level, defaultTuning(), 'me');
+function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunControls, untilWrecks = Infinity) {
+  const run = new ExploreRun(build, level, defaultTuning(), 'me');
   let wrecks = 0;
-  for (let t = 0; t < seconds && !run.finished && wrecks < untilWrecks; t += STEP) {
+  for (let t = 0; t < LONGEST_RUN_S && !run.finished && wrecks < untilWrecks; t += STEP) {
+    if (run.stuck) run.backToCheckpoint();
     for (const event of run.step(player(run), STEP)) if (event.type === 'wrecked') wrecks++;
   }
   return { run, wrecks };
 }
 
 describe.each([GREEN_HILLS, DUSTY_DUNES])('$id', (level) => {
-  it('a player who just drives past the robots is wrecked again and again', () => {
-    const { wrecks } = play(level, driver, 300, 2);
-    expect(wrecks).toBe(2);
+  it('a player who just drives past the robots never gets to the gate', () => {
+    const { run, wrecks } = play(starterFull, level, driver);
+    expect(run.finished).toBe(false);
+    expect(wrecks).toBeGreaterThanOrEqual(3);
   }, 120_000);
 
-  it('a player who fights back gets to the gate', () => {
-    const { run } = play(level, fighter, 300);
+  it('a player who keeps moving and firing gets to the gate, wrecked a few times at most', () => {
+    const { run, wrecks } = play(starterFull, level, gunner);
     expect(run.finished).toBe(true);
+    expect(wrecks).toBeLessThanOrEqual(6);
+  }, 120_000);
+
+  it('no flag is a trap: standing still after coming back there is safe for 5 s', () => {
+    for (let flag = 0; flag < level.checkpoints.length; flag++) {
+      const run = new ExploreRun(starterFull, level, defaultTuning(), 'me', flag);
+      for (let t = 0; t < 5; t += STEP) {
+        const events = run.step(NO_CONTROLS, STEP);
+        expect(events.some((e) => e.type === 'wrecked'), `wrecked at flag ${flag}`).toBe(false);
+      }
+    }
   }, 120_000);
 });
+
+// The full build can't climb out of Green Hills' cave on its paddles (it
+// never could), so the full-build check runs on the desert, its home.
+it('the full build gets across Dusty Dunes by firing, but driving past is still punished', () => {
+  const gunning = play(FULL_BUILD, DUSTY_DUNES, gunner);
+  expect(gunning.run.finished).toBe(true);
+  const driving = play(FULL_BUILD, DUSTY_DUNES, driver);
+  expect(driving.wrecks).toBeGreaterThanOrEqual(3);
+}, 120_000);

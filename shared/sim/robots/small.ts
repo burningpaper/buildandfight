@@ -33,7 +33,9 @@ export function zipbug(robot: Robot, ctx: BrainContext): void {
   }
   const towardIt = (robot.x - prey.x) * prey.vx > 0 && Math.abs(prey.vx) > ZIPBUG.squashSpeed;
   if (towardIt) {
+    // Squashed, but it gets a bite in on the way under.
     ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'squash', x: robot.x, y: robot.y });
+    prey.hurt({ amount: ZIPBUG.bite, from: { x: robot.x, y: robot.y + 0.3 }, shieldBlocks: false });
     ctx.damage(robot, robot.health);
     return;
   }
@@ -54,11 +56,15 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
   robot.x += step;
   robot.y = groundUnder(ctx, robot);
 
-  // Bumping into it, say with a hop, knocks it out of the sky.
+  // Bumping into it, say with a hop, knocks half its health off: two good
+  // hops bring it down.
   const centreY = robot.y + ROBOTS.buzzbolt.centreHeight;
-  if (prey.alive() && Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH && Math.abs(prey.y + 0.4 - centreY) < 0.9) {
-    ctx.damage(robot, robot.health);
-    return;
+  robot.touchRearm = Math.max(0, robot.touchRearm - dt);
+  const bumped = prey.alive() && Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH && Math.abs(prey.y + 0.4 - centreY) < 0.9;
+  if (bumped && robot.touchRearm === 0) {
+    robot.touchRearm = BUZZBOLT.bumpRearm;
+    ctx.damage(robot, ROBOTS.buzzbolt.health / 2);
+    if (robot.state === 'destroyed') return;
   }
 
   robot.timer += dt;

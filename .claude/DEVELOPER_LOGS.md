@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 33b: way harder
+
+Before this stage, a car with a drill on its nose could hold right and finish Dusty Dunes without firing once. The drill knocked out 31 of 34 robots on first contact, and the whole level cost it 25 health. The robots were decoration.
+
+Now the drill grinds. It wears a robot down while you push into it, and pushing into a Boingo or a Blockhead hurts your own car twice a second. Every robot has about twice the health it had, so no robot dies to one shell, not even a Zipbug. Hits land about a third harder. Each level has around 55 robots, mostly in mixed packs.
+
+The first try tripled robot health, and no test driver could finish either level. Halving that was the turning point. Then the test drivers kept stalling in odd places, and each stall turned out to be a real bug. A Boingo jumping onto higher ground was landing *inside* the hill, where shells couldn't reach it. A Blockhead's rockets counted as urgent targets the moment they left the launcher, so the cannon spent the Blockhead's open moment shooting rockets instead of the Blockhead. Both are fixed. Three Blockheads that sat on steep climbs were taken back out.
+
+Where it landed: holding right gets you wrecked over and over and never reaches the gate. Firing on the move gets through, with a wreck or a few. Parking next to a pack to shoot it gets you wrecked a dozen times. The new balance tests pin this down, along with one more: no flag drops you into a fight.
+
+---
+
 ## 2026-12-28 — Stage 33: rockets that follow you
 
 Blockhead's old bolt along the ground is gone. Now it lowers its shield, its roof launcher glows red, and it fires two rockets. They climb, then curve after the car, trailing smoke. A rocket bursts when it reaches you, hits the ground, or burns out after four seconds.

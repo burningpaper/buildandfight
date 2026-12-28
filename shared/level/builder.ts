@@ -153,9 +153,17 @@ export class LevelBuilder {
 
   /** A robot standing at `x`, `lift` above the road. Named `<kind>-<n>` unless given an id. */
   robot(kind: RobotPlacement['kind'], x: number, lift = 0, id?: string): this {
-    const name = id ?? `${kind}-${this.robotList.filter((r) => r.kind === kind).length + 1}`;
+    const name = id ?? this.freeName(kind);
     this.robotList.push({ id: name, kind, x, y: this.heightAt(x) + lift });
     return this;
+  }
+
+  /** `<kind>-<n>` with the first n nobody has taken, a hand-picked id included. */
+  private freeName(kind: RobotPlacement['kind']): string {
+    const taken = new Set(this.robotList.map((r) => r.id));
+    let n = this.robotList.filter((r) => r.kind === kind).length + 1;
+    while (taken.has(`${kind}-${n}`)) n++;
+    return `${kind}-${n}`;
   }
 
   /** A robot at an exact spot, for places the road doesn't reach, like a ramp's far side. */

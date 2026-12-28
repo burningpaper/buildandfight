@@ -46,7 +46,7 @@ function standing(kind: RobotKind, x: number): Robot {
     cooldown: 0,
     recoil: 0,
     open: 0,
-    drillRearm: 0,
+    touchRearm: 0,
     fromX: x,
     toX: x,
     shots: 0,

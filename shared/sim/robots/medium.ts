@@ -14,7 +14,7 @@
  */
 import { BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
 import { groundBelow } from '../physicsWorld.ts';
-import { faceToward, groundNear, rollAlong } from './ground.ts';
+import { faceToward, rollAlong } from './ground.ts';
 import { launchRocket } from './rockets.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
 
@@ -67,7 +67,10 @@ function leap(robot: Robot, ctx: BrainContext): void {
   robot.lift = 4 * height * t * (1 - t);
   if (t < 1) return;
   robot.lift = 0;
-  robot.y = groundNear(ctx.world, robot.x, robot.y);
+  // Look for the ground from the top of the leap, not from where it took
+  // off: landing on higher ground used to bury it inside the hill, where
+  // no shell could reach it.
+  robot.y = groundBelow(ctx.world, robot.x, robot.y + height + 1, height + 8) ?? robot.y;
   if (robot.hopping) {
     robot.hopping = false;
     robot.state = 'awake';

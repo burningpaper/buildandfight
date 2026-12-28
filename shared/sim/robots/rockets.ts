@@ -39,7 +39,7 @@ export const ROCKET = {
   radius: 0.35,
   /** A car centre this close to a burst is caught in it. */
   blast: 1.6,
-  damage: 14,
+  damage: 26,
 };
 
 export function launchRocket(id: string, from: { x: number; y: number }, angle: number, robotId: string): Rocket {

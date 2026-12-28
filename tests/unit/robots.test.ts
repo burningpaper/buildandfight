@@ -10,10 +10,13 @@ import {
   BOINGO,
   BUZZBOLT,
   CHECKPOINT_MARGIN,
+  DRILL_DPS_ON_ROBOTS,
   GIVE_UP_DISTANCE,
   PICKUP_HEAL,
+  RAM,
   ROBOTS,
   RUMBLEBALL,
+  SHELL_DAMAGE_ON_ROBOTS,
   SNAPJAW,
   ZIPBUG,
   chanceRoll,
@@ -99,6 +102,35 @@ function warningsBeforeAttacks(events: { t: number; e: ExploreEvent }[], minimum
   return attacks;
 }
 
+describe('tough robots (Stage 33b)', () => {
+  it('no robot is ever destroyed by a single shell', () => {
+    for (const kind of Object.keys(ROBOTS) as RobotPlacement['kind'][]) {
+      expect(ROBOTS[kind].health, kind).toBeGreaterThan(SHELL_DAMAGE_ON_ROBOTS);
+    }
+  });
+
+  it('the drill grinds a robot down over time: it never smashes one in a single touch', () => {
+    const r = runOn(flatLevel(one('blockhead', 4)), withDrill);
+    let firstHurt = Infinity;
+    let gone = Infinity;
+    for (let t = 0; t < 15 && gone === Infinity; t += STEP) {
+      const events = r.step(right, STEP);
+      if (firstHurt === Infinity && robot(r, 'blockhead').health < ROBOTS.blockhead.health) firstHurt = t;
+      if (destroyed(events)) gone = t;
+    }
+    expect(gone).toBeLessThan(Infinity);
+    // Grinding through a Blockhead takes about its health over the drill's rate.
+    expect(gone - firstHurt).toBeGreaterThanOrEqual(ROBOTS.blockhead.health / DRILL_DPS_ON_ROBOTS - 0.5);
+  });
+
+  it('touching a big robot hurts, but only once each re-arm', () => {
+    const r = runOn(flatLevel(one('blockhead', 4)), bare);
+    const rams = timeline(r, 6, right).filter(({ e }) => e.type === 'robotAttacked' && e.attack === 'bump');
+    expect(rams.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < rams.length; i++) expect(rams[i]!.t - rams[i - 1]!.t).toBeGreaterThanOrEqual(RAM.rearm - 0.01);
+  });
+});
+
 describe('placing robots in Green Hills', () => {
   it('has the guide’s small and medium robots, with Snapjaw last before the gate', () => {
     const kinds = new Set(GREEN_HILLS.robots.map((r) => r.kind));
@@ -136,12 +168,12 @@ describe('Zipbug', () => {
     expect(robot(r, 'zipbug').state).toBe('asleep');
   });
 
-  it('a car driving at it squashes it', () => {
+  it('a car driving at it squashes it, but takes a bite doing it', () => {
     const r = runOn(flatLevel(one('zipbug', 12)), starterFull);
     const events = play(r, 4, right);
     expect(events.some((e) => e.type === 'robotAttacked' && e.attack === 'squash')).toBe(true);
     expect(destroyed(events)).toBe(true);
-    expect(hurts(events)).toHaveLength(0);
+    expect(hurts(events)).toHaveLength(1);
   });
 
   it('bites a car that’s standing still, at most once a second', () => {
@@ -152,9 +184,11 @@ describe('Zipbug', () => {
     expect(r.health.value).toBeLessThan(MAX_HEALTH);
   });
 
-  it('one shell is enough', () => {
+  it('takes a few shells: one is never enough', () => {
     const r = runOn(flatLevel(one('zipbug', 10)), withCannon);
-    expect(destroyed(play(r, 2, { ...NO_CONTROLS, fire: true }))).toBe(true);
+    const events = play(r, 5, { ...NO_CONTROLS, fire: true });
+    expect(destroyed(events)).toBe(true);
+    expect(events.filter((e) => e.type === 'shellHit').length).toBeGreaterThanOrEqual(ROBOTS.zipbug.health / SHELL_DAMAGE_ON_ROBOTS);
   });
 
   it("won't follow a car off a cliff", () => {
@@ -217,9 +251,9 @@ describe('Buzzbolt', () => {
     expect(robot(r, 'buzzbolt').state).not.toBe('asleep');
   });
 
-  it('a cannon brings it down', () => {
+  it('a cannon brings it down, given time', () => {
     const r = runOn(flatLevel(one('buzzbolt', 9)), withCannon);
-    expect(destroyed(play(r, 4, { ...NO_CONTROLS, fire: true }))).toBe(true);
+    expect(destroyed(play(r, 12, { ...NO_CONTROLS, fire: true }))).toBe(true);
   });
 
   it('hopping into it knocks it out of the sky', () => {
@@ -234,7 +268,7 @@ describe('Boingo', () => {
     const r = runOn(flatLevel(one('boingo', 5)));
     const events = timeline(r, 4);
     expect(warningsBeforeAttacks(events, BOINGO.warning)).toBeGreaterThanOrEqual(1);
-    expect(hurts(events.map(({ e }) => e))[0]).toMatchObject({ amount: BOINGO.damage });
+    expect(hurts(events.map(({ e }) => e)).some((e) => e.type === 'hurt' && e.amount === BOINGO.damage)).toBe(true);
   });
 
   it('can’t be hurt in the air, but takes damage when it lands, dizzy and glowing red', () => {
@@ -256,9 +290,11 @@ describe('Boingo', () => {
 
   it('driving on under it dodges the squash', () => {
     const r = runOn(flatLevel(one('boingo', 7)), starterFull);
-    const events = play(r, 3, (run) => ({ ...NO_CONTROLS, right: robot(run, 'boingo').state !== 'asleep' }));
-    expect(events.some((e) => e.type === 'robotAttacked' && e.attack === 'squash')).toBe(true);
-    expect(hurts(events)).toHaveLength(0);
+    const events = timeline(r, 3, (run) => ({ ...NO_CONTROLS, right: robot(run, 'boingo').state !== 'asleep' }));
+    const squash = events.find(({ e }) => e.type === 'robotAttacked' && e.attack === 'squash');
+    expect(squash).toBeDefined();
+    // Nothing hurts as it lands (it may bump the car later, hopping after it).
+    expect(events.some(({ t, e }) => e.type === 'hurt' && Math.abs(t - squash!.t) < 0.02)).toBe(false);
   });
 });
 
@@ -316,7 +352,7 @@ describe('Blockhead', () => {
 
   it('a cannon fired at it wins, through the gaps after each salvo', () => {
     const r = runOn(flatLevel(one('blockhead', 11)), starterFull);
-    expect(destroyed(play(r, 45, { ...NO_CONTROLS, fire: true }))).toBe(true);
+    expect(destroyed(play(r, 90, { ...NO_CONTROLS, fire: true }))).toBe(true);
   });
 
   it('the drill goes straight through the shield', () => {
@@ -478,7 +514,7 @@ describe('after a robot is destroyed', () => {
 
   it('the cannon turns round and shoots a robot chasing from behind', () => {
     const r = runOn(flatLevel(one('rumbleball', -6)), starterFull);
-    const events = play(r, 20, { ...NO_CONTROLS, fire: true });
+    const events = play(r, 40, { ...NO_CONTROLS, fire: true });
     expect(destroyed(events)).toBe(true);
   });
 
@@ -517,10 +553,10 @@ describe('fighting through Green Hills', () => {
     return { ...NO_CONTROLS, right: true, fire: true, boost: HILLS.gaps.some((gap) => x > gap.rampStart + 1 && x < gap.lip) };
   }
 
-  it('the starter build fights its way from the start to the gate without being wrecked', () => {
+  // Since Stage 33b a wreck or two on the way is expected: see balance.test.ts.
+  it('the starter build fights its way from the start to the gate, and beats Snapjaw', () => {
     const r = runOn(GREEN_HILLS, starterFull);
-    const events = play(r, 200, botControls);
-    expect(events.some((e) => e.type === 'wrecked')).toBe(false);
+    const events = play(r, 400, botControls);
     expect(events.filter((e) => e.type === 'robotDestroyed').map((e) => (e.type === 'robotDestroyed' ? e.id : ''))).toContain('snapjaw-gate');
     expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate.x - 2);
     // Reaching the gate finishes the level, once.
