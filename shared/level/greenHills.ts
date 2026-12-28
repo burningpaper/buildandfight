@@ -30,9 +30,12 @@ import { LevelBuilder } from './builder.ts';
 import { boosterGap, bumpy, cave, climb, gateRun, hill, meadow, startHill } from './sections/hills.ts';
 import type { LevelData } from './types.ts';
 
-/** Three Zipbugs in a row, 1.3 m apart: drive straight through them. */
-function swarm(b: LevelBuilder, x: number, lift = 0.3): void {
-  for (const dx of [0, 1.3, 2.6]) b.robot('zipbug', x + dx, lift);
+/**
+ * Zipbugs in a row, 1.3 m apart: drive straight through them. Three early
+ * on; the later swarms are bigger.
+ */
+function swarm(b: LevelBuilder, x: number, count = 3, lift = 0.3): void {
+  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3, lift);
 }
 
 function buildGreenHills() {
@@ -97,7 +100,7 @@ function buildGreenHills() {
   // Twin hills with a swarm between, then the third booster gap.
   const twin1 = hill(b, { height: 3.5, top: 8, flat: 8 });
   b.robot('buzzbolt', twin1.topStart + 2);
-  swarm(b, twin1.foot + 2);
+  swarm(b, twin1.foot + 2, 4);
   const twin2 = climb(b, { height: 3.5, top: 8 });
   b.flag('twin-hills', twin2.topEnd - 1);
   const lastGap = boosterGap(b, { drop: 3.2, rampAt: 26 });
@@ -117,7 +120,7 @@ function buildGreenHills() {
   const after = meadow(b, { length: 40, humps: 1, humpWidth: 16, humpHeight: 0.8 });
   b.flag('after-the-cave', after.start + 22);
   const bumps3 = bumpy(b);
-  swarm(b, bumps3.start + 12);
+  swarm(b, bumps3.start + 12, 5);
   const gauntlet1 = hill(b, { height: 4, top: 12, flat: 8 });
   b.robot('buzzbolt', gauntlet1.topStart + 2).robot('buzzbolt', gauntlet1.topEnd + 4);
   const breather = meadow(b, { length: 24, humps: 1, humpWidth: 14, humpHeight: 0.6 });

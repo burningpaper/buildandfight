@@ -12,6 +12,7 @@
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { Target } from '../cannon.ts';
 import { CATEGORY, groundBelow, type FixtureTag } from '../physicsWorld.ts';
+import { moveBullets, type Bullet } from './bullets.ts';
 import { groundNear } from './ground.ts';
 import {
   BLOCKHEAD,
@@ -24,7 +25,6 @@ import {
   ROBOTS,
   SHELL_DAMAGE_ON_ROBOTS,
   SNAPJAW,
-  BUZZBOLT,
   GIVE_UP_DISTANCE,
   timerOnWaking,
   type RobotKind,
@@ -39,7 +39,6 @@ import {
   type Box,
   type Brain,
   type BrainContext,
-  type Drop,
   type Pickup,
   type Prey,
   type Robot,
@@ -52,7 +51,7 @@ const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball,
 export class RobotSquad {
   readonly robots: Robot[];
   readonly bolts: Bolt[] = [];
-  readonly drops: Drop[] = [];
+  readonly bullets: Bullet[] = [];
   readonly pickups: Pickup[] = [];
   private readonly blocks = new Map<string, Body>();
   private events: RobotEvent[] = [];
@@ -105,7 +104,7 @@ export class RobotSquad {
       dt,
       events: this.events,
       bolts: this.bolts,
-      drops: this.drops,
+      bullets: this.bullets,
       damage: (robot, amount) => this.damage(robot, amount),
     };
     for (const robot of this.living()) {
@@ -115,7 +114,7 @@ export class RobotSquad {
     }
     this.drill(dt, prey);
     this.moveBolts(dt, prey);
-    this.moveDrops(dt, prey);
+    moveBullets(this.bullets, dt, this.world, prey);
     this.collectPickups(prey);
     return this.events;
   }
@@ -161,7 +160,7 @@ export class RobotSquad {
    */
   sendHome(): void {
     this.bolts.length = 0;
-    this.drops.length = 0;
+    this.bullets.length = 0;
     for (const robot of this.living()) {
       Object.assign(robot, {
         x: robot.homeX,
@@ -175,6 +174,7 @@ export class RobotSquad {
         open: 0,
         holding: false,
         hopping: false,
+        shots: 0,
         wiggles: 0,
         heldDamage: 0,
       } satisfies Partial<Robot>);
@@ -215,18 +215,6 @@ export class RobotSquad {
       const hits = prey.alive() && Math.abs(prey.x - bolt.x) < CAR_HALF_LENGTH && above > -0.5 && above < BLOCKHEAD.clearance;
       if (hits) prey.hurt({ amount: BLOCKHEAD.damage, from: { x: bolt.x - bolt.dir, y: bolt.y }, shieldBlocks: true });
       if (hits || over) this.bolts.splice(i, 1);
-    }
-  }
-
-  private moveDrops(dt: number, prey: Prey): void {
-    for (let i = this.drops.length - 1; i >= 0; i--) {
-      const drop = this.drops[i]!;
-      drop.vy -= BUZZBOLT.boltGravity * dt;
-      drop.y += drop.vy * dt;
-      const hits = prey.alive() && Math.abs(prey.x - drop.x) < CAR_HALF_LENGTH && drop.y - prey.y < 1 && drop.y - prey.y > -0.7;
-      if (hits) prey.hurt({ amount: BUZZBOLT.damage, from: { x: drop.x, y: drop.y + 1 }, shieldBlocks: false });
-      const ground = groundBelow(this.world, drop.x, drop.y + 0.3, 0.3);
-      if (hits || ground !== null) this.drops.splice(i, 1);
     }
   }
 
@@ -293,6 +281,7 @@ export class RobotSquad {
       drillRearm: 0,
       fromX: placement.x,
       toX: placement.x,
+      shots: 0,
       hopping: false,
       holding: false,
       wiggles: 0,

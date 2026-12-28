@@ -8,12 +8,14 @@
  * robot is destroyed. The squad owns all the state; this only looks at it.
  */
 import { Container, Graphics } from 'pixi.js';
-import { ROBOTS, type Bolt, type Drop, type Pickup, type Robot, type RobotKind } from '../../../shared/sim/robots/index.ts';
+import { ROBOTS, type Bolt, type Bullet, type Pickup, type Robot, type RobotKind } from '../../../shared/sim/robots/index.ts';
 import { RobotRig } from './robotRig.ts';
 import type { TextureSet } from './textures.ts';
 
 const WEAK = 0xff3b3b;
 const BOLT = 0xffd23f;
+/** Robots' bullets. */
+const TRACER = 0xff5a1f;
 const HEAL = 0x3fcf6a;
 const POP_SECONDS = 0.5;
 
@@ -21,7 +23,7 @@ const POP_SECONDS = 0.5;
 export interface RobotScene {
   readonly robots: readonly Robot[];
   readonly bolts: readonly Bolt[];
-  readonly drops: readonly Drop[];
+  readonly bullets: readonly Bullet[];
   readonly pickups: readonly Pickup[];
 }
 
@@ -108,7 +110,7 @@ export class RobotView {
       this.drawHealthBar(g, robot, rig.height);
     }
     for (const bolt of scene.bolts) this.drawBolt(g, bolt.x, bolt.y);
-    for (const drop of scene.drops) this.drawBolt(g, drop.x, drop.y);
+    for (const bullet of scene.bullets) this.drawTracer(g, bullet);
     this.drawPops(g, dt);
   }
 
@@ -138,6 +140,16 @@ export class RobotView {
   private drawBolt(g: Graphics, x: number, y: number): void {
     round(g, x, -y, 0.22).fill({ color: BOLT, alpha: 0.35 });
     round(g, x, -y, 0.12).fill(0xfffbe0);
+  }
+
+  /** A bullet as a bright streak, its tail trailing back along its path. */
+  private drawTracer(g: Graphics, bullet: Bullet): void {
+    // Hot orange with a yellow core: it stands out on sky, grass and sand.
+    const tail = 0.055;
+    const x0 = bullet.x - bullet.vx * tail;
+    const y0 = -(bullet.y - bullet.vy * tail);
+    g.moveTo(x0, y0).lineTo(bullet.x, -bullet.y).stroke({ color: TRACER, width: 0.2, alpha: 0.6, cap: 'round' });
+    g.moveTo(x0, y0).lineTo(bullet.x, -bullet.y).stroke({ color: 0xffe36b, width: 0.08, cap: 'round' });
   }
 
   private drawHealthBar(g: Graphics, robot: Robot, height: number): void {

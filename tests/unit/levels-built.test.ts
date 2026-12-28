@@ -1,6 +1,6 @@
 /**
  * Rules every built level keeps, whatever it looks like: about 1,100 m long
- * with 25–32 robots, gentle enough slopes, a flag at least every 140 m,
+ * with 25–36 robots, gentle enough slopes, a flag at least every 140 m,
  * robots on the ground and out of reach of every flag, chests on the
  * ground, and Snapjaw last before the gate.
  */
@@ -39,9 +39,9 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, lev
     expect(level.gate.x).toBeLessThan(1250);
   });
 
-  it('has 25 to 32 robots: about three times the first levels', () => {
+  it('has 25 to 36 robots: about three times the first levels, plus bigger swarms later on', () => {
     expect(level.robots.length).toBeGreaterThanOrEqual(25);
-    expect(level.robots.length).toBeLessThanOrEqual(32);
+    expect(level.robots.length).toBeLessThanOrEqual(36);
   });
 
   it('has its flags in order, starting at x = 0, never more than 140 m apart, ending before the gate', () => {

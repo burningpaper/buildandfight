@@ -3,11 +3,13 @@
  *
  * - Zipbug: zooms at the car in a swarm. A car driving at it squashes it; a
  *   slow or stopped car gets bitten.
- * - Buzzbolt: follows the car, hovering just ahead of it, glows, then drops
- *   a bolt straight down. A hop into it, or a shell, finishes it.
+ * - Buzzbolt: follows the car, hovering just ahead of it, glows, then fires
+ *   a burst of four quick shots down at it. A hop into it, or a shell,
+ *   finishes it.
  */
 import { groundBelow } from '../physicsWorld.ts';
 import { BUZZBOLT, ROBOTS, ZIPBUG } from './kinds.ts';
+import { leadTarget, makeBullet } from './bullets.ts';
 import { rollAlong } from './ground.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
 
@@ -60,15 +62,36 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
   }
 
   robot.timer += dt;
+  if (robot.state === 'busy') return burst(robot, ctx, centreY);
   if (robot.state === 'awake' && robot.timer >= BUZZBOLT.interval - BUZZBOLT.warning) {
     robot.state = 'warning';
-    ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'drop' });
+    ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'burst' });
   }
   if (robot.timer < BUZZBOLT.interval) return;
+  robot.state = 'busy';
   robot.timer = 0;
+  robot.shots = 0;
+  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'burst', x: robot.x, y: centreY - 0.4 });
+  burst(robot, ctx, centreY);
+}
+
+/**
+ * Fires the burst's shots one after another, each aimed where the car will
+ * be, spread from its back to its front so a few always land.
+ */
+function burst(robot: Robot, ctx: BrainContext, centreY: number): void {
+  const { prey } = ctx;
+  while (robot.shots < BUZZBOLT.shots && robot.timer >= robot.shots * BUZZBOLT.shotGap) {
+    const from = { x: robot.x, y: centreY - 0.4 };
+    const aim = leadTarget(from, prey, BUZZBOLT.shotSpeed);
+    const along = robot.shots / (BUZZBOLT.shots - 1) - 0.5;
+    const at = { x: aim.x + along * BUZZBOLT.spread, y: aim.y };
+    ctx.bullets.push(makeBullet({ from, at, speed: BUZZBOLT.shotSpeed, damage: BUZZBOLT.shotDamage, robotId: robot.id }));
+    robot.shots++;
+  }
+  if (robot.shots < BUZZBOLT.shots) return;
   robot.state = 'awake';
-  ctx.drops.push({ x: robot.x, y: centreY - 0.4, vy: 0, from: robot.id });
-  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'drop', x: robot.x, y: centreY - 0.4 });
+  robot.timer = 0;
 }
 
 /** Flying robots keep track of the ground below, for their height and the bolt's landing spot. */

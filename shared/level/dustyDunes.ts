@@ -27,9 +27,12 @@ import { LevelBuilder } from './builder.ts';
 import { rock, rockShelf, sand, sandSlope, sinkingPit } from './sections/desert.ts';
 import type { LevelData } from './types.ts';
 
-/** Three Zipbugs in a row, 1.3 m apart: drive straight through them. */
-function swarm(b: LevelBuilder, x: number): void {
-  for (const dx of [0, 1.3, 2.6]) b.robot('zipbug', x + dx);
+/**
+ * Zipbugs in a row, 1.3 m apart: drive straight through them. Three early
+ * on; the later swarm is bigger.
+ */
+function swarm(b: LevelBuilder, x: number, count = 3): void {
+  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
 }
 
 function buildDustyDunes() {
@@ -89,7 +92,7 @@ function buildDustyDunes() {
   // ------------------------------------------------ rolling dunes under Buzzbolts
   const rolling = sand(b, { flat: 14, count: 4, width: 16, height: 2 });
   b.robot('buzzbolt', rolling.dunesStart + 12).robot('buzzbolt', rolling.dunesStart + 46);
-  swarm(b, rolling.dunesStart + 38);
+  swarm(b, rolling.dunesStart + 38, 5);
   const restRock = rock(b, 16);
   b.flag('rolling-dunes', restRock.start + 8);
 

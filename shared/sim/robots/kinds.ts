@@ -54,7 +54,7 @@ export const CHECKPOINT_MARGIN = 3;
 /** Small: swarms at the car. Drive over it, or one shell. */
 export const ZIPBUG = {
   speed: 6,
-  bite: 8,
+  bite: 10,
   /** Moving faster than this towards a Zipbug squashes it. */
   squashSpeed: 2,
   cooldown: 1,
@@ -64,7 +64,10 @@ export const ZIPBUG = {
   maxDrop: 1.5,
 };
 
-/** Small: hovers over the car and drops bolts. Shoot it, or hop into it. */
+/**
+ * Small: hovers over the car, glows, then fires a burst of quick shots down
+ * at it. Shoot it, hop into it, or face it with a shield.
+ */
 export const BUZZBOLT = {
   /**
    * Where it likes to hover: just ahead of the car, nearly overhead, where a
@@ -73,10 +76,17 @@ export const BUZZBOLT = {
   ahead: 0.8,
   /** A little slower than a car at full speed, so it can be outrun. */
   speed: 6,
+  /** From one burst's glow starting to the next one's. */
   interval: 2.5,
   warning: 0.8,
-  damage: 14,
-  boltGravity: 10,
+  shots: 4,
+  /** Seconds between the shots of a burst. */
+  shotGap: 0.12,
+  shotSpeed: 14,
+  /** Each shot: a whole burst that hits is about one big robot hit. */
+  shotDamage: 4,
+  /** The shots land spread across this much of the car, front to back. */
+  spread: 0.9,
 };
 
 /** Medium: leaps and squashes. Drive under it, then hit it when it lands. */

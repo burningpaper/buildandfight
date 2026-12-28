@@ -17,6 +17,7 @@ import {
   SNAPJAW,
   ZIPBUG,
   chanceRoll,
+  makeBullet,
   type RobotPlacement,
 } from '../../shared/sim/robots/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
@@ -26,6 +27,7 @@ import { bare, starterFull } from '../support/physicsHarness.ts';
 const STEP = 1 / 60;
 const withDrill: Build = { parts: { ...bare.parts, nose: 'drill' }, springs: {} };
 const withSpring: Build = { parts: { ...bare.parts }, springs: { rearAxle: true, frontAxle: true } };
+const withShield: Build = { parts: { ...bare.parts, nose: 'shield' }, springs: {} };
 const withCannon: Build = { parts: { ...bare.parts, cabinRoof: 'cannon' }, springs: {} };
 
 /** A long flat test ground with the given robots on it; the car starts at x = 0. */
@@ -162,14 +164,47 @@ describe('Zipbug', () => {
 });
 
 describe('Buzzbolt', () => {
-  it('glows for at least 0.8 s before every drop', () => {
+  it('glows for at least 0.8 s before every burst', () => {
     const r = runOn(flatLevel(one('buzzbolt', 9)));
     expect(warningsBeforeAttacks(timeline(r, 8), BUZZBOLT.warning)).toBeGreaterThanOrEqual(2);
   });
 
-  it('its bolt hurts a car underneath', () => {
+  it('fires a burst of quick shots, and most of them land on a car standing still', () => {
     const r = runOn(flatLevel(one('buzzbolt', 6)));
-    expect(hurts(play(r, 6))[0]).toMatchObject({ amount: BUZZBOLT.damage });
+    const events = timeline(r, 6);
+    const burstAt = events.find(({ e }) => e.type === 'robotAttacked' && e.attack === 'burst')!.t;
+    const firstBurst = events.filter(({ t, e }) => e.type === 'hurt' && t >= burstAt && t < burstAt + 1);
+    expect(firstBurst.length).toBeGreaterThanOrEqual(BUZZBOLT.shots - 1);
+    for (const { e } of firstBurst) expect(e).toMatchObject({ amount: BUZZBOLT.shotDamage });
+  });
+
+  it('leads a moving car, so driving along doesn’t dodge the shots', () => {
+    const r = runOn(flatLevel(one('buzzbolt', 9)));
+    const events = play(r, 8, (run) => ({ ...NO_CONTROLS, right: run.car.pose().x < 60 }));
+    expect(hurts(events).length).toBeGreaterThanOrEqual(BUZZBOLT.shots);
+  });
+
+  it('its shots stop at the ground', () => {
+    const r = runOn(flatLevel([]));
+    r.step(NO_CONTROLS, STEP);
+    r.robots.bullets.push(makeBullet({ from: { x: 20, y: 3 }, at: { x: 22, y: -5 }, speed: 14, damage: 4, robotId: 'test' }));
+    play(r, 0.5);
+    expect(r.robots.bullets).toHaveLength(0);
+  });
+
+  it('a shield stops its shots from the front, but not from behind', () => {
+    const shot = (r: ExploreRun, dx: number) => {
+      const { x, y } = r.car.pose();
+      r.robots.bullets.push(makeBullet({ from: { x: x + dx, y: y + 2.5 }, at: { x, y }, speed: 14, damage: 4, robotId: 'test' }));
+      return hurts(play(r, 0.4)).filter((e) => e.type === 'hurt' && e.amount > 0);
+    };
+    const shielded = runOn(flatLevel([]), withShield);
+    shielded.step(NO_CONTROLS, STEP);
+    expect(shot(shielded, 1)).toHaveLength(0);
+    expect(shot(shielded, -1)).toHaveLength(1);
+    const plain = runOn(flatLevel([]));
+    plain.step(NO_CONTROLS, STEP);
+    expect(shot(plain, 1)).toHaveLength(1);
   });
 
   it('follows the car, a long way from home', () => {

@@ -572,7 +572,16 @@ Success Criteria:
 - Vitest: a burst's shots land around the car's position; a shield from the front stops them.
 - Screenshots of a Buzzbolt burst at iPad and iPhone sizes.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- Bullets live in shared/sim/robots/bullets.ts: straight and fast (14 m/s), gone after 1.2 s, stopped by the ground (the check widens with speed so none slip through). A shield faces the way a bullet travels.
+- Buzzbolt: 0.8 s glow, then 4 shots 0.12 s apart, 4 damage each, aimed where the car will be and spread 0.9 m along it. Most of a burst lands on a car standing still; driving doesn't dodge it.
+- Tracers are hot orange with a yellow core: the first pale-yellow ones were lost against the sky.
+- Zipbug bite 10. Later swarms: Green Hills 4 and 5 bugs, Dusty Dunes 5 (34 robots, so the level rule is now 25–36).
+- Screenshots: a bullet only lives about 0.2 s, so single page loads kept missing it. A throwaway script took 30 frames through the encounter and found the tracer frames by colour, on iPad and iPhone.
+- Driving and firing still finishes both levels without a wreck (104 and 136 damage taken, refilled at flags).
+
 
 ## Stage 33: Homing rockets
 Goal: Rockets you have to outrun, hop or shoot down.

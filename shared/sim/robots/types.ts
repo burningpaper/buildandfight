@@ -2,6 +2,7 @@
  * The shapes shared by the robot squad and the robots' behaviours.
  */
 import type { World } from 'planck';
+import type { Bullet } from './bullets.ts';
 import type { RobotKind } from './kinds.ts';
 
 /** Half the buggy's length, centre to bumper. */
@@ -76,6 +77,8 @@ export interface Robot {
   /** A leap or charge in progress: where it started and where it's going. */
   fromX: number;
   toX: number;
+  /** Buzzbolt: shots fired so far in this burst. */
+  shots: number;
   /** Boingo: this leap is a hop to catch up, not an attack. */
   hopping: boolean;
   /** Snapjaw: holding a car, and how hard it's being fought. */
@@ -94,21 +97,13 @@ export interface Bolt {
   from: string;
 }
 
-/** A Buzzbolt's bolt, falling straight down. */
-export interface Drop {
-  x: number;
-  y: number;
-  vy: number;
-  from: string;
-}
-
 export interface Pickup {
   id: string;
   x: number;
   y: number;
 }
 
-export type RobotAttack = 'bite' | 'drop' | 'squash' | 'ram' | 'bolt' | 'grab';
+export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'bolt' | 'grab';
 
 export type RobotEvent =
   | { type: 'robotWoke'; id: string }
@@ -128,7 +123,7 @@ export interface BrainContext {
   dt: number;
   events: RobotEvent[];
   bolts: Bolt[];
-  drops: Drop[];
+  bullets: Bullet[];
   /** Hurts a robot (a Rumbleball crashing into a wall), with the usual events. */
   damage(robot: Robot, amount: number): void;
 }

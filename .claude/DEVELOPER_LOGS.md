@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 32: the Buzzbolt opens fire
+
+A Buzzbolt used to let go of one slow bolt and hope. Now it glows, then fires four quick shots at the car, and it aims where the car is going to be, not where it was. Driving on doesn't dodge them. Facing it with a shield does, because the shield judges "front" by the way each bullet is travelling.
+
+The bullets have their own small module, as the stages to come will need more things that shoot. Each one flies straight, hurts whatever car it passes through, and stops at the ground. That ground check grows with the bullet's speed, so a fast shot can't step clean through a thin slope in a single frame.
+
+The first screenshots showed two problems. The tracers were pale yellow against a pale sky, which made them nearly invisible, so they're hot orange now. And they were nearly impossible to photograph: a bullet lives for about a fifth of a second. Separate page loads kept missing it, so a throwaway script took 30 frames through the fight and picked out the tracer frames by their colour.
+
+Zipbugs also bite harder, and the swarms in the second half of each level have 4 or 5 bugs.
+
+---
+
 ## 2026-12-28 — Stage 31: the robots fight back
 
 The complaint was fair: you could drive straight past every robot and nothing happened. They gave up the moment you were by, they hit like pillows, and your health crept back while you weren't looking. So this stage took away every safety net at once.

@@ -49,6 +49,7 @@ function standing(kind: RobotKind, x: number): Robot {
     drillRearm: 0,
     fromX: x,
     toX: x,
+    shots: 0,
     hopping: false,
     holding: false,
     wiggles: 0,
@@ -120,7 +121,7 @@ export class RobotGallery {
     this.time += dt;
     this.beat += dt;
     for (const robot of this.robots) this.pose(robot, dt);
-    this.view.update({ robots: this.robots, bolts: [], drops: [], pickups: [] }, dt);
+    this.view.update({ robots: this.robots, bolts: [], bullets: [], pickups: [] }, dt);
   }
 
   /** Puts one robot into the chosen state, the way the squad would. */
