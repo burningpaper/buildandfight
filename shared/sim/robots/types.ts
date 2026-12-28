@@ -40,6 +40,8 @@ export interface Prey {
   vx: number;
   /** Which way the player is steering: -1 left, 1 right, 0 neither. */
   steer: -1 | 0 | 1;
+  /** A helicopter off the ground: anti-air (ANTI_AIR) is for it. */
+  flying?: boolean;
   alive(): boolean;
   drillBox: Box | null;
   hurt(attack: Attack): void;
@@ -57,7 +59,7 @@ export interface Robot {
   x: number;
   /** The ground under it. */
   y: number;
-  /** How far its body is lifted off the ground: a Boingo mid-leap. */
+  /** How far its body is lifted off the ground: a Boingo mid-leap, or a Buzzbolt climbing after a helicopter. */
   lift: number;
   health: number;
   state: RobotState;
@@ -80,6 +82,9 @@ export interface Robot {
   toX: number;
   /** Buzzbolt: shots fired so far in this burst. Blockhead: rockets in this salvo. */
   shots: number;
+  /** Boingo: how high this leap goes, and whether it has already hit something on the way. */
+  leapHeight: number;
+  leapHit: boolean;
   /** Boingo: this leap is a hop to catch up, not an attack. */
   hopping: boolean;
   /** Snapjaw: holding a car, and how hard it's being fought. */

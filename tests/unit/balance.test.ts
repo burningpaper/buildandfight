@@ -5,6 +5,8 @@
  * - A player who only holds right is wrecked over and over, and never gets
  *   to the gate.
  * - A player who keeps moving and keeps firing gets there, but not for free.
+ * - A helicopter has it about as hard as a car, however high it flies
+ *   (anti-air, Stage 49).
  * - Nobody is wrecked just for coming back at a flag.
  *
  * Like a real player, each one presses the "stuck" button when the car is
@@ -17,6 +19,7 @@ import { CLOUD_ISLANDS } from '../../shared/level/cloudIslands.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
 import { FROZEN_PEAK, PEAK } from '../../shared/level/frozenPeak.ts';
 import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
+import { switchBody } from '../../shared/rules/build.ts';
 import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
@@ -55,6 +58,20 @@ function boosting(run: ExploreRun): boolean {
 const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right: true, boost: boosting(run) });
 const gunner = (run: ExploreRun): RunControls => ({ ...driver(run), fire: true });
 
+const heli = switchBody(starterFull, 'helicopter');
+
+/** Flies this high above the ground, and comes down low to fight Snapjaw. */
+function pilot(height: number, fire: boolean) {
+  return (run: ExploreRun): RunControls => {
+    const boss = run.robots.robots.find((r) => r.kind === 'snapjaw')!;
+    const nearBoss = boss.state !== 'destroyed' && boss.x - run.car.pose().x < 22;
+    const wanted = nearBoss ? 1 : height;
+    return { ...NO_CONTROLS, right: true, fire, lift: run.car.rotor!.heightAboveGround() < wanted };
+  };
+}
+const HIGH_M = 20;
+const LOW_M = 2;
+
 function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunControls, untilWrecks = Infinity) {
   const run = new ExploreRun(build, level, defaultTuning(), 'me');
   let wrecks = 0;
@@ -76,6 +93,23 @@ describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS])('$id', (le
     const { run, wrecks } = play(starterFull, level, gunner);
     expect(run.finished).toBe(true);
     expect(wrecks).toBeLessThanOrEqual(6);
+  }, 120_000);
+
+  it('a helicopter flying as high as it can is still wrecked at least once, but gets to the gate', () => {
+    const { run, wrecks } = play(heli, level, pilot(HIGH_M, true));
+    expect(run.finished).toBe(true);
+    expect(wrecks).toBeGreaterThanOrEqual(1);
+    expect(wrecks).toBeLessThanOrEqual(6);
+  }, 120_000);
+
+  it('a helicopter flying low gets to the gate, wrecked a few times at most', () => {
+    const { run, wrecks } = play(heli, level, pilot(LOW_M, true));
+    expect(run.finished).toBe(true);
+    expect(wrecks).toBeLessThanOrEqual(6);
+  }, 120_000);
+
+  it('a helicopter that never fires never gets to the gate', () => {
+    expect(play(heli, level, pilot(HIGH_M, false)).run.finished).toBe(false);
   }, 120_000);
 
   it('no flag is a trap: standing still after coming back there is safe for 5 s', () => {

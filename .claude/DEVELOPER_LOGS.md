@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 49: The robots look up
+
+For a day the helicopter was the best way to not play the game. Fly high, hold Fire, and the robots stood on the grass below like people waiting for a bus. A test pilot finished three of the four levels that way without a single wreck.
+
+Now they look up. Robots notice a helicopter however high it is. Buzzbolts climb until they hover over it and fire down. Boingos leap higher at a low one, aim for where it will be, and swat it on the way past. Blockhead's rockets turn tighter, because a helicopter can't hop out of the way. Zipbugs and Rumbleballs stay on the ground, so there is still a reason to fly. Cars meet none of it: every new number sits together in `ANTI_AIR`, and only applies to something flying.
+
+The first numbers were too fierce. Buzzbolts that keep up with a helicopter at 9 m/s wrecked a low pilot 17 times on Cloud Islands. At 8 m/s most of that went, but two spots still wrecked the same pilot at the same place again and again. Those were not hard fights, they were traps: a pack that met you all at once each time you came back. Thinning the two packs fixed what no global number could.
+
+One more find along the way: a helicopter could wedge its nose under the end of Frozen Peak's icicle roof, held down by the 4 m ceiling just short of the top. Now, if you push against something and hold Lift, the ceiling gives way until you are over.
+
+---
+
 ## 2026-12-28 — Stages 47 and 48: Cloud Islands
 
 Drive off the edge of the first island and nothing catches you, until something does. The wind takes the car, carries it up over the pink, and sets it down on the next island as if it had been planned all along.

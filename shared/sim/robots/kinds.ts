@@ -20,7 +20,7 @@ export interface RobotStats {
   /** Hit circle for shells, and how high its centre is above the ground. */
   radius: number;
   centreHeight: number;
-  /** Notices a car this close (and within 4 m up or down). */
+  /** Notices a car this close (and within 4 m up or down; a helicopter from much further below). */
   wakeRange: number;
   /**
    * The furthest it can hurt a car that has just appeared and is standing
@@ -45,6 +45,23 @@ export const ROBOTS: Record<RobotKind, RobotStats> = {
 
 /** Robots don't notice cars more than this far above or below them. */
 export const ROBOT_SIGHT_UP_DOWN = 4;
+/**
+ * Anti-air (Stage 49): how robots deal with a helicopter. Flying high used to
+ * be a free ride over every fight. Cars never meet any of this.
+ */
+export const ANTI_AIR = {
+  /** Robots notice a helicopter up to this far above them: higher than any can fly. */
+  sightUp: 14,
+  /** A Buzzbolt climbs until it hovers this far above the helicopter's middle... */
+  buzzboltAbove: 2.4,
+  /** ...this fast, m/s, and keeps up with this speed along the level. */
+  buzzboltClimb: 5,
+  buzzboltSpeed: 8,
+  /** A Boingo leaps at most this high at a helicopter: only low flyers are in reach. */
+  boingoHeight: 5,
+  /** Rockets turn this much faster after a helicopter, radians a second: it can't hop out of the way. */
+  rocketTurnRate: 4,
+};
 /**
  * Once awake, a robot chases until the car is this far away, ahead or
  * behind: you can outrun the slow ones, but not by just driving past.

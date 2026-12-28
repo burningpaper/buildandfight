@@ -897,7 +897,10 @@ Goal: Fun in both bodies, and the existing levels still fair.
 Success Criteria:
 - Balance tests pass for car and helicopter on every level.
 
-Status: Not Started
+Status: Complete
+- Measured with test pilots: a high helicopter used to finish three of four levels without a wreck. Now it takes 1 or 2 a level; a low one 1 or 2 (6 on Cloud Islands); the starter car 0 to 3.
+- Two packs on Cloud Islands were thinned: they wrecked a returning helicopter over and over.
+- A helicopter pressed against a wall with Lift held now climbs over it, even past the ceiling (it could wedge under Frozen Peak's icicle roof).
 
 ---
 

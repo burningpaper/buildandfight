@@ -3,7 +3,7 @@
  *
  * - Boingo: hops after the car, then crouches, leaps at where it is, and
  *   squashes. It can't be hurt in the air; after an attack it's dizzy, eyes
- *   glowing red.
+ *   glowing red. It leaps higher at a low helicopter, and swats it mid-leap.
  * - Rumbleball: rolls after the car, spins up, then rams, again and again.
  *   Shells bounce off while it charges. If it misses and crashes into a
  *   wall, the crash costs it half its health and leaves it stunned,
@@ -12,7 +12,7 @@
  *   the front. Every few seconds it lowers its shield, its launcher glows,
  *   and it fires two homing rockets; the shield stays down a moment after.
  */
-import { BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
+import { ANTI_AIR, BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
 import { groundBelow } from '../physicsWorld.ts';
 import { faceToward, rollAlong } from './ground.ts';
 import { launchRocket } from './rockets.ts';
@@ -29,7 +29,8 @@ export function boingo(robot: Robot, ctx: BrainContext): void {
     robot.state = 'busy';
     robot.timer = 0;
     robot.fromX = robot.x;
-    robot.toX = prey.x;
+    robot.leapHit = false;
+    aimLeap(robot, ctx);
     return;
   }
   const ready = robot.state === 'awake' && prey.alive() && robot.cooldown === 0 && robot.open === 0;
@@ -42,6 +43,29 @@ export function boingo(robot: Robot, ctx: BrainContext): void {
     return;
   }
   hopAfter(robot, ctx);
+}
+
+/** Leaps at where a car is; at a helicopter, higher, to where it will be at the top of the leap. */
+function aimLeap(robot: Robot, { prey }: BrainContext): void {
+  robot.toX = prey.x;
+  robot.leapHeight = BOINGO.height;
+  if (!prey.flying) return;
+  const reach = prey.y - robot.y - ROBOTS.boingo.centreHeight;
+  robot.leapHeight = Math.max(BOINGO.height, Math.min(ANTI_AIR.boingoHeight, reach));
+  // It passes the helicopter half way along, so it lands twice as far off.
+  const meetX = prey.x + (prey.vx * BOINGO.airSeconds) / 2;
+  robot.toX = robot.x + (meetX - robot.x) * 2;
+}
+
+/** A leaping Boingo that touches a helicopter on the way knocks it down a little, once a leap. */
+function swat(robot: Robot, { prey }: BrainContext): void {
+  if (!prey.flying || robot.leapHit || !prey.alive()) return;
+  const { centreHeight, radius } = ROBOTS.boingo;
+  const y = robot.y + robot.lift + centreHeight;
+  if (Math.abs(prey.x - robot.x) > CAR_HALF_LENGTH + radius || Math.abs(prey.y - y) > CAR_RIDE_HEIGHT + radius) return;
+  robot.leapHit = true;
+  prey.hurt({ amount: BOINGO.damage, from: { x: robot.x, y }, shieldBlocks: false });
+  prey.shove(0, -2);
 }
 
 /** A short hop towards the car, if there's ground to land on (never into a gap). */
@@ -61,10 +85,11 @@ function leap(robot: Robot, ctx: BrainContext): void {
   const { prey, dt } = ctx;
   robot.timer += dt;
   const seconds = robot.hopping ? BOINGO.hopSeconds : BOINGO.airSeconds;
-  const height = robot.hopping ? BOINGO.hopHeight : BOINGO.height;
+  const height = robot.hopping ? BOINGO.hopHeight : robot.leapHeight;
   const t = Math.min(1, robot.timer / seconds);
   robot.x = robot.fromX + (robot.toX - robot.fromX) * t;
   robot.lift = 4 * height * t * (1 - t);
+  if (!robot.hopping) swat(robot, ctx);
   if (t < 1) return;
   robot.lift = 0;
   // Look for the ground from the top of the leap, not from where it took
@@ -84,7 +109,7 @@ function leap(robot: Robot, ctx: BrainContext): void {
   robot.cooldown = BOINGO.dizzySeconds + BOINGO.cooldown;
   ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'squash', x: robot.x, y: robot.y });
   const under = Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH + ROBOTS.boingo.radius && Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 1.5;
-  if (prey.alive() && under) {
+  if (prey.alive() && under && !robot.leapHit) {
     prey.hurt({ amount: BOINGO.damage, from: { x: robot.x, y: robot.y + 2 }, shieldBlocks: false });
     prey.shove(0, -2);
   }

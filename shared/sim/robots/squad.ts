@@ -19,6 +19,8 @@ import { ROCKET, moveRockets, type Rocket } from './rockets.ts';
 const ROCKET_CLIMB_SECONDS = 0.3;
 import { groundNear } from './ground.ts';
 import {
+  ANTI_AIR,
+  BOINGO,
   DRILL_DPS_ON_ROBOTS,
   RAM,
   RAMMING_KINDS,
@@ -159,7 +161,8 @@ export class RobotSquad {
   private watch(robot: Robot, prey: Prey): void {
     const stats = ROBOTS[robot.kind];
     const dx = prey.x - robot.x;
-    const sameLayer = Math.abs(prey.y - (robot.y + stats.centreHeight)) < ROBOT_SIGHT_UP_DOWN;
+    const above = prey.y - (robot.y + stats.centreHeight);
+    const sameLayer = above > -ROBOT_SIGHT_UP_DOWN && above < (prey.flying ? ANTI_AIR.sightUp : ROBOT_SIGHT_UP_DOWN);
     if (robot.state === 'asleep') {
       if (prey.alive() && sameLayer && Math.abs(dx) < stats.wakeRange) this.wake(robot);
       return;
@@ -204,6 +207,7 @@ export class RobotSquad {
         open: 0,
         holding: false,
         hopping: false,
+        leapHit: false,
         shots: 0,
         wiggles: 0,
         heldDamage: 0,
@@ -310,6 +314,8 @@ export class RobotSquad {
       toX: placement.x,
       shots: 0,
       hopping: false,
+      leapHeight: BOINGO.height,
+      leapHit: false,
       holding: false,
       wiggles: 0,
       lastSteer: 0,

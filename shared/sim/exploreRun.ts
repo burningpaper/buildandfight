@@ -81,6 +81,9 @@ export type ExploreEvent =
   | { type: 'fell' }
   | { type: 'respawned' };
 
+/** A helicopter's skids higher than this count as flying: a hop off the ground doesn't. */
+const FLYING_ABOVE_M = 0.5;
+
 export class ExploreRun {
   readonly world: World;
   readonly car: Vehicle;
@@ -262,6 +265,7 @@ export class ExploreRun {
       y,
       vx: chassis.getLinearVelocity().x,
       steer: controls.right && !controls.left ? 1 : controls.left && !controls.right ? -1 : 0,
+      flying: (this.car.rotor?.heightAboveGround() ?? 0) > FLYING_ABOVE_M,
       alive: () => !this.wrecked,
       drillBox: this.car.drillBox(),
       hurt: (attack) => events.push(...this.hurt(attack)),

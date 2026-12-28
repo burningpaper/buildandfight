@@ -133,8 +133,7 @@ function buildCloudIslands() {
   const behindMills = meadow(b, { length: 36, humps: 2, humpWidth: 16, humpHeight: 0.7 });
   b.robot('rumbleball', behindMills.start + 6);
   swarm(b, behindMills.start + 12, 2);
-  b.robot('buzzbolt', behindMills.start + 16);
-  b.robot('blockhead', behindMills.start + 22).robot('buzzbolt', behindMills.start + 28);
+  b.robot('blockhead', behindMills.start + 26);
   tree(b, behindMills.end - 2, 1);
   cross({ id: 'last-puff', width: 18, rise: 2, puffs: { blow: 3, rest: 2.5 } });
 
@@ -145,8 +144,8 @@ function buildCloudIslands() {
   b.robot('buzzbolt', ninth.start + 22).robot('boingo', ninth.start + 30, 0.5);
   swarm(b, ninth.start + 38, 2);
   b.robot('blockhead', ninth.start + 42);
-  b.robot('buzzbolt', ninth.start + 46).robot('rumbleball', ninth.start + 54);
-  b.robot('blockhead', ninth.start + 62).robot('buzzbolt', ninth.start + 68);
+  b.robot('rumbleball', ninth.start + 54);
+  b.robot('buzzbolt', ninth.start + 60).robot('blockhead', ninth.start + 68);
   descend(b, { drop: 2 });
   cross({ id: 'to-the-boss', width: 18, rise: 0 });
 

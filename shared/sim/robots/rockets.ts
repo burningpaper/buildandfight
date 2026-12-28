@@ -9,12 +9,15 @@
  * - shooting it down: a rocket is a target, and the cannon puts rockets
  *   coming at you before anything else.
  *
+ * After a helicopter they turn more tightly (ANTI_AIR), as it can't hop.
+ *
  * A rocket bursts when it reaches the car, hits the ground, or burns out.
  * The blast hurts a car close by. It's a blast, not a bolt, so a shield
  * doesn't stop it.
  */
 import type { World } from 'planck';
 import { groundBelow } from '../physicsWorld.ts';
+import { ANTI_AIR } from './kinds.ts';
 import { CAR_HALF_LENGTH, type Prey, type RobotEvent } from './types.ts';
 
 export interface Rocket {
@@ -47,14 +50,14 @@ export function launchRocket(id: string, from: { x: number; y: number }, angle: 
 }
 
 /**
- * Turns a rocket towards `target`, by no more than its turn rate allows in
+ * Turns a rocket towards `target`, by no more than `turnRate` allows in
  * `dt`. Its speed never changes. Pure, for the tests.
  */
-export function steerRocket(rocket: Rocket, target: { x: number; y: number }, dt: number): void {
+export function steerRocket(rocket: Rocket, target: { x: number; y: number }, dt: number, turnRate = ROCKET.turnRate): void {
   const heading = Math.atan2(rocket.vy, rocket.vx);
   const wanted = Math.atan2(target.y - rocket.y, target.x - rocket.x);
   const off = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
-  const turn = Math.max(-ROCKET.turnRate * dt, Math.min(ROCKET.turnRate * dt, off));
+  const turn = Math.max(-turnRate * dt, Math.min(turnRate * dt, off));
   const angle = heading + turn;
   rocket.vx = Math.cos(angle) * ROCKET.speed;
   rocket.vy = Math.sin(angle) * ROCKET.speed;
@@ -71,7 +74,7 @@ export function moveRockets(rockets: Rocket[], dt: number, world: World, prey: P
   for (let i = rockets.length - 1; i >= 0; i--) {
     const rocket = rockets[i]!;
     rocket.age += dt;
-    if (rocket.age > ROCKET.launchSeconds && prey.alive()) steerRocket(rocket, prey, dt);
+    if (rocket.age > ROCKET.launchSeconds && prey.alive()) steerRocket(rocket, prey, dt, prey.flying ? ANTI_AIR.rocketTurnRate : ROCKET.turnRate);
     rocket.x += rocket.vx * dt;
     rocket.y += rocket.vy * dt;
     const reach = 0.2 + Math.abs(rocket.vy * dt);

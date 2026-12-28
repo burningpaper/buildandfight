@@ -8,6 +8,10 @@ import type { Build } from '../../shared/build.ts';
 import { PARTS } from '../../shared/parts.ts';
 import { fit, switchBody } from '../../shared/rules/build.ts';
 import { DEFAULT_FLIGHT_CEILING_M, FLIGHT } from '../../shared/sim/flight.ts';
+import { FROZEN_PEAK } from '../../shared/level/frozenPeak.ts';
+import { ExploreRun } from '../../shared/sim/exploreRun.ts';
+import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
+import { defaultTuning } from '../../shared/tuning.ts';
 import { flatGround, makeRig, starterFull } from '../support/physicsHarness.ts';
 
 const heli: Build = switchBody(starterFull, 'helicopter');
@@ -134,4 +138,16 @@ describe('flying along', () => {
     expect(rig.car.pose().x).toBeGreaterThan(30);
     expect(rig.car.pose().y).toBeLessThan(DEFAULT_FLIGHT_CEILING_M + 2);
   });
+});
+
+it('climbs over the end of Frozen Peak’s icicle roof when Right and Lift are held against it', () => {
+  const flag = FROZEN_PEAK.checkpoints.findIndex((c) => c.id === 'ice-bridge');
+  const run = new ExploreRun(heli, { ...FROZEN_PEAK, robots: [] }, defaultTuning(), 'me', flag);
+  const hold = (lift: boolean) => run.step({ ...NO_CONTROLS, right: true, lift, fire: false }, 1 / 60);
+  // Fly in 3 m up, which puts its nose against the roof's end...
+  for (let t = 0; t < 8; t += 1 / 60) hold(run.car.rotor!.heightAboveGround() < 3);
+  expect(run.car.pose().x).toBeLessThan(984.7);
+  // ...then hold Lift.
+  for (let t = 0; t < 8; t += 1 / 60) hold(true);
+  expect(run.car.pose().x).toBeGreaterThan(995);
 });

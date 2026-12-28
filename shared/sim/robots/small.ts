@@ -5,10 +5,10 @@
  *   slow or stopped car gets bitten.
  * - Buzzbolt: follows the car, hovering just ahead of it, glows, then fires
  *   a burst of four quick shots down at it. A hop into it, or a shell,
- *   finishes it.
+ *   finishes it. It climbs after a helicopter, and fires down on that too.
  */
 import { groundBelow } from '../physicsWorld.ts';
-import { BUZZBOLT, ROBOTS, ZIPBUG } from './kinds.ts';
+import { ANTI_AIR, BUZZBOLT, ROBOTS, ZIPBUG } from './kinds.ts';
 import { leadTarget, makeBullet } from './bullets.ts';
 import { rollAlong } from './ground.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
@@ -52,13 +52,17 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
 
   // Hover a little ahead of the car, wherever it goes.
   const want = prey.x + BUZZBOLT.ahead;
-  const step = Math.max(-BUZZBOLT.speed * dt, Math.min(BUZZBOLT.speed * dt, want - robot.x));
-  robot.x += step;
-  robot.y = groundUnder(ctx, robot);
+  const speed = prey.flying ? ANTI_AIR.buzzboltSpeed : BUZZBOLT.speed;
+  robot.x += Math.max(-speed * dt, Math.min(speed * dt, want - robot.x));
+  const ground = groundUnder(ctx, robot);
+  // Up high, when the ground steps away (a gap, a cliff), it doesn't jump with it.
+  if (prey.flying) robot.lift = Math.max(0, robot.lift + robot.y - ground);
+  robot.y = ground;
+  climbAfter(robot, ctx);
 
   // Bumping into it, say with a hop, knocks half its health off: two good
   // hops bring it down.
-  const centreY = robot.y + ROBOTS.buzzbolt.centreHeight;
+  const centreY = robot.y + robot.lift + ROBOTS.buzzbolt.centreHeight;
   robot.touchRearm = Math.max(0, robot.touchRearm - dt);
   const bumped = prey.alive() && Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH && Math.abs(prey.y + 0.4 - centreY) < 0.9;
   if (bumped && robot.touchRearm === 0) {
@@ -98,6 +102,13 @@ function burst(robot: Robot, ctx: BrainContext, centreY: number): void {
   if (robot.shots < BUZZBOLT.shots) return;
   robot.state = 'awake';
   robot.timer = 0;
+}
+
+/** Climbs to hover over a helicopter; over a car, comes back down to its usual height. */
+function climbAfter(robot: Robot, { prey, dt }: BrainContext): void {
+  const want = prey.flying ? Math.max(0, prey.y + ANTI_AIR.buzzboltAbove - robot.y - ROBOTS.buzzbolt.centreHeight) : 0;
+  const step = ANTI_AIR.buzzboltClimb * dt;
+  robot.lift += Math.max(-step, Math.min(step, want - robot.lift));
 }
 
 /** Flying robots keep track of the ground below, for their height and the bolt's landing spot. */

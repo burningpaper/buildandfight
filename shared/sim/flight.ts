@@ -13,13 +13,14 @@
  *   climbs slower, but every helicopter that can leave the garage can climb.
  * - On ground levels it can only fly so high above the ground (the level's
  *   flight ceiling), so robots can still reach it and it can't skip the level.
+ *   Nose against a wall, holding Lift, the ceiling gives way so it can climb over.
  *
  * Every push is a force towards a target speed (force = mass × gain × the
  * speed still missing), capped, which keeps the motion smooth and stable.
  */
 import { Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
-import { groundBelow } from './physicsWorld.ts';
+import { groundBelow, type FixtureTag } from './physicsWorld.ts';
 
 export interface FlightControls {
   left: boolean;
@@ -73,6 +74,11 @@ export const FLIGHT = {
    * Slower than it sinks, so after a cliff it is never told to climb.
    */
   dropEase: 1,
+  /** Pressed against something with Lift held (slower than this, m/s), the ceiling gives way... */
+  blockedSpeed: 0.5,
+  /** ...this fast, m/s, by at most this much, metres. Never against Snapjaw. */
+  climbOverSpeed: 2,
+  climbOverM: 4,
 } as const;
 
 const REFERENCE_MASS_KG = 250;
@@ -83,6 +89,8 @@ export class Rotor {
   /** How high above the ground the level lets helicopters fly, metres. */
   ceilingM = DEFAULT_FLIGHT_CEILING_M;
   private lifting = false;
+  /** How far the ceiling has given way so it can climb over what's in front of it. */
+  private climbOver = 0;
   /** The real ground under the skids, as last measured. */
   private groundUnderY: number | null = null;
   /** The ground the ceiling is measured from: the real ground, eased over gaps and cliffs. */
@@ -163,6 +171,7 @@ export class Rotor {
   reset(): void {
     this.groundUnderY = null;
     this.ceilingGroundY = null;
+    this.climbOver = 0;
     this.lifting = false;
   }
 
@@ -171,14 +180,33 @@ export class Rotor {
     if (this.engines < 1) return;
     const mass = this.chassis.getMass();
     const velocity = this.chassis.getLinearVelocity();
+    this.easeCeiling(controls, velocity.x, dt);
     this.pushUpAndDown(controls, mass, velocity.y);
     this.pushAlong(controls, mass, velocity.x);
     this.level(velocity.x);
   }
 
+  /** Holding Lift and pushing against a wall at the ceiling: let it rise until it clears the top. */
+  private easeCeiling(controls: FlightControls, vx: number, dt: number): void {
+    const pushing = controls.left !== controls.right && Math.abs(vx) < FLIGHT.blockedSpeed;
+    const atCeiling = this.highestM() + this.climbOver - this.heightAboveGround() < CEILING_EASE_M;
+    const rise = controls.lift && pushing && atCeiling && !this.touchingBoss() ? FLIGHT.climbOverSpeed : -FLIGHT.dropEase;
+    this.climbOver = Math.max(0, Math.min(FLIGHT.climbOverM, this.climbOver + rise * dt));
+  }
+
+  /** Pressed against Snapjaw, or the snapping wall above it. */
+  private touchingBoss(): boolean {
+    for (let edge = this.chassis.getContactList(); edge; edge = edge.next ?? null) {
+      if (!edge.contact.isTouching()) continue;
+      const fixtures = [edge.contact.getFixtureA(), edge.contact.getFixtureB()];
+      if (fixtures.some((f) => (f.getUserData() as FixtureTag | null)?.kind === 'boss')) return true;
+    }
+    return false;
+  }
+
   private pushUpAndDown(controls: FlightControls, mass: number, vy: number): void {
     const height = this.heightAboveGround();
-    const roomAbove = this.highestM() - height;
+    const roomAbove = this.highestM() + this.climbOver - height;
     // The climb fades out over the last metre and a half, so it glides up to
     // the ceiling instead of overshooting; above it (after a cliff, or going
     // downhill), it sinks.
