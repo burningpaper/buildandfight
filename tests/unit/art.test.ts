@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MOUNTS, cabinRoofPoint, placePart } from '../../shared/mounts.ts';
@@ -35,6 +35,47 @@ describe('art files', () => {
       expect(readFileSync(art('world', 'boss.svg'), 'utf8')).toContain(`<g id="${group}">`);
     },
   );
+});
+
+/** Every piece the robot rigs (client/src/render/robotRig.ts) build robots from. */
+const ROBOT_PIECES = [
+  'zipbug',
+  'zipbug-wheel',
+  'buzzbolt',
+  'buzzbolt-rotor',
+  'boingo',
+  'boingo-spring',
+  'boingo-foot',
+  'rumbleball',
+  'rumbleball-spikes',
+  'blockhead',
+  'blockhead-wheel',
+  'blockhead-shield',
+  'snapjaw',
+  'snapjaw-back',
+  'snapjaw-claw',
+  'snapjaw-tail',
+];
+
+describe('robot art', () => {
+  it.each(ROBOT_PIECES)('%s.svg exists, is self-contained and has a viewBox in art units', (name) => {
+    const svg = readFileSync(art('robots', `${name}.svg`), 'utf8');
+    expect(svg).not.toMatch(/href=|url\((?!#)/);
+    for (const [, id] of svg.matchAll(/url\(#([a-z]+)\)/g)) expect(svg).toContain(`id="${id}"`);
+    const box = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(' ').map(Number);
+    expect(box).toHaveLength(4);
+    expect(box!.every(Number.isFinite)).toBe(true);
+  });
+
+  it('has nothing in art/robots that no rig uses', () => {
+    const files = readdirSync(art('robots')).map((f) => f.replace(/\.svg$/, ''));
+    expect(files.sort()).toEqual([...ROBOT_PIECES].sort());
+  });
+
+  it('keeps each moving piece where the guide drew it: wheels centred on their axles', () => {
+    expect(readFileSync(art('robots', 'zipbug-wheel.svg'), 'utf8')).toContain('viewBox="29 79 38 38"');
+    expect(readFileSync(art('robots', 'blockhead-wheel.svg'), 'utf8')).toContain('viewBox="103 199 50 50"');
+  });
 });
 
 describe('mounts.json', () => {

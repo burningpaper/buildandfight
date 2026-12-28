@@ -19,7 +19,15 @@ const WORLD_SVGS = import.meta.glob('../../../art/world/*.svg', {
   eager: true,
 }) as Record<string, string>;
 
+const ROBOT_SVGS = import.meta.glob('../../../art/robots/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
 export const TEXTURE_SCALE = 3;
+/** Robot art has 100-170 units to the metre already, so 2x is plenty sharp. */
+export const ROBOT_TEXTURE_SCALE = 2;
 
 function fileName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1, -'.svg'.length);
@@ -68,11 +76,41 @@ export function worldTextures(): Promise<TextureSet> {
   return pending;
 }
 
-async function loadSet(files: Record<string, string>, prepare: (svg: string) => string): Promise<TextureSet> {
+export function robotTextures(): Promise<TextureSet> {
+  let pending = cache.get('robots');
+  if (!pending) {
+    pending = loadSet(ROBOT_SVGS, (svg) => svg, ROBOT_TEXTURE_SCALE);
+    cache.set('robots', pending);
+  }
+  return pending;
+}
+
+/** Where a robot piece sits in its robot's art units: the x, y, width and height of its viewBox. */
+export interface ArtBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function robotArtBox(name: string): ArtBox {
+  const entry = Object.entries(ROBOT_SVGS).find(([path]) => fileName(path) === name);
+  if (!entry) throw new Error(`missing robot art ${name}`);
+  return readViewBox(entry[1], name);
+}
+
+export function readViewBox(svg: string, name: string): ArtBox {
+  const numbers = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(/\s+/).map(Number);
+  if (!numbers || numbers.length !== 4 || numbers.some((n) => !Number.isFinite(n))) throw new Error(`robot art ${name} has no viewBox`);
+  const [x = 0, y = 0, w = 0, h = 0] = numbers;
+  return { x, y, w, h };
+}
+
+async function loadSet(files: Record<string, string>, prepare: (svg: string) => string, scale = TEXTURE_SCALE): Promise<TextureSet> {
   const entries = await Promise.all(
     Object.entries(files).map(async ([path, svg]) => {
       try {
-        return [fileName(path), await rasterise(prepare(svg), TEXTURE_SCALE)] as const;
+        return [fileName(path), await rasterise(prepare(svg), scale)] as const;
       } catch (error) {
         throw new Error(`could not load art ${fileName(path)}`, { cause: error });
       }

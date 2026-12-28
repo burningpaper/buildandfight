@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -14 198 146" width="198" height="146">
+<defs><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fc" stop-opacity="1"></stop><stop offset="0.4" stop-color="#aeb8ca" stop-opacity="1"></stop><stop offset="0.55" stop-color="#7d879c" stop-opacity="1"></stop><stop offset="1" stop-color="#4c556a" stop-opacity="1"></stop></linearGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"></stop><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"></stop><stop offset="0.6" stop-color="#000" stop-opacity="0.06"></stop><stop offset="1" stop-color="#000" stop-opacity="0.48"></stop></linearGradient><linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a859c" stop-opacity="1"></stop><stop offset="0.35" stop-color="#454e63" stop-opacity="1"></stop><stop offset="1" stop-color="#1d2231" stop-opacity="1"></stop></linearGradient></defs>
+<path d="M46 46Q30 14 8 12M62 38Q54 8 36 2" stroke="#4a5368" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" ></path>
+<circle cx="8" cy="12" r="7" fill="#ffc928" ></circle>
+<circle cx="36" cy="4" r="7" fill="#ffc928" ></circle>
+<path d="M34 74L2 62L14 84L2 100L36 92Z" fill="url(#steel)" ></path>
+<path d="M24 90Q26 30 96 28Q160 32 164 90Z" fill="#8b4fd8" ></path>
+<path d="M24 90Q26 30 96 28Q160 32 164 90Z" fill="url(#shade)" ></path>
+<path d="M104 30Q96 60 100 88" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".3"></path>
+<path d="M112 42Q138 46 148 66" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".5"></path>
+<rect x="20" y="84" width="146" height="14" rx="6" fill="url(#dark)" ></rect>
+<circle cx="56" cy="62" r="22.09" fill="#ff3b4b" fill-opacity=".25"></circle>
+<circle cx="56" cy="62" r="16.25" fill="#141a33" ></circle>
+<circle cx="56" cy="62" r="13" fill="#ff3b4b" ></circle>
+<circle cx="56" cy="62" r="5.85" fill="#ffe9a8" ></circle>
+<path d="M36.5 41.2L71.6 52.9" stroke="#141a33" stroke-width="7.15" fill="none" stroke-linecap="round" stroke-linejoin="round" ></path>
+</svg>

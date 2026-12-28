@@ -291,7 +291,10 @@ Success Criteria:
 - Screenshots on iPad and iPhone sizes of each robot: asleep, warning and destroyed.
 - 60 fps on the iPad with every robot awake (hand check).
 
-Status: Not Started
+Status: Complete, except the 60 fps hand check on a real iPad, which is waiting for you. The guide is kept in `design/Robot guide.html`, and `npm run extract-robots` cuts it into `art/robots/`. Rigs are in `client/src/render/robotRig.ts`. `/?gallery=robots` shows every robot in every state, and `tests/e2e/robots.spec.ts` screenshots them at iPad and iPhone sizes. Changes from the plan:
+- Blockhead's shield swings down like a drawbridge, rather than sliding into the ground.
+- Snapjaw's arm stretches to reach a car it grabs.
+- The wheels get faint spoke marks, so you can see them turn.
 
 ---
 

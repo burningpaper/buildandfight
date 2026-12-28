@@ -15,8 +15,8 @@ import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { Camera } from '../render/camera.ts';
 import { LevelView } from '../render/levelView.ts';
-import { partTextures, worldTextures } from '../render/textures.ts';
-import { POP_SIZE, RobotView } from '../render/robotView.ts';
+import { partTextures, robotTextures, worldTextures } from '../render/textures.ts';
+import { RobotView } from '../render/robotView.ts';
 import { ShellView } from '../render/shellView.ts';
 import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.ts';
@@ -101,7 +101,7 @@ export class DriveScreen {
   private readonly carView: VehicleView;
   private readonly levelView: LevelView;
   private readonly shellView = new ShellView(prefersReducedMotion());
-  private readonly robotView = new RobotView(prefersReducedMotion());
+  private readonly robotView: RobotView;
   private readonly healthPanel = new HealthPanel();
   private firing = false;
   private readonly notices: DriveNotices;
@@ -121,20 +121,22 @@ export class DriveScreen {
   private time = 0;
 
   static async create(options: DriveScreenOptions): Promise<DriveScreen> {
-    const [parts, world] = await Promise.all([partTextures(options.colour), worldTextures()]);
-    return new DriveScreen(options, parts, world);
+    const [parts, world, robots] = await Promise.all([partTextures(options.colour), worldTextures(), robotTextures()]);
+    return new DriveScreen(options, parts, world, robots);
   }
 
   private constructor(
     private readonly options: DriveScreenOptions,
     parts: Awaited<ReturnType<typeof partTextures>>,
     worldArt: Awaited<ReturnType<typeof worldTextures>>,
+    robotArt: Awaited<ReturnType<typeof robotTextures>>,
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
     this.session = new DriveSession(build, level, tuning, 'me', options.startCheckpoint, opened);
     this.backdrop = new Backdrop(worldArt);
     this.levelView = new LevelView(level, worldArt);
+    this.robotView = new RobotView(robotArt, prefersReducedMotion());
     this.world.addChild(this.levelView.root, this.robotView.root);
     if (options.together) {
       // Under my car, so mine is always the one in front.
@@ -275,11 +277,14 @@ export class DriveScreen {
           this.shellView.burst('spark', event.x, event.y);
           break;
         case 'robotDestroyed':
-          this.robotView.pop(event.x, event.y, POP_SIZE[event.kind]);
+          this.robotView.pop(event.x, event.y, event.kind);
           if (event.kind === 'snapjaw') this.notices.say('The road is open!', 1.6);
           break;
         case 'robotAttacked':
           if (event.attack === 'grab') this.notices.say('Wiggle free! ◀ ▶', 1.6);
+          break;
+        case 'robotHurt':
+          this.robotView.hurt(event.id);
           break;
         case 'robotBlocked':
           this.shellView.burst('puff', event.x, event.y);

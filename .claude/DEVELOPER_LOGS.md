@@ -4,6 +4,52 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: The robots get their faces (Stage 13b)
+
+**What happened.** The stand-in shapes are gone. Every robot on the road is
+now the Robot guide's own drawing, cut into the pieces that move.
+
+**Cutting, not redrawing.** The guide draws each robot as one SVG symbol. A
+new tool, `npm run extract-robots`, splits each symbol by its top-level
+elements:
+- a body and one wheel for Zipbug;
+- a rotor for Buzzbolt;
+- a head, spring and foot for Boingo;
+- spikes for Rumbleball;
+- treads and a shield for Blockhead;
+- a claw and tail for Snapjaw.
+
+Every piece keeps the guide's coordinates, so putting a robot back together
+is just placing sprites where the guide drew them. The tool refuses to run
+if any element ends up in no piece, so a change to the guide can't quietly
+lose an antenna. The SVG helpers it shares with the first design tool moved
+into `tools/svgTools.ts`. Rerunning that tool rewrote `art/` byte for byte,
+which proved the move changed nothing.
+
+**One snag: the wheels.** The guide's wheels are perfect rings, and a
+spinning ring looks exactly like a still one. The tool adds three faint
+spoke marks. Wheels and spikes turn by the distance the robot actually
+moved, so they never skid. That also means they keep turning under Reduce
+Motion, because it's real movement, not decoration.
+
+**What a child has to read.** A sleeping robot has its eyes shut and looks
+greyer. A warning glows orange round the eyes, and each robot also *does*
+something: Boingo crouches on its spring, Rumbleball revs its spikes and
+shudders, Snapjaw raises its claw. An open weak spot glows red: Blockhead's
+shield swings down like a drawbridge, uncovering its target. A dizzy robot
+has stars. A hit flashes red and jolts.
+
+**Snapjaw's reach.** In the guide its claw tip is 2.7 m out, but a grabbed
+car can be held almost 4 m away. So while it holds a car, its arm stretches
+out to meet it. Otherwise the grab would look like it happens at a distance.
+
+**The gallery.** `/?gallery=robots` lines up all six robots with a button
+for each state. It made checking the art take seconds instead of a drive to
+each robot, and an e2e test now clicks through every state on iPad and
+iPhone sizes and fails on any error.
+
+---
+
 ## 2026-12-28: The Robot guide comes to Green Hills (Stage 13a)
 
 **What happened.** A design canvas arrived with nine robots, a level map and

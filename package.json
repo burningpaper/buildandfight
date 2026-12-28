@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "extract-art": "tsx tools/extract-design.ts"
+    "extract-art": "tsx tools/extract-design.ts",
+    "extract-robots": "tsx tools/extract-robots.ts"
   },
   "dependencies": {
     "pixi.js": "^8.24.0",

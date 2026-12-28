@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -14 198 298" width="198" height="298">
+<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"></stop><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"></stop><stop offset="0.6" stop-color="#000" stop-opacity="0.06"></stop><stop offset="1" stop-color="#000" stop-opacity="0.48"></stop></linearGradient><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fc" stop-opacity="1"></stop><stop offset="0.4" stop-color="#aeb8ca" stop-opacity="1"></stop><stop offset="0.55" stop-color="#7d879c" stop-opacity="1"></stop><stop offset="1" stop-color="#4c556a" stop-opacity="1"></stop></linearGradient><linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a859c" stop-opacity="1"></stop><stop offset="0.35" stop-color="#454e63" stop-opacity="1"></stop><stop offset="1" stop-color="#1d2231" stop-opacity="1"></stop></linearGradient></defs>
+<path d="M22 34Q24 14 46 12H126Q148 14 150 34V96Q148 116 126 118H46Q24 116 22 96Z" fill="#1fa3a3" ></path>
+<path d="M22 34Q24 14 46 12H126Q148 14 150 34V96Q148 116 126 118H46Q24 116 22 96Z" fill="url(#shade)" ></path>
+<rect x="40" y="20" width="80" height="8" rx="4" fill="#fff" fill-opacity=".45"></rect>
+<rect x="82" y="0" width="8" height="16" rx="0" fill="url(#steel)" ></rect>
+<circle cx="86" cy="2" r="8" fill="#ffc928" ></circle>
+<circle cx="86" cy="2" r="8" fill="url(#shade)" ></circle>
+<rect x="6" y="48" width="20" height="36" rx="6" fill="url(#dark)" ></rect>
+<rect x="146" y="48" width="20" height="36" rx="6" fill="url(#dark)" ></rect>
+<path d="M50 90h16l-8 16Z" fill="#fff" ></path>
+<path d="M68 90h16l-8 16Z" fill="#fff" ></path>
+<path d="M86 90h16l-8 16Z" fill="#fff" ></path>
+<path d="M104 90h16l-8 16Z" fill="#fff" ></path>
+<rect x="42" y="84" width="86" height="8" rx="4" fill="#141a33" ></rect>
+<circle cx="62" cy="56" r="22.09" fill="#ff3b4b" fill-opacity=".25"></circle>
+<circle cx="62" cy="56" r="16.25" fill="#141a33" ></circle>
+<circle cx="62" cy="56" r="13" fill="#ff3b4b" ></circle>
+<circle cx="62" cy="56" r="5.85" fill="#ffe9a8" ></circle>
+<path d="M42.5 35.2L77.6 46.9" stroke="#141a33" stroke-width="7.15" fill="none" stroke-linecap="round" stroke-linejoin="round" ></path>
+<circle cx="108" cy="56" r="22.09" fill="#ff3b4b" fill-opacity=".25"></circle>
+<circle cx="108" cy="56" r="16.25" fill="#141a33" ></circle>
+<circle cx="108" cy="56" r="13" fill="#ff3b4b" ></circle>
+<circle cx="108" cy="56" r="5.85" fill="#ffe9a8" ></circle>
+<path d="M88.5 35.2L123.6 46.9" stroke="#141a33" stroke-width="7.15" fill="none" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="46" y="116" width="80" height="12" rx="5" fill="url(#steel)" ></rect>
+</svg>
