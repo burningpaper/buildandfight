@@ -1,47 +1,67 @@
 /**
- * The sky behind Green Hills: sun, drifting clouds, and two rows of hills
- * that slide past more slowly than the ground, for a sense of depth.
+ * The sky behind a level: its sun, drifting clouds (if it has any), and rows
+ * of scenery that slide past more slowly than the ground, for a sense of
+ * depth. What's in it comes from the level's theme (themes.ts).
  */
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, FillGradient, Graphics, Sprite } from 'pixi.js';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
+import type { BackdropRow, HillRow, LevelTheme, ShapeRow } from './themes.ts';
 
-const SKY = '#7fd0f5';
+/** The design's artboards are this tall; their shapes scale with the screen. */
+const ARTBOARD_HEIGHT = 834;
+
+interface Row {
+  style: BackdropRow;
+  graphics: Graphics;
+  /** The row repeats every `period` pixels, so sliding it never shows a seam. */
+  period: number;
+}
 
 export class Backdrop {
   readonly root = new Container();
   private readonly sky = new Graphics();
-  private readonly sun: Sprite;
+  private readonly sun: Sprite | Graphics;
   private readonly clouds: Sprite[] = [];
-  private readonly far = new Graphics();
-  private readonly near = new Graphics();
-  private period = 1;
+  private readonly rows: Row[];
   private width = 0;
   private height = 0;
 
-  constructor(textures: TextureSet) {
+  constructor(
+    textures: TextureSet,
+    private readonly theme: LevelTheme,
+  ) {
     this.root.addChild(this.sky);
-    this.sun = new Sprite(requireTexture(textures, 'sun'));
+    this.sun = theme.sun.kind === 'sprite' ? new Sprite(requireTexture(textures, 'sun')) : new Graphics();
     this.root.addChild(this.sun);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; theme.clouds && i < 4; i++) {
       const cloud = new Sprite(requireTexture(textures, 'cloud'));
       cloud.alpha = 0.95;
       this.clouds.push(cloud);
       this.root.addChild(cloud);
     }
-    this.root.addChild(this.far, this.near);
+    this.rows = theme.rows.map((style) => ({ style, graphics: new Graphics(), period: 1 }));
+    for (const row of this.rows) this.root.addChild(row.graphics);
   }
 
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    const unit = height / 834; // the reference picture's height
-    this.sky.clear().rect(0, 0, width, height).fill(SKY);
-    this.sun.scale.set(unit / TEXTURE_SCALE);
-    this.sun.position.set(width * 0.47, height * 0.12);
-    // The hills repeat every `period` pixels, so sliding them never shows a seam.
-    this.period = Math.round(width * 1.2);
-    drawHills(this.far, this.period, height, unit, { base: 430, wobble: 55, colour: '#5fb6d8', phase: 0 });
-    drawHills(this.near, this.period, height, unit, { base: 500, wobble: 45, colour: '#48b98c', phase: 1.7 });
+    const unit = height / ARTBOARD_HEIGHT;
+    const { sky, sun, sunAt } = this.theme;
+    const gradient = new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, textureSpace: 'local' });
+    gradient.addColorStop(0, sky.top).addColorStop(1, sky.bottom);
+    this.sky.clear().rect(0, 0, width, height).fill(gradient);
+    if (this.sun instanceof Sprite) {
+      this.sun.scale.set(unit / TEXTURE_SCALE);
+      this.sun.position.set(width * sunAt.x, height * sunAt.y);
+    } else if (sun.kind === 'disc') {
+      this.sun.clear().circle(width * sunAt.x, height * sunAt.y, sun.radius * unit).fill(sun.colour);
+    }
+    for (const row of this.rows) {
+      row.period = row.style.kind === 'hills' ? Math.round(width * 1.2) : Math.round(row.style.repeat * unit);
+      if (row.style.kind === 'hills') drawHills(row.graphics, row.period, width, height, unit, row.style);
+      else drawShapes(row.graphics, row.period, width, unit, row.style);
+    }
     this.clouds.forEach((cloud, i) => {
       cloud.scale.set((unit / TEXTURE_SCALE) * (i % 2 ? 0.7 : 1));
       cloud.y = height * (0.18 + 0.1 * (i % 3));
@@ -51,8 +71,9 @@ export class Backdrop {
   /** `cameraX` in metres; `pixelsPerMetre` from the camera. */
   update(cameraX: number, pixelsPerMetre: number, time: number): void {
     const px = cameraX * pixelsPerMetre;
-    this.far.x = -(((px * 0.15) % this.period) + this.period) % this.period;
-    this.near.x = -(((px * 0.3) % this.period) + this.period) % this.period;
+    for (const { graphics, period, style } of this.rows) {
+      graphics.x = -((((px * style.parallax) % period) + period) % period);
+    }
     const span = this.width + 400;
     this.clouds.forEach((cloud, i) => {
       const x = i * (span / this.clouds.length) - px * 0.05 + time * 6;
@@ -67,21 +88,67 @@ export class Backdrop {
 
 /**
  * A soft row of hills, drawn as a sum of sines that repeats exactly every
- * `period` pixels. Drawn two periods wide (plus a screen), then slid left.
+ * `period` pixels. Drawn a screen plus a period wide, then slid left.
  */
-function drawHills(
-  g: Graphics,
-  period: number,
-  height: number,
-  unit: number,
-  style: { base: number; wobble: number; colour: string; phase: number },
-): void {
+function drawHills(g: Graphics, period: number, width: number, height: number, unit: number, style: HillRow): void {
   const points: number[] = [];
-  const span = period * 2 + 40;
+  const span = period + width + 40;
   for (let x = 0; x <= span; x += 12) {
     const t = (x / period) * Math.PI * 2 + style.phase;
     const y = style.base - style.wobble * (Math.sin(t) * 0.7 + Math.sin(2 * t + 1.3) * 0.3);
     points.push(x, y * unit);
   }
   g.clear().poly([...points, span, height, 0, height]).fill(style.colour);
+}
+
+/** The artboard's shapes, repeated every `period` pixels across a screen and a period. */
+function drawShapes(g: Graphics, period: number, width: number, unit: number, style: ShapeRow): void {
+  g.clear();
+  for (let x = 0; x < period + width; x += period) {
+    for (const shape of style.shapes) {
+      for (const polygon of straightPath(shape.path)) {
+        g.poly(polygon.flatMap(([px, py]) => [x + px * unit, py * unit])).fill(shape.colour);
+      }
+    }
+  }
+}
+
+/**
+ * Reads an SVG path made only of straight lines (M, L, H, V and Z, absolute)
+ * into polygons. Throws on anything else, so a curved path in a theme is
+ * caught the first time it's drawn.
+ */
+export function straightPath(d: string): [number, number][][] {
+  const polygons: [number, number][][] = [];
+  let current: [number, number][] = [];
+  let x = 0;
+  let y = 0;
+  for (const [, command, args] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
+    const n = (args ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    switch (command) {
+      case 'M':
+        if (current.length) polygons.push(current);
+        [x, y] = [n[0]!, n[1]!];
+        current = [[x, y]];
+        for (let i = 2; i + 1 < n.length; i += 2) current.push([(x = n[i]!), (y = n[i + 1]!)]);
+        break;
+      case 'L':
+        for (let i = 0; i + 1 < n.length; i += 2) current.push([(x = n[i]!), (y = n[i + 1]!)]);
+        break;
+      case 'H':
+        for (const value of n) current.push([(x = value), y]);
+        break;
+      case 'V':
+        for (const value of n) current.push([x, (y = value)]);
+        break;
+      case 'Z':
+        if (current.length) polygons.push(current);
+        current = [];
+        break;
+      default:
+        throw new Error(`straightPath can't read "${command}" in ${d}`);
+    }
+  }
+  if (current.length) polygons.push(current);
+  return polygons;
 }

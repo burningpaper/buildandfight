@@ -466,7 +466,7 @@ Success Criteria:
 - 60 fps hand check on the iPad.
 - Done when: finished with starter parts alone and together, a chest opened by one player stays closed for the other, and someone new can tell what's dangerous.
 
-Status: Not Started
+Status: Complete. The 60 fps check on a real iPad still needs a person. Screenshots were checked at iPad and iPhone sizes, and the e2e suite covers the level cards.
 
 ---
 

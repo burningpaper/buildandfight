@@ -13,6 +13,9 @@ import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
+import { DustView } from '../render/dustView.ts';
+import { themeFor } from '../render/themes.ts';
+import { LevelCards } from '../ui/levelCards.ts';
 import { Camera } from '../render/camera.ts';
 import { LevelView } from '../render/levelView.ts';
 import { partTextures, robotTextures, worldTextures } from '../render/textures.ts';
@@ -43,6 +46,11 @@ export function actionsFor(build: Build): ActionButton[] {
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
   return actions;
 }
+
+/** How far a car is drawn into the sand when it's fully sunk, in metres. */
+const SINK_DRAWN_M = 1;
+/** Seconds between "Keep driving!" reminders while sinking. */
+const SINK_WARNING_EVERY = 1.6;
 
 /** The small button that returns to the garage at any time (spec §6). */
 export function garageButton(onGarage: () => void): HTMLButtonElement {
@@ -127,6 +135,12 @@ export class DriveScreen {
   private readonly camera = new Camera();
   private readonly carView: VehicleView;
   private readonly levelView: LevelView;
+  private readonly dust: DustView;
+  private readonly cards: LevelCards;
+  /** When "Keep driving!" was last said, so a sinking car isn't told every frame. */
+  private sinkWarnedAt = -Infinity;
+  /** Set when the sand swallows the car, so the respawn doesn't talk over it. */
+  private justSunk = false;
   private readonly shellView = new ShellView(prefersReducedMotion());
   private readonly robotView: RobotView;
   private readonly healthPanel = new HealthPanel();
@@ -162,8 +176,10 @@ export class DriveScreen {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
     this.session = new DriveSession(build, level, tuning, 'me', options.startCheckpoint, opened);
-    this.backdrop = new Backdrop(worldArt);
-    this.levelView = new LevelView(level, worldArt);
+    const theme = themeFor(level.id);
+    this.backdrop = new Backdrop(worldArt, theme);
+    this.levelView = new LevelView(level, worldArt, theme);
+    this.dust = new DustView(theme.dust, prefersReducedMotion());
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     this.world.addChild(this.levelView.root, this.robotView.root);
     if (options.together) {
@@ -172,7 +188,9 @@ export class DriveScreen {
       this.world.addChild(this.partner.root);
     }
     this.carView = new VehicleView(build, parts);
-    this.world.addChild(this.carView.root);
+    this.world.addChild(this.dust.root, this.carView.root);
+    // The pits' dark sand goes over the car, so a sinking car goes down into it.
+    this.world.addChild(this.levelView.front);
     this.world.addChild(this.shellView.root);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
@@ -188,6 +206,9 @@ export class DriveScreen {
     if (options.onRestart) top.appendChild(restartButton(() => this.askRestart()));
     ui.appendChild(top);
     ui.appendChild(this.healthPanel.element);
+    const prizeFound = level.chests.length > 0 && level.chests.every((chest) => opened.includes(chest.id));
+    this.cards = new LevelCards(levelInfo(level.id), prizeFound);
+    ui.appendChild(this.cards.element);
     this.notices = new DriveNotices(() => this.handle([this.session.backToCheckpoint()]));
     ui.appendChild(this.notices.element);
     if (options.together) this.joinPartner(options.together);
@@ -262,6 +283,8 @@ export class DriveScreen {
     const { run } = this.session;
     this.carView.root.visible = !run.wrecked;
     this.carView.update(pose, dt);
+    this.showSinking(run.sinkDepth);
+    this.kickUpDust(dt, pose);
     this.levelView.update(dt);
     this.robotView.update(run.robots, dt);
     this.shellView.update(run.shells, dt);
@@ -269,6 +292,7 @@ export class DriveScreen {
     this.notices.wreckCountdown(run.wreckSecondsLeft);
     this.notices.showRescue(run.stuck);
     this.notices.update(dt);
+    this.cards.update(dt);
     this.camera.follow(pose.x, pose.y, pose.vx, dt);
     this.camera.apply(this.world);
     const { width, height } = this.options.app.screen;
@@ -327,14 +351,38 @@ export class DriveScreen {
         case 'wrecked':
           this.notices.wreckCountdown(this.session.run.wreckSecondsLeft);
           break;
+        case 'sunk':
+          this.justSunk = true;
+          this.notices.say('The sand swallowed you! Back to the flag.', 2);
+          break;
         case 'respawned': {
           const spawn = this.session.run.spawnPoint();
           this.camera.snapTo(spawn.x, spawn.y);
-          this.notices.say('Go!', 0.8);
+          if (!this.justSunk) this.notices.say('Go!', 0.8);
+          this.justSunk = false;
           break;
         }
       }
     }
+  }
+
+  /**
+   * A car in a sinking pit is drawn going down into the sand, up to a metre,
+   * and told to keep driving once it's a quarter of the way.
+   */
+  private showSinking(depth: number): void {
+    this.carView.root.y = depth * SINK_DRAWN_M;
+    if (depth > 0.25 && this.time - this.sinkWarnedAt > SINK_WARNING_EVERY) {
+      this.sinkWarnedAt = this.time;
+      this.notices.say('Sinking! Keep driving! ▶', 1.4);
+    }
+  }
+
+  /** Dust behind each wheel on sand. */
+  private kickUpDust(dt: number, pose: ReturnType<DriveSession['pose']>): void {
+    const sandy = new Set(this.session.run.wrecked ? [] : this.session.car.wheelsInSand());
+    const wheels = pose.wheels.filter((wheel) => sandy.has(wheel.mount));
+    this.dust.update(dt, wheels, pose.vx);
   }
 
   /** The gate: save it, and show the level-complete card over everything else. */
@@ -398,6 +446,7 @@ export class DriveScreen {
     this.controls.destroy();
     this.debug?.element.remove();
     this.notices.element.remove();
+    this.cards.element.remove();
     this.healthPanel.element.remove();
     app.stage.removeChild(this.backdrop.root, this.world);
     this.backdrop.root.destroy({ children: true });

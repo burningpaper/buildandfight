@@ -14,12 +14,7 @@
 import { LEVELS, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
 import { isBuilt } from '../../../shared/level/registry.ts';
 import { escapeHtml } from '../ui/html.ts';
-
-const PRIZES = import.meta.glob('../../../art/prizes/*.svg', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+import { prizeUrl } from '../ui/prizeArt.ts';
 
 /** Each stop's colour, from the design. */
 const STOP_COLOURS: Record<LevelId, string> = {
@@ -38,12 +33,6 @@ const STOP_COLOURS: Record<LevelId, string> = {
 
 const PADLOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="3" fill="currentColor"/></svg>`;
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-function prizeUrl(name: string): string {
-  const svg = PRIZES[`../../../art/prizes/${name}.svg`];
-  if (!svg) throw new Error(`no prize picture ${name}`);
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replaceAll('currentColor', '#ff7a1a'))}`;
-}
 
 /**
  * The level whose finish opens this one: the built level before it. Levels

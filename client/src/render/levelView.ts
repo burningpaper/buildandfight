@@ -9,17 +9,12 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { GroundPoint } from '../../../shared/level/features.ts';
 import type { LevelData, LevelRock } from '../../../shared/level/types.ts';
+import { drawScenery } from './scenery.ts';
 import { requireTexture, type TextureSet } from './textures.ts';
+import { GREEN_HILLS_THEME, type LevelTheme } from './themes.ts';
 
-export const LEVEL_COLOURS = {
-  earth: '#8a5636',
-  earthDeep: '#6e4129',
-  cave: '#3a2418',
-  grass: '#35a45c',
-  grassLight: '#5cc97a',
-  rock: '#9b8f86',
-  pebble: '#704328',
-} as const;
+/** How deep a sinking pit's dark sand is drawn, in metres: deep enough to hide a car that has sunk. */
+const PIT_DEPTH_DRAWN = 1.6;
 
 /** Sizes of the world art, in metres. */
 const ART_HEIGHT_M = { tree: 4.2, checkpoint: 2.6, chest: 1.3, chestLight: 2.2, gate: 7.2 } as const;
@@ -46,6 +41,8 @@ interface Debris {
 export class LevelView {
   readonly root = new Container();
   readonly behind = new Container();
+  /** Drawn over the cars: the dark sand of the sinking pits, which a sinking car goes down into. */
+  readonly front = new Graphics();
   private readonly flags: Flag[] = [];
   private readonly chests = new Map<string, Sprite>();
   private readonly rocks = new Map<string, Sprite[]>();
@@ -55,11 +52,14 @@ export class LevelView {
   constructor(
     private readonly level: LevelData,
     private readonly art: TextureSet,
+    theme: LevelTheme = GREEN_HILLS_THEME,
   ) {
     this.root.addChild(this.behind);
     for (const tree of level.trees) this.behind.addChild(this.standing('tree', tree.x, tree.y, ART_HEIGHT_M.tree * tree.scale));
+    if (level.scenery?.length) this.behind.addChild(drawScenery(level.scenery));
     this.behind.addChild(this.standing('boss-gate', level.gate.x, level.gate.y, ART_HEIGHT_M.gate));
-    this.root.addChild(drawGround(level));
+    this.root.addChild(drawGround(level, theme));
+    drawPits(this.front, level);
 
     level.checkpoints.forEach((checkpoint, index) => {
       if (index === 0) return;
@@ -202,29 +202,58 @@ function flip(points: readonly GroundPoint[]): number[] {
   return points.flatMap(([x, y]) => [x, -y]);
 }
 
-function drawGround(level: LevelData): Graphics {
+function drawGround(level: LevelData, theme: LevelTheme): Graphics {
   const g = new Graphics();
-  for (const shape of level.earth) g.poly(flip(shape)).fill(LEVEL_COLOURS.earth);
-  for (const shape of level.caves) g.poly(flip(shape)).fill(LEVEL_COLOURS.cave);
+  const colours = theme.ground;
+  for (const shape of level.earth) g.poly(flip(shape)).fill(colours.earth);
+  for (const shape of level.caves) g.poly(flip(shape)).fill(colours.cave);
   for (const stroke of level.strokes) {
-    if (stroke.style === 'grass') {
-      g.poly(flip(stroke.points), false).stroke({ color: LEVEL_COLOURS.grass, width: 0.36, join: 'round', cap: 'round' });
-      g.poly(flip(stroke.points.map(([x, y]) => [x, y + 0.08] as GroundPoint)), false).stroke({
-        color: LEVEL_COLOURS.grassLight,
-        width: 0.08,
-        join: 'round',
-        cap: 'round',
-      });
-    } else {
-      g.poly(flip(stroke.points), false).stroke({ color: LEVEL_COLOURS.rock, width: 0.22, join: 'round', cap: 'round' });
+    if (stroke.points.length < 2) continue;
+    const style = colours.strokes[stroke.style];
+    if (style.slab) {
+      const under = [...stroke.points].reverse().map(([x, y]) => [x, y - style.slab!] as GroundPoint);
+      g.poly(flip([...stroke.points, ...under])).fill(style.colour);
     }
+    g.poly(flip(stroke.points), false).stroke({ color: style.colour, width: style.width, join: 'round', cap: 'round' });
+    if (!style.light) continue;
+    g.poly(flip(stroke.points.map(([x, y]) => [x, y + 0.08] as GroundPoint)), false).stroke({
+      color: style.light,
+      width: 0.08,
+      join: 'round',
+      cap: 'round',
+    });
   }
-  drawPebbles(g, level.earth[0] ?? [], level.caves);
+  drawPebbles(g, level.earth[0] ?? [], level.caves, colours.pebble);
   return g;
 }
 
+/**
+ * Each sinking pit as bands of darker and darker sand under its surface, like
+ * the design's pit. It's drawn in front of the cars, so a car sinking into
+ * the pit goes down into the sand rather than through the ground.
+ */
+function drawPits(g: Graphics, level: LevelData): void {
+  const bands = ['#b06a24', '#8a4e17', '#5e330c'];
+  const bandDepth = PIT_DEPTH_DRAWN / bands.length;
+  for (const chain of level.chains) {
+    if (chain.surface !== 'sinking') continue;
+    const surface = chain.points;
+    const left = surface[0]![0];
+    const right = surface[surface.length - 1]![0];
+    // Bands nest like the design's ovals: deepest in the middle, thinning to nothing at the pit's edges.
+    const taper = (x: number) => Math.sqrt(Math.sin((Math.PI * (x - left)) / (right - left)));
+    bands.forEach((colour, i) => {
+      const upper = surface.map(([x, y]) => [x, y - i * bandDepth * taper(x)] as GroundPoint);
+      const lower = [...surface].reverse().map(([x, y]) => [x, y - (i + 1) * bandDepth * taper(x)] as GroundPoint);
+      g.poly(flip([...upper, ...lower])).fill(colour);
+    });
+    // The pit's lip: a sandy line along the surface, so it reads as sand a car rests on.
+    g.poly(flip(surface), false).stroke({ color: '#d98f3a', width: 0.12, join: 'round', cap: 'round' });
+  }
+}
+
 /** Pebbles at steady spacing, a little below the top of the earth. */
-function drawPebbles(g: Graphics, outline: readonly GroundPoint[], caves: readonly GroundPoint[][]): void {
+function drawPebbles(g: Graphics, outline: readonly GroundPoint[], caves: readonly GroundPoint[][], colour: string): void {
   for (let i = 0; i < outline.length - 1; i++) {
     const [ax, ay] = outline[i]!;
     const [bx, by] = outline[i + 1]!;
@@ -236,7 +265,7 @@ function drawPebbles(g: Graphics, outline: readonly GroundPoint[], caves: readon
       const y = ay + (by - ay) * t;
       const below = 1 + ((x * 7.3) % 2.2);
       if (caves.some((cave) => inside(cave, x, y - below))) continue;
-      g.roundRect(x - 0.35, -y + below, 0.7, 0.26, 0.13).fill(LEVEL_COLOURS.pebble);
+      g.roundRect(x - 0.35, -y + below, 0.7, 0.26, 0.13).fill(colour);
     }
   }
 }

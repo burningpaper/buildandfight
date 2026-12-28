@@ -40,3 +40,19 @@ test('driving to the gate finishes Green Hills, and the card leads back to the g
   await expect(page.getByRole('button', { name: /^Level 1, Green Hills\..* Finished\./ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Level 3, Dusty Dunes\./ })).not.toHaveAttribute('aria-disabled');
 });
+
+/**
+ * Runs after the test above has opened Dusty Dunes (the e2e suite shares one
+ * data folder). The desert says who it is with its cards, then takes them away.
+ */
+test('Dusty Dunes opens with its level cards, which slide away on their own', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await page.getByRole('button', { name: 'Play alone' }).click();
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page, 'Dusty Dunes');
+  const cards = page.getByRole('status', { name: /^Level 3, Dusty Dunes\./ });
+  await expect(cards).toBeVisible();
+  await expect(cards).toContainText(/paddle wheels/i);
+  await expect(cards).toHaveCount(0, { timeout: 8_000 });
+});

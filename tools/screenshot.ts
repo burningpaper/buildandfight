@@ -6,6 +6,7 @@
  *
  * `keys` holds keyboard keys before the shot, e.g. "ArrowRight:3000,Space:500"
  * (hold ArrowRight for 3 s, then Space for 0.5 s while still holding it).
+ * A leading "-" lets go: "ArrowRight:9000,-ArrowRight:2000" drives, then stops for 2 s.
  *
  * `clicks` taps through screens first, e.g. "radio=Player 1|button=Play alone"
  * (each is an ARIA role and an accessible name).
@@ -42,7 +43,8 @@ async function main(): Promise<void> {
     await page.waitForTimeout(Number(wait));
     for (const step of keys.split(',').filter(Boolean)) {
       const [key = '', ms = '500'] = step.split(':');
-      await page.keyboard.down(key);
+      if (key.startsWith('-')) await page.keyboard.up(key.slice(1));
+      else await page.keyboard.down(key);
       await page.waitForTimeout(Number(ms));
     }
     await page.screenshot({ path: out });

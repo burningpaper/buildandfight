@@ -52,6 +52,8 @@ export interface LevelData {
   robots: RobotPlacement[];
   gate: { x: number; y: number };
   trees: { x: number; y: number; scale: number }[];
+  /** Other things to look at, drawn behind the cars: they don't touch anything. */
+  scenery?: { kind: 'cactus' | 'skeleton'; x: number; y: number; scale: number }[];
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
   walls: [GroundPoint, GroundPoint][];
   bounds: { left: number; right: number; bottom: number };

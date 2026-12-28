@@ -10,7 +10,7 @@ test('exploring starts with a clear screen: no "Stuck?" button until you are stu
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByRole('button', { name: /Stuck\?/ })).toBeHidden();
-  await expect(page.getByRole('status')).toBeHidden();
+  await expect(page.locator('.drive-notice')).toBeHidden();
 });
 
 test('driving into the hilltop chest finds the drill, and "Fit it now" brings it to the garage', async ({ browser }) => {

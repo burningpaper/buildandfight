@@ -177,6 +177,14 @@ function buildDustyDunes(): LevelData {
     ],
     gate: { x: X.end - 6, y: 0 },
     trees: [],
+    scenery: [
+      { kind: 'cactus', x: -6, y: 0, scale: 1 },
+      { kind: 'cactus', x: 11, y: 0, scale: 0.7 },
+      { kind: 'cactus', x: 62.5, y: H.shelf, scale: 0.8 },
+      { kind: 'skeleton', x: X.chest, y: 0, scale: 1 },
+      { kind: 'cactus', x: 172, y: 0, scale: 0.9 },
+      { kind: 'cactus', x: 192, y: 0, scale: 0.6 },
+    ],
     walls: verticalSegments(chains),
     bounds: { left: X.start, right: X.end, bottom: -40 },
   };

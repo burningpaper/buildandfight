@@ -4,6 +4,38 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: Dusty Dunes gets its desert (Stage 26)
+
+**What happened.** Level 3 finally looks like where it is. A peach sky
+with a pale sun, mesas and pyramids drifting slowly behind two rows of
+dunes, sand that glows on top, and rock shelves that read as solid slabs.
+Cacti stand by the road, a ribcage arches over the paddle-wheel chest,
+and dust puffs up behind wheels that touch sand. As the drive starts, two
+cards slide in: "3 Dusty Dunes: Deep sand slows you down" and the chest
+prize. They leave on their own after four seconds.
+
+**The pits had to look like trouble.** The first try drew sinking sand as
+stacked rectangles, which looked like a staircase rather than a hole. Now
+each darker band tapers to nothing at the pit's edges, so the pit reads as
+a bowl. The car's picture sinks into it as the sand takes hold, beside a
+"Sinking! Keep driving!" prompt.
+
+**Themes, not special cases.** Each level now has a `LevelTheme` in
+`client/src/render/themes.ts`: sky, sun, backdrop rows, ground colours and
+stroke styles. Green Hills' old look became the first theme, unchanged. The
+backdrop and level views read only from the theme, so a level's look lives
+in one place.
+
+**Small things that bit.** Pixi turns tiny circles into polygons when
+they're drawn in metres, so dust and the skeleton's eye are drawn in
+centimetres and scaled down. The cards also used `role="status"`, and
+they stayed in the page after fading out, so a screen reader could still
+find them. A browser test caught that, and the cards now remove
+themselves when their slide-out ends. The screenshot tool learned to let
+go of a key ("-ArrowRight"), so a shot can stop the car inside a pit.
+
+---
+
 ## 2026-12-28: Dusty Dunes, the road (Stage 25)
 
 **What happened.** Level 3 exists and can be played from start to gate,
