@@ -4,6 +4,46 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: The Robot guide comes to Green Hills (Stage 13a)
+
+**What happened.** A design canvas arrived with nine robots, a level map and
+ten new levels. We start with the robots, as decided. Green Hills swaps the
+placeholder Scrapper, Bolter and Crusher for the guide's robots:
+
+- a swarm of Zipbugs (drive over them);
+- a Buzzbolt dropping bolts from above (shoot it, or hop into it);
+- a Blockhead behind its shield (shoot when it peeks, from above, or drill);
+- a Boingo that leaps and squashes (drive under, hit it dizzy);
+- a Rumbleball that rams (hop it into the pit wall);
+- Snapjaw guarding the gate (wiggle free of its claws).
+
+**The code split up.** One file had stopped making sense for six behaviours.
+`shared/sim/robots/` now holds:
+
+- `kinds.ts`, the numbers;
+- `types.ts`, the shared types;
+- `squad.ts`, what every robot shares: waking, giving up, damage, the drill, bolts and pickups;
+- one small file per size of robot.
+
+A robot's weak spot is a single `open` timer. The renderer glows red
+whenever it's above zero, which is the guide's "aim for anything that glows red".
+
+**The tests kept turning up design problems.**
+
+- *Buzzbolt:* hovering 3 m ahead, it never hit anyone. Nearly overhead, it's a threat, and a hop reaches it.
+- *The drill:* a car drives through a Blockhead in a third of a second, so the drill's steady grind did almost nothing. Now its first touch is a 100-point smash.
+- *Rumbleball, too big to hop:* a hop lifts the car 1.76 m, and a 1.8 m ball can't be cleared. The guide's 1.8 m includes its spikes, so the hit circle is now the solid 1.4 m ball.
+- *Rumbleball, clipping the back wheels:* a ram now only counts while the ball is still coming at you.
+- *The bot run:* the first version reached the gate in 37 s barely scratched, because Blockhead and the Rumbleball never got a turn. With earlier first warnings and a better spot for the ball, it's now 40 s and health down to 63.
+- *The pit:* one version rammed the car back into the narrow pit, where it wedged against the wall. A gentler shove fixed it. No child should need the Stuck button because of a robot.
+
+**Holding a car.** Snapjaw's grab is the first time a robot controls the car.
+While a robot holds it, the run ignores the driving controls and pulls the
+car to the claw each step. Wiggling counts left-right swaps. It always lets
+go after 4 s, so being grabbed is never a dead end.
+
+---
+
 ## 2026-12-28: Robots wake up along the road (Stage 12)
 
 **What happened.** Green Hills now has seven robots on it: four Scrappers that

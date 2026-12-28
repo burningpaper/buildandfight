@@ -1,0 +1,178 @@
+/**
+ * The three medium robots.
+ *
+ * - Boingo: crouches, leaps at where the car is, and squashes. It can't be
+ *   hurt in the air; after landing it's dizzy, eyes glowing red.
+ * - Rumbleball: spins up, then rams. Shells bounce off while it rolls. If it
+ *   misses and crashes into a wall, the crash costs it half its health and
+ *   leaves it stunned, taking double damage.
+ * - Blockhead: creeps forward behind a shield that blocks shells from the
+ *   front. It fires a bolt along the ground every few seconds, and its
+ *   shield is down for a moment after each one.
+ */
+import { BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
+import { faceToward, groundNear, rollAlong } from './ground.ts';
+import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
+
+export function boingo(robot: Robot, ctx: BrainContext): void {
+  const { prey, dt } = ctx;
+  robot.cooldown = Math.max(0, robot.cooldown - dt);
+  robot.open = Math.max(0, robot.open - dt);
+  if (robot.state === 'busy') return leap(robot, ctx);
+  if (robot.state === 'warning') {
+    robot.timer += dt;
+    if (robot.timer < BOINGO.warning) return;
+    robot.state = 'busy';
+    robot.timer = 0;
+    robot.fromX = robot.x;
+    robot.toX = prey.x;
+    return;
+  }
+  const close = Math.abs(prey.x - robot.x) < BOINGO.trigger;
+  if (robot.state === 'awake' && close && prey.alive() && robot.cooldown === 0 && robot.open === 0) {
+    robot.state = 'warning';
+    robot.timer = 0;
+    ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'squash' });
+  }
+}
+
+function leap(robot: Robot, ctx: BrainContext): void {
+  const { prey, dt } = ctx;
+  robot.timer += dt;
+  const t = Math.min(1, robot.timer / BOINGO.airSeconds);
+  robot.x = robot.fromX + (robot.toX - robot.fromX) * t;
+  robot.lift = 4 * BOINGO.height * t * (1 - t);
+  if (t < 1) return;
+  robot.lift = 0;
+  robot.y = groundNear(ctx.world, robot.x, robot.y);
+  robot.state = 'stunned';
+  robot.timer = 0;
+  robot.open = BOINGO.dizzySeconds;
+  robot.cooldown = BOINGO.dizzySeconds + BOINGO.cooldown;
+  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'squash', x: robot.x, y: robot.y });
+  const under = Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH + ROBOTS.boingo.radius && Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 1.5;
+  if (prey.alive() && under) {
+    prey.hurt({ amount: BOINGO.damage, from: { x: robot.x, y: robot.y + 2 }, shieldBlocks: false });
+    prey.shove(0, -2);
+  }
+}
+
+/** Boingo's dizzy spell ends on its own. */
+export function boingoRecovers(robot: Robot): void {
+  if (robot.kind === 'boingo' && robot.state === 'stunned' && robot.open === 0) robot.state = 'awake';
+}
+
+export function rumbleball(robot: Robot, ctx: BrainContext): void {
+  const { prey, dt } = ctx;
+  robot.cooldown = Math.max(0, robot.cooldown - dt);
+  robot.open = Math.max(0, robot.open - dt);
+  robot.recoil = Math.max(0, robot.recoil - dt);
+  if (robot.state !== 'busy') spikes(robot, ctx);
+  if (robot.state === 'stunned') {
+    if (robot.open === 0) robot.state = 'awake';
+    return;
+  }
+  if (robot.state === 'busy') return charge(robot, ctx);
+  if (robot.state === 'warning') {
+    robot.timer += dt;
+    if (robot.timer < RUMBLEBALL.warning) return;
+    robot.state = 'busy';
+    robot.timer = 0;
+    robot.fromX = robot.x;
+    ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'ram', x: robot.x, y: robot.y });
+    return;
+  }
+  const close = Math.abs(prey.x - robot.x) < RUMBLEBALL.trigger;
+  const level = Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 2.5;
+  if (robot.state === 'awake' && close && level && prey.alive() && robot.cooldown === 0) {
+    robot.state = 'warning';
+    robot.timer = 0;
+    faceToward(robot, prey.x);
+    ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'ram' });
+  }
+}
+
+/**
+ * Whether the car touches the ball. It's round: a car hopping over it clears
+ * it once its underside is outside the circle, not just above a box around it.
+ */
+function touches(robot: Robot, ctx: BrainContext): boolean {
+  const { prey } = ctx;
+  const { radius } = ROBOTS.rumbleball;
+  const sideways = Math.max(0, Math.abs(prey.x - robot.x) - CAR_HALF_LENGTH);
+  const above = Math.max(0, prey.y - CAR_RIDE_HEIGHT - (robot.y + radius));
+  return prey.alive() && sideways * sideways + above * above < radius * radius && prey.y - robot.y > -1;
+}
+
+/** Driving into it while it sits or spins: its spikes push you back. */
+function spikes(robot: Robot, ctx: BrainContext): void {
+  if (robot.recoil > 0 || !touches(robot, ctx)) return;
+  const away = ctx.prey.x > robot.x ? 1 : -1;
+  ctx.prey.hurt({ amount: RUMBLEBALL.spikes, from: { x: robot.x, y: robot.y + ROBOTS.rumbleball.radius }, shieldBlocks: false });
+  ctx.prey.shove(away * RUMBLEBALL.spikeShove, 2);
+  robot.recoil = RUMBLEBALL.spikeCooldown;
+}
+
+function charge(robot: Robot, ctx: BrainContext): void {
+  const { prey, dt } = ctx;
+  const { radius } = ROBOTS.rumbleball;
+  // Only while it's still coming at the car: once it has rolled past
+  // underneath, it's heading away.
+  const coming = (prey.x - robot.x) * robot.facing > 0;
+  const hitsCar = coming && touches(robot, ctx);
+  if (hitsCar) {
+    prey.hurt({ amount: RUMBLEBALL.damage, from: { x: robot.x, y: robot.y + radius }, shieldBlocks: false });
+    prey.shove(robot.facing * RUMBLEBALL.shove, 3);
+    return stopRolling(robot, RUMBLEBALL.rest);
+  }
+  const moved = rollAlong(ctx.world, robot, robot.facing * RUMBLEBALL.speed * dt, RUMBLEBALL.maxStepUp, RUMBLEBALL.maxDrop);
+  if (!moved) {
+    robot.state = 'stunned';
+    robot.open = RUMBLEBALL.stunSeconds;
+    robot.cooldown = RUMBLEBALL.stunSeconds + RUMBLEBALL.rest;
+    ctx.events.push({ type: 'robotStunned', id: robot.id });
+    ctx.damage(robot, RUMBLEBALL.wallDamage);
+    return;
+  }
+  if (Math.abs(robot.x - robot.fromX) >= RUMBLEBALL.range) stopRolling(robot, RUMBLEBALL.rest);
+}
+
+function stopRolling(robot: Robot, rest: number): void {
+  robot.state = 'awake';
+  robot.timer = 0;
+  robot.cooldown = rest;
+}
+
+export function blockhead(robot: Robot, ctx: BrainContext): void {
+  const { prey, dt } = ctx;
+  robot.open = Math.max(0, robot.open - dt);
+  if (robot.state === 'asleep') return;
+  faceToward(robot, prey.x);
+  if (Math.abs(prey.x - robot.x) > BLOCKHEAD.keepAway) {
+    rollAlong(ctx.world, robot, robot.facing * BLOCKHEAD.speed * dt, BLOCKHEAD.maxStepUp, BLOCKHEAD.maxDrop);
+  }
+  robot.timer += dt;
+  if (robot.state === 'awake' && robot.timer >= BLOCKHEAD.interval - BLOCKHEAD.warning) {
+    robot.state = 'warning';
+    ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'bolt' });
+  }
+  if (robot.timer < BLOCKHEAD.interval) return;
+  robot.timer = 0;
+  robot.state = 'awake';
+  robot.open = BLOCKHEAD.peekSeconds;
+  const x = robot.x + robot.facing * ROBOTS.blockhead.radius;
+  ctx.bolts.push({ x, y: robot.y + BLOCKHEAD.boltHeight, dir: robot.facing, travelled: 0, from: robot.id });
+  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'bolt', x, y: robot.y + BLOCKHEAD.boltHeight });
+}
+
+/**
+ * Whether Blockhead's shield stops a shell travelling (vx, vy): it covers the
+ * front, but not when it's peeking, and not shells coming down from above.
+ */
+export function shieldStops(robot: Robot, shell: { vx: number; vy: number }): boolean {
+  if (robot.kind !== 'blockhead' || robot.open > 0) return false;
+  const towardFace = shell.vx * robot.facing < 0;
+  const speed = Math.hypot(shell.vx, shell.vy) || 1;
+  const steepDown = -shell.vy / speed > Math.sin((BLOCKHEAD.overShieldDegrees * Math.PI) / 180);
+  return towardFace && !steepDown;
+}

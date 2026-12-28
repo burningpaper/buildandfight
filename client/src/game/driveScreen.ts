@@ -16,7 +16,7 @@ import { Backdrop } from '../render/backdrop.ts';
 import { Camera } from '../render/camera.ts';
 import { LevelView } from '../render/levelView.ts';
 import { partTextures, worldTextures } from '../render/textures.ts';
-import { RobotView } from '../render/robotView.ts';
+import { POP_SIZE, RobotView } from '../render/robotView.ts';
 import { ShellView } from '../render/shellView.ts';
 import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.ts';
@@ -275,8 +275,14 @@ export class DriveScreen {
           this.shellView.burst('spark', event.x, event.y);
           break;
         case 'robotDestroyed':
-          this.robotView.pop(event.x, event.y, event.kind === 'crusher' ? 1.6 : event.kind === 'bolter' ? 0.9 : 0.6);
-          if (event.kind === 'crusher') this.notices.say('The road is open!', 1.6);
+          this.robotView.pop(event.x, event.y, POP_SIZE[event.kind]);
+          if (event.kind === 'snapjaw') this.notices.say('The road is open!', 1.6);
+          break;
+        case 'robotAttacked':
+          if (event.attack === 'grab') this.notices.say('Wiggle free! ◀ ▶', 1.6);
+          break;
+        case 'robotBlocked':
+          this.shellView.burst('puff', event.x, event.y);
           break;
         case 'pickupTaken':
           this.notices.say('+25 health', 1);

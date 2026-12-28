@@ -1,0 +1,132 @@
+/**
+ * The shapes shared by the robot squad and the robots' behaviours.
+ */
+import type { World } from 'planck';
+import type { RobotKind } from './kinds.ts';
+
+/** Half the buggy's length, centre to bumper. */
+export const CAR_HALF_LENGTH = 1.55;
+/** How high the car's centre rides above the ground when driving. */
+export const CAR_RIDE_HEIGHT = 0.66;
+
+export interface RobotPlacement {
+  id: string;
+  kind: RobotKind;
+  x: number;
+  /** A height just above the surface it stands on (picks the layer). */
+  y: number;
+}
+
+export interface Attack {
+  amount: number;
+  from: { x: number; y: number };
+  shieldBlocks: boolean;
+}
+
+export interface Box {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/** The car, as the robots see it. */
+export interface Prey {
+  x: number;
+  y: number;
+  /** Speed along x, m/s. */
+  vx: number;
+  /** Which way the player is steering: -1 left, 1 right, 0 neither. */
+  steer: -1 | 0 | 1;
+  alive(): boolean;
+  drillBox: Box | null;
+  hurt(attack: Attack): void;
+  heal(amount: number): void;
+  shove(vx: number, vy: number): void;
+  /** Holds the car at (x, y) this step: it can't drive away. */
+  hold(x: number, y: number): void;
+}
+
+export type RobotState = 'asleep' | 'awake' | 'warning' | 'busy' | 'stunned' | 'destroyed';
+
+export interface Robot {
+  id: string;
+  kind: RobotKind;
+  x: number;
+  /** The ground under it. */
+  y: number;
+  /** How far its body is lifted off the ground: a Boingo mid-leap. */
+  lift: number;
+  health: number;
+  state: RobotState;
+  facing: 1 | -1;
+  homeX: number;
+  /** Counts up through the current state. */
+  timer: number;
+  /** Seconds until it can attack again. */
+  cooldown: number;
+  /** Seconds left of backing off after a bite. */
+  recoil: number;
+  /** Seconds its weak spot is open and glowing red. */
+  open: number;
+  /** Seconds until the drill's big first-touch hit works on it again. */
+  drillRearm: number;
+  /** A leap or charge in progress: where it started and where it's going. */
+  fromX: number;
+  toX: number;
+  /** Snapjaw: holding a car, and how hard it's being fought. */
+  holding: boolean;
+  wiggles: number;
+  lastSteer: -1 | 0 | 1;
+  heldDamage: number;
+}
+
+/** A Blockhead's bolt, skimming the ground. */
+export interface Bolt {
+  x: number;
+  y: number;
+  dir: 1 | -1;
+  travelled: number;
+  from: string;
+}
+
+/** A Buzzbolt's bolt, falling straight down. */
+export interface Drop {
+  x: number;
+  y: number;
+  vy: number;
+  from: string;
+}
+
+export interface Pickup {
+  id: string;
+  x: number;
+  y: number;
+}
+
+export type RobotAttack = 'bite' | 'drop' | 'squash' | 'ram' | 'bolt' | 'grab';
+
+export type RobotEvent =
+  | { type: 'robotWoke'; id: string }
+  | { type: 'robotWarning'; id: string; attack: RobotAttack }
+  | { type: 'robotAttacked'; id: string; attack: RobotAttack; x: number; y: number }
+  | { type: 'robotHurt'; id: string; health: number }
+  | { type: 'robotBlocked'; id: string; x: number; y: number }
+  | { type: 'robotStunned'; id: string }
+  | { type: 'robotLetGo'; id: string }
+  | { type: 'robotDestroyed'; id: string; kind: RobotKind; x: number; y: number; drop: boolean }
+  | { type: 'pickupTaken'; id: string; x: number; y: number };
+
+/** What a robot's behaviour gets to work with each step. */
+export interface BrainContext {
+  world: World;
+  prey: Prey;
+  dt: number;
+  events: RobotEvent[];
+  bolts: Bolt[];
+  drops: Drop[];
+  /** Hurts a robot (a Rumbleball crashing into a wall), with the usual events. */
+  damage(robot: Robot, amount: number): void;
+}
+
+export type Brain = (robot: Robot, ctx: BrainContext) => void;

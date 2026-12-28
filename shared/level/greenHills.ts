@@ -17,7 +17,7 @@
  * - A driller without a spring can't climb the step. They aren't trapped: the
  *   "stuck" button (see driveSession) takes them back to the last checkpoint.
  */
-import type { RobotPlacement } from '../sim/robots.ts';
+import type { RobotPlacement } from '../sim/robots/index.ts';
 import { JUMP, ramp, rampFoot, slope, type GroundPoint } from './features.ts';
 
 export interface LevelChain {
@@ -292,18 +292,29 @@ function buildGreenHills(): LevelData {
       { id: 'start', x: 0, y: 0 },
       { id: 'hilltop', x: 57, y: H.hillTop },
       { id: 'over-the-gap', x: X.archTopEnd - 1.5, y: H.lip },
-      { id: 'before-the-boss', x: exitRampTop[0] + 4, y: H.road },
+      // On the flat after the exit ramp, clear of the Rumbleball on the ramp.
+      { id: 'before-the-boss', x: exitRampTop[0] + 11, y: H.road },
     ],
-    // Each sits further from every flag than it can reach, so nobody
-    // respawns into a fight (checked by the tests).
+    // From the Robot guide, small to large. Each sits further from every flag
+    // than it can reach, so nobody respawns into a fight (checked by the tests).
     robots: [
-      { id: 'scrapper-start', kind: 'scrapper', x: 18, y: 0.3 },
-      { id: 'scrapper-pair', kind: 'scrapper', x: 24, y: 0.7 },
-      { id: 'scrapper-hill', kind: 'scrapper', x: 40, y: 3 },
-      { id: 'bolter-run-up', kind: 'bolter', x: 78, y: H.runUp },
-      { id: 'bolter-hump', kind: 'bolter', x: 131.5, y: H.road + 1.2 },
-      { id: 'scrapper-pit', kind: 'scrapper', x: 162, y: H.exitPit + 2 },
-      { id: 'crusher-gate', kind: 'crusher', x: 197, y: H.road + 0.6 },
+      // A swarm on the flat after the start bumps: drive straight through them.
+      { id: 'zipbug-1', kind: 'zipbug', x: 16, y: 0.3 },
+      { id: 'zipbug-2', kind: 'zipbug', x: 17.3, y: 0.3 },
+      { id: 'zipbug-3', kind: 'zipbug', x: 18.6, y: 0.3 },
+      // Hovers over the climb to the hilltop chest.
+      { id: 'buzzbolt-hill', kind: 'buzzbolt', x: 42, y: H.hillTop },
+      // Behind its shield on the run-up to the booster ramp.
+      { id: 'blockhead-run-up', kind: 'blockhead', x: 80, y: H.runUp + 0.5 },
+      // A second swarm and a Boingo in the valley after the arch.
+      { id: 'zipbug-4', kind: 'zipbug', x: 126, y: H.road + 0.5 },
+      { id: 'zipbug-5', kind: 'zipbug', x: 127.3, y: H.road + 0.5 },
+      { id: 'zipbug-6', kind: 'zipbug', x: 128.6, y: H.road + 0.5 },
+      { id: 'boingo-valley', kind: 'boingo', x: 132, y: H.road + 0.5 },
+      // Up the exit ramp: hop it, and it rolls down and crashes into the pit wall.
+      { id: 'rumbleball-pit', kind: 'rumbleball', x: 170, y: H.exitPit + 5 },
+      // Snapjaw guards the gate.
+      { id: 'snapjaw-gate', kind: 'snapjaw', x: 198.5, y: H.road + 1 },
     ],
     gate: { x: X.end - 6, y: H.road + 0.6 },
     trees: [

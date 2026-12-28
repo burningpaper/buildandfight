@@ -13,10 +13,12 @@ import type { Tuning } from '../tuning.ts';
 import { Cannons, moveShell, muzzles, type Shell, type Target } from './cannon.ts';
 import { Health, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
-import { RobotSquad, type Attack, type Prey, type RobotEvent } from './robots.ts';
+import { RobotSquad, type Attack, type Prey, type RobotEvent } from './robots/index.ts';
 import { createPhysicsWorld, stepWorld } from './physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 
+/** How firmly a robot's claws hold the car in place (1/s). */
+const HOLD_STIFFNESS = 8;
 /** How long a wrecked car is gone before it comes back (spec §7). */
 export const WRECK_SECONDS = 3;
 /** Holding a drive button this long without getting anywhere counts as stuck. */
@@ -130,7 +132,8 @@ export class ExploreRun {
       this.wreckTimeLeft -= dt;
       if (this.wreckTimeLeft <= 0) events.push(this.respawn());
     }
-    this.car.setControls(this.wrecked ? NO_CONTROLS : controls);
+    // Held in a robot's claws, the car can't drive (it can still fire).
+    this.car.setControls(this.wrecked || this.robots.holding() ? NO_CONTROLS : controls);
     this.car.update(dt);
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
@@ -139,7 +142,7 @@ export class ExploreRun {
     this.health.update(dt);
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
-    events.push(...this.robots.step(dt, this.prey(events)));
+    events.push(...this.robots.step(dt, this.prey(controls, events)));
     this.touchChests(events);
     this.passCheckpoints(events);
     this.watchForStuck(controls);
@@ -206,12 +209,14 @@ export class ExploreRun {
   }
 
   /** The car as the robots see it. Its hurts land in `events`. */
-  private prey(events: ExploreEvent[]): Prey {
+  private prey(controls: Controls, events: ExploreEvent[]): Prey {
     const { x, y } = this.car.pose();
     const chassis = this.car.chassis;
     return {
       x,
       y,
+      vx: chassis.getLinearVelocity().x,
+      steer: controls.right && !controls.left ? 1 : controls.left && !controls.right ? -1 : 0,
       alive: () => !this.wrecked,
       drillBox: this.car.drillBox(),
       hurt: (attack) => events.push(...this.hurt(attack)),
@@ -220,7 +225,16 @@ export class ExploreRun {
         const mass = chassis.getMass();
         chassis.applyLinearImpulse(new Vec2(vx * mass, vy * mass), chassis.getWorldCenter(), true);
       },
+      hold: (toX, toY) => this.holdCar(toX, toY),
     };
+  }
+
+  /** Pulls the whole car towards (x, y), firmly, and stops it spinning. */
+  private holdCar(toX: number, toY: number): void {
+    const centre = this.car.chassis.getPosition();
+    const pull = new Vec2((toX - centre.x) * HOLD_STIFFNESS, (toY - centre.y) * HOLD_STIFFNESS);
+    for (const body of this.car.bodies()) body.setLinearVelocity(pull);
+    this.car.chassis.setAngularVelocity(-this.car.chassis.getAngle() * HOLD_STIFFNESS);
   }
 
   private fire(dt: number, firing: boolean, events: ExploreEvent[]): void {
@@ -232,13 +246,15 @@ export class ExploreRun {
 
   private moveShells(dt: number, events: ExploreEvent[]): void {
     for (let i = this.shells.length - 1; i >= 0; i--) {
-      const outcome = moveShell(this.shells[i]!, dt, this.world, this.targets());
+      const shell = this.shells[i]!;
+      const outcome = moveShell(shell, dt, this.world, this.targets());
       if (outcome.type === 'flying') continue;
       this.shells.splice(i, 1);
       if (outcome.type === 'hit') {
         const { target, x, y } = outcome;
         events.push({ type: 'shellHit', targetId: target.id, damage: target.shellDamage, x, y });
-        events.push(...this.robots.hit(target.id, target.shellDamage));
+        // Which way it was going matters: Blockhead's shield only covers its front.
+        events.push(...this.robots.hit(target.id, target.shellDamage, { vx: shell.vx, vy: shell.vy, x, y }));
       } else {
         events.push({ type: 'shellLanded', x: outcome.x, y: outcome.y });
       }

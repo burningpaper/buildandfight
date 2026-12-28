@@ -1,23 +1,44 @@
 /**
- * Stand-in drawings of the robots until the real art arrives (Stage 13):
- * simple shapes in the game's palette, so the fight is playable now.
+ * Stand-in drawings of the Robot guide's robots until their real art is
+ * lifted from the design canvas (Stage 13b): simple shapes in each robot's
+ * colours, at the guide's sizes, so the fight is playable now.
  *
- * Each robot shows what it's about to do. Its eye turns orange and pulses
- * while it warns, and a health bar appears once it's been hit. Bolts, the
- * Crusher's shockwave, health pickups and the pop when a robot is destroyed
- * are drawn here too. The squad owns all the state; this only draws it.
+ * Each robot shows what it's about to do. Its eyes pulse orange while it
+ * warns, and glow red while its weak spot is open ("aim for anything that
+ * glows red"). A health bar appears once it's been hit. Bolts, the red
+ * spot under a Buzzbolt about to drop, health pickups and the pop when a
+ * robot is destroyed are drawn here too. The squad owns all the state.
  */
 import { Graphics } from 'pixi.js';
-import { BOLTER, CRUSHER, ROBOTS } from '../../../shared/sim/robotKinds.ts';
-import type { Robot, RobotSquad } from '../../../shared/sim/robots.ts';
+import { ROBOTS, SNAPJAW, type Robot, type RobotKind, type RobotSquad } from '../../../shared/sim/robots/index.ts';
 
-const STEEL = 0x5b6577;
-const STEEL_DARK = 0x3a4150;
+const STEEL_DARK = 0x2b3148;
 const EYE_CALM = 0x7fd6ff;
 const EYE_WARN = 0xff8a1f;
+const WEAK = 0xff3b3b;
 const BOLT = 0xffd23f;
 const HEAL = 0x3fcf6a;
 const POP_SECONDS = 0.5;
+
+/** Each robot's main colour, from the guide. */
+const BODY: Record<RobotKind, number> = {
+  zipbug: 0x8a4fd8,
+  buzzbolt: 0xe0559b,
+  boingo: 0x2fb5b0,
+  rumbleball: 0x4a55b8,
+  blockhead: 0x6f9a3c,
+  snapjaw: 0xf2b53a,
+};
+
+/** How big the pop is when each kind is destroyed. */
+export const POP_SIZE: Record<RobotKind, number> = {
+  zipbug: 0.5,
+  buzzbolt: 0.6,
+  boingo: 0.8,
+  rumbleball: 0.9,
+  blockhead: 1.1,
+  snapjaw: 1.8,
+};
 
 /**
  * A smooth circle. Pixi picks how many sides a circle gets from its radius in
@@ -58,72 +79,129 @@ export class RobotView {
     for (const pickup of squad.pickups) this.drawPickup(g, pickup.x, pickup.y);
     for (const robot of squad.robots) {
       if (robot.state === 'destroyed') continue;
-      if (robot.kind === 'scrapper') this.drawScrapper(g, robot);
-      else if (robot.kind === 'bolter') this.drawBolter(g, robot);
-      else this.drawCrusher(g, robot);
+      this.drawRobot(g, robot);
       this.drawHealthBar(g, robot);
     }
-    for (const bolt of squad.bolts) {
-      round(g, bolt.x, -bolt.y, 0.22).fill({ color: BOLT, alpha: 0.35 });
-      round(g, bolt.x, -bolt.y, 0.12).fill(0xfffbe0);
-    }
-    for (const wave of squad.waves) {
-      const fade = 1 - (wave.radius - CRUSHER.halfWidth) / CRUSHER.waveReach;
-      for (const side of [-1, 1]) {
-        const x = wave.x + side * wave.radius;
-        g.moveTo(x, -wave.y).lineTo(x - side * 0.5, -wave.y - 0.7).stroke({ color: 0xc98b4a, width: 0.18, alpha: fade, cap: 'round' });
-      }
-    }
+    for (const bolt of squad.bolts) this.drawBolt(g, bolt.x, bolt.y);
+    for (const drop of squad.drops) this.drawBolt(g, drop.x, drop.y);
     this.drawPops(g, dt);
   }
 
-  private drawScrapper(g: Graphics, robot: Robot): void {
-    const { radius, centreHeight } = ROBOTS.scrapper;
-    const cy = -(robot.y + centreHeight);
-    round(g, robot.x, cy, radius).fill(STEEL).stroke({ color: STEEL_DARK, width: 0.06 });
-    // A little saw blade on the nose.
-    round(g, robot.x + robot.facing * radius * 0.9, cy + 0.1, 0.16).fill(0xb8c0cc);
-    this.drawEye(g, robot.x + robot.facing * 0.18, cy - 0.12, 0.11, robot);
+  private drawRobot(g: Graphics, robot: Robot): void {
+    const base = -(robot.y + robot.lift);
+    const colour = BODY[robot.kind];
+    switch (robot.kind) {
+      case 'zipbug': {
+        round(g, robot.x, base - 0.4, 0.45).fill(colour);
+        g.rect(robot.x - 0.5, base - 0.4, 1, 0.42).fill(colour);
+        for (const dx of [-0.3, 0.05, 0.35]) round(g, robot.x + dx, base - 0.1, 0.1).fill(STEEL_DARK);
+        this.drawEyes(g, robot, robot.x + robot.facing * 0.3, base - 0.5, 0.11, 0);
+        break;
+      }
+      case 'buzzbolt': {
+        const cy = -(robot.y + ROBOTS.buzzbolt.centreHeight);
+        if (robot.state === 'warning') this.drawSpot(g, robot.x, -robot.y);
+        const spin = this.calm ? 0.6 : Math.abs(Math.sin(this.clock * 30));
+        g.rect(robot.x - 0.7 * spin, cy - 0.62, 1.4 * spin, 0.06).fill(STEEL_DARK);
+        g.rect(robot.x - 0.03, cy - 0.62, 0.06, 0.2).fill(STEEL_DARK);
+        round(g, robot.x, cy, 0.45).fill(colour);
+        this.drawEyes(g, robot, robot.x + robot.facing * 0.15, cy - 0.05, 0.16, 0);
+        break;
+      }
+      case 'boingo': {
+        const squash = robot.state === 'warning' ? 0.6 : 1;
+        const springTop = base - 0.9 * squash;
+        for (let i = 0; i < 4; i++) {
+          const y0 = base - (i / 4) * 0.9 * squash;
+          const y1 = base - ((i + 1) / 4) * 0.9 * squash;
+          g.moveTo(robot.x - 0.22, y0).lineTo(robot.x + 0.22, (y0 + y1) / 2).lineTo(robot.x - 0.22, y1).stroke({ color: BOLT, width: 0.08 });
+        }
+        g.roundRect(robot.x - 0.42, springTop - 0.65, 0.84, 0.65, 0.12).fill(colour);
+        this.drawEyes(g, robot, robot.x, springTop - 0.4, 0.1, 0.18);
+        break;
+      }
+      case 'rumbleball': {
+        const core = ROBOTS.rumbleball.radius;
+        const cy = base - core;
+        const turn = this.calm ? 0 : robot.x / core;
+        for (let i = 0; i < 8; i++) {
+          const a = turn + (i / 8) * Math.PI * 2;
+          g.moveTo(robot.x + Math.cos(a) * core * 0.9, cy + Math.sin(a) * core * 0.9)
+            .lineTo(robot.x + Math.cos(a) * (core + 0.22), cy + Math.sin(a) * (core + 0.22))
+            .stroke({ color: 0xb8c0cc, width: 0.12, cap: 'round' });
+        }
+        round(g, robot.x, cy, core).fill(colour);
+        g.rect(robot.x - core, cy - 0.15, core * 2, 0.3).fill(STEEL_DARK);
+        this.drawEyes(g, robot, robot.x, cy, 0.11, 0.22);
+        break;
+      }
+      case 'blockhead': {
+        g.roundRect(robot.x - 1, base - 1.7, 2, 1.25, 0.15).fill(colour);
+        g.roundRect(robot.x - 1.05, base - 0.5, 2.1, 0.5, 0.25).fill(STEEL_DARK);
+        this.drawEyes(g, robot, robot.x + robot.facing * 0.3, base - 1.15, 0.16, 0);
+        // The shield, at its front. It drops while Blockhead peeks after firing.
+        const peeking = robot.open > 0;
+        const sx = robot.x + robot.facing * 1.25;
+        const top = peeking ? base - 1.0 : base - 2.2;
+        g.roundRect(sx - 0.17, top, 0.34, peeking ? 1.0 : 2.2, 0.1).fill(0xd9dde6);
+        g.rect(sx - 0.17, top + 0.3, 0.34, 0.2).fill(BOLT);
+        break;
+      }
+      case 'snapjaw': {
+        const w = SNAPJAW.halfWidth;
+        g.roundRect(robot.x - w, base - SNAPJAW.height, w * 2, SNAPJAW.height - 0.5, 0.6).fill(colour);
+        for (const dx of [-1.4, -0.5, 0.5, 1.4]) g.moveTo(robot.x + dx, base - 0.6).lineTo(robot.x + dx * 1.2, base).stroke({ color: STEEL_DARK, width: 0.14 });
+        // Claws reach towards the car; open wide while warning, closed when holding.
+        const open = robot.state === 'warning' ? 0.6 : robot.holding ? 0.1 : 0.3;
+        const cx = robot.x + robot.facing * (w + 0.7);
+        for (const side of [-1, 1]) {
+          g.moveTo(robot.x + robot.facing * w, base - 1.2)
+            .lineTo(cx, base - 1.2 + side * open)
+            .lineTo(cx + robot.facing * 0.6, base - 1.2)
+            .stroke({ color: 0xd98a1a, width: 0.22, cap: 'round', join: 'round' });
+        }
+        this.drawEyes(g, robot, robot.x + robot.facing * 0.8, base - SNAPJAW.height - 0.15, 0.18, 0.4);
+        // Its red target, where shells do their damage.
+        round(g, robot.x, base - ROBOTS.snapjaw.centreHeight, 0.4).fill(0xffffff);
+        round(g, robot.x, base - ROBOTS.snapjaw.centreHeight, 0.26).fill(WEAK);
+        break;
+      }
+    }
   }
 
-  private drawBolter(g: Graphics, robot: Robot): void {
-    const { radius, centreHeight } = ROBOTS.bolter;
-    const base = -robot.y;
-    const cy = -(robot.y + centreHeight);
-    g.moveTo(robot.x - 0.3, base).lineTo(robot.x - 0.15, cy).stroke({ color: STEEL_DARK, width: 0.12 });
-    g.moveTo(robot.x + 0.3, base).lineTo(robot.x + 0.15, cy).stroke({ color: STEEL_DARK, width: 0.12 });
-    g.roundRect(robot.x - radius, cy - radius * 0.7, radius * 2, radius * 1.3, 0.2).fill(STEEL).stroke({ color: STEEL_DARK, width: 0.06 });
-    // The barrel it fires bolts from, low down.
-    const barrelY = -(robot.y + BOLTER.boltHeight + 0.15);
-    g.rect(robot.facing > 0 ? robot.x : robot.x - radius - 0.2, barrelY - 0.09, radius + 0.2, 0.18).fill(STEEL_DARK);
-    this.drawEye(g, robot.x + robot.facing * 0.25, cy - 0.15, 0.15, robot);
-  }
-
-  private drawCrusher(g: Graphics, robot: Robot): void {
-    const w = CRUSHER.halfWidth;
-    // It lifts while warning, then slams down.
-    const lift = robot.state === 'warning' ? Math.min(1, robot.timer / CRUSHER.warning) * 0.35 : 0;
-    const top = -(robot.y + CRUSHER.height + lift);
-    g.roundRect(robot.x - w, top, w * 2, CRUSHER.height, 0.25).fill(STEEL).stroke({ color: STEEL_DARK, width: 0.08 });
-    g.rect(robot.x - w - 0.15, -(robot.y + 0.35 + lift), w * 2 + 0.3, 0.35).fill(STEEL_DARK);
-    for (const side of [-0.45, 0.45]) this.drawEye(g, robot.x + side + robot.facing * 0.15, top + 0.7, 0.2, robot);
-  }
-
-  private drawEye(g: Graphics, x: number, y: number, size: number, robot: Robot): void {
+  /** One eye, or two `gap` apart. Orange pulse while warning; red while its weak spot is open. */
+  private drawEyes(g: Graphics, robot: Robot, x: number, y: number, size: number, gap: number): void {
     const warning = robot.state === 'warning';
-    const pulse = warning && !this.calm ? 1 + 0.35 * Math.sin(this.clock * 18) : 1;
-    if (warning) round(g, x, y, size * 2.2 * pulse).fill({ color: EYE_WARN, alpha: 0.3 });
-    const colour = warning ? EYE_WARN : robot.state === 'asleep' ? 0x8a93a3 : EYE_CALM;
-    round(g, x, y, size).fill(colour);
+    const weak = robot.open > 0;
+    const pulse = (warning || weak) && !this.calm ? 1 + 0.35 * Math.sin(this.clock * 18) : 1;
+    const eyes = gap > 0 ? [x - gap / 2, x + gap / 2] : [x];
+    for (const ex of eyes) {
+      if (warning || weak) round(g, ex, y, size * 2.2 * pulse).fill({ color: weak ? WEAK : EYE_WARN, alpha: 0.3 });
+      const colour = weak ? WEAK : warning ? EYE_WARN : robot.state === 'asleep' ? 0x8a93a3 : EYE_CALM;
+      round(g, ex, y, size).fill(colour);
+    }
+  }
+
+  /** The red spot on the ground where a Buzzbolt's bolt will land. */
+  private drawSpot(g: Graphics, x: number, groundY: number): void {
+    const pulse = this.calm ? 1 : 1 + 0.15 * Math.sin(this.clock * 14);
+    g.ellipse(x, groundY, 0.6 * pulse, 0.16 * pulse).fill({ color: WEAK, alpha: 0.5 });
+  }
+
+  private drawBolt(g: Graphics, x: number, y: number): void {
+    round(g, x, -y, 0.22).fill({ color: BOLT, alpha: 0.35 });
+    round(g, x, -y, 0.12).fill(0xfffbe0);
   }
 
   private drawHealthBar(g: Graphics, robot: Robot): void {
     const full = ROBOTS[robot.kind].health;
     if (robot.health >= full) return;
-    const height = robot.kind === 'crusher' ? CRUSHER.height + 0.5 : ROBOTS[robot.kind].centreHeight + ROBOTS[robot.kind].radius + 0.35;
-    const width = robot.kind === 'crusher' ? 2.2 : 1.1;
+    const stats = ROBOTS[robot.kind];
+    const big = robot.kind === 'snapjaw';
+    const height = big ? SNAPJAW.height + 0.7 : stats.centreHeight + stats.radius + 0.5;
+    const width = big ? 2.6 : 1.1;
     const x = robot.x - width / 2;
-    const y = -(robot.y + height);
+    const y = -(robot.y + robot.lift + height);
     g.roundRect(x, y, width, 0.16, 0.08).fill({ color: 0x1b1f2a, alpha: 0.75 });
     g.roundRect(x, y, (width * robot.health) / full, 0.16, 0.08).fill(0xff5a4e);
   }
@@ -151,7 +229,7 @@ export class RobotView {
       for (let k = 0; k < 6; k++) {
         const angle = (k / 6) * Math.PI * 2 + 0.4;
         const d = pop.size * spread * 1.3;
-        g.rect(pop.x + Math.cos(angle) * d - 0.07, -pop.y - Math.sin(angle) * d - 0.07, 0.14, 0.14).fill({ color: STEEL, alpha: 1 - life });
+        g.rect(pop.x + Math.cos(angle) * d - 0.07, -pop.y - Math.sin(angle) * d - 0.07, 0.14, 0.14).fill({ color: 0x5b6577, alpha: 1 - life });
       }
     }
   }

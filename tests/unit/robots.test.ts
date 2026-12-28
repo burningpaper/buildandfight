@@ -4,21 +4,32 @@ import { GREEN_HILLS, HILLS, type LevelData } from '../../shared/level/greenHill
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { MAX_HEALTH } from '../../shared/sim/health.ts';
 import { groundBelow } from '../../shared/sim/physicsWorld.ts';
-import { BOLTER, CHECKPOINT_MARGIN, CRUSHER, PICKUP_HEAL, ROBOTS, SCRAPPER } from '../../shared/sim/robotKinds.ts';
-import { chanceRoll, type RobotPlacement } from '../../shared/sim/robots.ts';
+import {
+  BLOCKHEAD,
+  BOINGO,
+  BUZZBOLT,
+  CHECKPOINT_MARGIN,
+  PICKUP_HEAL,
+  ROBOTS,
+  RUMBLEBALL,
+  SNAPJAW,
+  ZIPBUG,
+  chanceRoll,
+  type RobotPlacement,
+} from '../../shared/sim/robots/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 
 const STEP = 1 / 60;
-const withShield: Build = { parts: { ...bare.parts, nose: 'shield' }, springs: {} };
 const withDrill: Build = { parts: { ...bare.parts, nose: 'drill' }, springs: {} };
 const withSpring: Build = { parts: { ...bare.parts }, springs: { rearAxle: true, frontAxle: true } };
+const withCannon: Build = { parts: { ...bare.parts, cabinRoof: 'cannon' }, springs: {} };
 
 /** A long flat test ground with the given robots on it; the car starts at x = 0. */
-function flatLevel(robots: RobotPlacement[]): LevelData {
+function flatLevel(robots: RobotPlacement[], chain?: [number, number][]): LevelData {
   return {
-    chains: [{ id: 'main', points: [[-60, 10], [-60, 0], [300, 0], [300, 10]] }],
+    chains: [{ id: 'main', points: chain ?? [[-60, 10], [-60, 0], [300, 0], [300, 10]] }],
     strokes: [],
     earth: [],
     caves: [],
@@ -33,15 +44,28 @@ function flatLevel(robots: RobotPlacement[]): LevelData {
   };
 }
 
-function one(kind: RobotPlacement['kind'], x: number): RobotPlacement[] {
-  return [{ id: kind, kind, x, y: 0.5 }];
+function one(kind: RobotPlacement['kind'], x: number, y = 0.5): RobotPlacement[] {
+  return [{ id: kind, kind, x, y }];
 }
 
-/** Runs for `seconds` with fixed controls (or a function of the run), collecting events. */
-function play(r: ExploreRun, seconds: number, controls: RunControls | ((r: ExploreRun) => RunControls) = NO_CONTROLS): ExploreEvent[] {
+type Controller = RunControls | ((r: ExploreRun, t: number) => RunControls);
+
+function controlsAt(controls: Controller, r: ExploreRun, t: number): RunControls {
+  return typeof controls === 'function' ? controls(r, t) : controls;
+}
+
+/** Runs for `seconds`, collecting events. Controls can depend on the run. */
+function play(r: ExploreRun, seconds: number, controls: Controller = NO_CONTROLS): ExploreEvent[] {
   const events: ExploreEvent[] = [];
-  for (let t = 0; t < seconds; t += STEP) events.push(...r.step(typeof controls === 'function' ? controls(r) : controls, STEP));
+  for (let t = 0; t < seconds; t += STEP) events.push(...r.step(controlsAt(controls, r, t), STEP));
   return events;
+}
+
+/** The same, with the time of each event, in seconds from the start. */
+function timeline(r: ExploreRun, seconds: number, controls: Controller = NO_CONTROLS): { t: number; e: ExploreEvent }[] {
+  const out: { t: number; e: ExploreEvent }[] = [];
+  for (let t = 0; t < seconds; t += STEP) for (const e of r.step(controlsAt(controls, r, t), STEP)) out.push({ t, e });
+  return out;
 }
 
 function runOn(level: LevelData, build: Build = bare): ExploreRun {
@@ -50,23 +74,36 @@ function runOn(level: LevelData, build: Build = bare): ExploreRun {
 
 const robot = (r: ExploreRun, id: string) => r.robots.robots.find((x) => x.id === id)!;
 const hurts = (events: ExploreEvent[]) => events.filter((e) => e.type === 'hurt');
+const destroyed = (events: ExploreEvent[]) => events.some((e) => e.type === 'robotDestroyed');
+const right: RunControls = { ...NO_CONTROLS, right: true };
+
+/** Checks every warned attack came at least `minimum` seconds after its warning; returns how many there were. */
+function warningsBeforeAttacks(events: { t: number; e: ExploreEvent }[], minimum: number): number {
+  let warnedAt = -Infinity;
+  let attacks = 0;
+  for (const { t, e } of events) {
+    if (e.type === 'robotWarning') warnedAt = t;
+    if (e.type === 'robotAttacked' && e.attack !== 'bite') {
+      attacks++;
+      expect(t - warnedAt).toBeGreaterThanOrEqual(minimum - 0.02);
+    }
+  }
+  return attacks;
+}
 
 describe('placing robots in Green Hills', () => {
-  it('has small, medium and large robots, with the Crusher last before the gate', () => {
-    const kinds = GREEN_HILLS.robots.map((r) => r.kind);
-    expect(kinds.filter((k) => k === 'scrapper').length).toBeGreaterThanOrEqual(3);
-    expect(kinds.filter((k) => k === 'bolter').length).toBeGreaterThanOrEqual(2);
-    expect(kinds.filter((k) => k === 'crusher')).toHaveLength(1);
-    const crusher = GREEN_HILLS.robots.find((r) => r.kind === 'crusher')!;
-    expect(crusher.x).toBeLessThan(GREEN_HILLS.gate.x);
-    expect(Math.max(...GREEN_HILLS.robots.map((r) => r.x))).toBe(crusher.x);
+  it('has the guide’s small and medium robots, with Snapjaw last before the gate', () => {
+    const kinds = new Set(GREEN_HILLS.robots.map((r) => r.kind));
+    expect([...kinds].sort()).toEqual(['blockhead', 'boingo', 'buzzbolt', 'rumbleball', 'snapjaw', 'zipbug']);
+    const snapjaw = GREEN_HILLS.robots.find((r) => r.kind === 'snapjaw')!;
+    expect(snapjaw.x + SNAPJAW.halfWidth).toBeLessThan(GREEN_HILLS.gate.x);
+    expect(Math.max(...GREEN_HILLS.robots.map((r) => r.x))).toBe(snapjaw.x);
   });
 
   it('keeps every robot out of reach of every checkpoint, so nobody respawns into a fight', () => {
     for (const placement of GREEN_HILLS.robots) {
       for (const checkpoint of GREEN_HILLS.checkpoints) {
-        const sameLayer = Math.abs(placement.y - checkpoint.y) < 4;
-        if (!sameLayer) continue;
+        if (Math.abs(placement.y - checkpoint.y) >= 4) continue;
         expect(Math.abs(placement.x - checkpoint.x), `${placement.id} near ${checkpoint.id}`).toBeGreaterThan(
           ROBOTS[placement.kind].dangerRange + CHECKPOINT_MARGIN,
         );
@@ -84,171 +121,252 @@ describe('placing robots in Green Hills', () => {
   });
 });
 
-describe('the Scrapper', () => {
-  it('sleeps until a car comes close, then rolls at it and bumps', () => {
-    const r = runOn(flatLevel(one('scrapper', 30)));
+describe('Zipbug', () => {
+  it('sleeps until a car comes close', () => {
+    const r = runOn(flatLevel(one('zipbug', 30)));
     play(r, 1);
-    expect(robot(r, 'scrapper').state).toBe('asleep');
-
-    const near = runOn(flatLevel(one('scrapper', 9)));
-    const events = play(near, 4);
-    expect(events.some((e) => e.type === 'robotWoke')).toBe(true);
-    expect(events.some((e) => e.type === 'robotAttacked' && e.attack === 'bump')).toBe(true);
-    expect(hurts(events)[0]).toMatchObject({ amount: SCRAPPER.damage });
+    expect(robot(r, 'zipbug').state).toBe('asleep');
   });
 
-  it('waits at least a second between bumps', () => {
-    const r = runOn(flatLevel(one('scrapper', 5)));
-    const times: number[] = [];
-    for (let t = 0; t < 6; t += STEP) if (r.step(NO_CONTROLS, STEP).some((e) => e.type === 'robotAttacked')) times.push(t);
-    expect(times.length).toBeGreaterThanOrEqual(2);
-    for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(SCRAPPER.cooldown - 0.01);
-  });
-
-  it('two cannon shells destroy it before it reaches you', () => {
-    const r = runOn(flatLevel(one('scrapper', 11)), starterFull);
-    const events = play(r, 4, { ...NO_CONTROLS, fire: true });
-    expect(events.some((e) => e.type === 'robotDestroyed')).toBe(true);
+  it('a car driving at it squashes it', () => {
+    const r = runOn(flatLevel(one('zipbug', 12)), starterFull);
+    const events = play(r, 4, right);
+    expect(events.some((e) => e.type === 'robotAttacked' && e.attack === 'squash')).toBe(true);
+    expect(destroyed(events)).toBe(true);
     expect(hurts(events)).toHaveLength(0);
   });
 
-  it('gives up once you have driven past it, since the cannon only points forward', () => {
-    const r = runOn(flatLevel(one('scrapper', -4)));
-    const events = play(r, 6, { ...NO_CONTROLS, right: true });
-    expect(events.some((e) => e.type === 'robotWoke')).toBe(false);
-    expect(hurts(events)).toHaveLength(0);
-    expect(robot(r, 'scrapper').x).toBe(-4);
+  it('bites a car that’s standing still, at most once a second', () => {
+    const r = runOn(flatLevel(one('zipbug', 6)));
+    const bites = timeline(r, 5).filter(({ e }) => e.type === 'robotAttacked' && e.attack === 'bite');
+    expect(bites.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < bites.length; i++) expect(bites[i]!.t - bites[i - 1]!.t).toBeGreaterThanOrEqual(ZIPBUG.cooldown - 0.01);
+    expect(r.health.value).toBeLessThan(MAX_HEALTH);
   });
 
-  it("won't roll off a cliff after you", () => {
-    const level = flatLevel(one('scrapper', 9));
-    level.chains = [{ id: 'main', points: [[-60, 10], [-60, -5], [4, -5], [4, 0], [300, 0], [300, 10]] }];
-    level.checkpoints = [{ id: 'start', x: -8, y: -5 }];
+  it('one shell is enough', () => {
+    const r = runOn(flatLevel(one('zipbug', 10)), withCannon);
+    expect(destroyed(play(r, 2, { ...NO_CONTROLS, fire: true }))).toBe(true);
+  });
+
+  it("won't follow a car off a cliff", () => {
+    const level = flatLevel(one('zipbug', 9), [[-60, 10], [-60, -5], [4, -5], [4, 0], [300, 0], [300, 10]]);
+    level.checkpoints = [{ id: 'start', x: -6, y: -5 }];
     const r = runOn(level);
-    play(r, 6);
-    expect(robot(r, 'scrapper').x).toBeGreaterThan(4);
-    expect(robot(r, 'scrapper').y).toBeCloseTo(0, 1);
+    play(r, 4);
+    expect(robot(r, 'zipbug').x).toBeGreaterThan(4);
   });
 });
 
-describe('the Bolter', () => {
-  it('glows for at least 0.8 s before every bolt', () => {
-    const r = runOn(flatLevel(one('bolter', 10)));
-    let warnedAt = -1;
-    let t = 0;
-    let bolts = 0;
-    for (; t < 10; t += STEP) {
-      for (const e of r.step(NO_CONTROLS, STEP)) {
-        if (e.type === 'robotWarning') warnedAt = t;
-        if (e.type === 'robotAttacked') {
-          bolts++;
-          expect(t - warnedAt).toBeGreaterThanOrEqual(BOLTER.warning - 0.02);
-        }
-      }
-    }
-    expect(bolts).toBeGreaterThanOrEqual(2);
+describe('Buzzbolt', () => {
+  it('glows for at least 0.8 s before every drop', () => {
+    const r = runOn(flatLevel(one('buzzbolt', 9)));
+    expect(warningsBeforeAttacks(timeline(r, 8), BUZZBOLT.warning)).toBeGreaterThanOrEqual(2);
   });
 
-  it('a bolt hits a car on the ground', () => {
-    const r = runOn(flatLevel(one('bolter', 10)));
-    expect(hurts(play(r, 6))[0]).toMatchObject({ amount: BOLTER.damage });
+  it('its bolt hurts a car underneath', () => {
+    const r = runOn(flatLevel(one('buzzbolt', 6)));
+    expect(hurts(play(r, 6))[0]).toMatchObject({ amount: BUZZBOLT.damage });
   });
 
-  it('hopping over a bolt dodges it', () => {
-    const r = runOn(flatLevel(one('bolter', 10)), withSpring);
-    // Hop whenever a bolt is about to arrive.
-    const events = play(r, 9, (run) => {
-      const close = run.robots.bolts.some((b) => Math.abs(b.x - run.car.pose().x) < 3.2 && Math.abs(b.x - run.car.pose().x) > 2.4);
-      return { ...NO_CONTROLS, hop: close };
-    });
-    expect(events.some((e) => e.type === 'robotAttacked' && e.attack === 'bolt')).toBe(true);
+  it('never strays more than its leash from home', () => {
+    const r = runOn(flatLevel(one('buzzbolt', 9)));
+    play(r, 8, right);
+    expect(Math.abs(robot(r, 'buzzbolt').x - 9)).toBeLessThanOrEqual(BUZZBOLT.leash + 0.01);
+  });
+
+  it('a cannon brings it down', () => {
+    const r = runOn(flatLevel(one('buzzbolt', 9)), withCannon);
+    expect(destroyed(play(r, 4, { ...NO_CONTROLS, fire: true }))).toBe(true);
+  });
+
+  it('hopping into it knocks it out of the sky', () => {
+    const r = runOn(flatLevel(one('buzzbolt', 6)), withSpring);
+    const events = play(r, 5, (run) => ({ ...NO_CONTROLS, hop: Math.abs(robot(run, 'buzzbolt').x - run.car.pose().x) < 1 }));
+    expect(destroyed(events)).toBe(true);
+  });
+});
+
+describe('Boingo', () => {
+  it('crouches for at least 0.8 s, then lands on a car that stays put', () => {
+    const r = runOn(flatLevel(one('boingo', 5)));
+    const events = timeline(r, 4);
+    expect(warningsBeforeAttacks(events, BOINGO.warning)).toBeGreaterThanOrEqual(1);
+    expect(hurts(events.map(({ e }) => e))[0]).toMatchObject({ amount: BOINGO.damage });
+  });
+
+  it('can’t be hurt in the air, but takes damage when it lands, dizzy and glowing red', () => {
+    const r = runOn(flatLevel(one('boingo', 30)));
+    const boingo = robot(r, 'boingo');
+    boingo.state = 'busy';
+    boingo.fromX = 30;
+    boingo.toX = 30;
+    play(r, 0.5);
+    expect(boingo.lift).toBeGreaterThan(1);
+    r.robots.hit('boingo', 10);
+    expect(boingo.health).toBe(ROBOTS.boingo.health);
+    play(r, 0.7);
+    expect(boingo.lift).toBe(0);
+    expect(boingo.open).toBeGreaterThan(0);
+    r.robots.hit('boingo', 10);
+    expect(boingo.health).toBe(ROBOTS.boingo.health - 10);
+  });
+
+  it('driving on under it dodges the squash', () => {
+    const r = runOn(flatLevel(one('boingo', 7)), starterFull);
+    const events = play(r, 3, (run) => ({ ...NO_CONTROLS, right: robot(run, 'boingo').state !== 'asleep' }));
+    expect(events.some((e) => e.type === 'robotAttacked' && e.attack === 'squash')).toBe(true);
     expect(hurts(events)).toHaveLength(0);
   });
+});
 
-  it('a shield facing it stops bolts', () => {
-    const r = runOn(flatLevel(one('bolter', 10)), withShield);
-    play(r, 9);
-    expect(r.health.value).toBe(MAX_HEALTH);
+describe('Rumbleball', () => {
+  it('spins up for at least 0.8 s, then rams a car in its way', () => {
+    const r = runOn(flatLevel(one('rumbleball', 8)));
+    const events = timeline(r, 4);
+    expect(warningsBeforeAttacks(events, 0.8)).toBeGreaterThanOrEqual(1);
+    expect(hurts(events.map(({ e }) => e))[0]).toMatchObject({ amount: RUMBLEBALL.damage });
+  });
+
+  it('shells bounce off while it rolls', () => {
+    const r = runOn(flatLevel(one('rumbleball', 30)));
+    const ball = robot(r, 'rumbleball');
+    ball.state = 'busy';
+    r.robots.hit('rumbleball', 10);
+    expect(ball.health).toBe(ROBOTS.rumbleball.health);
+  });
+
+  it('hopped over, it crashes into the wall behind: half its health gone, stunned, double damage', () => {
+    // A wall 4 m behind the car, which hops as the ball comes (a hop takes
+    // about 0.4 s to rise, so it goes when the ball is still 7 m away).
+    const level = flatLevel(one('rumbleball', 8), [[-60, 10], [-4, 10], [-4, 0], [300, 0], [300, 10]]);
+    const r = runOn(level, withSpring);
+    const ball = robot(r, 'rumbleball');
+    const events = play(r, 3, (run) => ({ ...NO_CONTROLS, hop: ball.state === 'busy' && Math.abs(ball.x - run.car.pose().x) < 7 }));
+    expect(events.some((e) => e.type === 'robotStunned')).toBe(true);
+    expect(hurts(events)).toHaveLength(0);
+    expect(ball.health).toBe(ROBOTS.rumbleball.health - RUMBLEBALL.wallDamage);
+    expect(ball.state).toBe('stunned');
+    r.robots.hit('rumbleball', 10);
+    expect(ball.health).toBe(ROBOTS.rumbleball.health - RUMBLEBALL.wallDamage - 20);
   });
 });
 
-describe('the Crusher', () => {
+describe('Blockhead', () => {
+  it('warns for at least 0.8 s before each bolt', () => {
+    const r = runOn(flatLevel(one('blockhead', 10)));
+    expect(warningsBeforeAttacks(timeline(r, 8), BLOCKHEAD.warning)).toBeGreaterThanOrEqual(2);
+  });
+
+  it('its shield stops shells from the front, but not from above, and not while it peeks', () => {
+    const r = runOn(flatLevel(one('blockhead', 30)));
+    const head = robot(r, 'blockhead');
+    head.state = 'awake';
+    const events = r.robots.hit('blockhead', 10, { vx: 20, vy: 0, x: 29, y: 1 });
+    expect(events.some((e) => e.type === 'robotBlocked')).toBe(true);
+    expect(head.health).toBe(ROBOTS.blockhead.health);
+    r.robots.hit('blockhead', 10, { vx: 12, vy: -12, x: 29, y: 2 });
+    expect(head.health).toBe(ROBOTS.blockhead.health - 10);
+    head.open = 0.5;
+    r.robots.hit('blockhead', 10, { vx: 20, vy: 0, x: 29, y: 1 });
+    expect(head.health).toBe(ROBOTS.blockhead.health - 20);
+  });
+
+  it('a cannon fired at it wins, through the gaps after each bolt', () => {
+    const r = runOn(flatLevel(one('blockhead', 11)), starterFull);
+    expect(destroyed(play(r, 45, { ...NO_CONTROLS, fire: true }))).toBe(true);
+  });
+
+  it('the drill goes straight through the shield', () => {
+    const r = runOn(flatLevel(one('blockhead', 9)), withDrill);
+    expect(destroyed(play(r, 15, right))).toBe(true);
+  });
+});
+
+describe('Snapjaw', () => {
   it('blocks the road: no car gets past while it stands', () => {
-    const r = runOn(flatLevel(one('crusher', 15)));
-    play(r, 20, { ...NO_CONTROLS, right: true });
+    const r = runOn(flatLevel(one('snapjaw', 15)));
+    play(r, 20, right);
     expect(r.car.pose().x).toBeLessThan(15);
   });
 
-  it('lifts its foot for 1.5 s, then the shockwave hurts a car on the ground nearby', () => {
-    const r = runOn(flatLevel(one('crusher', 5.5)));
-    let warnedAt = -1;
-    let stompedAt = -1;
-    const events: ExploreEvent[] = [];
-    for (let t = 0; t < 5; t += STEP) {
-      for (const e of r.step(NO_CONTROLS, STEP)) {
-        events.push(e);
-        if (e.type === 'robotWarning' && warnedAt < 0) warnedAt = t;
-        if (e.type === 'robotAttacked' && stompedAt < 0) stompedAt = t;
-      }
+  it('opens its claws for at least 1 s, then grabs and shakes a car in reach', () => {
+    const r = runOn(flatLevel(one('snapjaw', 6)));
+    const events = timeline(r, 4, right);
+    expect(warningsBeforeAttacks(events, SNAPJAW.warning)).toBeGreaterThanOrEqual(1);
+    expect(events.some(({ e }) => e.type === 'robotAttacked' && e.attack === 'grab')).toBe(true);
+    expect(hurts(events.map(({ e }) => e)).length).toBeGreaterThan(0);
+  });
+
+  it('a car held in its claws can’t drive away', () => {
+    const r = runOn(flatLevel(one('snapjaw', 6)));
+    let heldAt: number | null = null;
+    for (let t = 0; t < 6 && heldAt === null; t += STEP) {
+      r.step(right, STEP);
+      if (r.robots.holding()) heldAt = r.car.pose().x;
     }
-    expect(stompedAt - warnedAt).toBeGreaterThanOrEqual(CRUSHER.warning - 0.02);
-    expect(hurts(events)[0]).toMatchObject({ amount: CRUSHER.damage });
+    expect(heldAt).not.toBeNull();
+    play(r, 0.8, { ...NO_CONTROLS, left: true });
+    expect(Math.abs(r.car.pose().x - heldAt!)).toBeLessThan(0.6);
   });
 
-  it('hopping just as it stomps clears the shockwave', () => {
-    const r = runOn(flatLevel(one('crusher', 5.5)), withSpring);
-    const events = play(r, 2.5, (run) => {
-      const crusher = robot(run, 'crusher');
-      return { ...NO_CONTROLS, hop: crusher.state === 'warning' && crusher.timer > CRUSHER.warning - 0.25 };
-    });
-    expect(events.some((e) => e.type === 'robotAttacked' && e.attack === 'stomp')).toBe(true);
-    expect(hurts(events)).toHaveLength(0);
+  it('wiggling left and right sets you free in about half a second', () => {
+    const r = runOn(flatLevel(one('snapjaw', 6)));
+    const wiggle = (run: ExploreRun, t: number): RunControls =>
+      !run.robots.holding() ? right : Math.floor(t * 10) % 2 === 0 ? { ...NO_CONTROLS, left: true } : right;
+    const events = timeline(r, 4, wiggle);
+    const grab = events.find(({ e }) => e.type === 'robotAttacked' && e.attack === 'grab')!;
+    const letGo = events.find(({ e }) => e.type === 'robotLetGo')!;
+    expect(letGo.t - grab.t).toBeLessThan(1);
   });
 
-  it('a car far enough back is safe', () => {
-    const r = runOn(flatLevel(one('crusher', CRUSHER.halfWidth + CRUSHER.waveReach + 3)));
-    expect(hurts(play(r, 8))).toHaveLength(0);
+  it('never holds on longer than 4 s, even if you do nothing', () => {
+    const r = runOn(flatLevel(one('snapjaw', 6)));
+    const events = timeline(r, 10, right);
+    const grab = events.find(({ e }) => e.type === 'robotAttacked' && e.attack === 'grab')!;
+    const letGo = events.find(({ e }) => e.type === 'robotLetGo')!;
+    expect(letGo.t - grab.t).toBeLessThanOrEqual(SNAPJAW.maxHoldSeconds + 0.05);
   });
 
   it('the drill destroys it, and then the road is open', () => {
-    const r = runOn(flatLevel(one('crusher', 12)), withDrill);
-    const events = play(r, 25, { ...NO_CONTROLS, right: true });
-    expect(events.some((e) => e.type === 'robotDestroyed')).toBe(true);
-    expect(r.car.pose().x).toBeGreaterThan(14);
+    const r = runOn(flatLevel(one('snapjaw', 12)), withDrill);
+    const events = play(r, 30, right);
+    expect(destroyed(events)).toBe(true);
+    expect(r.car.pose().x).toBeGreaterThan(15);
   });
 });
 
 describe('after a robot is destroyed', () => {
-  it('a burst, and a health pickup as often as its kind says (always for the Crusher)', () => {
-    expect(ROBOTS.crusher.dropChance).toBe(1);
-    const r = runOn(flatLevel(one('crusher', 30)));
-    const events = r.robots.hit('crusher', ROBOTS.crusher.health);
+  it('a health pickup as often as its kind says (always for Snapjaw)', () => {
+    expect(ROBOTS.snapjaw.dropChance).toBe(1);
+    const r = runOn(flatLevel(one('snapjaw', 30)));
+    const events = r.robots.hit('snapjaw', ROBOTS.snapjaw.health);
     expect(events.at(-1)).toMatchObject({ type: 'robotDestroyed', drop: true });
     expect(r.robots.pickups).toHaveLength(1);
   });
 
   it('decides drops the same way every time', () => {
-    expect(chanceRoll('scrapper-start')).toBe(chanceRoll('scrapper-start'));
+    expect(chanceRoll('zipbug-1')).toBe(chanceRoll('zipbug-1'));
     expect(chanceRoll('a')).not.toBe(chanceRoll('b'));
   });
 
   it('driving over a pickup heals 25', () => {
-    const r = runOn(flatLevel(one('crusher', 6)));
-    r.robots.hit('crusher', ROBOTS.crusher.health);
+    const r = runOn(flatLevel(one('snapjaw', 7)));
+    r.robots.hit('snapjaw', ROBOTS.snapjaw.health);
     r.health.hurt(40);
-    const events = play(r, 4, { ...NO_CONTROLS, right: true });
+    const events = play(r, 4, right);
     expect(events.some((e) => e.type === 'pickupTaken')).toBe(true);
     expect(r.health.value).toBeGreaterThanOrEqual(MAX_HEALTH - 40 + PICKUP_HEAL - 0.01);
   });
 
   it('stays destroyed after a wreck, and damage on a living robot stays too', () => {
-    const r = runOn(flatLevel([...one('crusher', 30), { id: 'other', kind: 'bolter', x: 40, y: 0.5 }]));
-    r.robots.hit('crusher', ROBOTS.crusher.health);
+    const r = runOn(flatLevel([...one('snapjaw', 30), { id: 'other', kind: 'blockhead', x: 45, y: 0.5 }]));
+    r.robots.hit('snapjaw', ROBOTS.snapjaw.health);
     r.robots.hit('other', 20);
     r.wreck();
     play(r, WRECK_SECONDS + 0.5);
-    expect(robot(r, 'crusher').state).toBe('destroyed');
-    expect(robot(r, 'other').health).toBe(ROBOTS.bolter.health - 20);
+    expect(robot(r, 'snapjaw').state).toBe('destroyed');
+    expect(robot(r, 'other').health).toBe(ROBOTS.blockhead.health - 20);
   });
 
   it('a fresh run (Start again) brings every robot back', () => {
@@ -257,10 +375,17 @@ describe('after a robot is destroyed', () => {
     const again = runOn(GREEN_HILLS);
     expect(again.robots.robots.every((x) => x.state === 'asleep' && x.health === ROBOTS[x.kind].health)).toBe(true);
   });
+
+  it('a robot you’ve driven past gives up, since the cannon only points forward', () => {
+    const r = runOn(flatLevel(one('zipbug', -4)));
+    const events = play(r, 5, right);
+    expect(events.some((e) => e.type === 'robotWoke')).toBe(false);
+    expect(hurts(events)).toHaveLength(0);
+  });
 });
 
 describe('fighting through Green Hills', () => {
-  /** Holds right and Fire, boosts on the ramp, hops at the cave step: a simple player. */
+  /** Holds right and Fire, boosts on the ramp: a simple player who never wiggles. */
   function botControls(run: ExploreRun): RunControls {
     const { x } = run.car.pose();
     return { ...NO_CONTROLS, right: true, fire: true, boost: x > HILLS.x.rampStart + 1 && x < HILLS.x.lip };
@@ -268,16 +393,15 @@ describe('fighting through Green Hills', () => {
 
   it('the starter build fights its way from the start to the gate without being wrecked', () => {
     const r = runOn(GREEN_HILLS, starterFull);
-    const events = play(r, 90, botControls);
-    const destroyed = events.filter((e) => e.type === 'robotDestroyed').map((e) => (e.type === 'robotDestroyed' ? e.id : ''));
-    expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate.x - 2);
+    const events = play(r, 120, botControls);
     expect(events.some((e) => e.type === 'wrecked')).toBe(false);
-    expect(destroyed).toContain('crusher-gate');
+    expect(events.filter((e) => e.type === 'robotDestroyed').map((e) => (e.type === 'robotDestroyed' ? e.id : ''))).toContain('snapjaw-gate');
+    expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate.x - 2);
   });
 
-  it('a car with no cannon and no drill cannot get past the Crusher', () => {
+  it('a car with no cannon and no drill cannot get past Snapjaw', () => {
     const r = runOn(GREEN_HILLS, bare);
     play(r, 90, botControls);
-    expect(r.car.pose().x).toBeLessThan(GREEN_HILLS.robots.find((x) => x.kind === 'crusher')!.x);
+    expect(r.car.pose().x).toBeLessThan(GREEN_HILLS.robots.find((x) => x.kind === 'snapjaw')!.x);
   });
 });

@@ -249,14 +249,48 @@ Success Criteria (headless, like the other physics tests):
 - Destroyed robots stay destroyed after a wreck, and Start again restores them.
 Status: Complete. Robots live in `shared/sim/robots.ts` and their numbers in `robotKinds.ts`. Placeholder shapes are in `client/src/render/robotView.ts`. In two-player each device runs its own robots until Stage 18. One rule was added during play-testing: a robot you have driven past gives up, because the cannon only points forward.
 
-## Stage 13: Robots on screen
-Goal: The robots look and feel like part of the game.
-- Draw the three robots as SVGs in the boss's style and colours (no supplied art), with parts that move: wheels, legs, glowing warning eyes, the Crusher's stomping foot.
-- Hit flash, a burst of bolts when destroyed, a glowing health pickup, shell trails. Shake and flashes are reduced under Reduce Motion.
-- Robot health bars above damaged robots.
+## Stage 13a: The guide's robots (simulation)
+Goal: Green Hills fights the robots from the design canvas's Robot guide, in place of the Scrapper, Bolter and Crusher (decision 8).
+Each robot shows what it's about to do, and its weak spot glows red ("Aim for anything that glows red").
+Sizes come from the guide's 2 m lines (about 42 px per metre).
+
+| Robot | Size | Health | What it does | How to beat it |
+|---|---|---|---|---|
+| Zipbug | small, 1 m | 10 | Swarms of 3 zoom at the car. One that reaches a slow or stopped car bites (5). | Drive over it faster than 2 m/s, or shoot it (one shell) |
+| Buzzbolt | small, 1.3 m, flies 2.5 m up | 20 | Hovers ahead of the car, glows for 0.8 s, then drops a bolt straight down (10). A red spot marks where it lands. | Shoot it, or hop or jump into it |
+| Boingo | medium, 1.6 m | 40 | Crouches for 0.8 s, leaps 3 m up towards the car and squashes (15). It can't be hurt in the air. After landing it's dizzy for 1.5 s, with its eyes glowing red. | Drive under it while it's up, then hit it when it lands |
+| Rumbleball | medium, 1.8 m | 60 | Spins in place for 1 s, then rams at 10 m/s (15, plus a big shove). Shells bounce off while it rolls. If it misses and hits a wall, it's stunned for 2.5 s and takes double damage. | Hop over it so it hits a wall |
+| Blockhead | medium, 2.6 m | 100 | Rolls slowly behind a big shield that faces the car and blocks shells from the front. It fires a bolt every 3 s (12). | Shoot down at it from above (the shield doesn't cover the top), or drill it |
+| Snapjaw | mini boss, 4.8 × 3 m | 200 | Guards the gate as a solid block. Its claws open for 1 s, then grab a car within reach and shake it (6 a second). | Wiggle free (swap left and right 6 times), or the other player shoots the claw. Its red body target takes the damage |
+
+- The rules from Stage 12 stay: robots wake when close, and give up once you're past (Blockhead included: you beat it from above, not from behind). Damage stays when you're wrecked, robots come back on Start again, and drops are steady.
+- The big bosses (Stingbot, Mammotron, Mega Clankosaurus) wait for their own levels.
+- Green Hills placements: a Zipbug swarm near the start, a Buzzbolt on the hill, a Boingo on the run-up, a Rumbleball with a wall behind where you hop, a Blockhead below a lip you can shoot down from, a second Zipbug swarm, and Snapjaw at the gate. None is in reach of a flag.
+
+Success Criteria (headless):
+- One test per robot for its attack, its warning (at least 0.8 s), and its "how to beat it".
+- The bot with the starter build still fights from start to gate without being wrecked, and nothing passes Snapjaw while it stands.
+- Snapjaw's grab can always be wiggled out of alone.
+
+Status: Complete. The code is in `shared/sim/robots/` (kinds, squad, small, medium, snapjaw), with 37 robot tests. Changes found while play-testing:
+- Buzzbolt hovers nearly overhead, so a hop reaches it.
+- The drill's first touch does 100 damage to robots that don't block the road.
+- Blockhead's shield also drops for a second after each bolt.
+- Rumbleball's hit circle is its solid 1.4 m ball, its spikes hurt cars that drive into it, and a ram only counts while it's coming at you.
+- Snapjaw lets go after 4 s at most.
+- The last checkpoint moved 7 m along, so the Rumbleball can sit on the exit ramp.
+- The bot reaches the gate in about 40 s, with its health at 63 at the lowest.
+
+## Stage 13b: Robots on screen
+Goal: The robots look like the guide.
+- Each robot's SVG symbol is copied from the guide into `art/robots/` (with the gradients it uses) and loaded like the part art.
+- Simple movement: Zipbug wheels spin, Buzzbolt's rotor turns, Boingo's spring squashes, Rumbleball rolls, Blockhead's treads roll, and Snapjaw's claws open and close.
+- Warnings glow, the weak spot glows red, robots flash when hit, and a burst plays when one is destroyed. Health bars appear once a robot is damaged. Movement is reduced under Reduce Motion.
+
 Success Criteria:
-- Screenshots on iPad and iPhone sizes of each robot, awake, warning and destroyed.
+- Screenshots on iPad and iPhone sizes of each robot: asleep, warning and destroyed.
 - 60 fps on the iPad with every robot awake (hand check).
+
 Status: Not Started
 
 ---
@@ -302,7 +336,7 @@ Goal: One set of robots for both players (decision 7).
 - Host hand-over carries on from the last snapshot; a rejoining player gets the robots' current state.
 Success Criteria:
 - Vitest (fake server): hits from both players count; a destroyed robot is gone for both, including someone joining later.
-- Playwright: two browsers; one shoots a Scrapper, and it's gone on both screens.
+- Playwright: two browsers; one shoots a Zipbug, and it's gone on both screens.
 Status: Not Started
 
 ## Stage 19: Boss simulation
@@ -349,3 +383,4 @@ Status: Not Started
 5. **Fonts.** Lilita One downloaded once and bundled.
 6. **Git.** github.com/burningpaper/buildandfight, pushed over SSH. Commit after each verified stage.
 7. **Robots (2026-12-28).** Three sizes of robot along the level before the boss: they fight back more as they grow; only the large one blocks the road; when together the robots are shared (host runs them); destroyed robots burst into bolts and sometimes drop a health pickup.
+8. **Robot guide (2026-12-28).** The design canvas (claude.ai artifact 76c39424…) brings nine robots. Green Hills uses Zipbug, Buzzbolt, Boingo, Rumbleball and Blockhead, with Snapjaw guarding the gate. They replace the Scrapper, Bolter and Crusher. Build order: robots, then the level map and unlocking, then the levels from `LEVELS.md`, one at a time with their bosses.
