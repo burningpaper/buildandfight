@@ -660,6 +660,118 @@ Success Criteria:
 
 Status: Not Started
 
+# Milestone 10: New levels
+
+A break from the robot stages (Stages 34–35 wait), so the test players have more places to drive. Agreed 2026-12-28:
+- **Levels:** Frozen Peak (level 4) and Moon Base (level 10). LEVELS.md calls them the quickest to build, because they mostly need new physics numbers and new scenery.
+- **Robots:** the same as the two existing levels: about 55 in mixed packs, Snapjaw at the gate, and the same balance tests.
+- **Prizes:** real working parts, as the paddle wheels were. Spiked wheels grip on ice; hover pads glide.
+- **Size:** about 1,100 m each, with a flag about every 120 m, like the long levels.
+- **Art:** the design canvas (claude.ai artifact 76c39424…) has a screen for every level. The Ice and Moon screens are now saved as `design/Level ice.html` and `design/Level moon.html`, and their scenery is cut from them with the extraction tool, as Dusty Dunes' was.
+- **Unlocking:** Frozen Peak opens when Dusty Dunes is finished, and Moon Base when Frozen Peak is.
+
+## Stage 36: Spiked wheels and ice
+Goal: The Frozen Peak prize, as a real part, and the ground it's for.
+- Ground can be marked `ice` or `snow`. On ice, tyre grip is 0.25 (LEVELS.md §4). Snow is ordinary ground that looks different.
+- A new chest part, `spikes`, goes on an axle in place of a wheel. It keeps full grip on ice, and elsewhere drives like a normal wheel, a little heavier. Springs fit it.
+- Art: `spikes.svg` from the design's parts, painted in the player's colour, and turning like a wheel.
+
+Success Criteria:
+- Unit: build rules (counts as a wheel, springs fit, axle only) and saving.
+- Unit: on an ice test strip, plain wheels spin and slide, and a 10° icy slope from standstill is hard on wheels but easy on spikes. On normal ground the two are about the same.
+- A garage screenshot with spiked wheels fitted.
+
+Status: Complete
+Notes:
+- Ground chains can now be `surface: 'ice'` or `'snow'`. The world sets grip per touch, as for sand: ice gives plain wheels 0.25 and spiked wheels the normal 1.2. Snow is only a label for now (ordinary grip), for the scenery in Stage 38.
+- Measured with the starter build: 40 m from standstill takes 3.9 s on ground and 5.6 s on ice on plain wheels, and 3.9 s on spikes either way. Up a 10° icy slope in 8 s, plain wheels climb 6.9 m and spikes 16.4 m, the same as on ground.
+- A spiked wheel rides on 72 art units (the tips reach 86 and dig in) and is geared like the paddle wheel, so it drives at the same speed on ordinary ground.
+- Letting go doesn't brake hard on any ground, so a car coasts about as far on ice as off it. Ice only bites when you drive or climb.
+- Art comes from the level map's spiked wheel (`npm run extract-prizes` writes it to `art/parts/`).
+
+## Stage 37: Frozen Peak (simulation)
+Goal: Level 4 is playable from start to gate.
+- Sections for a mountain (`sections/snow.ts`): snowy climbs, flat ice sheets, the long icy slide down, ice ledges, and snow patches as safe grip. On the main path, icy hills stay under 10° (LEVELS.md §4).
+- The prize chest, spiked wheels, sits behind the pine trees at the bottom of the slide.
+- About 55 robots in packs, from the kinds that suit the snow, and Snapjaw at the gate. Flags are kept out of robot range.
+
+Success Criteria:
+- Unit: the placement checks for every built level pass (robots on the ground, flags safe, chest reachable).
+- Balance tests as for the other levels: driving past never reaches the gate, while firing on the move does, with no more than 6 wrecks. No flag is a trap.
+- The starter build can finish without spiked wheels, and spiked wheels make it clearly quicker.
+
+Status: Not Started
+
+## Stage 38: Frozen Peak on screen
+Goal: It looks like the design's Ice screen (`design/Level ice.html`).
+- Scenery cut from the Ice screen: the pale blue sky, snow-capped mountains, icicles hanging at the top, pine trees with snow on them, white snow slopes over blue ice, and falling snow. A spray of snow behind wheels, and a glint when tyres slip on ice.
+- The level card says "4 Frozen Peak: Slippery ice and giant snowballs", and the prize card shows spiked wheels, as on the screen.
+
+Success Criteria:
+- Screenshots at iPad and iPhone sizes, next to the Ice screen.
+- The e2e suite covers the new level card, and Frozen Peak opens on the map after Dusty Dunes.
+
+Status: Not Started
+
+## Stage 39: Frozen Peak hazards
+Goal: The level's own dangers, from LEVELS.md.
+- A giant snowball chases you down the long slide, as on the Ice screen. It warns with a rumble and a shadow first, and a car that keeps going or boosts gets away. Being caught counts as a big hit, not a wreck.
+- Icicles hang from ledges. They wobble for a second before they drop, and hurt when they hit.
+
+Success Criteria:
+- Unit: the snowball can be outrun by the starter build; icicles always wobble before they fall; neither can reach a flag.
+- Screenshots of both warnings.
+
+Status: Not Started
+
+## Stage 40: Hover pads
+Goal: The Moon Base prize, as a real part.
+- A new chest part, `hover`, goes on an axle in place of a wheel. The pad floats a little above the ground and drives the car forward.
+- It glides over sand and ice without losing grip or slowing down. It also carries the car over gaps up to 3 m without dropping (LEVELS.md §3).
+- Art: `hover.svg` from the design's parts, painted in the player's colour, with a soft glow underneath.
+
+Success Criteria:
+- Unit: build rules and saving. On sand and ice, hover pads are as fast as wheels on ordinary ground. A hover car crosses a 3 m gap at walking pace, and a wheeled car falls in.
+- A garage screenshot with hover pads fitted.
+
+Status: Not Started
+
+## Stage 41: Moon Base (simulation)
+Goal: Level 10 is playable from start to gate.
+- Gravity becomes a per-level number. On the moon it's 3.5, so jumps go about three times as far and you come down slowly (LEVELS.md §4). Robots and shells fall moon-slow too.
+- How far the car can spin in the air is limited, so long boosted jumps don't flip it over.
+- Sections for the moon (`sections/moon.ts`): crater gaps of up to 25 m that work without a booster, rocky crater rims and long low slopes.
+- The prize chest, hover pads, is across the giant crater, beside the rocket.
+- About 55 robots in packs, and Snapjaw at the gate. Flags are kept out of robot range.
+
+Success Criteria:
+- Unit: the placement checks pass, and every crater on the main path can be jumped by the starter build without a booster.
+- The same balance tests as the other levels.
+- On the moon, the car lands boosted jumps on its wheels.
+
+Status: Not Started
+
+## Stage 42: Moon Base on screen
+Goal: It looks like the design's Moon screen (`design/Level moon.html`).
+- Scenery cut from the Moon screen: the dark starry sky, the Earth, grey ground with craters, the glass dome, and the rocket beside the prize chest. Dust puffs drift slowly in low gravity.
+- The level card says "10 Moon Base: Low gravity makes jumps huge", and the prize card shows hover pads, as on the screen.
+
+Success Criteria:
+- Screenshots at iPad and iPhone sizes, next to the Moon screen.
+- The e2e suite covers the level card, and Moon Base opens on the map after Frozen Peak.
+
+Status: Not Started
+
+## Stage 43: Meteors
+Goal: Moon Base's own danger, from LEVELS.md.
+- Meteors fall on some stretches, streaking in as on the Moon screen. A round shadow grows where each will land, for at least a second first. A hit hurts and knocks the car about.
+
+Success Criteria:
+- Unit: every meteor shows its shadow for at least a second; none falls near a flag.
+- A screenshot of a shadow and a landing.
+
+Status: Not Started
+
 ---
 
 ## Decisions (agreed 2026-12-27)
@@ -674,3 +786,4 @@ Status: Not Started
 8. **Robot guide (2026-12-28).** The design canvas (claude.ai artifact 76c39424…) brings nine robots. Green Hills uses Zipbug, Buzzbolt, Boingo, Rumbleball and Blockhead, with Snapjaw guarding the gate. They replace the Scrapper, Bolter and Crusher. Build order: robots, then the level map and unlocking, then the levels from `LEVELS.md`, one at a time with their bosses.
 9. **Long levels (2026-12-28).** Each level is about 1,100 m (five times the first versions). Use the existing obstacles in new mixes, about three times the robots, the same chests spread out, and a flag about every 120 m.
 10. **Dangerous robots (2026-12-28).** Robots chase you after you pass and the cannon aims all round. About 8–10 hits wreck a car, with no self-heal; health comes back from pickups and new flags. Weapons: rapid-fire blasters, homing rockets, lasers. Destroyed robots stay destroyed after a wreck.
+11. **New levels (2026-12-28).** A break from the robot stages to build Frozen Peak and Moon Base next. Robots as hard as the existing levels (about 55 in packs), real working prize parts (spiked wheels, hover pads), about 1,100 m each.

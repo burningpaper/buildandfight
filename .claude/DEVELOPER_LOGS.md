@@ -4,6 +4,16 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 36: spiked wheels and ice
+
+A break from robots: the kids get new levels, starting with Frozen Peak and Moon Base. Their artwork was there all along, in the design canvas, which has a screen for every level. Only the desert screen had been copied into the repo, and I'd wrongly said the others were missing. The Ice and Moon screens now sit in `design/` beside it.
+
+The first piece is the ground Frozen Peak is made of, and its prize. Ice works the same way sand does: as a wheel touches the ground, the physics world swaps in that ground's grip. On ice that's 0.25 for a plain tyre, so wheels spin as you pull away and slither up slopes. A spiked wheel keeps the normal grip. With the starter car, a 10° icy slope is a crawl on tyres (7 m in 8 s) and a stroll on spikes (16 m, the same as dry ground).
+
+One idea didn't survive testing: that plain wheels would slide on for ages after you let go. The car barely brakes on any ground, so it coasts the same distance on ice. Ice bites when you drive or climb, which is where it should.
+
+---
+
 ## 2026-12-28 — Stage 33b: way harder
 
 Before this stage, a car with a drill on its nose could hold right and finish Dusty Dunes without firing once. The drill knocked out 31 of 34 robots on first contact, and the whole level cost it 25 health. The robots were decoration.

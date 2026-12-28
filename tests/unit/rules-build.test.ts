@@ -19,7 +19,7 @@ const buggy = (): Build => ({
   springs: {},
 });
 
-/** Spec §5's table, plus LEVELS.md §3's paddle wheels, written out independently of shared/parts.ts. */
+/** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels, written out independently of shared/parts.ts. */
 const SPEC_TABLE: Record<MountId, PartId[]> = {
   rearDeck: ['cabin', 'engine', 'cannon', 'wing'],
   middle: ['cabin', 'engine', 'cannon', 'wing'],
@@ -27,8 +27,8 @@ const SPEC_TABLE: Record<MountId, PartId[]> = {
   cabinRoof: ['engine', 'cannon', 'wing'],
   nose: ['armour', 'drill', 'shield'],
   back: ['booster'],
-  rearAxle: ['wheel', 'paddle', 'spring'],
-  frontAxle: ['wheel', 'paddle', 'spring'],
+  rearAxle: ['wheel', 'paddle', 'spikes', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spikes', 'spring'],
 };
 
 describe('which parts go where', () => {

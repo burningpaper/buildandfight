@@ -189,6 +189,8 @@ function extractMounts(garage: string): void {
   }
   // Paddle wheels came later, from the level map (tools/extract-prizes.ts): the wheel's 124 plus its paddles.
   parts.paddle = { w: 144, h: 144 };
+  // Spiked wheels came from the level map too: the wheel's 124 plus its spikes.
+  parts.spikes = { w: 172, h: 172 };
 
   const mountsJson = {
     $comment:

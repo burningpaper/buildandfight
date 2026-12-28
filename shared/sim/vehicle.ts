@@ -14,7 +14,7 @@ import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'p
 import { countPart, type Build } from '../build.ts';
 import { MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
-import { CHASSIS_MASS_KG, PARTS, isRolling, type AxleMountId } from '../parts.ts';
+import { CHASSIS_MASS_KG, PARTS, isRolling, type AxleMountId, type PartId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
 import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
@@ -86,11 +86,16 @@ interface WheelRig {
   joint: WheelJoint;
   restLocalY: number;
   /**
-   * The plain wheel's radius over this one's. A bigger paddle wheel spins
+   * The plain wheel's radius over this one's. A bigger paddle or spiked wheel spins
    * this much slower, with this much more torque, so it drives at the same
    * speed and pull as a wheel on ordinary ground.
    */
   gearing: number;
+}
+
+/** What an axle's part rolls on. */
+function treadOf(part: PartId | undefined): Tread {
+  return part === 'paddle' || part === 'spikes' ? part : 'wheel';
 }
 
 export class Vehicle {
@@ -179,8 +184,8 @@ export class Vehicle {
     const local = artToLocal(axle.x, axle.y);
     const position = this.chassis.getWorldPoint(local);
     const body = this.world.createBody({ type: 'dynamic', position });
-    const tread: Tread = this.build.parts[mount] === 'paddle' ? 'paddle' : 'wheel';
-    const r = tread === 'paddle' ? tuning.paddleRadiusM : tuning.wheelRadiusM;
+    const tread = treadOf(this.build.parts[mount]);
+    const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM }[tread];
     const springMass = this.build.springs[mount] ? PARTS.spring.massKg : 0;
     body.createFixture(new Circle(r), {
       ...filter,

@@ -20,12 +20,12 @@ export const GROUND_FRICTION = 1;
  * sinking sand of a pit, which is sand that also holds you back and swallows
  * a car that stops in it.
  */
-export type Surface = 'sand' | 'sinking';
+export type Surface = 'sand' | 'sinking' | 'ice' | 'snow';
 
 export const isSandy = (surface: Surface | null | undefined): boolean => surface === 'sand' || surface === 'sinking';
 
 /** What rolls on an axle. */
-export type Tread = 'wheel' | 'paddle';
+export type Tread = 'wheel' | 'paddle' | 'spikes';
 
 export interface FixtureTag {
   kind: 'ground' | 'car' | 'wheel' | 'prop' | 'boss' | 'shot';
@@ -33,15 +33,16 @@ export interface FixtureTag {
   owner?: string;
   /** Rock id, chest id, boss part, and so on. */
   id?: string;
-  /** Ground only: sand, or ordinary ground when left out. */
+  /** Ground only: sand, ice or snow, or ordinary ground when left out. Snow grips like ordinary ground. */
   surface?: Surface;
-  /** Wheel only: a plain wheel or a paddle wheel. */
+  /** Wheel only: a plain, paddle or spiked wheel. */
   tread?: Tread;
 }
 
 export function createPhysicsWorld(tuning: Tuning): World {
   const world = new World({ gravity: new Vec2(0, -tuning.gravity) });
-  // Grip is set per touch, so sand can take it away from a wheel but not from a paddle wheel.
+  // Grip is set per touch, so sand can take it away from a wheel but not from a paddle wheel,
+  // and ice can take it from a wheel but not from a spiked one.
   world.on('pre-solve', (contact: Contact) => {
     const grip = wheelGrip(contact.getFixtureA(), contact.getFixtureB(), tuning);
     if (grip !== null) contact.setFriction(grip);
@@ -51,11 +52,13 @@ export function createPhysicsWorld(tuning: Tuning): World {
 
 const tagOf = (fixture: Fixture) => fixture.getUserData() as FixtureTag | null;
 
-/** The grip for a wheel touching sand, or null to leave the touch as it is. */
+/** The grip for a wheel touching sand or ice, or null to leave the touch as it is. */
 function wheelGrip(a: Fixture, b: Fixture, tuning: Tuning): number | null {
   const [wheel, ground] = tagOf(a)?.kind === 'wheel' ? [tagOf(a), tagOf(b)] : [tagOf(b), tagOf(a)];
-  if (wheel?.kind !== 'wheel' || !isSandy(ground?.surface)) return null;
-  return wheel.tread === 'paddle' ? tuning.tyreGrip : tuning.sandGrip;
+  if (wheel?.kind !== 'wheel') return null;
+  if (isSandy(ground?.surface)) return wheel.tread === 'paddle' ? tuning.tyreGrip : tuning.sandGrip;
+  if (ground?.surface === 'ice') return wheel.tread === 'spikes' ? tuning.tyreGrip : tuning.iceGrip;
+  return null;
 }
 
 /** The surface under a body: the first unusual one among its touches. */
@@ -70,7 +73,7 @@ export function touchingSurface(body: Body): Surface | null {
   return null;
 }
 
-/** Adds a line of ground through the given points (metres, y up), optionally of sand. */
+/** Adds a line of ground through the given points (metres, y up), optionally of sand, ice or snow. */
 export function addGround(world: World, points: readonly [number, number][], surface?: Surface): Body {
   const body = world.createBody({ type: 'static' });
   body.createFixture(new Chain(points.map(([x, y]) => new Vec2(x, y)), false), {

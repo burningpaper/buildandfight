@@ -98,7 +98,7 @@ export type LeaveCheck =
   | { ok: true }
   | { ok: false; missing: { part: PartId; mounts: MountId[] }[]; message: string };
 
-/** To leave the garage you need a cabin and two wheels (spec §5). A paddle wheel counts as a wheel. */
+/** To leave the garage you need a cabin and two wheels (spec §5). Paddle and spiked wheels count as wheels. */
 export function canLeaveGarage(build: Build): LeaveCheck {
   const missing: { part: PartId; mounts: MountId[] }[] = [];
   if (!cabinMount(build)) missing.push({ part: 'cabin', mounts: [...CABIN_MOUNTS] });

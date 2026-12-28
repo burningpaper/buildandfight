@@ -5,7 +5,7 @@
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -37,10 +37,11 @@ export const PARTS: Record<PartId, PartDef> = {
   spring: { id: 'spring', name: 'Spring', massKg: 6, source: 'chest', does: 'Adds a Hop button' },
   shield: { id: 'shield', name: 'Shield', massKg: 20, source: 'chest', does: 'Takes 25% off damage and blocks scrap from the front' },
   paddle: { id: 'paddle', name: 'Paddle wheel', massKg: 11, source: 'chest', does: 'A wheel that sand can’t slow down' },
+  spikes: { id: 'spikes', name: 'Spiked wheel', massKg: 10, source: 'chest', does: 'A wheel that grips on ice' },
 };
 
 /** Parts that roll on an axle: a car needs one on each axle to leave the garage. */
-export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle'];
+export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes'];
 
 export function isRolling(part: PartId | undefined): boolean {
   return part !== undefined && ROLLING_PARTS.includes(part);
@@ -58,8 +59,8 @@ export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   cabinRoof: ['engine', 'cannon', 'wing'],
   nose: ['armour', 'drill', 'shield'],
   back: ['booster'],
-  rearAxle: ['wheel', 'paddle', 'spring'],
-  frontAxle: ['wheel', 'paddle', 'spring'],
+  rearAxle: ['wheel', 'paddle', 'spikes', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spikes', 'spring'],
 };
 
 export const MOUNT_NAMES: Record<MountId, string> = {

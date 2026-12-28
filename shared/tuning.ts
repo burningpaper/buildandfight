@@ -45,6 +45,10 @@ export interface Tuning {
   sandSlowdown: number;
   /** A paddle wheel's radius: the wheel's tyre plus most of its paddles. */
   paddleRadiusM: number;
+  /** Tyre grip on ice (LEVELS.md §4). Spiked wheels keep the normal grip. */
+  iceGrip: number;
+  /** A spiked wheel's radius: the tyre plus the part of each spike that doesn't dig in. */
+  spikesRadiusM: number;
   /** Top speed in a sinking pit (m/s). Faster than this, the sand holds you back. */
   sinkSpeed: number;
   /** ...while boosting, or on paddle wheels. */
@@ -81,6 +85,9 @@ export function defaultTuning(): Tuning {
     sandSlowdown: 45,
     // The paddles reach 72 art units out against the tyre's 57; letting them dig in a little keeps the car low.
     paddleRadiusM: 66 / 160,
+    iceGrip: 0.25,
+    // The spike tips reach 86 art units out against the tyre's 57; they dig in, so the car rides on about 72.
+    spikesRadiusM: 72 / 160,
     sinkSpeed: 3,
     sinkFastSpeed: 6,
     sinkHold: 6,
