@@ -74,8 +74,12 @@ export class TouchControls {
   private wire(button: HTMLButtonElement, control: ControlName): void {
     const press = (event: PointerEvent) => {
       event.preventDefault();
-      button.setPointerCapture(event.pointerId);
       this.set(control, true);
+      try {
+        button.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture only keeps a sliding finger on the button; the press still counts without it.
+      }
     };
     const release = () => this.set(control, false);
     button.addEventListener('pointerdown', press);

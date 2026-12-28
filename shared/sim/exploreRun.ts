@@ -10,6 +10,8 @@ import type { World } from 'planck';
 import type { Build } from '../build.ts';
 import type { LevelData } from '../level/greenHills.ts';
 import type { Tuning } from '../tuning.ts';
+import { Cannons, moveShell, muzzles, type Shell, type Target } from './cannon.ts';
+import { Health, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
 import { createPhysicsWorld, stepWorld } from './physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
@@ -42,8 +44,23 @@ export const CHEST_REACH_X = 2.4;
  */
 export const CHEST_REACH_ABOVE = 2.5;
 
+/** The car's controls plus the Fire button, which belongs to the run, not the car. */
+export type RunControls = Controls & { fire?: boolean };
+
+/** Something hurting the car: a robot's bump, a bolt, a shockwave. */
+export interface Attack {
+  amount: number;
+  /** Where it came from, to tell whether it hit the front (and a shield). */
+  from: { x: number; y: number };
+  shieldBlocks: boolean;
+}
+
 export type ExploreEvent =
   | { type: 'checkpoint'; index: number }
+  | { type: 'fired'; x: number; y: number }
+  | { type: 'shellHit'; targetId: string; damage: number; x: number; y: number }
+  | { type: 'shellLanded'; x: number; y: number }
+  | { type: 'hurt'; amount: number; health: number }
   | { type: 'rockSmashed'; id: string }
   | { type: 'chestTouched'; id: string }
   | { type: 'wrecked' }
@@ -59,6 +76,12 @@ export class ExploreRun {
   private time = 0;
   /** Chests already open for this player, or touched and waiting on the server. */
   private readonly openedChests: Set<string>;
+  readonly health = new Health();
+  readonly cannons: Cannons;
+  /** Shells in flight, for drawing. */
+  readonly shells: Shell[] = [];
+  /** What the cannon can shoot at: robots and the boss add themselves (Stage 12). */
+  targets: Target[] = [];
 
   constructor(
     build: Build,
@@ -73,6 +96,7 @@ export class ExploreRun {
     this.level = addLevel(this.world, data);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
+    this.cannons = new Cannons(muzzles(build));
     this.resetStuck();
   }
 
@@ -99,7 +123,7 @@ export class ExploreRun {
     return { x: checkpoint.x, y: checkpoint.y + SPAWN_HEIGHT };
   }
 
-  step(controls: Controls, dt: number): ExploreEvent[] {
+  step(controls: RunControls, dt: number): ExploreEvent[] {
     this.time += dt;
     this.world.setGravity({ x: 0, y: -this.tuning.gravity });
     const events: ExploreEvent[] = [];
@@ -110,13 +134,31 @@ export class ExploreRun {
     this.car.setControls(this.wrecked ? NO_CONTROLS : controls);
     this.car.update(dt);
     stepWorld(this.world, this.tuning);
+    this.moveShells(dt, events);
     if (this.wrecked) return events;
 
+    this.health.update(dt);
+    this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
     this.touchChests(events);
     this.passCheckpoints(events);
     this.watchForStuck(controls);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
+    return events;
+  }
+
+  /**
+   * Something hit the car. Parts soften it (armour, shield); an empty health
+   * bar wrecks the car. Returns the events, for the screen.
+   */
+  hurt(attack: Attack): ExploreEvent[] {
+    if (this.wrecked) return [];
+    const { x, y, angle } = this.car.pose();
+    const fromFront = (attack.from.x - x) * Math.cos(angle) + (attack.from.y - y) * Math.sin(angle) > 0;
+    const amount = damageAfterParts(this.car.build, { amount: attack.amount, shieldBlocks: attack.shieldBlocks, fromFront });
+    const emptied = this.health.hurt(amount);
+    const events: ExploreEvent[] = [{ type: 'hurt', amount, health: this.health.value }];
+    if (emptied) events.push(this.wreck());
     return events;
   }
 
@@ -150,10 +192,33 @@ export class ExploreRun {
 
   private respawn(): ExploreEvent {
     this.wreckTimeLeft = 0;
+    this.health.reset();
+    this.cannons.reset();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
     this.resetStuck();
     return { type: 'respawned' };
+  }
+
+  private fire(dt: number, firing: boolean, events: ExploreEvent[]): void {
+    for (const shell of this.cannons.update(dt, firing, this.car.chassis, this.targets)) {
+      this.shells.push(shell);
+      events.push({ type: 'fired', x: shell.x, y: shell.y });
+    }
+  }
+
+  private moveShells(dt: number, events: ExploreEvent[]): void {
+    for (let i = this.shells.length - 1; i >= 0; i--) {
+      const outcome = moveShell(this.shells[i]!, dt, this.world, this.targets);
+      if (outcome.type === 'flying') continue;
+      this.shells.splice(i, 1);
+      if (outcome.type === 'hit') {
+        const { target, x, y } = outcome;
+        events.push({ type: 'shellHit', targetId: target.id, damage: target.shellDamage, x, y });
+      } else {
+        events.push({ type: 'shellLanded', x: outcome.x, y: outcome.y });
+      }
+    }
   }
 
   private drill(dt: number, events: ExploreEvent[]): void {

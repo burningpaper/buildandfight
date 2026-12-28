@@ -201,36 +201,62 @@ Status: Not Started
 
 ---
 
-## Milestone 4: Boss
+## Milestone 4: Fighting
 
-## Stage 11: Boss simulation
-Goal: Clankosaurus as a deterministic state machine in `shared/boss/`.
-- Phases: shutter (100) → core open 8 s → shutter closes, until core (300 solo / 450 duo) is gone.
-- Attacks one at a time, ≥ 2.5 s apart: Stomp (1.5 s warning, 4 m shockwave, 20) and Scrap spit (1 s warning, 3 lumps at last player position, 15 each). Below half health: brighter eye, slightly faster attacks.
-- Inputs are `hit(target, damage)` events, so a local or remote player feeds it the same way.
-Success Criteria (Vitest, simulated players):
-- Cannon-only player wins; drill + cannon wins clearly faster (target: at least 40% quicker).
-- Every attack has a warning state of at least 1 s; no two attacks closer than 2.5 s.
-- Boss damage persists through a player wreck.
+Added 2026-12-28 (decision 7): robots in three sizes along the level, fought with
+the cannon (and the drill), before the boss. Robots and the boss are deterministic
+state machines in `shared/`, fed `hit` events, so the same code runs solo, on the
+host, and in headless tests.
+
+**Starting numbers** (to tune on the iPad)
+
+| | Scrapper (small) | Bolter (medium) | Crusher (large) |
+|---|---|---|---|
+| Size | ~0.8 m, on wheels | ~1.6 m, two legs | ~3 m, armoured |
+| Health | 20 (2 shots) | 50 (5 shots) | 120 (12 shots) |
+| Wakes up | you come within 12 m | within 14 m | within 12 m |
+| Attack | rolls at you and bumps: 8 damage, knock-back, 1 s between bumps | 0.8 s glow, then a slow bolt along the ground: 12 damage; hop or a front shield blocks it | lifts a foot for 1.5 s, then a 4 m shockwave: 20 damage; back away or hop |
+| Blocks the road | no | no | yes, until destroyed |
+| Drops | bolts; 25% chance of a health pickup (+25) | bolts; 35% chance | bolts; always a health pickup |
+
+- Cannon shell: 10 damage to robots (boss shield 2, boss core 10, from the spec).
+- Drill: 40 damage a second on contact with any robot.
+- Ramming does nothing, so the cannon and drill are what count.
+- Destroyed robots stay destroyed for the rest of the run, even if you're wrecked. Damage on a living robot stays too. Start again brings them all back.
+- No robot may wake up within sight of a checkpoint, so nobody respawns into a fight.
+
+## Stage 11: Health and the cannon
+Goal: The player side of fighting.
+- Player health 100. It recovers slowly after 5 s without a hit. Armour takes 40% off damage. The shield takes 25% off and blocks scrap and bolts from the front.
+- Health 0 wrecks the car: back at the last flag in 3 s, at full health (the wreck already exists).
+- Cannon: a Fire button appears when a cannon is fitted. One shell every 0.6 s for each cannon. It aims itself at the nearest target within 35° of straight ahead, and fires straight ahead if there's none. Shells are sensors that fly fast with a little drop and stop at the ground.
+- Health panel at top left (both players when together), as in `reference/2-explore.png`.
+- Practice targets in tests only.
+Success Criteria:
+- Vitest: damage maths, armour and shield sums, regen timing, auto-aim cone, fire rate with one and two cannons, shells stopped by the ground.
+- Playwright: Fire appears only with a cannon fitted; holding Drive and Fire together works.
+Status: Complete. Notes: the first shell leaves the moment Fire is pressed. Shells are moving points checked along their whole path (ray cast for ground and rocks, segment-circle for targets), not physics bodies. Two cannons take turns. `ExploreRun.hurt()` and `targets` are ready for the robots. The partner's shells aren't drawn yet (Stage 18).
+
+## Stage 12: Robots (simulation)
+Goal: The three robots as state machines, placed in level data.
+- `shared/sim/robots/`: asleep → awake → attacking (with a warning) → destroyed. Inputs are `hit(robotId, damage)`. Outputs are attacks, drops and events.
+- Level data gains `robots: { id, kind, x }`. Green Hills gets about 4 Scrappers, 2 Bolters and one Crusher on the road before the boss checkpoint, placed so none wakes near a flag.
+- Health pickups: touching one heals 25.
+Success Criteria (headless, like the other physics tests):
+- A robot-driver bot with the starter build drives Green Hills from start to gate, shooting, and arrives alive more often than not.
+- Without destroying the Crusher, no car gets past it.
+- Every attack has a warning of at least 0.8 s, and hopping clears a bolt and a shockwave.
+- Destroyed robots stay destroyed after a wreck, and Start again restores them.
 Status: Not Started
 
-## Stage 12: Combat
-Goal: Weapons and damage on the player side.
-- Cannon: one shot per 0.6 s per cannon, auto-aims at the nearest target within 35°.
-- Drill: 40 damage/s on the front leg. Cannon on shutter 2, on core 10.
-- Player health 100, regen after 5 s unhit; armour −40%, shield −25% and blocks scrap from the front.
+## Stage 13: Robots on screen
+Goal: The robots look and feel like part of the game.
+- Draw the three robots as SVGs in the boss's style and colours (no supplied art), with parts that move: wheels, legs, glowing warning eyes, the Crusher's stomping foot.
+- Hit flash, a burst of bolts when destroyed, a glowing health pickup, shell trails. Shake and flashes are reduced under Reduce Motion.
+- Robot health bars above damaged robots.
 Success Criteria:
-- Unit tests for damage maths and auto-aim cone.
-- Shield-facing scrap does no damage in a physics test.
-Status: Not Started
-
-## Stage 13: Boss arena and win screen
-Goal: The fight from `reference/3-boss.png` and the "You did it" screen.
-- 25 m arena behind the gate; boss rig animated from the split SVG groups (head, jaw, arm, legs); shutter drawn and animated off.
-- Boss name and health bar at the top, hint line, "Back to garage".
-- "You did it": both vehicles, fireworks (reduced under Reduce Motion), Play again / Garage.
-Success Criteria:
-- All Milestone 4 "done when" items, checked by hand on the iPad.
+- Screenshots on iPad and iPhone sizes of each robot, awake, warning and destroyed.
+- 60 fps on the iPad with every robot awake (hand check).
 Status: Not Started
 
 ---
@@ -255,7 +281,7 @@ Goal: Shared level and shared fight.
 Success Criteria:
 - Playwright: one opens a chest; the other's chest is still closed.
 - Both players' hits move the same health bar on both screens.
-Status: In Progress (exploring together done: moves, smoothing, arrow, found-something, shared rocks. Boss parts wait for Stages 11–13)
+Status: In Progress (exploring together done: moves, smoothing, arrow, found-something, shared rocks. Robot and boss parts move to Stages 18–20)
 
 ## Stage 16: Drop-outs and rejoining
 Goal: Nobody loses anything when Wi-Fi blinks or Safari sleeps.
@@ -265,9 +291,44 @@ Goal: Nobody loses anything when Wi-Fi blinks or Safari sleeps.
 Success Criteria:
 - Playwright: one player reloads during the boss fight and rejoins with the right boss health.
 - Manual: switch the host's iPad off mid-fight; the other player carries on.
-Status: In Progress (60 s grace, banner, host hand-over, reload-and-rejoin done; the boss-health part waits for the boss)
+Status: In Progress (60 s grace, banner, host hand-over, reload-and-rejoin done; the boss-health part moves to Stage 20)
 
-## Stage 17: Polish and hand-test pass
+## Milestone 6: Boss
+
+## Stage 18: Shared robots
+Goal: One set of robots for both players (decision 7).
+- The host's device runs the robots, as it will the boss. The other device sends `hitRobot`; the host broadcasts robot snapshots about 10 times a second and `robotDestroyed`.
+- Each device still decides when its own car is hit.
+- Host hand-over carries on from the last snapshot; a rejoining player gets the robots' current state.
+Success Criteria:
+- Vitest (fake server): hits from both players count; a destroyed robot is gone for both, including someone joining later.
+- Playwright: two browsers; one shoots a Scrapper, and it's gone on both screens.
+Status: Not Started
+
+## Stage 19: Boss simulation
+Goal: Clankosaurus as a deterministic state machine in `shared/boss/`.
+- Phases: shield (100) → core open 8 s → shield closes, until the core (300 solo / 450 together) is gone.
+- Attacks one at a time, at least 2.5 s apart: Stomp (1.5 s warning, 4 m shockwave, 20) and Scrap spit (1 s warning, 3 lumps at the player's last position, 15 each). Below half health: brighter eye, slightly faster attacks.
+- Uses the same `hit` events, health and drops as the robots.
+Success Criteria (Vitest, simulated players):
+- A cannon-only player wins; drill and cannon win clearly faster (at least 40% quicker).
+- Every attack has a warning of at least 1 s; no two attacks are closer than 2.5 s.
+- Boss damage persists through a player wreck.
+Status: Not Started
+
+## Stage 20: Boss arena, two players and the win screen
+Goal: The fight from `reference/3-boss.png`, together, and the "You did it" screen.
+- 25 m arena behind the gate; boss rig animated from the split SVG groups; shield drawn and animated off.
+- Boss name and health bar at the top, hint line, garage button.
+- Host runs the boss (`hitBoss` / `boss` messages already exist); the other player can drive in at any time; host hand-over keeps the boss's health.
+- "You did it": both vehicles, fireworks (reduced under Reduce Motion), Play again / Garage.
+Success Criteria:
+- Playwright: one player reloads during the boss fight and rejoins with the right boss health.
+- Both players' hits move the same health bar on both screens.
+- All Milestone 4 "done when" items, checked by hand on the iPad.
+Status: Not Started
+
+## Stage 21: Polish and hand-test pass
 Goal: v1 ready for the family.
 - Full iPhone pass, accessibility pass (contrast, labels, focus order), sound pass.
 - Story-style `README.md`, `.claude/DEVELOPER_LOGS.md` up to date.
@@ -286,4 +347,5 @@ Status: Not Started
 3. **Boss entry.** The gate leads to the arena as its own scene; the fight starts when the first player enters; the second can drive in at any time.
 4. **Boss hint wording.** The boss's steel shutter is called a "shield" in all player-facing text (kept in `shared/names.ts`).
 5. **Fonts.** Lilita One downloaded once and bundled.
-6. **Git.** No repository yet. The user will supply one when the build is done; no `git init` or commits until then.
+6. **Git.** github.com/burningpaper/buildandfight, pushed over SSH. Commit after each verified stage.
+7. **Robots (2026-12-28).** Three sizes of robot along the level before the boss: they fight back more as they grow; only the large one blocks the road; when together the robots are shared (host runs them); destroyed robots burst into bolts and sometimes drop a health pickup.

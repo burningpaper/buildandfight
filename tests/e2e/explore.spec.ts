@@ -69,3 +69,40 @@ test('starting the level again asks first, and "Keep going" changes nothing', as
   await expect(ask).toBeHidden();
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 });
+
+test('Fire appears only with a cannon fitted, and works while driving', async ({ browser }) => {
+  // A fresh browser and Player 2, so other tests' builds don't matter.
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Player 2' }).click();
+  await page.getByRole('button', { name: 'Play alone' }).click();
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+
+  const fire = page.locator('[data-control="fire"]');
+  const right = page.locator('[data-control="right"]');
+  await expect(fire).toBeVisible();
+  await expect(page.locator('.health-pill').first()).toContainText('Player 2');
+  await expect(page.getByRole('meter', { name: "Player 2's health" })).toHaveAttribute('aria-valuenow', '100');
+
+  // Two fingers at once: one on Drive, one on Fire (spec §6).
+  const press = async (button: typeof fire, pointerId: number, type: 'pointerdown' | 'pointerup') =>
+    button.dispatchEvent(type, { pointerId, pointerType: 'touch', isPrimary: pointerId === 1, bubbles: true });
+  await press(right, 1, 'pointerdown');
+  await press(fire, 2, 'pointerdown');
+  await expect(right).toHaveClass(/is-held/);
+  await expect(fire).toHaveClass(/is-held/);
+  await press(fire, 2, 'pointerup');
+  await expect(right).toHaveClass(/is-held/);
+  await expect(fire).not.toHaveClass(/is-held/);
+  await press(right, 1, 'pointerup');
+
+  // Take the cannon off: no Fire button any more.
+  await page.getByRole('button', { name: 'Back to the garage' }).click();
+  await page.getByRole('button', { name: /^Cannon:/ }).click();
+  await page.locator('.mount--remove').first().click();
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+  await expect(fire).toHaveCount(0);
+  await context.close();
+});

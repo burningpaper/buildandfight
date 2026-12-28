@@ -153,6 +153,7 @@ function showDrive(app: App): void {
       app: app.pixi,
       ui: app.ui,
       build: player.profile.build,
+      name: player.profile.name,
       colour: player.profile.colour,
       level: GREEN_HILLS,
       startCheckpoint: lastCheckpoint.get(player.id) ?? 0,

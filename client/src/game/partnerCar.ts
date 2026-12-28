@@ -49,6 +49,11 @@ export class PartnerCar {
     this.arrow.update(state ? camera.toScreen(state.x, state.y + 0.6) : null, width, height);
   }
 
+  /** Their health as their device last told us, or null before the first update. */
+  latestHealth(): number | null {
+    return this.track.latest()?.health ?? null;
+  }
+
   private matchLook(): void {
     const partner = this.room.partner();
     if (!partner) return;

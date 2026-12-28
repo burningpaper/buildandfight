@@ -58,6 +58,11 @@ export class RemoteTrack {
     return this.snapshots[0]!.state;
   }
 
+  /** The newest update, for things that don't need smoothing (their health). */
+  latest(): MoveState | null {
+    return this.snapshots.at(-1)?.state ?? null;
+  }
+
   reset(): void {
     this.snapshots = [];
     this.offset = Infinity;

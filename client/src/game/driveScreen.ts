@@ -16,13 +16,15 @@ import { Backdrop } from '../render/backdrop.ts';
 import { Camera } from '../render/camera.ts';
 import { LevelView } from '../render/levelView.ts';
 import { partTextures, worldTextures } from '../render/textures.ts';
+import { ShellView } from '../render/shellView.ts';
 import { VehicleView } from '../render/vehicleView.ts';
-import { onVisibilityChange } from '../shell/deviceShell.ts';
+import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.ts';
 import { DebugPanel, debugEnabled } from '../ui/debugPanel.ts';
 import { DriveNotices } from '../ui/driveNotices.ts';
 import { ConfirmRestart } from '../ui/confirmRestart.ts';
 import { DropoutBanner } from '../ui/dropoutBanner.ts';
 import { FoundPart } from '../ui/foundPart.ts';
+import { HealthPanel } from '../ui/healthPanel.ts';
 import { DriveSession } from './driveSession.ts';
 import { FixedStep } from './fixedStep.ts';
 import { PartnerCar } from './partnerCar.ts';
@@ -34,6 +36,7 @@ const MOVE_INTERVAL = 1 / 20;
 export function actionsFor(build: Build): ActionButton[] {
   const actions: ActionButton[] = [];
   if (build.parts.back === 'booster') actions.push({ control: 'boost', label: 'Boost', part: 'booster' });
+  if (Object.values(build.parts).includes('cannon')) actions.push({ control: 'fire', label: 'Fire', part: 'cannon' });
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
   return actions;
 }
@@ -73,6 +76,7 @@ export interface DriveScreenOptions {
   app: Application;
   ui: HTMLElement;
   build: Build;
+  name: string;
   colour: string;
   level: LevelData;
   startCheckpoint?: number;
@@ -95,6 +99,9 @@ export class DriveScreen {
   private readonly camera = new Camera();
   private readonly carView: VehicleView;
   private readonly levelView: LevelView;
+  private readonly shellView = new ShellView(prefersReducedMotion());
+  private readonly healthPanel = new HealthPanel();
+  private firing = false;
   private readonly notices: DriveNotices;
   private found: FoundPart | null = null;
   private confirm: ConfirmRestart | null = null;
@@ -134,6 +141,7 @@ export class DriveScreen {
     }
     this.carView = new VehicleView(build, parts);
     this.world.addChild(this.carView.root);
+    this.world.addChild(this.shellView.root);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
     this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result.chestId, result.found)) ?? (() => {});
@@ -146,6 +154,7 @@ export class DriveScreen {
     top.appendChild(garageButton(options.onGarage));
     if (options.onRestart) top.appendChild(restartButton(() => this.askRestart()));
     ui.appendChild(top);
+    ui.appendChild(this.healthPanel.element);
     this.notices = new DriveNotices(() => this.handle([this.session.backToCheckpoint()]));
     ui.appendChild(this.notices.element);
     if (options.together) this.joinPartner(options.together);
@@ -191,7 +200,17 @@ export class DriveScreen {
     this.moveTimer += dt;
     if (this.moveTimer < MOVE_INTERVAL) return;
     this.moveTimer %= MOVE_INTERVAL;
-    room.sendMove({ ...this.session.car.pose(), place: 'hills', firing: false, health: 100, sentAt: Date.now() });
+    const run = this.session.run;
+    room.sendMove({ ...this.session.car.pose(), place: 'hills', firing: this.firing && !run.wrecked, health: run.health.value, sentAt: Date.now() });
+  }
+
+  private updateHealth(): void {
+    const { build, name, colour, together } = this.options;
+    const partner = together?.partner();
+    const partnerHealth = partner
+      ? { name: partner.name, colour: partner.colour, build: partner.build, health: this.partner?.latestHealth() ?? 100 }
+      : null;
+    this.healthPanel.update({ name, colour, build, health: this.session.run.health.value }, partnerHealth);
   }
 
   private layout(): void {
@@ -203,13 +222,16 @@ export class DriveScreen {
   private frame(dt: number): void {
     this.time += dt;
     // While the found-a-part moment is up, the car waits with no buttons held.
-    const held = this.found || this.confirm ? NO_CONTROLS : this.controls.read();
+    const held = this.found || this.confirm ? { ...NO_CONTROLS, fire: false } : this.controls.read();
+    this.firing = held.fire;
     const blend = this.loop.advance(dt, (step) => this.handle(this.session.step(held, step)));
     const pose = this.session.pose(blend);
     const { run } = this.session;
     this.carView.root.visible = !run.wrecked;
     this.carView.update(pose, dt);
     this.levelView.update(dt);
+    this.shellView.update(run.shells, dt);
+    this.updateHealth();
     this.notices.wreckCountdown(run.wreckSecondsLeft);
     this.notices.showRescue(run.stuck);
     this.notices.update(dt);
@@ -239,6 +261,15 @@ export class DriveScreen {
         case 'rockSmashed':
           this.levelView.smashRock(event.id);
           this.options.together?.smashRock(event.id);
+          break;
+        case 'fired':
+          this.shellView.burst('flash', event.x, event.y);
+          break;
+        case 'shellLanded':
+          this.shellView.burst('puff', event.x, event.y);
+          break;
+        case 'shellHit':
+          this.shellView.burst('spark', event.x, event.y);
           break;
         case 'wrecked':
           this.notices.wreckCountdown(this.session.run.wreckSecondsLeft);
@@ -294,6 +325,7 @@ export class DriveScreen {
     this.controls.destroy();
     this.debug?.element.remove();
     this.notices.element.remove();
+    this.healthPanel.element.remove();
     app.stage.removeChild(this.backdrop.root, this.world);
     this.backdrop.root.destroy({ children: true });
     this.world.destroy({ children: true });

@@ -4,6 +4,49 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: The cannon fires, and cars can get hurt (Stage 11)
+
+**Why fighting before levels.** Lots of levels need a reason to fight, so the
+plan gained a Fighting milestone: three sizes of robot along the road, then
+Clankosaurus. This first stage is the player's side: a cannon that fires and
+a car that can be hurt.
+
+**The cannon.** A Fire button appears when a cannon is fitted. Holding it
+fires a shell the moment it's pressed, then one every 0.6 seconds for each
+cannon. Two cannons take turns rather than firing in pairs, so the rhythm
+stays even. Aiming with a thumb is no fun, so each shell picks the nearest
+target within 35° of where the car points and allows for its own drop. With
+no target it just fires straight ahead.
+
+Shells are moving points, not physics bodies. Each step checks the whole path
+from last position to new: a ray cast stops it at the ground or a rock, and a
+segment-circle test finds a target. A fast shell can't skip through a small
+robot between frames, and the shells never shove the world around. The
+muzzle position comes from the cannon art itself (the barrel ends 34 of its
+82 units down), so shells leave the barrel wherever the cannon is mounted.
+
+**Health.** Every car has 100, shown in the dark pills at the top left from
+the explore reference, with the other player's pill beside yours when
+playing together (their device already sent its health with each move; now
+it's the real number). After 5 seconds without a hit it tops up slowly.
+Armour takes 40% off. The shield takes 25% off and stops bolts and scrap
+outright when they hit the front, so facing a robot with a shield is a real
+tactic. An empty bar wrecks the car, which already knew how to come back at
+the last flag; now it comes back at full health. Robots call
+`ExploreRun.hurt()` when they land a blow, from the next stage on.
+
+**A bug only a second finger finds.** Each drive button captures its
+pointer so a sliding thumb stays on it. If capture threw, which it does for a
+pointer the browser doesn't know, the press was lost entirely. The press now
+counts first and capture is a bonus.
+
+**Checks:** 240 unit tests (18 new: damage sums, regen timing, the aim cone,
+fire rate with one and two cannons, shells stopping at the ground, wrecking
+and coming back), 21 WebKit tests (new: Fire only with a cannon, Drive and
+Fire held by two fingers at once). Screenshots at iPad and two phone sizes.
+
+---
+
 ## 2026-12-27: Playing together (Stages 14–16, minus the boss), and Start again
 
 **Meeting up.** Two iPads need somewhere to find each other, so the server

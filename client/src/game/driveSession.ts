@@ -7,9 +7,9 @@
  */
 import type { Build } from '../../../shared/build.ts';
 import type { LevelData } from '../../../shared/level/greenHills.ts';
-import { ExploreRun, type ExploreEvent } from '../../../shared/sim/exploreRun.ts';
+import { ExploreRun, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
 import { blendPose } from '../../../shared/sim/poseBlend.ts';
-import type { Controls, VehiclePose } from '../../../shared/sim/vehicle.ts';
+import type { VehiclePose } from '../../../shared/sim/vehicle.ts';
 import type { Tuning } from '../../../shared/tuning.ts';
 
 export class DriveSession {
@@ -27,7 +27,7 @@ export class DriveSession {
     return this.run.car;
   }
 
-  step(controls: Controls, dt: number): ExploreEvent[] {
+  step(controls: RunControls, dt: number): ExploreEvent[] {
     const events = this.run.step(controls, dt);
     this.previous = this.current;
     this.current = this.run.car.pose();
