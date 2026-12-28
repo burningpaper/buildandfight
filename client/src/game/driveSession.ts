@@ -6,7 +6,7 @@
  * two poses so the screen can draw between physics steps.
  */
 import type { Build } from '../../../shared/build.ts';
-import type { LevelData } from '../../../shared/level/greenHills.ts';
+import type { LevelData } from '../../../shared/level/types.ts';
 import { ExploreRun, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
 import { blendPose } from '../../../shared/sim/poseBlend.ts';
 import type { VehiclePose } from '../../../shared/sim/vehicle.ts';

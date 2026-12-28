@@ -16,6 +16,7 @@ import { PROFILE_IDS, type Profile, type ProfileId } from '../shared/profile.ts'
 import type { ClientMessage, Place, RoomMember, RoomState, ServerMessage } from '../shared/protocol.ts';
 import { newRoomCode, normaliseRoomCode } from '../shared/roomCode.ts';
 import type { Build } from '../shared/build.ts';
+import type { LevelId } from '../shared/level/levels.ts';
 import { send, type RoomHooks, type Session } from './gameServer.ts';
 
 export const DROP_GRACE_MS = DROP_GRACE_SECONDS * 1000;
@@ -27,6 +28,7 @@ interface Member {
   build: Build;
   ready: boolean;
   place: Place;
+  level: LevelId | null;
   session: Session | null;
   cancelDrop: (() => void) | null;
 }
@@ -93,6 +95,13 @@ export class Rooms implements RoomHooks {
     member.cancelDrop = this.schedule(() => this.drop(room, member.profile), DROP_GRACE_MS);
     console.log(`[rooms] ${member.profile} dropped out of ${room.code}; keeping their place for a minute`);
     this.broadcast(room);
+  }
+
+  /** The other players in this session's room, connected or not. */
+  roomMates(session: Session): ProfileId[] {
+    const room = this.bySession.get(session);
+    if (!room) return [];
+    return [...room.members.keys()].filter((id) => id !== session.profile);
   }
 
   othersInRoom(session: Session): Session[] {
@@ -213,6 +222,7 @@ export class Rooms implements RoomHooks {
       case 'ready':
         member.ready = message.ready;
         member.place = message.place;
+        member.level = message.level;
         this.broadcast(room);
         return true;
       case 'build':
@@ -221,6 +231,7 @@ export class Rooms implements RoomHooks {
         return true;
       case 'move':
         member.place = message.state.place;
+        member.level = message.state.level;
         this.toOthers(room, id, { t: 'move', from: id, state: message.state });
         return true;
       case 'rockSmashed':
@@ -252,6 +263,7 @@ export class Rooms implements RoomHooks {
       build: profile.build,
       ready: false,
       place: 'garage',
+      level: null,
       session,
       cancelDrop: null,
     };
@@ -280,7 +292,7 @@ function roomState(room: Room): RoomState {
   const members: RoomMember[] = PROFILE_IDS.flatMap((id) => {
     const m = room.members.get(id);
     return m
-      ? [{ profile: m.profile, name: m.name, colour: m.colour, ready: m.ready, connected: m.session !== null, place: m.place, build: m.build }]
+      ? [{ profile: m.profile, name: m.name, colour: m.colour, ready: m.ready, connected: m.session !== null, place: m.place, level: m.level, build: m.build }]
       : [];
   });
   return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks] };

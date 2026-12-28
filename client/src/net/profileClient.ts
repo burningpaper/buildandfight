@@ -7,6 +7,7 @@
  */
 import type { Build } from '../../../shared/build.ts';
 import type { PartId } from '../../../shared/parts.ts';
+import type { LevelId } from '../../../shared/level/levels.ts';
 import { defaultProfile, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
 import { ownedParts } from '../../../shared/rules/collection.ts';
 import type { Connection } from './connection.ts';
@@ -123,6 +124,11 @@ export class ProfileClient {
 
   openChest(chestId: string): void {
     this.connection.send({ t: 'openChest', chestId });
+  }
+
+  /** Tells the server a level was finished; the saved profile comes back with it added. */
+  finishLevel(level: LevelId): void {
+    this.connection.send({ t: 'finishLevel', level });
   }
 }
 

@@ -4,7 +4,8 @@
  * (and can't get where they shouldn't).
  */
 import { describe, expect, it } from 'vitest';
-import { GREEN_HILLS, HILLS, spawnAt, type LevelData } from '../../shared/level/greenHills.ts';
+import { GREEN_HILLS, HILLS, spawnAt } from '../../shared/level/greenHills.ts';
+import type { LevelData } from '../../shared/level/types.ts';
 import { JUMP, type GroundPoint } from '../../shared/level/features.ts';
 import { CHESTS } from '../../shared/level/chests.ts';
 import type { Build } from '../../shared/build.ts';
@@ -111,7 +112,7 @@ describe('the shape of Green Hills', () => {
   });
 
   it('has a chest for each chest in the rules', () => {
-    expect(level.chests.map((chest) => chest.id).sort()).toEqual(CHESTS.map((chest) => chest.id).sort());
+    expect(level.chests.map((chest) => chest.id).sort()).toEqual(CHESTS.filter((chest) => chest.level === 'green-hills').map((chest) => chest.id).sort());
   });
 });
 

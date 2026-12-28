@@ -50,7 +50,8 @@ const MOVE: MoveState = {
   boosting: false,
   grounded: true,
   wheels: [],
-  place: 'hills',
+  place: 'level',
+  level: 'green-hills',
   firing: false,
   health: 100,
   sentAt: 1,
@@ -137,7 +138,7 @@ describe('rooms', () => {
 
   it('passes the build, ready and place along', async () => {
     const { one, two } = await roomOfTwo();
-    await two.say({ t: 'ready', ready: true, place: 'garage' });
+    await two.say({ t: 'ready', ready: true, place: 'garage', level: null });
     expect(one.last('room')!.room.members[1]).toMatchObject({ profile: 'p2', ready: true });
     await two.say({ t: 'build', build: { parts: { cabinRoof: 'wing', rearAxle: 'wheel' }, springs: {} } });
     // p2 doesn't own the wing yet, so the saved (cleaned) build is what's passed on.

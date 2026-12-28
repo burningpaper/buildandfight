@@ -4,6 +4,49 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: There's a way out of Green Hills now (Stage 22)
+
+**What happened.** Until today, reaching the gate did nothing: you parked
+next to it and that was it. Now it finishes the level. A gold star bursts
+out, the card says what opened next, and the server writes the finish into
+your save, the same way it saves a chest.
+
+**One level became many.** The code said "Green Hills" in a dozen places:
+the protocol called being out driving `hills`, the chest list was
+hard-wired, and the level types lived inside the Green Hills file. Now:
+- `levels.ts` lists all eleven levels from the map, built or not;
+- `registry.ts` holds the ones that exist;
+- each level's chests carry their own parts.
+
+Adding Dusty Dunes will mean adding it to one list.
+
+**The unlock rule has a twist.** Finishing a level opens the next *built*
+one, not just the next number. So when Green Hills is beaten before
+Whispering Woods exists, Dusty Dunes opens instead, and the map keeps its
+final numbering. Playing together, a level counts as open if either player
+has opened it. The server checks that before saving a finish, because a
+finish for a locked level is either a bug or a curious child at the
+console.
+
+**Old saves.** A profile saved yesterday has no list of finished levels; it
+loads with an empty one. A tab left mid-game with the old `hills` place
+reads as Green Hills rather than throwing the player back to the start.
+
+**The pit that bit.** To see the card for real, a browser test plays the
+whole level like a child: hold right, hold fire, never boost. It got stuck.
+In the simulation the story was clear:
+- a car without a spring can't hop the Rumbleball on the exit ramp, so the ram stops it dead;
+- it rolls back into the pit at 8 m/s;
+- it comes to rest wedged between its booster on the wall and its armour on the floor, with both wheels in the air.
+
+A wider pit, or a bevelled corner, didn't change the ending, because no
+pit is wide enough for a car that arrives tilted. The game already has an
+answer: "Stuck? Back to the flag". With it, the same driver finishes in 58
+seconds. The level stays as it was, the browser test taps "Stuck?" like a
+child would, and the wedge goes on the list of gameplay tweaks.
+
+---
+
 ## 2026-12-28: The robots get their faces (Stage 13b)
 
 **What happened.** The stand-in shapes are gone. Every robot on the road is

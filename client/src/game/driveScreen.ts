@@ -6,7 +6,7 @@
 import { Container, type Application, type Ticker } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
 import type { PartId } from '../../../shared/parts.ts';
-import type { LevelData } from '../../../shared/level/greenHills.ts';
+import type { LevelData } from '../../../shared/level/types.ts';
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
@@ -25,6 +25,8 @@ import { DriveNotices } from '../ui/driveNotices.ts';
 import { ConfirmRestart } from '../ui/confirmRestart.ts';
 import { DropoutBanner } from '../ui/dropoutBanner.ts';
 import { FoundPart } from '../ui/foundPart.ts';
+import { LevelComplete } from '../ui/levelComplete.ts';
+import { levelInfo, type LevelInfo } from '../../../shared/level/levels.ts';
 import { HealthPanel } from '../ui/healthPanel.ts';
 import { DriveSession } from './driveSession.ts';
 import { FixedStep } from './fixedStep.ts';
@@ -91,6 +93,18 @@ export interface DriveScreenOptions {
   onCheckpoint?(index: number): void;
   /** "Fit it now" on a found part: off to the garage with it. */
   onFitNow?(part: PartId): void;
+  /** Reaching the gate. Without it, the level just carries on. */
+  finish?: FinishLink;
+}
+
+/** What happens when the gate is reached. */
+export interface FinishLink {
+  /** The level this one opens, if it's been built; shown on the card. */
+  next: LevelInfo | null;
+  /** Called the moment the gate is reached, to save it. */
+  onFinished(): void;
+  /** The card's button: where to go now. */
+  onContinue(): void;
 }
 
 export class DriveScreen {
@@ -106,6 +120,7 @@ export class DriveScreen {
   private firing = false;
   private readonly notices: DriveNotices;
   private found: FoundPart | null = null;
+  private complete: LevelComplete | null = null;
   private confirm: ConfirmRestart | null = null;
   private readonly stopChests: () => void;
   private readonly controls: TouchControls;
@@ -140,7 +155,7 @@ export class DriveScreen {
     this.world.addChild(this.levelView.root, this.robotView.root);
     if (options.together) {
       // Under my car, so mine is always the one in front.
-      this.partner = new PartnerCar(options.together, 'hills');
+      this.partner = new PartnerCar(options.together, level.id);
       this.world.addChild(this.partner.root);
     }
     this.carView = new VehicleView(build, parts);
@@ -205,7 +220,7 @@ export class DriveScreen {
     if (this.moveTimer < MOVE_INTERVAL) return;
     this.moveTimer %= MOVE_INTERVAL;
     const run = this.session.run;
-    room.sendMove({ ...this.session.car.pose(), place: 'hills', firing: this.firing && !run.wrecked, health: run.health.value, sentAt: Date.now() });
+    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, sentAt: Date.now() });
   }
 
   private updateHealth(): void {
@@ -226,7 +241,7 @@ export class DriveScreen {
   private frame(dt: number): void {
     this.time += dt;
     // While the found-a-part moment is up, the car waits with no buttons held.
-    const held = this.found || this.confirm ? { ...NO_CONTROLS, fire: false } : this.controls.read();
+    const held = this.found || this.confirm || this.complete ? { ...NO_CONTROLS, fire: false } : this.controls.read();
     this.firing = held.fire;
     const blend = this.loop.advance(dt, (step) => this.handle(this.session.step(held, step)));
     const pose = this.session.pose(blend);
@@ -289,6 +304,9 @@ export class DriveScreen {
         case 'robotBlocked':
           this.shellView.burst('puff', event.x, event.y);
           break;
+        case 'levelFinished':
+          this.levelFinished();
+          break;
         case 'pickupTaken':
           this.notices.say('+25 health', 1);
           break;
@@ -305,8 +323,26 @@ export class DriveScreen {
     }
   }
 
+  /** The gate: save it, and show the level-complete card over everything else. */
+  private levelFinished(): void {
+    const { finish, level } = this.options;
+    if (!finish || this.complete) return;
+    finish.onFinished();
+    this.found?.close();
+    this.found = null;
+    this.confirm?.close();
+    this.confirm = null;
+    this.controls.releaseAll();
+    this.complete = new LevelComplete(levelInfo(level.id), finish.next, 'Back to the garage', () => {
+      this.complete = null;
+      finish.onContinue();
+    });
+    this.options.ui.appendChild(this.complete.element);
+    this.complete.focus();
+  }
+
   private askRestart(): void {
-    if (this.confirm || this.found) return;
+    if (this.confirm || this.found || this.complete) return;
     this.controls.releaseAll();
     this.confirm = new ConfirmRestart((choice) => {
       this.confirm = null;
@@ -320,7 +356,7 @@ export class DriveScreen {
   private chestOpened(chestId: string, found: PartId | null): void {
     this.session.run.markChestOpen(chestId);
     this.levelView.openChest(chestId, false);
-    if (!found || this.found) return;
+    if (!found || this.found || this.complete) return;
     this.controls.releaseAll();
     this.found = new FoundPart(found, this.options.colour, (choice) => {
       this.found = null;
@@ -339,6 +375,8 @@ export class DriveScreen {
     this.found = null;
     this.confirm?.close();
     this.confirm = null;
+    this.complete?.close();
+    this.complete = null;
     const { app } = this.options;
     app.ticker.remove(this.tick);
     window.removeEventListener('resize', this.resize);

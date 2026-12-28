@@ -7,7 +7,9 @@ import './styles/controls.css';
 import './styles/debug.css';
 import './styles/found.css';
 import './styles/together.css';
-import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
+import { FIRST_LEVEL, levelInfo, type LevelId } from '../../shared/level/levels.ts';
+import { levelData } from '../../shared/level/registry.ts';
+import { nextLevel } from '../../shared/rules/levels.ts';
 import type { PartId } from '../../shared/parts.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import { normaliseRoomCode } from '../../shared/roomCode.ts';
@@ -64,22 +66,29 @@ function showTogether(app: App, id: ProfileId): void {
   );
 }
 
+/** The level being played, or last played: Go in the garage heads back to it. */
+let currentLevel: LevelId = FIRST_LEVEL;
+
 /**
- * The last checkpoint each player reached on this device, so a trip to the
- * garage (say, to fit a part just found) doesn't send them back to the start.
+ * The last checkpoint each player reached in each level on this device, so a
+ * trip to the garage (say, to fit a part just found) doesn't send them back
+ * to the start.
  */
-const lastCheckpoint = new Map<ProfileId, number>();
+const lastCheckpoint = new Map<string, number>();
+const checkpointKey = (id: ProfileId, level: LevelId) => `${id}:${level}`;
 
 /** In a game together: remember it in this tab, so a reload drops straight back in. */
 function remember(app: App, id: ProfileId, place: Place): void {
   const code = app.room.code;
-  if (code) saveResume({ profile: id, code, place, checkpoint: lastCheckpoint.get(id) ?? 0 });
+  const checkpoint = lastCheckpoint.get(checkpointKey(id, currentLevel)) ?? 0;
+  if (code) saveResume({ profile: id, code, place, level: currentLevel, checkpoint });
 }
 
 /** After a reload: back into the game together, where we were. */
 function rejoin(app: App, resume: Resume): void {
   app.choosePlayer(resume.profile);
-  lastCheckpoint.set(resume.profile, resume.checkpoint);
+  currentLevel = resume.level;
+  lastCheckpoint.set(checkpointKey(resume.profile, resume.level), resume.checkpoint);
   void app.show(() => {
     const root = document.createElement('section');
     root.className = 'boot';
@@ -96,7 +105,7 @@ function rejoin(app: App, resume: Resume): void {
     stop();
     clearTimeout(giveUp);
     if (!room) showStart(app);
-    else if (resume.place === 'hills') showDrive(app);
+    else if (resume.place === 'level') showDrive(app);
     else showGarage(app, resume.profile);
   });
   app.room.join(resume.code);
@@ -146,8 +155,11 @@ function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
 
 function showDrive(app: App): void {
   const player = app.requirePlayer();
-  app.room.setReady(false, 'hills');
-  remember(app, player.id, 'hills');
+  const level = currentLevel;
+  const key = checkpointKey(player.id, level);
+  app.room.setReady(false, 'level', level);
+  remember(app, player.id, 'level');
+  const next = nextLevel(level);
   void app.show(() =>
     DriveScreen.create({
       app: app.pixi,
@@ -155,16 +167,26 @@ function showDrive(app: App): void {
       build: player.profile.build,
       name: player.profile.name,
       colour: player.profile.colour,
-      level: GREEN_HILLS,
-      startCheckpoint: lastCheckpoint.get(player.id) ?? 0,
+      level: levelData(level),
+      startCheckpoint: lastCheckpoint.get(key) ?? 0,
       onCheckpoint: (index) => {
-        lastCheckpoint.set(player.id, index);
-        remember(app, player.id, 'hills');
+        lastCheckpoint.set(key, index);
+        remember(app, player.id, 'level');
       },
       chests: {
         opened: player.profile.openedChests,
         open: (chestId) => player.openChest(chestId),
         onOpened: (listener) => player.onChestOpened(listener),
+      },
+      finish: {
+        next: next ? levelInfo(next) : null,
+        onFinished: () => {
+          // Saved on the server; next time, the level starts from its first flag.
+          player.finishLevel(level);
+          lastCheckpoint.set(key, 0);
+        },
+        // The level map comes next (Stage 23); until then, back to the garage.
+        onContinue: () => showGarage(app, player.id),
       },
       together: app.room.room ? app.room : undefined,
       onFitNow: (part) => showGarage(app, player.id, part),
@@ -173,7 +195,7 @@ function showDrive(app: App): void {
         // A fresh drive from the first flag. Found parts and opened chests are
         // saved on the server, so they stay; rocks come back unless the other
         // player smashed them (those are gone for both).
-        lastCheckpoint.set(player.id, 0);
+        lastCheckpoint.set(key, 0);
         showDrive(app);
       },
     }),

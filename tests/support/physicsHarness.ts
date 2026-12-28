@@ -8,7 +8,7 @@ import { NO_CONTROLS, Vehicle, type Controls } from '../../shared/sim/vehicle.ts
 import type { Build } from '../../shared/build.ts';
 import { defaultTuning, type Tuning } from '../../shared/tuning.ts';
 import { addLevel, type LevelBodies } from '../../shared/sim/levelWorld.ts';
-import type { LevelData } from '../../shared/level/greenHills.ts';
+import type { LevelData } from '../../shared/level/types.ts';
 
 export type Point = [number, number];
 

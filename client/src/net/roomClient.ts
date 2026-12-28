@@ -8,6 +8,7 @@
  */
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState, Place, RoomMember, RoomState, ServerMessage } from '../../../shared/protocol.ts';
+import type { LevelId } from '../../../shared/level/levels.ts';
 import type { Connection } from './connection.ts';
 
 export type RoomGoneReason = Extract<ServerMessage, { t: 'roomGone' }>['reason'];
@@ -24,6 +25,7 @@ export class RoomClient {
   private readonly listeners = new Set<(update: RoomUpdate) => void>();
   private rejoinCode: string | null = null;
   private lastPlace: Place = 'garage';
+  private lastLevel: LevelId | null = null;
   private lastReady = false;
 
   constructor(private readonly connection: Connection) {
@@ -45,7 +47,7 @@ export class RoomClient {
       if (!this.rejoinCode) return;
       connection.send({ t: 'join', code: this.rejoinCode });
       this.rejoinCode = null;
-      if (this.lastReady || this.lastPlace !== 'garage') this.setReady(this.lastReady, this.lastPlace);
+      if (this.lastReady || this.lastPlace !== 'garage') this.setReady(this.lastReady, this.lastPlace, this.lastLevel);
     });
   }
 
@@ -81,10 +83,12 @@ export class RoomClient {
     this.connection.send({ t: 'leaveRoom' });
   }
 
-  setReady(ready: boolean, place: Place): void {
+  /** Ready or not, and where I am: `level` says which level, when out driving. */
+  setReady(ready: boolean, place: Place, level: LevelId | null = null): void {
     this.lastReady = ready;
     this.lastPlace = place;
-    if (this.room) this.connection.send({ t: 'ready', ready, place });
+    this.lastLevel = level;
+    if (this.room) this.connection.send({ t: 'ready', ready, place, level });
   }
 
   /** My car's position, 20 times a second while driving. Only sent if someone is there to see it. */

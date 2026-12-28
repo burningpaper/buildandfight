@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * The whole of Green Hills in a real browser, played like a child would:
+ * hold right and fire, keep driving past found parts, and tap "Stuck?" when
+ * it appears. Reaching the gate shows the level-complete card.
+ */
+test('driving to the gate finishes Green Hills, and the card leads back to the garage', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await page.getByRole('button', { name: 'Play alone' }).click();
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+
+  const hold = async () => {
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('KeyF');
+  };
+  const keepDriving = page.getByRole('button', { name: 'Keep driving' });
+  const stuck = page.getByRole('button', { name: /Stuck\?/ });
+  const done = page.getByRole('dialog', { name: 'Level complete!' });
+  await hold();
+  const deadline = Date.now() + 150_000;
+  while (Date.now() < deadline && !(await done.isVisible())) {
+    if (await keepDriving.isVisible()) await keepDriving.click();
+    if (await stuck.isVisible()) await stuck.click();
+    await hold();
+    await page.waitForTimeout(400);
+  }
+  await expect(done).toBeVisible();
+  await expect(done).toContainText('Green Hills');
+  await expect(done.getByRole('button')).toBeFocused();
+  await done.getByRole('button', { name: 'Back to the garage' }).click();
+  await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
+});

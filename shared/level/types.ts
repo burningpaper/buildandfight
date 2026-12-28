@@ -1,0 +1,54 @@
+/** The shape of a level, as data: every level is built from these. Metres, x right, y up. */
+import type { PartId } from '../parts.ts';
+import type { RobotPlacement } from '../sim/robots/index.ts';
+import type { GroundPoint } from './features.ts';
+import type { LevelId } from './levels.ts';
+
+export interface LevelChain {
+  id: string;
+  points: GroundPoint[];
+  loop?: boolean;
+}
+
+export interface LevelStroke {
+  points: GroundPoint[];
+  style: 'grass' | 'rock';
+}
+
+export interface LevelRock {
+  id: string;
+  /** Convex pieces; smashing the rock removes them all. */
+  parts: GroundPoint[][];
+  health: number;
+}
+
+export interface LevelMarker {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** A chest and the part inside it. Chest ids are unique across every level. */
+export interface LevelChest extends LevelMarker {
+  part: PartId;
+}
+
+export interface LevelData {
+  id: LevelId;
+  chains: LevelChain[];
+  strokes: LevelStroke[];
+  /** Solid earth to draw, back to front. */
+  earth: GroundPoint[][];
+  /** Dark hollows drawn over the earth. */
+  caves: GroundPoint[][];
+  rocks: LevelRock[];
+  chests: LevelChest[];
+  checkpoints: LevelMarker[];
+  /** Robots to fight, from small to large (Milestone 4). */
+  robots: RobotPlacement[];
+  gate: { x: number; y: number };
+  trees: { x: number; y: number; scale: number }[];
+  /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
+  walls: [GroundPoint, GroundPoint][];
+  bounds: { left: number; right: number; bottom: number };
+}

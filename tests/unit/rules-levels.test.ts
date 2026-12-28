@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { LEVELS, LEVEL_IDS, isLevelId, levelInfo, type LevelId } from '../../shared/level/levels.ts';
+import { LEVEL_DATA, isBuilt } from '../../shared/level/registry.ts';
+import { finishLevel, nextLevel, openLevels, sanitiseFinished } from '../../shared/rules/levels.ts';
+
+/** Pretend these levels are built, to try the rules ahead of the levels themselves. */
+const builtOnly = (...ids: LevelId[]) => (id: LevelId) => ids.includes(id);
+
+describe('the level list', () => {
+  it('has the map\'s eleven levels, numbered 1 to 11 in order', () => {
+    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(LEVELS.map((l) => l.id)).toEqual([...LEVEL_IDS]);
+    expect(levelInfo('dusty-dunes')).toMatchObject({ number: 3, name: 'Dusty Dunes', prize: 'Paddle wheels' });
+  });
+
+  it('knows a level id when it sees one', () => {
+    expect(isLevelId('green-hills')).toBe(true);
+    expect(isLevelId('atlantis')).toBe(false);
+    expect(isLevelId(3)).toBe(false);
+  });
+
+  it('has Green Hills built, with data that knows its own id', () => {
+    expect(isBuilt('green-hills')).toBe(true);
+    for (const [id, data] of LEVEL_DATA) expect(data.id).toBe(id);
+  });
+});
+
+describe('which levels are open', () => {
+  it('opens level 1 to begin with, and nothing else', () => {
+    expect([...openLevels([[]])]).toEqual(['green-hills']);
+    expect([...openLevels([])]).toEqual(['green-hills']);
+  });
+
+  it('opens the next level when one is finished', () => {
+    const built = builtOnly('green-hills', 'whispering-woods', 'dusty-dunes');
+    expect([...openLevels([['green-hills']], built)].sort()).toEqual(['green-hills', 'whispering-woods']);
+  });
+
+  it('skips levels that are not built yet, so the map keeps its numbers', () => {
+    const built = builtOnly('green-hills', 'dusty-dunes', 'moon-base');
+    expect(nextLevel('green-hills', built)).toBe('dusty-dunes');
+    expect(nextLevel('dusty-dunes', built)).toBe('moon-base');
+    expect(nextLevel('moon-base', built)).toBeNull();
+    expect([...openLevels([['green-hills']], built)].sort()).toEqual(['dusty-dunes', 'green-hills']);
+  });
+
+  it('never opens a level that is not built, even if a save says it was finished', () => {
+    expect(openLevels([['frozen-peak']], builtOnly('green-hills')).has('frozen-peak')).toBe(false);
+  });
+
+  it('together, opens a level if either player has opened it', () => {
+    const built = builtOnly('green-hills', 'dusty-dunes', 'frozen-peak');
+    const mine: LevelId[] = [];
+    const theirs: LevelId[] = ['green-hills', 'dusty-dunes'];
+    expect([...openLevels([mine, theirs], built)].sort()).toEqual(['dusty-dunes', 'frozen-peak', 'green-hills']);
+  });
+
+  it('remembers a finished level once, however often it is finished', () => {
+    expect(finishLevel(finishLevel([], 'green-hills'), 'green-hills')).toEqual(['green-hills']);
+  });
+
+  it('cleans a saved list: no strangers, no repeats', () => {
+    expect(sanitiseFinished(['green-hills', 'atlantis', 7, 'green-hills'])).toEqual(['green-hills']);
+    expect(sanitiseFinished('green-hills')).toEqual([]);
+  });
+});
+
+describe('saves from before there were levels', () => {
+  it('load with their parts and chests, and no levels finished yet', async () => {
+    const { sanitiseProfile } = await import('../../shared/profile.ts');
+    const old = { name: 'Sam', foundParts: ['drill'], openedChests: ['hilltop'], build: { parts: { middle: 'cabin', nose: 'drill' }, springs: {} } };
+    const profile = sanitiseProfile(old, 'p1');
+    expect(profile).toMatchObject({ foundParts: ['drill'], openedChests: ['hilltop'], finishedLevels: [] });
+    expect(profile.build.parts.nose).toBe('drill');
+  });
+});

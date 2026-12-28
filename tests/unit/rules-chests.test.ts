@@ -11,7 +11,7 @@ describe('openChest (pure rules)', () => {
   it('gives the part and remembers the chest', () => {
     const result = openChest(emptyCollection(), 'hilltop');
     expect(result.kind).toBe('found');
-    expect(result.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'] });
+    expect(result.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'], finishedLevels: [] });
   });
 
   it('gives one part when opened twice', () => {
@@ -26,7 +26,7 @@ describe('openChest (pure rules)', () => {
   });
 
   it('has three chests holding the three chest parts', () => {
-    expect(CHESTS.map((c) => c.part).sort()).toEqual(['drill', 'shield', 'spring']);
+    expect(CHESTS.filter((c) => c.level === 'green-hills').map((c) => c.part).sort()).toEqual(['drill', 'shield', 'spring']);
   });
 
   it('owns starter parts from the start', () => {

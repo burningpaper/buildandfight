@@ -8,7 +8,7 @@
  */
 import { Container } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
-import type { Place } from '../../../shared/protocol.ts';
+import type { LevelId } from '../../../shared/level/levels.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import type { Camera } from '../render/camera.ts';
 import { partTextures } from '../render/textures.ts';
@@ -27,12 +27,12 @@ export class PartnerCar {
 
   constructor(
     private readonly room: RoomClient,
-    private readonly place: Place,
+    private readonly level: LevelId,
   ) {
     this.root.visible = false;
     this.stops = [
       room.onMove((_from, state) => {
-        if (state.place === place) this.track.push(state, performance.now());
+        if (state.place === 'level' && state.level === level) this.track.push(state, performance.now());
         else this.track.reset();
       }),
       room.onChange(() => this.matchLook()),
@@ -43,7 +43,7 @@ export class PartnerCar {
   /** Draws the car where it was ~100 ms ago, and points the arrow at it if it's off screen. */
   update(dt: number, camera: Camera, width: number, height: number): void {
     const partner = this.room.partner();
-    const state = partner?.connected && partner.place === this.place ? this.track.sample(performance.now()) : null;
+    const state = partner?.connected && partner.place === 'level' && partner.level === this.level ? this.track.sample(performance.now()) : null;
     this.root.visible = state !== null && this.view !== null;
     if (state && this.view) this.view.update(state, dt);
     this.arrow.update(state ? camera.toScreen(state.x, state.y + 0.6) : null, width, height);

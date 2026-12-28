@@ -9,7 +9,9 @@ import { CHESTS } from '../shared/level/chests.ts';
 import { PROFILE_IDS, cleanName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
-import { openChest, ownedParts } from '../shared/rules/collection.ts';
+import type { LevelId } from '../shared/level/levels.ts';
+import { openChest, ownedParts, type Collection } from '../shared/rules/collection.ts';
+import { finishLevel, openLevels } from '../shared/rules/levels.ts';
 import type { ProfileStore } from './profileStore.ts';
 
 export interface Peer {
@@ -29,6 +31,8 @@ export interface RoomHooks {
   onMessage(session: Session, message: ClientMessage): Promise<boolean>;
   onLeave(session: Session): void;
   othersInRoom(session: Session): Session[];
+  /** The other players in this session's room, connected or not. */
+  roomMates(session: Session): ProfileId[];
   onProfileChanged(profile: Profile): void;
 }
 
@@ -36,6 +40,7 @@ const NO_ROOMS: RoomHooks = {
   onMessage: () => Promise.resolve(false),
   onLeave: () => {},
   othersInRoom: () => [],
+  roomMates: () => [],
   onProfileChanged: () => {},
 };
 
@@ -116,6 +121,9 @@ export class GameServer {
       case 'openChest':
         await this.openChest(session, id, message.chestId);
         return;
+      case 'finishLevel':
+        await this.finishLevel(session, id, message.level);
+        return;
       default:
         if (!(await this.rooms.onMessage(session, message))) {
           console.warn(`[server] ${message.t} arrived outside a room; ignored`);
@@ -136,7 +144,7 @@ export class GameServer {
     const part = result.kind === 'found' ? result.part : null;
     this.sendToProfile(id, {
       t: 'collection',
-      collection: { foundParts: profile.foundParts, openedChests: profile.openedChests },
+      collection: collectionOf(profile),
       found: part,
       chestId,
     });
@@ -145,6 +153,21 @@ export class GameServer {
         send(other, { t: 'foundSomething', by: id, name: profile.name });
       }
     }
+  }
+
+  /**
+   * A level was finished. Only an open level can be finished: open for this
+   * player, or for someone in their room (a level is open if either player
+   * has opened it).
+   */
+  private async finishLevel(session: Session, id: ProfileId, level: LevelId): Promise<void> {
+    const players = await Promise.all([id, ...this.rooms.roomMates(session)].map((p) => this.profiles.load(p)));
+    if (!openLevels(players.map((p) => p.finishedLevels)).has(level)) {
+      console.warn(`[server] ${id} tried to finish ${level}, which isn't open for them`);
+      return;
+    }
+    const profile = await this.profiles.update(id, (p) => ({ ...p, finishedLevels: finishLevel(p.finishedLevels, level) }));
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null });
   }
 
   private async playersMessage(): Promise<ServerMessage> {
@@ -156,4 +179,8 @@ export class GameServer {
   sendToProfile(id: ProfileId, message: ServerMessage): void {
     for (const session of this.sessions) if (session.profile === id) send(session, message);
   }
+}
+
+function collectionOf(profile: Profile): Collection {
+  return { foundParts: profile.foundParts, openedChests: profile.openedChests, finishedLevels: profile.finishedLevels };
 }

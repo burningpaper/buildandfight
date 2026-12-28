@@ -375,6 +375,82 @@ Success Criteria:
 - Every spec "done when" item ticked.
 Status: Not Started
 
+## Milestone 7: Levels
+
+Agreed 2026-12-28: Dusty Dunes is the second level. Reaching the gate finishes a level until the bosses exist. Paddle wheels are built as a real part. Playing together, either player picks the level.
+
+## Stage 22: Levels as data, and a finish line
+Goal: The game knows about more than one level, and a level can be finished.
+- `shared/level/levels.ts` lists all 11 levels: number, name, a line about what changes, prize part, and whether it's built yet. Green Hills becomes the level with id `green-hills`. `LevelData` gains an `id` and a list of chests with what each one holds. The global chest list is built from every level's chests, and Green Hills' chest ids stay the same so existing saves still work.
+- Driving past the gate (once Snapjaw is beaten) gives a `levelFinished` event. A "Level complete!" panel says what opened next and has a button back to the map.
+- Saved profiles gain `finishedLevels`. The server saves them through a new `finishLevel` message, which is checked like `openChest`. Level 1 is always open. Each finished level opens the next *built* level, so the map's numbers keep their final order while levels are missing.
+- Moves and room places carry the level id, so the other car is only drawn when you're both in the same level. The last-checkpoint memory and the resume data are kept per level.
+
+Success Criteria:
+- Unit: unlock rules, alone and together (a level is open if either player has unlocked it). Finishing is saved, survives a reload, and can't be faked with an unknown level id.
+- Unit: the bot finishes Green Hills and gets `levelFinished` exactly once.
+- Existing saves load, keeping their found parts and opened chests.
+
+Status: Complete.
+- Built: the level list (`shared/level/levels.ts`), the registry of built levels (`registry.ts`), level types (`types.ts`), unlock rules (`shared/rules/levels.ts`), the `finishLevel` message, and the "Level complete!" card (`client/src/ui/levelComplete.ts`).
+- Places are now `garage | map | level | arena`, and moves carry the level id. A tab saved before this, still saying `hills`, reads as Green Hills.
+- Until the map exists, the card's button goes back to the garage. `tests/e2e/finish.spec.ts` drives the whole level in a browser.
+- Found while testing, and left for the gameplay tweaks: a car with no spring that's rammed by the Rumbleball on the exit ramp can roll back into the exit pit and get stuck, held up by its booster and nose part with its wheels in the air. "Stuck? Back to the flag" gets it out, and the next try usually works (58 s in the simulation).
+
+## Stage 23: The level map
+Goal: Pick a level on a map that looks like the design's.
+- A map screen sits between the garage and driving: "Pick a level", 11 stops along a winding road, each with its number, name and prize part.
+  - Open levels can be tapped. Locked ones are dimmed with a padlock. Built-but-locked levels say "Beat level N". Unbuilt levels say "Coming soon".
+  - It's keyboard and screen-reader friendly, with entrance and hover animations that are reduced under Reduce Motion.
+- The garage's Go goes to the map. Driving's garage button stays the same, and there's a new "Back to map" button.
+- Together: both players see the map, with each level's unlocks shared between them. Whoever taps a level takes both players there. The room remembers the choice (`pickLevel` message), and the other screen says "Sam picked Dusty Dunes". A reload rejoins the picked level.
+- Part icons for levels that aren't built yet come from the design's `art/parts` (saw, spikes, ball, grab, hover, walker, paddle).
+
+Success Criteria:
+- Playwright, alone: garage → map → Green Hills. Locked levels can't be started.
+- Playwright, together: player 1 picks and both browsers start the same level.
+- Screenshots at iPad and iPhone sizes, compared with the design's map.
+
+Status: Not Started
+
+## Stage 24: Paddle wheels
+Goal: The Dusty Dunes prize, as a real part.
+- A new chest part, `paddle`, that goes on an axle in place of a wheel. A car can leave the garage with a wheel or a paddle wheel on each axle, and springs fit either.
+- On sand, paddle wheels lose no grip and aren't slowed. Elsewhere they drive like normal wheels, a little heavier.
+- Art: `paddle.svg` from the design's parts, painted in the player's colour like the wheel. It turns like a wheel on the axle.
+
+Success Criteria:
+- Unit: build rules (a paddle counts as a wheel for leaving the garage, springs fit, it can't go on a top or nose mount) and saving.
+- Unit: on a sand test strip, a paddle car is clearly faster than a wheeled car. On normal ground they're about the same.
+- Garage screenshot with paddle wheels fitted.
+
+Status: Not Started
+
+## Stage 25: Dusty Dunes (simulation)
+Goal: Level 3 is playable from start to gate.
+- Ground can be marked `sand` or `rock`. On sand, tyre grip is 0.8 and there's a slowdown force of 45 × speed (LEVELS.md §4). Flat rock is fast, so choosing your route matters.
+- Sinking sand pits pull a car down slowly. Keep driving or boost to get out. Sinking all the way back to the last checkpoint costs nothing.
+- About 200 m: rolling dunes, rock shelves, two sinking pits, and the dinosaur skeleton with the paddle-wheels prize chest inside. Then the robots and Snapjaw at the gate (Stingbot comes with the bosses). The robots are a mix suited to the desert: Zipbug swarms on the flats, Buzzbolts over the dunes, Rumbleballs rolling down slopes, and a Blockhead.
+- The two small paint and sticker chests wait until there's a paint and sticker system.
+
+Success Criteria:
+- Unit: sand slows a car down and the pits pull. Starter parts are enough: the bot reaches the gate without being wrecked and in 2 to 5 minutes of play. Every slope on the main path is within what the sand table says a car can climb (25°).
+- Unit: placement checks for the new level (robots on the ground, checkpoints out of robot range, chest reachable).
+
+Status: Not Started
+
+## Stage 26: Dusty Dunes on screen
+Goal: It looks like the design's desert artboard.
+- Scenery cut from `LevelDesert` with the extraction tool: a warm sky, mesas, the pyramid, the sun, the skeleton's bones, cacti and the sand pits. A backdrop and ground colours chosen per level.
+- Puffs of dust behind wheels on sand. The top-left card shows "3 Dusty Dunes: Deep sand slows you down", and the top-right card shows the chest prize, as in the design.
+
+Success Criteria:
+- Screenshots at iPad and iPhone sizes next to the artboard.
+- 60 fps hand check on the iPad.
+- Done when: finished with starter parts alone and together, a chest opened by one player stays closed for the other, and someone new can tell what's dangerous.
+
+Status: Not Started
+
 ---
 
 ## Decisions (agreed 2026-12-27)

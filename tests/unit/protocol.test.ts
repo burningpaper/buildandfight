@@ -3,7 +3,7 @@ import { parseClient } from '../../shared/protocol.ts';
 
 const move = {
   x: 1, y: 2, angle: 0, vx: 0, vy: 0, boosting: false, boostCharge: 1, grounded: true,
-  place: 'hills', firing: false, health: 100, sentAt: 1,
+  place: 'level', level: 'green-hills', firing: false, health: 100, sentAt: 1,
   wheels: [{ mount: 'rearAxle', x: 0, y: 0, angle: 0, compression: 0 }],
 };
 
@@ -12,6 +12,8 @@ describe('parseClient', () => {
     expect(parseClient(JSON.stringify({ t: 'hello', profile: 'p1', device: 'abc' }))).toEqual({ t: 'hello', profile: 'p1', device: 'abc' });
     expect(parseClient(JSON.stringify({ t: 'move', state: move }))?.t).toBe('move');
     expect(parseClient(JSON.stringify({ t: 'hitBoss', target: 'core', damage: 10 }))?.t).toBe('hitBoss');
+    expect(parseClient(JSON.stringify({ t: 'finishLevel', level: 'green-hills' }))).toEqual({ t: 'finishLevel', level: 'green-hills' });
+    expect(parseClient(JSON.stringify({ t: 'ready', ready: true, place: 'level', level: 'green-hills' }))?.t).toBe('ready');
   });
 
   it.each([
@@ -25,6 +27,9 @@ describe('parseClient', () => {
     '{"t":"hitBoss","target":"core","damage":-5}',
     '{"t":"openChest","chestId":' + JSON.stringify('x'.repeat(100)) + '}',
     '{"t":"launchMissiles"}',
+    '{"t":"finishLevel","level":"atlantis"}',
+    '{"t":"ready","ready":true,"place":"hills","level":null}',
+    JSON.stringify({ t: 'move', state: { ...move, level: 'atlantis' } }),
   ])('rejects %s', (text) => {
     expect(parseClient(text)).toBeNull();
   });

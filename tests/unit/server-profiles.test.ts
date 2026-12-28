@@ -101,6 +101,39 @@ describe('GameServer saving', () => {
     expect(ipad.last('players')?.players.find((p) => p.id === 'p2')?.name).toBe('Captain Wonderfu');
   });
 
+  it('saves a finished level, which survives a server restart', async () => {
+    const { device, dir } = await makeServer();
+    const ipad = device();
+    await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    await ipad.say({ t: 'finishLevel', level: 'green-hills' });
+    await ipad.say({ t: 'finishLevel', level: 'green-hills' });
+    expect(ipad.last('collection')?.collection.finishedLevels).toEqual(['green-hills']);
+    expect(ipad.last('collection')?.chestId).toBeNull();
+    const fresh = await new ProfileStore(dir).load('p1');
+    expect(fresh.finishedLevels).toEqual(['green-hills']);
+  });
+
+  it("won't finish a level that isn't open, or doesn't exist yet", async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    await ipad.say({ t: 'finishLevel', level: 'dino-volcano' });
+    await ipad.say(JSON.stringify({ t: 'finishLevel', level: 'atlantis' }));
+    expect(ipad.last('collection')).toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('keeps finished levels when a chest is opened later', async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    await ipad.say({ t: 'finishLevel', level: 'green-hills' });
+    await ipad.say({ t: 'openChest', chestId: 'hilltop' });
+    expect(ipad.last('collection')?.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'], finishedLevels: ['green-hills'] });
+  });
+
   it('lists both players before anyone says hello', async () => {
     const { device } = await makeServer();
     const ipad = device();

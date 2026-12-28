@@ -8,7 +8,7 @@ import { parseResume } from '../../client/src/net/resume.ts';
 
 function partner(changes: Partial<RoomMember> = {}): RoomMember {
   const p = defaultProfile('p2');
-  return { profile: 'p2', name: 'Sam', colour: p.colour, ready: false, connected: true, place: 'garage', build: p.build, ...changes };
+  return { profile: 'p2', name: 'Sam', colour: p.colour, ready: false, connected: true, place: 'garage', level: null, build: p.build, ...changes };
 }
 
 const mine = ownedParts(defaultProfile('p1'));
@@ -20,7 +20,7 @@ describe('leaving a two-player garage', () => {
 
   it('goes when the partner is ready, away exploring, dropped out, or gone', () => {
     expect(partnerLetsUsGo(partner({ ready: true }))).toBe(true);
-    expect(partnerLetsUsGo(partner({ place: 'hills' }))).toBe(true);
+    expect(partnerLetsUsGo(partner({ place: 'level', level: 'green-hills' }))).toBe(true);
     expect(partnerLetsUsGo(partner({ connected: false }))).toBe(true);
     expect(partnerLetsUsGo(null)).toBe(true);
   });
@@ -35,7 +35,7 @@ describe('what the partner strip says', () => {
 
   it('follows them from ready to exploring to dropping out', () => {
     expect(partnerLines(partner({ ready: true }), mine).title).toBe('Sam is ready!');
-    expect(partnerLines(partner({ place: 'hills' }), mine).title).toBe('Sam is out exploring');
+    expect(partnerLines(partner({ place: 'level', level: 'green-hills' }), mine).title).toBe('Sam is out exploring');
     expect(partnerLines(partner({ connected: false }), mine).title).toBe('Sam dropped out');
     expect(partnerLines(null, mine).title).toBe('Playing on your own');
   });
@@ -43,12 +43,17 @@ describe('what the partner strip says', () => {
 
 describe('remembering a game for a reload', () => {
   it('reads back a good save', () => {
-    expect(parseResume({ profile: 'p2', code: 'kqxf', place: 'hills', checkpoint: 2 })).toEqual({
+    expect(parseResume({ profile: 'p2', code: 'kqxf', place: 'level', level: 'green-hills', checkpoint: 2 })).toEqual({
       profile: 'p2',
       code: 'KQXF',
-      place: 'hills',
+      place: 'level',
+      level: 'green-hills',
       checkpoint: 2,
     });
+  });
+
+  it('reads a save from before levels existed as Green Hills', () => {
+    expect(parseResume({ profile: 'p2', code: 'KQXF', place: 'hills', checkpoint: 2 })).toMatchObject({ place: 'level', level: 'green-hills' });
   });
 
   it('ignores anything odd', () => {
@@ -57,5 +62,6 @@ describe('remembering a game for a reload', () => {
     expect(parseResume({ profile: 'p1', code: 'KO', place: 'hills', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'moon', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'garage', checkpoint: -4 })!.checkpoint).toBe(0);
+    expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'level', level: 'atlantis', checkpoint: 0 })!.level).toBe('green-hills');
   });
 });

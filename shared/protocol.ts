@@ -4,16 +4,19 @@
  * or `parseServer` first; malformed messages are dropped and logged, never trusted.
  */
 import type { Build } from './build.ts';
+import { isLevelId, type LevelId } from './level/levels.ts';
 import type { PartId } from './parts.ts';
 import { isProfileId, type Profile, type ProfileId } from './profile.ts';
 import type { Collection } from './rules/collection.ts';
 import type { VehiclePose } from './sim/vehicle.ts';
 
 /** Where in the game a player is, so others know whether to draw them. */
-export type Place = 'garage' | 'hills' | 'arena';
+export type Place = 'garage' | 'map' | 'level' | 'arena';
 
 export interface MoveState extends VehiclePose {
   place: Place;
+  /** The level being driven; a car is only drawn for someone in the same one. */
+  level: LevelId;
   firing: boolean;
   health: number;
   /** Sender's clock, ms, for smoothing. */
@@ -39,6 +42,8 @@ export interface RoomMember {
   ready: boolean;
   connected: boolean;
   place: Place;
+  /** The level they're in, when out driving. */
+  level: LevelId | null;
   build: Build;
 }
 
@@ -55,10 +60,11 @@ export type ClientMessage =
   | { t: 'rename'; profile: ProfileId; name: string }
   | { t: 'build'; build: Build }
   | { t: 'openChest'; chestId: string }
+  | { t: 'finishLevel'; level: LevelId }
   | { t: 'createRoom' }
   | { t: 'join'; code: string }
   | { t: 'leaveRoom' }
-  | { t: 'ready'; ready: boolean; place: Place }
+  | { t: 'ready'; ready: boolean; place: Place; level: LevelId | null }
   | { t: 'move'; state: MoveState }
   | { t: 'hitBoss'; target: 'shield' | 'core'; damage: number }
   | { t: 'boss'; state: BossSnapshot }
@@ -85,13 +91,13 @@ type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isShortString = (v: unknown, max = 64): v is string => typeof v === 'string' && v.length <= max;
-const isPlace = (v: unknown): v is Place => v === 'garage' || v === 'hills' || v === 'arena';
+const isPlace = (v: unknown): v is Place => v === 'garage' || v === 'map' || v === 'level' || v === 'arena';
 
 function isMoveState(v: unknown): v is MoveState {
   if (!isObject(v)) return false;
   const numbers = ['x', 'y', 'angle', 'vx', 'vy', 'boostCharge', 'health', 'sentAt'];
   if (!numbers.every((k) => isFiniteNumber(v[k]))) return false;
-  if (!isPlace(v.place) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
+  if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;
   return v.wheels.every(
     (w) =>
@@ -138,6 +144,8 @@ export function parseClient(text: string): ClientMessage | null {
       return isBuildShape(m.build) ? { t: 'build', build: m.build } : null;
     case 'openChest':
       return isShortString(m.chestId, 32) ? { t: 'openChest', chestId: m.chestId } : null;
+    case 'finishLevel':
+      return isLevelId(m.level) ? { t: 'finishLevel', level: m.level } : null;
     case 'createRoom':
       return { t: 'createRoom' };
     case 'join':
@@ -145,7 +153,9 @@ export function parseClient(text: string): ClientMessage | null {
     case 'leaveRoom':
       return { t: 'leaveRoom' };
     case 'ready':
-      return typeof m.ready === 'boolean' && isPlace(m.place) ? { t: 'ready', ready: m.ready, place: m.place } : null;
+      return typeof m.ready === 'boolean' && isPlace(m.place) && (m.level === null || isLevelId(m.level))
+        ? { t: 'ready', ready: m.ready, place: m.place, level: m.level }
+        : null;
     case 'move':
       return isMoveState(m.state) ? { t: 'move', state: m.state } : null;
     case 'hitBoss':

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
-import { GREEN_HILLS, HILLS, type LevelData } from '../../shared/level/greenHills.ts';
+import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
+import type { LevelData } from '../../shared/level/types.ts';
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { MAX_HEALTH } from '../../shared/sim/health.ts';
 import { groundBelow } from '../../shared/sim/physicsWorld.ts';
@@ -29,6 +30,7 @@ const withCannon: Build = { parts: { ...bare.parts, cabinRoof: 'cannon' }, sprin
 /** A long flat test ground with the given robots on it; the car starts at x = 0. */
 function flatLevel(robots: RobotPlacement[], chain?: [number, number][]): LevelData {
   return {
+    id: 'green-hills',
     chains: [{ id: 'main', points: chain ?? [[-60, 10], [-60, 0], [300, 0], [300, 10]] }],
     strokes: [],
     earth: [],
@@ -397,11 +399,15 @@ describe('fighting through Green Hills', () => {
     expect(events.some((e) => e.type === 'wrecked')).toBe(false);
     expect(events.filter((e) => e.type === 'robotDestroyed').map((e) => (e.type === 'robotDestroyed' ? e.id : ''))).toContain('snapjaw-gate');
     expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate.x - 2);
+    // Reaching the gate finishes the level, once.
+    expect(events.filter((e) => e.type === 'levelFinished')).toHaveLength(1);
+    expect(r.finished).toBe(true);
   });
 
-  it('a car with no cannon and no drill cannot get past Snapjaw', () => {
+  it('a car with no cannon and no drill cannot get past Snapjaw, so never finishes', () => {
     const r = runOn(GREEN_HILLS, bare);
-    play(r, 90, botControls);
+    const events = play(r, 90, botControls);
+    expect(events.some((e) => e.type === 'levelFinished')).toBe(false);
     expect(r.car.pose().x).toBeLessThan(GREEN_HILLS.robots.find((x) => x.kind === 'snapjaw')!.x);
   });
 });

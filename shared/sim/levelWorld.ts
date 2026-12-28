@@ -3,7 +3,7 @@
  * Rocks are separate bodies so a drill can smash them and they simply go.
  */
 import { Chain, Polygon, Vec2, type Body, type World } from 'planck';
-import type { LevelData } from '../level/greenHills.ts';
+import type { LevelData } from '../level/types.ts';
 import { CATEGORY, GROUND_FRICTION, type FixtureTag } from './physicsWorld.ts';
 
 export interface LevelBodies {

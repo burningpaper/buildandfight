@@ -7,6 +7,7 @@
  * playing, where they were and their last checkpoint. Session storage is per
  * tab and is cleared when the tab closes, which is the lifetime we want.
  */
+import { FIRST_LEVEL, isLevelId, type LevelId } from '../../../shared/level/levels.ts';
 import { isProfileId, type ProfileId } from '../../../shared/profile.ts';
 import type { Place } from '../../../shared/protocol.ts';
 import { normaliseRoomCode } from '../../../shared/roomCode.ts';
@@ -17,6 +18,8 @@ export interface Resume {
   profile: ProfileId;
   code: string;
   place: Place;
+  /** The level being driven (or last driven), and the last checkpoint reached in it. */
+  level: LevelId;
   checkpoint: number;
 }
 
@@ -51,8 +54,10 @@ export function parseResume(raw: unknown): Resume | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   const code = typeof r.code === 'string' ? normaliseRoomCode(r.code) : null;
-  const place = r.place === 'garage' || r.place === 'hills' ? r.place : null;
+  // 'hills' is what a tab saved before there was more than one level.
+  const place = r.place === 'hills' ? 'level' : r.place === 'garage' || r.place === 'map' || r.place === 'level' ? r.place : null;
+  const level = isLevelId(r.level) ? r.level : FIRST_LEVEL;
   const checkpoint = typeof r.checkpoint === 'number' && Number.isInteger(r.checkpoint) && r.checkpoint >= 0 ? r.checkpoint : 0;
   if (!isProfileId(r.profile) || !code || !place) return null;
-  return { profile: r.profile, code, place, checkpoint };
+  return { profile: r.profile, code, place, level, checkpoint };
 }

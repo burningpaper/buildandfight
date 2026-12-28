@@ -1,0 +1,21 @@
+/**
+ * The levels that have been built, by id. A level on the map with no entry
+ * here says "Coming soon". Adding a level is adding it to this list.
+ */
+import { GREEN_HILLS } from './greenHills.ts';
+import type { LevelId } from './levels.ts';
+import type { LevelData } from './types.ts';
+
+const BUILT: readonly LevelData[] = [GREEN_HILLS];
+
+export const LEVEL_DATA: ReadonlyMap<LevelId, LevelData> = new Map(BUILT.map((level) => [level.id, level]));
+
+export function isBuilt(id: LevelId): boolean {
+  return LEVEL_DATA.has(id);
+}
+
+export function levelData(id: LevelId): LevelData {
+  const level = LEVEL_DATA.get(id);
+  if (!level) throw new Error(`level ${id} hasn't been built yet`);
+  return level;
+}

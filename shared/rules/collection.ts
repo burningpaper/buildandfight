@@ -4,16 +4,20 @@
  * the opener's collection, and opening it again gives nothing more.
  */
 import { CHESTS, chestById } from '../level/chests.ts';
+import type { LevelId } from '../level/levels.ts';
 import { CHEST_PARTS, STARTER_PARTS, isPartId, type PartId } from '../parts.ts';
+import { sanitiseFinished } from './levels.ts';
 
 export interface Collection {
   /** Chest parts this player has found. Starter parts are always owned. */
   foundParts: PartId[];
   openedChests: string[];
+  /** Levels this player has finished: they decide which levels are open (rules/levels.ts). */
+  finishedLevels: LevelId[];
 }
 
 export function emptyCollection(): Collection {
-  return { foundParts: [], openedChests: [] };
+  return { foundParts: [], openedChests: [], finishedLevels: [] };
 }
 
 export function ownedParts(collection: Collection): Set<PartId> {
@@ -40,19 +44,19 @@ export function openChest(collection: Collection, chestId: string): OpenResult {
   return {
     kind: 'found',
     part: chest.part,
-    collection: { foundParts, openedChests: [...collection.openedChests, chestId] },
+    collection: { ...collection, foundParts, openedChests: [...collection.openedChests, chestId] },
   };
 }
 
 /** Cleans a collection read from disk or the network. */
 export function sanitiseCollection(input: unknown): Collection {
   if (!input || typeof input !== 'object') return emptyCollection();
-  const raw = input as { foundParts?: unknown; openedChests?: unknown };
+  const raw = input as { foundParts?: unknown; openedChests?: unknown; finishedLevels?: unknown };
   const foundParts = Array.isArray(raw.foundParts)
     ? [...new Set(raw.foundParts.filter((p): p is PartId => isPartId(p) && CHEST_PARTS.includes(p)))]
     : [];
   const openedChests = Array.isArray(raw.openedChests)
     ? [...new Set(raw.openedChests.filter((c): c is string => typeof c === 'string' && CHESTS.some((k) => k.id === c)))]
     : [];
-  return { foundParts, openedChests };
+  return { foundParts, openedChests, finishedLevels: sanitiseFinished(raw.finishedLevels) };
 }

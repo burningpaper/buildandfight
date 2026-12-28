@@ -8,7 +8,7 @@
  */
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { GroundPoint } from '../../../shared/level/features.ts';
-import type { LevelData, LevelRock } from '../../../shared/level/greenHills.ts';
+import type { LevelData, LevelRock } from '../../../shared/level/types.ts';
 import { requireTexture, type TextureSet } from './textures.ts';
 
 export const LEVEL_COLOURS = {

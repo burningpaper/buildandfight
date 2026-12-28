@@ -17,51 +17,9 @@
  * - A driller without a spring can't climb the step. They aren't trapped: the
  *   "stuck" button (see driveSession) takes them back to the last checkpoint.
  */
-import type { RobotPlacement } from '../sim/robots/index.ts';
+import { HARDEST_CHEST_PART } from '../names.ts';
 import { JUMP, ramp, rampFoot, slope, type GroundPoint } from './features.ts';
-
-export interface LevelChain {
-  id: string;
-  points: GroundPoint[];
-  loop?: boolean;
-}
-
-export interface LevelStroke {
-  points: GroundPoint[];
-  style: 'grass' | 'rock';
-}
-
-export interface LevelRock {
-  id: string;
-  /** Convex pieces; smashing the rock removes them all. */
-  parts: GroundPoint[][];
-  health: number;
-}
-
-export interface LevelMarker {
-  id: string;
-  x: number;
-  y: number;
-}
-
-export interface LevelData {
-  chains: LevelChain[];
-  strokes: LevelStroke[];
-  /** Solid earth to draw, back to front. */
-  earth: GroundPoint[][];
-  /** Dark hollows drawn over the earth. */
-  caves: GroundPoint[][];
-  rocks: LevelRock[];
-  chests: LevelMarker[];
-  checkpoints: LevelMarker[];
-  /** Robots to fight, from small to large (Milestone 4). */
-  robots: RobotPlacement[];
-  gate: { x: number; y: number };
-  trees: { x: number; y: number; scale: number }[];
-  /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
-  walls: [GroundPoint, GroundPoint][];
-  bounds: { left: number; right: number; bottom: number };
-}
+import type { LevelChain, LevelData, LevelRock, LevelStroke } from './types.ts';
 
 const DEG = Math.PI / 180;
 
@@ -278,15 +236,16 @@ function buildGreenHills(): LevelData {
   ];
 
   return {
+    id: 'green-hills',
     chains,
     strokes,
     earth,
     caves,
     rocks,
     chests: [
-      { id: 'hilltop', x: 52, y: H.hillTop },
-      { id: 'over-the-gap', x: farX + 3.5, y: H.lip },
-      { id: 'cave-step', x: (X.shelf[0] + X.shelf[1]) / 2, y: H.shelf },
+      { id: 'hilltop', x: 52, y: H.hillTop, part: 'drill' },
+      { id: 'over-the-gap', x: farX + 3.5, y: H.lip, part: 'spring' },
+      { id: 'cave-step', x: (X.shelf[0] + X.shelf[1]) / 2, y: H.shelf, part: HARDEST_CHEST_PART },
     ],
     checkpoints: [
       { id: 'start', x: 0, y: 0 },

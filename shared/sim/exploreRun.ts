@@ -8,7 +8,7 @@
  */
 import { Vec2, type World } from 'planck';
 import type { Build } from '../build.ts';
-import type { LevelData } from '../level/greenHills.ts';
+import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, moveShell, muzzles, type Shell, type Target } from './cannon.ts';
 import { Health, damageAfterParts } from './health.ts';
@@ -40,6 +40,8 @@ const SPAWN_HEIGHT = 1.2;
  * (half a car plus half a chest)...
  */
 export const CHEST_REACH_X = 2.4;
+/** The level is finished when the car's middle is this close to the gate. */
+export const GATE_REACH_X = 2;
 /**
  * ...and between level with the chest's base and this far above it. Level
  * matters: a car on the cave floor sits 0.4 m *below* the shelf chest, so it
@@ -61,6 +63,7 @@ export type ExploreEvent =
   | RobotEvent
   | { type: 'rockSmashed'; id: string }
   | { type: 'chestTouched'; id: string }
+  | { type: 'levelFinished' }
   | { type: 'wrecked' }
   | { type: 'respawned' };
 
@@ -69,6 +72,7 @@ export class ExploreRun {
   readonly car: Vehicle;
   readonly level: LevelBodies;
   private checkpointIndex = 0;
+  private reachedGate = false;
   private wreckTimeLeft = 0;
   private stuckSince = { x: 0, time: 0 };
   private time = 0;
@@ -99,6 +103,11 @@ export class ExploreRun {
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
     this.cannons = new Cannons(muzzles(build));
     this.resetStuck();
+  }
+
+  /** True once the car has reached the gate: the level is done. */
+  get finished(): boolean {
+    return this.reachedGate;
   }
 
   get lastCheckpoint(): number {
@@ -145,6 +154,7 @@ export class ExploreRun {
     events.push(...this.robots.step(dt, this.prey(controls, events)));
     this.touchChests(events);
     this.passCheckpoints(events);
+    this.reachGate(events);
     this.watchForStuck(controls);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
@@ -291,6 +301,20 @@ export class ExploreRun {
         this.checkpointIndex = i;
         events.push({ type: 'checkpoint', index: i });
       }
+    }
+  }
+
+  /**
+   * Reaching the gate finishes the level. Snapjaw stands across the road in
+   * front of it, so getting here means it was beaten. Happens once per run.
+   */
+  private reachGate(events: ExploreEvent[]): void {
+    if (this.reachedGate) return;
+    const { x, y } = this.car.pose();
+    const { gate } = this.data;
+    if (x >= gate.x - GATE_REACH_X && y > gate.y - CHECKPOINT_BELOW_Y) {
+      this.reachedGate = true;
+      events.push({ type: 'levelFinished' });
     }
   }
 
