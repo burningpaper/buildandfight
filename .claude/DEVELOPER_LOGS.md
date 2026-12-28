@@ -4,6 +4,55 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: Five times longer (Stages 27–30)
+
+**What happened.** Both levels were over in about 40 seconds. Now
+Green Hills runs about 1,170 m and Dusty Dunes about 1,090 m: two to
+three minutes of real driving each. Each has about 30 robots and a flag
+at least every 136 m.
+
+**First, a way to build long levels.** Each level used to be one function
+with every hill at a fixed x, so moving one hill meant moving everything
+after it. Now `LevelBuilder` lays sections end to end: a hill, a booster
+gap, a cave, dunes, a sinking pit. Each starts wherever the road has got
+to. Before making anything longer, both old levels were rebuilt this way
+and compared point by point with a saved copy. Dusty Dunes came out
+identical; Green Hills differed only at its end wall.
+
+**Then the long roads, and what they exposed.** A short level is
+forgiving because you always reach each obstacle at the same speed. A
+long one isn't: you arrive at full tilt, or knocked back by a robot.
+Driving test bots through the new levels found five real problems:
+
+- A car with a drill reached the cave at 14 m/s, smashed the rocks while
+  already climbing their mound, and flew over the 8 m hole. The hole is
+  now 10 m.
+- If the other player had already opened the hole, a fast car flew
+  across it and bounced up the 1 m step without a spring. The step now
+  stands 10 m past the hole, so the car meets it on its wheels.
+- A car rolling slowly off the road over the cave fell straight down. It
+  caught its tail on the step's corner and hung there with its wheels
+  spinning in the air. This was the Rumbleball wedge from the tweaks list.
+- A 6 m sinking pit is 23° steep at its sides. A car held to a crawl
+  couldn't climb out, so it stopped in the middle and sank, over and over.
+- Climbing a rock shelf straight out of a pit, the starter car sank every
+  time. Now there's sand between them.
+
+Each of these is now a rule the tests check. No pit is wider than 8 m or
+steeper than 18°, pits are at least 18 m apart, and each cave keeps its
+spacing.
+
+**A wrong guess, kept honest.** Planck puts still bodies to sleep, and
+holding "right" never changes the motor speed. So the first theory for a
+stuck car was a sleeping car. A test showed it wasn't, and the test was
+deleted rather than kept as a guard against something that doesn't
+happen.
+
+**Speed.** Both levels hold 60 fps in the test browser, so the ground is
+still drawn in one piece. A real iPad has the final say.
+
+---
+
 ## 2026-12-28: Dusty Dunes gets its desert (Stage 26)
 
 **What happened.** Level 3 finally looks like where it is. A peach sky

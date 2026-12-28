@@ -527,7 +527,7 @@ Success Criteria:
 - tsc, eslint, all unit tests and the full Playwright suite pass.
 - A hand check on the iPad: the full level at 60 fps, alone and together.
 
-Status: In Progress
+Status: Complete, except the hand check on a real iPad, which needs a person. In the Playwright browser on a Mac both long levels hold 60 fps with no slow frames, so the ground is still drawn in one piece (chunking would be work with nothing to show for it). Nothing in the game assumed a 200 m level. The partner arrow points along the line to the other car at any distance, and rejoining uses the flag's index. The browser test drives Green Hills to the gate in about 2 minutes, with a 7-minute limit. tsc, eslint, 390 unit tests and 31 Playwright tests pass.
 
 ---
 
