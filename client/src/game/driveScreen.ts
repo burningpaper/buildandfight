@@ -15,6 +15,7 @@ import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { DustView } from '../render/dustView.ts';
 import { ExplosionView } from '../render/explosionView.ts';
+import { HazardView } from '../render/hazardView.ts';
 import { Snowfall } from '../render/snowfall.ts';
 import { themeFor } from '../render/themes.ts';
 import { LevelCards } from '../ui/levelCards.ts';
@@ -140,6 +141,8 @@ export class DriveScreen {
   private readonly dust: DustView;
   /** The car blowing apart when robots wreck it. */
   private readonly explosion = new ExplosionView(prefersReducedMotion());
+  /** The level's snowballs and icicles. */
+  private readonly hazardView = new HazardView(prefersReducedMotion());
   /** Falling snow, on levels whose theme has it. */
   private readonly snowfall: Snowfall | null;
   private readonly cards: LevelCards;
@@ -194,7 +197,7 @@ export class DriveScreen {
       this.world.addChild(this.partner.root);
     }
     this.carView = new VehicleView(build, parts);
-    this.world.addChild(this.dust.root, this.carView.root, this.explosion.root);
+    this.world.addChild(this.dust.root, this.carView.root, this.hazardView.root, this.explosion.root);
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
     this.world.addChild(this.shellView.root);
@@ -305,6 +308,7 @@ export class DriveScreen {
     this.cards.update(dt);
     this.camera.follow(pose.x, pose.y, pose.vx, dt);
     this.camera.apply(this.world);
+    this.hazardView.update(run.hazards, dt, this.camera.leftEdge());
     this.explosion.update(dt);
     const shake = this.explosion.shakeOffset();
     this.world.x += shake.x * this.world.scale.x;
@@ -356,6 +360,17 @@ export class DriveScreen {
           break;
         case 'robotBlocked':
           this.shellView.burst('puff', event.x, event.y);
+          break;
+        case 'snowballRumble':
+          this.notices.say('A giant snowball! Keep going!', 2);
+          this.explosion.shakeScreen(0.12);
+          break;
+        case 'snowballBurst':
+          this.hazardView.snowballBurst(event.x, event.y);
+          if (event.hit) this.explosion.shakeScreen(0.25);
+          break;
+        case 'icicleShatter':
+          this.hazardView.icicleShatter(event.x, event.y);
           break;
         case 'rocketExploded':
           this.robotView.rocketBurst(event.x, event.y, event.shotDown);

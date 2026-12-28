@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 39: the snowball and the icicles
+
+Frozen Peak finally fights back. At the top of the long slide the ground starts to shake, a notice shouts "A giant snowball! Keep going!", and a second later a ball of snow taller than the car comes rolling after you. Keep your foot down and it never catches you. It bursts at the bottom, just short of the flag. Stop to fight a robot on the way down and it flattens you for a third of your health and shoves you down the hill.
+
+The first screenshots had a problem the tests couldn't see: the ball was never on screen. The camera looks ahead of the car, so anything behind you is out of view. Starting the ball closer didn't help, because the car pulls away during the rumble. The answer was a badge: a snowball in a red ring, with an arrow pointing back, pinned to the left edge of the screen. It pulses, and it grows as the ball closes in.
+
+Further on, past the ice bridge, the road runs through a new ice tunnel with six icicles hanging from its roof. Stop underneath one and it shivers for a full second, then drops and shatters. Drive straight through and they all fall behind you.
+
+Choices: the hazards live in the shared simulation (shared/sim/hazards.ts) next to the robots, so they reset on respawn the same way and the tests can check them without a browser. Every danger warns before it strikes, and none can reach a flag; the tests check both. With Reduce Motion on there's no shaking or shivering, only a red glow.
+
+---
+
 ## 2026-12-28 — Stage 38: Frozen Peak looks like a mountain
 
 The user was right to complain: Frozen Peak was Green Hills with white edges. Now it wears the design's Ice screen. A pale blue sky fades down to white, a range of snow-capped mountains slides slowly behind, and every so often an overhang of icicles passes overhead. The ground is blue ice under a thick white blanket of snow, with pale streaks in the ice, and the pines are traced straight from the artboard.

@@ -22,7 +22,7 @@
  */
 import { LevelBuilder } from './builder.ts';
 import { boosterGap, climb, descend, gateRun, meadow } from './sections/hills.ts';
-import { iceSheet, iceSlope, ledge } from './sections/snow.ts';
+import { iceSheet, iceSlope, iceTunnel, ledge } from './sections/snow.ts';
 import type { LevelData } from './types.ts';
 
 /** Zipbugs in a row, 1.3 m apart. */
@@ -86,6 +86,9 @@ function buildFrozenPeak() {
   const peak = climb(b, { height: 4, top: 20 });
   b.flag('the-peak', peak.topStart + 14);
   const slide = iceSlope(b, { rise: -26, length: 260 });
+  // The giant snowball: it waits at the top, and chases whoever rolls past.
+  // It bursts at the bottom, before the flag there.
+  b.snowball({ id: 'slide-snowball', trigger: slide.start + 12, from: slide.start + 9, to: slide.end - 2 });
   b.robot('buzzbolt', slide.start + 60).robot('buzzbolt', slide.start + 74);
   swarm(b, slide.start + 66);
   b.flag('mid-slide', slide.start + 128);
@@ -119,7 +122,10 @@ function buildFrozenPeak() {
   // ------------------------------------------------ the crevasse
   const crevasse = boosterGap(b, { drop: 2, rampAt: 24, flag: 'ice-bridge' });
   gaps.push({ rampStart: crevasse.rampStart, lip: crevasse.lipX });
-  meadow(b, { length: 30, humps: 1, humpWidth: 14, humpHeight: 0.5 });
+  meadow(b, { length: 13, humps: 1, humpWidth: 12, humpHeight: 0.5 });
+  // Through the ice tunnel, under the icicles.
+  const tunnel = iceTunnel(b, { id: 'icicle', length: 30, height: 4.4, icicles: 6 });
+  meadow(b, { length: 10, humps: 0, humpWidth: 10, humpHeight: 0 });
 
   // ------------------------------------------------ rolling ice, and a last snowy hill
   const rollingIce = iceSheet(b, { length: 56, humps: 3, humpWidth: 16, humpHeight: 0.6 });
@@ -140,7 +146,13 @@ function buildFrozenPeak() {
 
   return {
     level: b.build(),
-    places: { gaps, slide: { start: slide.start, end: slide.end, steepest: slide.steepest }, chest: chestX, peak: peak.top },
+    places: {
+      gaps,
+      slide: { start: slide.start, end: slide.end, steepest: slide.steepest },
+      chest: chestX,
+      peak: peak.top,
+      tunnel: { start: tunnel.start, end: tunnel.end },
+    },
   };
 }
 

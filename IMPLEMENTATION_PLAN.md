@@ -734,7 +734,14 @@ Success Criteria:
 - Unit: the snowball can be outrun by the starter build; icicles always wobble before they fall; neither can reach a flag.
 - Screenshots of both warnings.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- The snowball waits just past the top of the slide and rumbles for 1.2 s when you pass. Then it rolls after you, speeding up to 13 m/s, and bursts 2 m before the bottom flag. Being caught costs 35 health and a shove. Driving on gets you away; stopping on the slide does not.
+- The camera looks ahead, so a chasing ball is nearly always off the left of the screen. A pulsing snowball badge with an arrow sits on the left edge while it is, and grows as the ball gets closer.
+- The icicles hang in a new ice tunnel just after the ice bridge (snow.ts iceTunnel): six of them, none within 10 m of a flag. They wobble for 1 s when a car is underneath, then drop. Driving through at speed misses them all.
+- Both come back after a respawn. With Reduce Motion on, nothing shudders: a red glow warns instead, and the screen doesn't shake.
+- The level card now says "Slippery ice and giant snowballs".
 
 ## Stage 40: Hover pads
 Goal: The Moon Base prize, as a real part.

@@ -48,6 +48,11 @@ export class Camera {
     };
   }
 
+  /** The world x at the left edge of the screen, metres. */
+  leftEdge(): number {
+    return this.x - (this.width * CAR_SCREEN_X) / this.pixelsPerMetre;
+  }
+
   apply(world: Container): void {
     world.scale.set(this.pixelsPerMetre);
     world.position.set(

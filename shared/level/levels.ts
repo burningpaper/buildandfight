@@ -46,7 +46,7 @@ export const LEVELS: readonly LevelInfo[] = [
   info('green-hills', 'Green Hills', 'Hills, jumps and a hidden cave', 'Drill', 'drill'),
   info('whispering-woods', 'Whispering Woods', 'Bridges sway and logs roll', 'Saw blade', 'saw'),
   info('dusty-dunes', 'Dusty Dunes', 'Deep sand slows you down', 'Paddle wheels', 'paddle'),
-  info('frozen-peak', 'Frozen Peak', 'Ice is slippery', 'Spiked wheels', 'spikes'),
+  info('frozen-peak', 'Frozen Peak', 'Slippery ice and giant snowballs', 'Spiked wheels', 'spikes'),
   info('train-yard', 'Train Yard', 'The ground is moving', 'Magnet', 'magnet'),
   info('deep-sea', 'Deep Sea', 'Slow and floaty', 'Propeller', 'propeller'),
   info('giants-playroom', "Giant's Playroom", 'Everything is huge', 'Bouncy wheels', 'ball'),

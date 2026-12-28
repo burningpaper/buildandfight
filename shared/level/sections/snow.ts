@@ -72,3 +72,31 @@ export function ledge(b: LevelBuilder, options: { flat: number; drop: number }) 
   b.road([[edge, y0], [edge, y0 - options.drop]]);
   return { start: x0, edge, foot: y0 - options.drop };
 }
+
+/**
+ * An ice tunnel, `length` long: the mountain runs on over the top while the
+ * icy road goes through underneath, `height` metres under the roof. Icicles
+ * hang from the roof, `icicles` of them, evenly spaced, named `<id>-<n>`.
+ * They're kept back from both ends, so nothing drops on you at the mouth.
+ */
+export function iceTunnel(b: LevelBuilder, options: { id: string; length: number; height: number; icicles: number }) {
+  const [x0, y0] = b.end;
+  const x1 = x0 + options.length;
+  const roof = y0 + options.height;
+  const top = roof + 1.2;
+  b.roadOnly([[x1, y0]], 'ice');
+  b.skyline([[x0, top], [x1, top], [x1, y0]]);
+  b.stroke(b.edgeStyle, [[x0, top], [x1, top]]);
+  b.stroke('ice', [[x0, y0], [x1, y0]]);
+  b.cave([[x0, y0], [x1, y0], [x1, roof], [x0, roof]]);
+  b.solid(`${options.id}-roof`, [[x0, roof], [x1, roof], [x1, top], [x0, top]]);
+  const margin = 4;
+  const spacing = (options.length - 2 * margin) / Math.max(1, options.icicles - 1);
+  const icicles: number[] = [];
+  for (let i = 0; i < options.icicles; i++) {
+    const x = x0 + margin + i * spacing;
+    icicles.push(x);
+    b.icicle({ id: `${options.id}-${i + 1}`, x, y: roof });
+  }
+  return { start: x0, end: x1, roof, icicles };
+}

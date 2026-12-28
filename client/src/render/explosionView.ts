@@ -79,6 +79,11 @@ export class ExplosionView {
     if (!this.calm) this.shake = SHAKE_M;
   }
 
+  /** Shakes the screen without an explosion: the snowball's rumble. Not under Reduce Motion. */
+  shakeScreen(metres: number): void {
+    if (!this.calm) this.shake = Math.max(this.shake, metres);
+  }
+
   /** How far to nudge the world this frame for the shake, metres. */
   shakeOffset(random: () => number = Math.random): { x: number; y: number } {
     if (this.shake < 0.005) return { x: 0, y: 0 };

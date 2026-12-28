@@ -37,6 +37,24 @@ export interface LevelChest extends LevelMarker {
   part: PartId;
 }
 
+/**
+ * A giant snowball (Frozen Peak). When a car passes `trigger` it rumbles at
+ * `from`, then rolls down after the car until it bursts at `to`.
+ */
+export interface LevelSnowball {
+  id: string;
+  trigger: number;
+  from: number;
+  to: number;
+}
+
+/** An icicle hanging with its root at (x, y), under an overhang. */
+export interface LevelIcicle {
+  id: string;
+  x: number;
+  y: number;
+}
+
 export interface LevelData {
   id: LevelId;
   chains: LevelChain[];
@@ -54,6 +72,8 @@ export interface LevelData {
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
   scenery?: { kind: 'cactus' | 'skeleton' | 'pine'; x: number; y: number; scale: number }[];
+  /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles). */
+  hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[] };
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
   walls: [GroundPoint, GroundPoint][];
   bounds: { left: number; right: number; bottom: number };

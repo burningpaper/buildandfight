@@ -24,7 +24,7 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelChain, LevelChest, LevelData, LevelMarker, LevelRock, LevelStroke } from './types.ts';
+import type { LevelChain, LevelChest, LevelData, LevelIcicle, LevelMarker, LevelRock, LevelSnowball, LevelStroke } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -54,6 +54,8 @@ export class LevelBuilder {
   private readonly robotList: RobotPlacement[] = [];
   private readonly treeList: LevelData['trees'] = [];
   private readonly sceneryList: NonNullable<LevelData['scenery']> = [];
+  private readonly snowballList: LevelSnowball[] = [];
+  private readonly icicleList: LevelIcicle[] = [];
   /** Steep segments that aren't vertical walls but are meant to be, like a bevelled step. */
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
@@ -183,6 +185,16 @@ export class LevelBuilder {
     return this;
   }
 
+  snowball(snowball: LevelSnowball): this {
+    this.snowballList.push(snowball);
+    return this;
+  }
+
+  icicle(icicle: LevelIcicle): this {
+    this.icicleList.push(icicle);
+    return this;
+  }
+
   tree(x: number, y: number, scale: number): this {
     this.treeList.push({ x, y, scale });
     return this;
@@ -242,6 +254,7 @@ export class LevelBuilder {
       gate: this.gateAt,
       trees: this.treeList,
       ...(this.sceneryList.length ? { scenery: this.sceneryList } : {}),
+      ...(this.snowballList.length || this.icicleList.length ? { hazards: { snowballs: this.snowballList, icicles: this.icicleList } } : {}),
       walls: this.wallsOf(chains),
       bounds: { left: this.startX, right, bottom },
     };

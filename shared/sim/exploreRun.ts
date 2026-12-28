@@ -11,6 +11,7 @@ import type { Build } from '../build.ts';
 import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
+import { Hazards, type HazardEvent } from './hazards.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
 import { RobotSquad, type Attack, type Prey, type RobotEvent } from './robots/index.ts';
@@ -65,6 +66,7 @@ export type ExploreEvent =
   | { type: 'shellLanded'; x: number; y: number }
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
+  | HazardEvent
   | { type: 'rockSmashed'; id: string }
   | { type: 'chestTouched'; id: string }
   | { type: 'levelFinished' }
@@ -90,6 +92,8 @@ export class ExploreRun {
   readonly shells: Shell[] = [];
   /** The level's robots. */
   readonly robots: RobotSquad;
+  /** The level's other dangers: snowballs and icicles. */
+  readonly hazards: Hazards;
   /** Extra things to shoot at, for tests. */
   practiceTargets: Target[] = [];
 
@@ -106,6 +110,7 @@ export class ExploreRun {
     this.level = addLevel(this.world, data);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots);
+    this.hazards = new Hazards(this.world, data.hazards);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
     this.cannons = new Cannons(cannonMounts(build));
     this.resetStuck();
@@ -161,7 +166,9 @@ export class ExploreRun {
 
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
-    events.push(...this.robots.step(dt, this.prey(controls, events)));
+    const prey = this.prey(controls, events);
+    events.push(...this.robots.step(dt, prey));
+    events.push(...this.hazards.step(dt, prey));
     this.touchChests(events);
     this.passCheckpoints(events);
     this.reachGate(events);
@@ -220,6 +227,7 @@ export class ExploreRun {
     this.health.reset();
     this.cannons.reset();
     this.robots.sendHome();
+    this.hazards.reset();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
     this.resetStuck();
