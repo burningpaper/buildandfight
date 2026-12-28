@@ -2,7 +2,8 @@
  * How each level looks: its sky, the rows of scenery behind it, and the
  * colours of its ground. The shapes come from the design's artboards
  * (Explore for Green Hills, LevelDesert for Dusty Dunes), in the artboard's
- * own pixels: 834 tall, scaled to the screen by the backdrop.
+ * own pixels: 834 tall, scaled to the screen by the backdrop. Frozen Peak's
+ * come from LevelIce.
  *
  * A level without a theme of its own wears Green Hills', so a new level is
  * playable before its scenery is drawn.
@@ -55,8 +56,10 @@ export interface LevelTheme {
     pebble: string;
     strokes: Record<LevelStroke['style'], StrokeStyle>;
   };
-  /** The colour dust puffs are, kicked up from this level's sand. */
+  /** The colour dust puffs are, kicked up from this level's sand (or snow). */
   dust: string;
+  /** Snow falling over everything, as on the Ice artboard. */
+  snowfall?: boolean;
 }
 
 const GRASS: StrokeStyle = { colour: '#35a45c', width: 0.36, light: '#5cc97a' };
@@ -119,9 +122,64 @@ export const DUSTY_DUNES_THEME: LevelTheme = {
   dust: '#fbe0ad',
 };
 
+/**
+ * LevelIce: a pale blue sky, a range of snow-capped mountains, icicles
+ * hanging over the top now and then, and a thick white blanket of snow over
+ * blue ice. Snow falls the whole way.
+ */
+export const FROZEN_PEAK_THEME: LevelTheme = {
+  sky: { top: '#8fc4f0', bottom: '#e6f6ff' },
+  // The artboard has no sun: the sky is all snow cloud.
+  sun: { kind: 'disc', colour: '#e6f6ff', radius: 0 },
+  sunAt: { x: 0.5, y: 0.2 },
+  clouds: false,
+  rows: [
+    {
+      kind: 'shapes',
+      // The artboard's range, with one more valley so it repeats without a seam.
+      repeat: 1300,
+      parallax: 0.08,
+      shapes: [
+        { path: 'M0 520L170 250L300 420L470 180L660 460L820 280L1010 500L1194 330L1300 520V834H0Z', colour: '#a9cbe8' },
+        {
+          path: 'M170 250L230 330L190 320L160 350L130 316ZM470 180L548 296L500 280L462 318L408 270ZM820 280L884 354L836 342L790 366L772 337ZM1194 330L1240 390L1204 380L1176 404L1150 384Z',
+          colour: '#ffffff',
+        },
+      ],
+    },
+    { kind: 'hills', base: 560, wobble: 40, colour: '#c8e2f6', phase: 0.9, parallax: 0.22 },
+    {
+      kind: 'shapes',
+      // Icicles hanging from an overhang at the top, from the artboard's corner, passing by now and then.
+      repeat: 2600,
+      parallax: 0.35,
+      shapes: [
+        { path: 'M0 0H264V260L230 200L200 300L166 190L136 262L106 170L76 226L46 130L20 160Z', colour: '#cfeafb' },
+        { path: 'M200 300L166 190L210 180ZM136 262L106 170L146 176Z', colour: '#9dcbe8' },
+      ],
+    },
+  ],
+  ground: {
+    earth: '#5fa6d8',
+    cave: '#2f6f9e',
+    pebble: '#a7daf5',
+    strokes: {
+      grass: { colour: '#f4fbff', width: 0.5, light: '#ffffff' },
+      snow: { colour: '#f4fbff', width: 0.5, light: '#ffffff' },
+      ice: { colour: '#bfe6fb', width: 0.32, light: '#ffffff' },
+      rock: { colour: '#8aa7bf', width: 0.22 },
+      sand: { colour: '#f4fbff', width: 0.5, light: '#ffffff' },
+      sinking: { colour: '#8aa7bf', width: 0.3 },
+    },
+  },
+  dust: '#ffffff',
+  snowfall: true,
+};
+
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'green-hills': GREEN_HILLS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
+  'frozen-peak': FROZEN_PEAK_THEME,
 };
 
 export function themeFor(level: LevelId): LevelTheme {

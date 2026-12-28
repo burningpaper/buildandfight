@@ -44,6 +44,14 @@ test('a built level that is still closed says which level opens it', async ({ br
   await expect(page.getByText('Finish Green Hills', { exact: true })).toBeVisible();
 });
 
+test('Frozen Peak is built, and Dusty Dunes opens it', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page, 'Player 2');
+  const peak = page.getByRole('button', { name: /^Level 4, Frozen Peak\..*Finish Dusty Dunes to open it\./ });
+  await expect(peak).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByText('Finish Dusty Dunes', { exact: true })).toBeVisible();
+});
+
 test('a closed level says why, and starts nothing', async ({ browser }) => {
   const page = await device(browser);
   await toMap(page);

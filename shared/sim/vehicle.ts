@@ -342,6 +342,16 @@ export class Vehicle {
     return this.wheels.filter((w) => isSandy(touchingSurface(w.body))).map((w) => w.mount);
   }
 
+  /** The wheels throwing up sand or snow behind them, for drawing. */
+  wheelsKickingUp(): AxleMountId[] {
+    return this.wheels
+      .filter((w) => {
+        const surface = touchingSurface(w.body);
+        return isSandy(surface) || surface === 'snow';
+      })
+      .map((w) => w.mount);
+  }
+
   private updateHop(): void {
     const pressed = this.controls.hop && !this.hopWasDown;
     this.hopWasDown = this.controls.hop;

@@ -15,6 +15,7 @@ import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { DustView } from '../render/dustView.ts';
 import { ExplosionView } from '../render/explosionView.ts';
+import { Snowfall } from '../render/snowfall.ts';
 import { themeFor } from '../render/themes.ts';
 import { LevelCards } from '../ui/levelCards.ts';
 import { Camera } from '../render/camera.ts';
@@ -139,6 +140,8 @@ export class DriveScreen {
   private readonly dust: DustView;
   /** The car blowing apart when robots wreck it. */
   private readonly explosion = new ExplosionView(prefersReducedMotion());
+  /** Falling snow, on levels whose theme has it. */
+  private readonly snowfall: Snowfall | null;
   private readonly cards: LevelCards;
   /** When "Keep driving!" was last said, so a sinking car isn't told every frame. */
   private sinkWarnedAt = -Infinity;
@@ -198,7 +201,9 @@ export class DriveScreen {
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
     this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result.chestId, result.found)) ?? (() => {});
+    this.snowfall = theme.snowfall ? new Snowfall(prefersReducedMotion()) : null;
     app.stage.addChild(this.backdrop.root, this.world);
+    if (this.snowfall) app.stage.addChild(this.snowfall.root);
 
     this.controls = new TouchControls(actionsFor(build), colour);
     ui.appendChild(this.controls.element);
@@ -274,6 +279,7 @@ export class DriveScreen {
     const { width, height } = this.options.app.screen;
     this.backdrop.resize(width, height);
     this.camera.resize(width, height);
+    this.snowfall?.resize(width, height);
   }
 
   private frame(dt: number): void {
@@ -308,6 +314,7 @@ export class DriveScreen {
     this.dropout?.update(dt);
     this.sendMove(dt);
     this.backdrop.update(this.camera.x, this.camera.pixelsPerMetre, this.time);
+    this.snowfall?.update(dt, this.camera.x, this.camera.pixelsPerMetre);
     this.controls.setCharge('boost', this.session.car.boostCharge());
     this.debug?.tick(dt);
   }
@@ -395,7 +402,7 @@ export class DriveScreen {
 
   /** Dust behind each wheel on sand. */
   private kickUpDust(dt: number, pose: ReturnType<DriveSession['pose']>): void {
-    const sandy = new Set(this.session.run.wrecked ? [] : this.session.car.wheelsInSand());
+    const sandy = new Set(this.session.run.wrecked ? [] : this.session.car.wheelsKickingUp());
     const wheels = pose.wheels.filter((wheel) => sandy.has(wheel.mount));
     this.dust.update(dt, wheels, pose.vx);
   }
@@ -465,6 +472,10 @@ export class DriveScreen {
     this.cards.element.remove();
     this.healthPanel.element.remove();
     app.stage.removeChild(this.backdrop.root, this.world);
+    if (this.snowfall) {
+      app.stage.removeChild(this.snowfall.root);
+      this.snowfall.root.destroy();
+    }
     this.backdrop.root.destroy({ children: true });
     this.world.destroy({ children: true });
   }

@@ -718,7 +718,12 @@ Success Criteria:
 - Screenshots at iPad and iPhone sizes, next to the Ice screen.
 - The e2e suite covers the new level card, and Frozen Peak opens on the map after Dusty Dunes.
 
-Status: Not Started
+Status: Complete
+Notes:
+- Frozen Peak's theme comes from LevelIce: its sky gradient, the mountain range with snow caps (given one more valley so it repeats without a seam), the icicle overhang from the artboard's corner (passing by now and then), the blue ice body under a thick white snow edge, pale ice streaks for pebbles, and pines traced from the artboard.
+- Snow falls over the whole screen (`client/src/render/snowfall.ts`) and slides against the camera; it stays still under Reduce Motion. Wheels on snow throw up white puffs, using the desert's dust.
+- The level card still says "Ice is slippery". The artboard's "Slippery ice and giant snowballs" comes in with the snowball (Stage 39).
+- Not done: a glint when tyres slip on ice.
 
 ## Stage 39: Frozen Peak hazards
 Goal: The level's own dangers, from LEVELS.md.

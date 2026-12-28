@@ -4,6 +4,16 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 38: Frozen Peak looks like a mountain
+
+The user was right to complain: Frozen Peak was Green Hills with white edges. Now it wears the design's Ice screen. A pale blue sky fades down to white, a range of snow-capped mountains slides slowly behind, and every so often an overhang of icicles passes overhead. The ground is blue ice under a thick white blanket of snow, with pale streaks in the ice, and the pines are traced straight from the artboard.
+
+Two new things move. Snow falls over the whole screen, drifting down, swaying, and sliding back as you drive, so you feel you're moving through it. With Reduce Motion on it stays still, like snow on the glass. And wheels on snow throw up white puffs, using the same dust the desert uses.
+
+Each shape was copied from the artboard's own paths. The mountains needed one more valley so the range repeats without a seam.
+
+---
+
 ## 2026-12-28 — Cars blow up
 
 Asked for by the user: a wrecked car used to just vanish for three seconds. Now it explodes. There's a white flash, an orange fireball, a ring of air punching outwards and a spray of sparks. Then the car flies apart: every picture it's drawn from (chassis, cabin, engine, cannons, wheels, springs) is copied where it was and thrown up and away, spinning, to bounce once, cool to scorched grey and fade. Black smoke rolls up, and the screen shakes and settles.
