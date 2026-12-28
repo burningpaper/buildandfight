@@ -55,8 +55,12 @@ export const ANTI_AIR = {
   /** A Buzzbolt climbs until it hovers this far above the helicopter's middle... */
   buzzboltAbove: 2.4,
   /** ...this fast, m/s, and keeps up with this speed along the level. */
-  buzzboltClimb: 5,
+  buzzboltClimb: 7,
   buzzboltSpeed: 8,
+  /** A helicopter this far off the ground is out of most robots' reach, so... */
+  highM: 3,
+  /** ...Buzzbolts fire at it more often: seconds from one burst's glow to the next. */
+  buzzboltHighInterval: 1.2,
   /** A Boingo leaps at most this high at a helicopter: only low flyers are in reach. */
   boingoHeight: 5,
   /** Rockets turn this much faster after a helicopter, radians a second: it can't hop out of the way. */

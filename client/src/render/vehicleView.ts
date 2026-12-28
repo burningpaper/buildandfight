@@ -93,6 +93,10 @@ export class VehicleView {
       }
     }
 
+    // A helicopter's turret points down too. In front of the cabin, you can
+    // still see where it is aiming.
+    if (helicopter && this.turrets.length > 0) this.body.addChild(...this.turrets);
+
     for (const mount of ['rearAxle', 'frontAxle'] as const) {
       const rolling = build.parts[mount];
       if (!rolling || !isRolling(rolling)) continue;

@@ -6,6 +6,11 @@
  * too: robots chase you (Milestone 9), so the turret swings round to fight
  * them. With nothing to shoot it turns back to face forward.
  *
+ * A helicopter aims differently ("free aim"): its targets are mostly below
+ * it, and it moves in every direction. Its turret turns all the way round,
+ * picks the nearest robot wherever it is, and allows for its own speed and
+ * the robot's, so the shell and the robot arrive together.
+ *
  * Shells are simple moving points, not physics bodies: they fly fast with a
  * little drop, stop at the ground or a rock, and hit a target when their path
  * passes within its radius. Checking the whole path each step (not just the
@@ -120,6 +125,15 @@ export function pickTarget(from: { x: number; y: number }, facing: number, targe
   return urgent ?? ahead ?? anywhere;
 }
 
+/** What a helicopter shoots at: a rocket getting close, else simply the nearest robot in range, any way round. */
+export function pickNearest(from: { x: number; y: number }, targets: readonly Target[]): Target | null {
+  const away = (t: Target) => Math.hypot(t.x - from.x, t.y - from.y);
+  const nearest = (list: readonly Target[], range: number) =>
+    list.filter((t) => away(t) <= range).reduce<Target | null>((best, t) => (best && away(best) <= away(t) ? best : t), null);
+  const urgent = targets.filter((t) => t.urgent);
+  return nearest(urgent, URGENT_RANGE_M) ?? nearest(targets, AIM_RANGE_M);
+}
+
 /** The signed difference a − b, in −π..π. */
 export function angleBetween(a: number, b: number): number {
   return Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -151,6 +165,26 @@ export function aimAngle(from: { x: number; y: number }, target: { x: number; y:
   return Math.atan2(target.y - from.y + dropAllowance, dx);
 }
 
+/**
+ * The angle to fire at so a shell that also carries the shooter's speed meets
+ * a moving target. `drift` is the target's velocity minus the shooter's. The
+ * flight time depends on the aim point and the other way round, so it
+ * settles on both in a few rounds.
+ */
+export function leadAngle(from: { x: number; y: number }, target: { x: number; y: number }, drift: { x: number; y: number }): number {
+  let dx = target.x - from.x;
+  let dy = target.y - from.y;
+  for (let i = 0; i < 4; i++) {
+    const time = Math.min(SHELL_LIFE_SECONDS, Math.hypot(dx, dy) / SHELL_SPEED);
+    dx = target.x - from.x + drift.x * time;
+    dy = target.y - from.y + drift.y * time + 0.5 * SHELL_GRAVITY * time * time;
+  }
+  return Math.atan2(dy, dx);
+}
+
+/** A target that seems to move faster than this has jumped (come back at its start), not flown, m/s. */
+const FASTEST_TARGET = 30;
+
 /** A car's cannons: where each turret points, their cooldowns, firing while the button is held. */
 export class Cannons {
   private readonly cooldowns: number[];
@@ -160,7 +194,14 @@ export class Cannons {
    */
   readonly aims: number[];
 
-  constructor(readonly mounts: readonly Mount[]) {
+  /** Where every target was last step, so a free-aiming turret knows how fast each one moves. */
+  private lastSeen = new Map<string, { x: number; y: number }>();
+
+  /** `freeAim`: a helicopter's turret (see the top of this file). */
+  constructor(
+    readonly mounts: readonly Mount[],
+    private readonly freeAim = false,
+  ) {
     // Two cannons take turns, so they fire twice as often rather than in pairs.
     this.cooldowns = mounts.map((_, i) => (i * FIRE_INTERVAL_SECONDS) / Math.max(1, mounts.length));
     this.aims = mounts.map(() => 0);
@@ -178,16 +219,39 @@ export class Cannons {
     const shells: Shell[] = [];
     for (let i = 0; i < this.mounts.length; i++) {
       const pivot = chassis.getWorldPoint(this.mounts[i]!.pivot);
-      const target = pickTarget(pivot, chassis.getAngle(), targets);
-      const want = target ? turretAngleFor(angleBetween(aimAngle(pivot, target), chassis.getAngle())) : 0;
-      const turn = want - this.aims[i]!;
+      const turn = this.freeAim ? this.freeTurn(i, pivot, chassis, targets, dt) : this.turnOnArc(i, pivot, chassis, targets);
       this.aims[i]! += Math.max(-TURN_SPEED * dt, Math.min(TURN_SPEED * dt, turn));
       this.cooldowns[i] = Math.max(0, this.cooldowns[i]! - dt);
       if (!firing || this.cooldowns[i]! > 0) continue;
       this.cooldowns[i] = FIRE_INTERVAL_SECONDS;
       shells.push(this.fire(i, chassis));
     }
+    if (this.freeAim) this.lastSeen = new Map(targets.map(({ id, x, y }) => [id, { x, y }]));
     return shells;
+  }
+
+  /** How far a car's turret has to turn, along its arc over the roof. */
+  private turnOnArc(i: number, pivot: Vec2, chassis: Body, targets: readonly Target[]): number {
+    const target = pickTarget(pivot, chassis.getAngle(), targets);
+    const want = target ? turretAngleFor(angleBetween(aimAngle(pivot, target), chassis.getAngle())) : 0;
+    return want - this.aims[i]!;
+  }
+
+  /** How far a helicopter's turret has to turn: any way round, the shortest way. */
+  private freeTurn(i: number, pivot: Vec2, chassis: Body, targets: readonly Target[], dt: number): number {
+    const target = pickNearest(pivot, targets);
+    if (!target) return angleBetween(0, this.aims[i]!);
+    const own = chassis.getLinearVelocity();
+    const moving = this.velocityOf(target, dt);
+    const angle = leadAngle(pivot, target, { x: moving.x - own.x, y: moving.y - own.y });
+    return angleBetween(angle - chassis.getAngle(), this.aims[i]!);
+  }
+
+  private velocityOf(target: Target, dt: number): { x: number; y: number } {
+    const last = this.lastSeen.get(target.id);
+    if (!last || dt <= 0) return { x: 0, y: 0 };
+    const velocity = { x: (target.x - last.x) / dt, y: (target.y - last.y) / dt };
+    return Math.hypot(velocity.x, velocity.y) > FASTEST_TARGET ? { x: 0, y: 0 } : velocity;
   }
 
   /** Back to ready, staggered and facing forward, as when the car is new (after a respawn). */

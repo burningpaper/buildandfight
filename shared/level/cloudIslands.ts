@@ -143,7 +143,7 @@ function buildCloudIslands() {
   windmill(b, ninth.start + 8, 1);
   b.robot('buzzbolt', ninth.start + 22).robot('boingo', ninth.start + 30, 0.5);
   swarm(b, ninth.start + 38, 2);
-  b.robot('blockhead', ninth.start + 42);
+  b.robot('rumbleball', ninth.start + 44);
   b.robot('rumbleball', ninth.start + 54);
   b.robot('buzzbolt', ninth.start + 60).robot('blockhead', ninth.start + 68);
   descend(b, { drop: 2 });

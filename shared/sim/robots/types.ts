@@ -42,6 +42,8 @@ export interface Prey {
   steer: -1 | 0 | 1;
   /** A helicopter off the ground: anti-air (ANTI_AIR) is for it. */
   flying?: boolean;
+  /** Flying higher than ANTI_AIR.highM. */
+  flyingHigh?: boolean;
   alive(): boolean;
   drillBox: Box | null;
   hurt(attack: Attack): void;

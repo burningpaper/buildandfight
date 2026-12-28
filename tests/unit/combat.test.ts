@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { QUIET_HILLS } from '../support/physicsHarness.ts';
-import { AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, URGENT_RANGE_M, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
+import { switchBody } from '../../shared/rules/build.ts';
+import { leadAngle, pickNearest, AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, URGENT_RANGE_M, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from '../../shared/sim/health.ts';
 import { addGround, createPhysicsWorld } from '../../shared/sim/physicsWorld.ts';
@@ -256,5 +257,49 @@ describe('getting hurt', () => {
     r.wreck();
     expect(r.hurt({ amount: 50, from: { x: 0, y: 0 }, shieldBlocks: false })).toEqual([]);
     expect(r.step({ ...NO_CONTROLS, fire: true }, STEP).some((e) => e.type === 'fired')).toBe(false);
+  });
+});
+
+describe('a helicopter’s aim', () => {
+  const heli = switchBody(starterFull, 'helicopter');
+  const from = { x: 0, y: 0 };
+
+  it('picks the nearest robot, even straight below, over one further off ahead', () => {
+    const below = target('below', 0, -5);
+    const ahead = target('ahead', 12, 0);
+    expect(pickNearest(from, [ahead, below])?.id).toBe('below');
+    expect(pickNearest(from, [target('far', AIM_RANGE_M + 1, 0)])).toBeNull();
+  });
+
+  it('still puts a rocket that is close first', () => {
+    const rocket = { ...target('rocket', -8, 3), urgent: true };
+    expect(pickNearest(from, [target('near', 3, 0), rocket])?.id).toBe('rocket');
+  });
+
+  it('aims back against its own speed, and ahead of a robot that is moving', () => {
+    const below = target('below', 0, -10);
+    const down = -Math.PI / 2;
+    expect(leadAngle(from, below, { x: 0, y: 0 })).toBeCloseTo(down, 5);
+    // Flying right makes the robot drift left; a robot running right drifts right.
+    expect(Math.cos(leadAngle(from, below, { x: -10, y: 0 }))).toBeLessThan(-0.2);
+    expect(Math.cos(leadAngle(from, below, { x: 10, y: 0 }))).toBeGreaterThan(0.2);
+  });
+
+  it.each([
+    { where: 'straight below', dx: 0, dy: -4 },
+    { where: 'below and behind', dx: -4, dy: -4 },
+    { where: 'below and ahead', dx: 4, dy: -4 },
+    { where: 'straight above', dx: 0, dy: 6 },
+  ])('hits a robot $where, keeping pace while it flies along', ({ dx, dy }) => {
+    const r = new ExploreRun(heli, QUIET_HILLS, defaultTuning(), 'me');
+    const hits: string[] = [];
+    for (let t = 0; t < 6; t += STEP) {
+      const { x, y } = r.car.pose();
+      if (t > 2) r.practiceTargets = [target('robot', x + dx, y + dy)];
+      const lift = r.car.rotor!.heightAboveGround() < 6;
+      const events = r.step({ ...NO_CONTROLS, right: true, lift, fire: t > 2.5 }, STEP);
+      hits.push(...events.filter((e) => e.type === 'shellHit').map(() => 'hit'));
+    }
+    expect(hits.length).toBeGreaterThanOrEqual(3);
   });
 });

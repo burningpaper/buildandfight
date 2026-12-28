@@ -16,7 +16,7 @@ import { Gusts } from './gusts.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
-import { RobotSquad, type Attack, type Prey, type RobotEvent } from './robots/index.ts';
+import { ANTI_AIR, RobotSquad, type Attack, type Prey, type RobotEvent } from './robots/index.ts';
 import { createPhysicsWorld, stepWorld } from './physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 
@@ -126,7 +126,7 @@ export class ExploreRun {
     this.gusts = new Gusts(data.gusts);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
     if (this.car.rotor) this.car.rotor.ceilingM = data.flightCeilingM ?? DEFAULT_FLIGHT_CEILING_M;
-    this.cannons = new Cannons(cannonMounts(build));
+    this.cannons = new Cannons(cannonMounts(build), this.car.rotor !== null);
     this.resetStuck();
   }
 
@@ -260,12 +260,14 @@ export class ExploreRun {
   private prey(controls: Controls, events: ExploreEvent[]): Prey {
     const { x, y } = this.car.pose();
     const chassis = this.car.chassis;
+    const height = this.car.rotor?.heightAboveGround() ?? 0;
     return {
       x,
       y,
       vx: chassis.getLinearVelocity().x,
       steer: controls.right && !controls.left ? 1 : controls.left && !controls.right ? -1 : 0,
-      flying: (this.car.rotor?.heightAboveGround() ?? 0) > FLYING_ABOVE_M,
+      flying: height > FLYING_ABOVE_M,
+      flyingHigh: height > ANTI_AIR.highM,
       alive: () => !this.wrecked,
       drillBox: this.car.drillBox(),
       hurt: (attack) => events.push(...this.hurt(attack)),

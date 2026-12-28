@@ -62,6 +62,12 @@ describe('robots and helicopters', () => {
     expect(run.health.value).toBeLessThan(MAX_HEALTH);
   });
 
+  it('a Buzzbolt fires more often at a high helicopter than at a low one', () => {
+    const bursts = (height: number) =>
+      hover(heli, 'buzzbolt', height, 8).events.filter((e) => e.type === 'robotAttacked' && e.attack === 'burst').length;
+    expect(bursts(ANTI_AIR.highM + 4)).toBeGreaterThan(bursts(ANTI_AIR.highM - 1));
+  });
+
   it('a Buzzbolt over a car stays at its usual height', () => {
     let highest = 0;
     hover(starterFull, 'buzzbolt', 1, 4, (run) => (highest = Math.max(highest, run.robots.robots[0]!.lift)));

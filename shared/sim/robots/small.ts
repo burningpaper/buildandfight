@@ -73,11 +73,14 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
 
   robot.timer += dt;
   if (robot.state === 'busy') return burst(robot, ctx, centreY);
-  if (robot.state === 'awake' && robot.timer >= BUZZBOLT.interval - BUZZBOLT.warning) {
+  const interval = prey.flyingHigh ? ANTI_AIR.buzzboltHighInterval : BUZZBOLT.interval;
+  if (robot.state === 'awake' && robot.timer >= interval - BUZZBOLT.warning) {
+    // The glow always lasts its full time, even if the helicopter has just climbed.
+    robot.timer = interval - BUZZBOLT.warning;
     robot.state = 'warning';
     ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'burst' });
   }
-  if (robot.timer < BUZZBOLT.interval) return;
+  if (robot.timer < interval) return;
   robot.state = 'busy';
   robot.timer = 0;
   robot.shots = 0;

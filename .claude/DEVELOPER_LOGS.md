@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — The helicopter learns to shoot down
+
+"The cannons don't seem to aim at the enemies on the helicopter the way they do on the cars." Quite right. The turret was a car's turret, bolted to something that flies.
+
+A car's barrel stops 35 degrees below level, because there is only road down there. For a helicopter, down is where everything is. A robot straight below could not be hit at all. And there was a quieter fault: shells carry the speed of whatever fires them. Fire level from a car and you never notice; fire down from a helicopter at full speed and every shell lands ahead of its robot.
+
+So the helicopter has its own aim. The turret turns all the way round, takes the nearest robot wherever it is, and allows for both its own speed and the robot's. Test pilots went from hitting with 49-73% of their shots to 77-88%, which is better than the car. The car's aim is untouched.
+
+Better guns made the sky safe again, so the robots got an answer: Buzzbolts climb faster, and fire more often at anyone hiding above 3 m. Low flyers hardly notice. The last pack on Cloud Islands swapped a second Blockhead for a Rumbleball; the pair had been wrecking the same low pilot at the same spot over and over.
+
+---
+
 ## 2026-12-28 — Stage 49: The robots look up
 
 For a day the helicopter was the best way to not play the game. Fly high, hold Fire, and the robots stood on the grass below like people waiting for a bus. A test pilot finished three of the four levels that way without a single wreck.
