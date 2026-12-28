@@ -793,6 +793,88 @@ Status: Not Started
 
 ---
 
+# Milestone 11: Cloud Islands and the helicopter
+
+Built before Moon Base (Stages 40–43 wait). Agreed 2026-12-28:
+- **Helicopter:** a second body you can swap in on the build screen, from the start; it isn't won in a chest. The cabin, cannon, engine, booster, armour and drill bolt on as they do on the car. Wheels and springs don't fit, and the rotor and skids come with the body. The art is traced from the design's "flyer" body.
+- **Flying:** left and right tilt and move as now. Holding a big Lift button (Up on the keyboard) climbs, and letting go sinks gently. The Lift button only shows for the helicopter.
+- **Level:** Cloud Islands is level 9 in the design: grassy floating islands over a sea of cloud, windmills, gusts of wind ("Let the wind carry your jumps"), and chests floating in the sky. It opens after Frozen Peak until levels 5–8 exist. About 1,100 m, about 55 robots in packs, a flag about every 120 m, and Snapjaw at the gate.
+- **Both bodies can finish it:** cars jump from island to island on the gusts, while helicopters fly but are slower and hold less height. The sky chests are easiest to reach by helicopter.
+- **Agreed:** sky chests hold a new part that helps flying. On the ground levels, a helicopter can fly at most about 4 m above the ground. Robots can still reach it and it can't skip whole levels. Inside tunnels, the roof stops it as normal.
+
+## Stage 44: The helicopter body (rules and saves)
+Goal: A build can be a car or a helicopter, everywhere a build is stored or checked.
+- `Build` gains `body: 'car' | 'helicopter'`. Saves without it load as a car, so nobody's car is lost.
+- Helicopter fitting rules: no axle mounts, so no wheels, paddles, spikes or springs. Every other mount works as on the car. It needs an engine to lift. Its body has its own cockpit, so a cabin is optional.
+- The server checks the body like any other build field. Stats (weight, power) include the rotor.
+
+Success Criteria:
+- Unit: old saves load as cars; wheels are refused on a helicopter; a helicopter without an engine is flagged; the server rejects a bad body value.
+
+Status: Complete
+
+Notes:
+- `body` is left out for a car, so every existing save, message and test build stays as it was. `switchBody` takes the axle parts and springs off when you become a helicopter.
+- The server, saves and messages from the other player all go through `sanitiseBuild`, which keeps only `'helicopter'` and turns anything else into a car.
+- The rotor and skids weigh 20 kg (`ROTOR_MASS_KG`). The speed bar rates a helicopter as the same build on two wheels, times 0.85, and 0 without an engine.
+- A helicopter can't reach the drive screen yet: the garage switch comes in Stage 45 and flying in Stage 46.
+
+## Stage 45: Choosing the body on the build screen
+Goal: Kids can switch between car and helicopter and see it change.
+- A two-way Car / Helicopter switch on the build screen, with a smooth swap animation. The helicopter is drawn from the design's flyer body, with a spinning rotor and skids.
+- Switching keeps every part that fits. Wheels go back to the parts tray, and come back if you switch to the car again.
+- It works on iPad and on iPhone 16 Pro Max without overlapping mount spots, and with the keyboard and a screen reader.
+
+Success Criteria:
+- E2E: switch to the helicopter, bolt on a cannon, play; switch back and the wheels return.
+- Screenshots on iPad and iPhone.
+
+Status: Not Started
+
+## Stage 46: Flying
+Goal: The helicopter flies, fights and lands, in every existing level.
+- Physics: lift from the rotor that grows with engines and shrinks with weight; tilting with left and right pushes it along; skids to land on; a gentle sink when you let go. Bumping the ground or a roof hurts no more than a car hitting a bump.
+- On ground levels it can fly at most about 4 m above the ground (see the proposal above). The rotor blur and a wind puff under it show it's flying.
+- The cannon, booster, armour and drill work as on the car. Robots aim at it as at a car. Wrecks explode as cars do, and it plays in a game together.
+
+Success Criteria:
+- Unit: the starter helicopter climbs and lands; it can't go above the height limit on Green Hills; it finishes Green Hills when flown by the test bot; wrecks and respawns work.
+- E2E: the Lift button shows only for the helicopter.
+
+Status: Not Started
+
+## Stage 47: Cloud Islands (simulation)
+Goal: The level's ground, gusts, chests and robots, playable by car and by helicopter.
+- Floating islands with gaps. Falling into the cloud sea takes you back to the last flag (as a wreck, but without the explosion).
+- Gusts: zones of wind that lift and carry a car across the gaps, shown as streaks. They help helicopters too.
+- Sky chests: chests that float in the air, opened by touching them. One ground chest that a car can reach easily.
+- About 55 robots in packs, flags at most 140 m apart, Snapjaw at the gate. It opens after Frozen Peak.
+
+Success Criteria:
+- Unit: the level rules (levels-built); the starter car and the starter helicopter both finish; every gap a car must cross has a gust; every sky chest can be reached by helicopter.
+
+Status: Not Started
+
+## Stage 48: Cloud Islands on screen
+Goal: It looks like the design's Clouds screen.
+- A blue-to-pink sky with a low sun, soft clouds drifting behind, purple rock islands with bright grass tops, turning windmills, dashed wind streaks where the gusts blow, a thick cloud sea in front, and floating chests that glow.
+
+Success Criteria:
+- Screenshots on iPad and iPhone next to the design screen.
+
+Status: Not Started
+
+## Stage 49: Feel and balance
+Goal: Fun in both bodies, and the existing levels still fair.
+- Tune lift, the height limit and gust strength from play. The balance tests also run a helicopter on every level.
+
+Success Criteria:
+- Balance tests pass for car and helicopter on every level.
+
+Status: Not Started
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
@@ -806,3 +888,4 @@ Status: Not Started
 9. **Long levels (2026-12-28).** Each level is about 1,100 m (five times the first versions). Use the existing obstacles in new mixes, about three times the robots, the same chests spread out, and a flag about every 120 m.
 10. **Dangerous robots (2026-12-28).** Robots chase you after you pass and the cannon aims all round. About 8–10 hits wreck a car, with no self-heal; health comes back from pickups and new flags. Weapons: rapid-fire blasters, homing rockets, lasers. Destroyed robots stay destroyed after a wreck.
 11. **New levels (2026-12-28).** A break from the robot stages to build Frozen Peak and Moon Base next. Robots as hard as the existing levels (about 55 in packs), real working prize parts (spiked wheels, hover pads), about 1,100 m each.
+12. **Cloud Islands first (2026-12-28).** A helicopter body you can swap in on the build screen from the start; a Lift button; Cloud Islands is built before Moon Base.

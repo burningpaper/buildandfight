@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 44: a build can be a helicopter
+
+Cloud Islands is next, and the user wants helicopters for it, built in the garage like cars. The first step is invisible but it matters most: a build now has a body, either a car or a helicopter.
+
+The one rule we couldn't break was that nobody loses their car. So `body` is simply left out for a car. Every save on disk, every message in flight and every test build already reads as a car, and nothing needed migrating.
+
+A helicopter has skids where a car has axles, so wheels and springs won't fit, and switching to the helicopter takes them off. Every other part bolts on where it would on a car. Its body comes with a cockpit and driver (they're drawn into the design's helicopter), so it only needs an engine to turn the rotor; a cabin is optional. The rotor weighs 20 kg, and the speed bar rates a helicopter a bit below the same car, and at zero without an engine.
+
+The server never trusts a build it is sent. The same `sanitiseBuild` that already cleaned up cheaty part lists now keeps only the word "helicopter" and treats anything else as a car.
+
+---
+
 ## 2026-12-28 — Stage 39: the snowball and the icicles
 
 Frozen Peak finally fights back. At the top of the long slide the ground starts to shake, a notice shouts "A giant snowball! Keep going!", and a second later a ball of snow taller than the car comes rolling after you. Keep your foot down and it never catches you. It bursts at the bottom, just short of the flag. Stop to fight a robot on the way down and it flattens you for a third of your health and shoves you down the hill.

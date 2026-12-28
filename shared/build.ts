@@ -1,12 +1,28 @@
 /**
- * What a vehicle is made of: which part sits on each mount, plus a spring
- * slot on each axle. The fitting rules live in shared/rules/build.ts.
+ * What a vehicle is made of: its body, which part sits on each mount, plus a
+ * spring slot on each axle. The fitting rules live in shared/rules/build.ts.
+ *
+ * The body is a car unless it says otherwise. It is left out for a car, so
+ * every save made before helicopters existed is still a car, unchanged.
  */
 import type { AxleMountId, MountId, PartId } from './parts.ts';
 
+export const BODIES = ['car', 'helicopter'] as const;
+export type Body = (typeof BODIES)[number];
+
 export interface Build {
+  /** Absent means a car. */
+  body?: Body;
   parts: Partial<Record<MountId, PartId>>;
   springs: Partial<Record<AxleMountId, boolean>>;
+}
+
+export function bodyOf(build: Build): Body {
+  return build.body ?? 'car';
+}
+
+export function isHelicopter(build: Build): boolean {
+  return build.body === 'helicopter';
 }
 
 export function emptyBuild(): Build {
@@ -36,5 +52,7 @@ export function countPart(build: Build, part: PartId): number {
 }
 
 export function cloneBuild(build: Build): Build {
-  return { parts: { ...build.parts }, springs: { ...build.springs } };
+  const copy: Build = { parts: { ...build.parts }, springs: { ...build.springs } };
+  if (build.body === 'helicopter') copy.body = 'helicopter';
+  return copy;
 }

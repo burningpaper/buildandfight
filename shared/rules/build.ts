@@ -3,7 +3,7 @@
  * The garage screen, the server and the tests all go through these, so there
  * is exactly one answer to "can this part go there?".
  */
-import { cloneBuild, emptyBuild, type Build } from '../build.ts';
+import { cloneBuild, emptyBuild, isHelicopter, type Body, type Build } from '../build.ts';
 import {
   MOUNT_ACCEPTS,
   MOUNT_IDS,
@@ -36,6 +36,8 @@ export function mountsFor(part: PartId, build: Build): MountId[] {
 
 export function canFit(part: PartId, mount: MountId, build: Build): boolean {
   if (!MOUNT_ACCEPTS[mount].includes(part)) return false;
+  // A helicopter has skids where the axles would be: nothing fits there.
+  if (isHelicopter(build) && isAxle(mount)) return false;
   if (mount === 'cabinRoof') return cabinMount(build) !== null && part !== 'cabin';
   if (part === 'cabin') return CABIN_MOUNTS.includes(mount);
   if (part === 'spring') return isAxle(mount) && isRolling(build.parts[mount]);
@@ -94,12 +96,34 @@ export function tapMount(build: Build, part: PartId, mount: MountId): Build {
   return fit(build, part, mount);
 }
 
+/**
+ * Swaps the body. Everything that fits the new body stays put; a helicopter
+ * has no axles, so wheels and springs come off.
+ */
+export function switchBody(build: Build, body: Body): Build {
+  const next = cloneBuild(build);
+  if (body === 'car') {
+    delete next.body;
+    return next;
+  }
+  next.body = 'helicopter';
+  for (const axle of AXLES) delete next.parts[axle];
+  next.springs = {};
+  return next;
+}
+
 export type LeaveCheck =
   | { ok: true }
   | { ok: false; missing: { part: PartId; mounts: MountId[] }[]; message: string };
 
-/** To leave the garage you need a cabin and two wheels (spec §5). Paddle and spiked wheels count as wheels. */
+/**
+ * To leave the garage a car needs a cabin and two wheels (spec §5); paddle and
+ * spiked wheels count as wheels. A helicopter has its own cockpit (it is
+ * drawn into the design's body), so it only needs an engine to turn its
+ * rotor; a cabin is optional and still adds a roof mount and toughness.
+ */
 export function canLeaveGarage(build: Build): LeaveCheck {
+  if (isHelicopter(build)) return canHelicopterLeave(build);
   const missing: { part: PartId; mounts: MountId[] }[] = [];
   if (!cabinMount(build)) missing.push({ part: 'cabin', mounts: [...CABIN_MOUNTS] });
   const bareAxles = AXLES.filter((axle) => !isRolling(build.parts[axle]));
@@ -115,6 +139,14 @@ export function canLeaveGarage(build: Build): LeaveCheck {
   return { ok: false, missing, message };
 }
 
+const TOP_MOUNTS: readonly MountId[] = ['rearDeck', 'middle', 'bonnet', 'cabinRoof'];
+
+function canHelicopterLeave(build: Build): LeaveCheck {
+  if (MOUNT_IDS.some((m) => build.parts[m] === 'engine')) return { ok: true };
+  const mounts = TOP_MOUNTS.filter((m) => canFit('engine', m, build));
+  return { ok: false, missing: [{ part: 'engine', mounts }], message: 'Add an engine to turn the rotor' };
+}
+
 /**
  * Makes a build safe to use from untrusted input (a saved file, a message):
  * keeps only known parts on mounts that accept them, and only parts the
@@ -123,7 +155,8 @@ export function canLeaveGarage(build: Build): LeaveCheck {
 export function sanitiseBuild(input: unknown, owned: ReadonlySet<PartId>): Build {
   let build = emptyBuild();
   if (!input || typeof input !== 'object') return build;
-  const raw = input as { parts?: unknown; springs?: unknown };
+  const raw = input as { body?: unknown; parts?: unknown; springs?: unknown };
+  if (raw.body === 'helicopter') build = switchBody(build, 'helicopter');
   const parts = raw.parts && typeof raw.parts === 'object' ? (raw.parts as Record<string, unknown>) : {};
   // Cabin first so the roof can be fitted; then everything else; springs last.
   const entries = Object.entries(parts).filter(

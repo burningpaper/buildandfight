@@ -48,6 +48,8 @@ export function isRolling(part: PartId | undefined): boolean {
 }
 
 export const CHASSIS_MASS_KG = 100;
+/** The helicopter's rotor and skids, which come with its body. */
+export const ROTOR_MASS_KG = 20;
 
 const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', 'cannon', 'wing'];
 
