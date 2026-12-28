@@ -197,7 +197,7 @@ Goal: The explore screen from `reference/2-explore.png`, feeling alive.
 Success Criteria:
 - All Milestone 3 "done when" items.
 - One full run takes 2–3 minutes on the iPad at 60 fps.
-Status: Not Started
+Status: In Progress. Done: the explore screen's panels and buttons, smashing rocks with the drill, hopping on springs, and dust on sand. Not done: exhaust puffs, boost flames, drill sparks, screen shake, and all audio.
 
 ---
 
@@ -470,6 +470,60 @@ Status: Complete. The 60 fps check on a real iPad still needs a person. Screensh
 
 ---
 
+# Milestone 8: Long levels
+
+The levels work but are over in about 40 seconds. A platform game like this needs each level at least five times as long: about 1,100 m, or 2.5–3.5 minutes of driving. Agreed 2026-12-28:
+- **Fill:** mix and remix the obstacles we already have (bumps, small jumps, 20° hills, booster gaps, cracked rocks over caves, spring steps, exit pits, rock shelves, sand and sinking pits). It gets harder towards the gate, with a calm stretch every so often. No new obstacle types.
+- **Robots:** about three times as many (25–30), in groups with quiet driving between fights.
+- **Chests:** the same chests and prizes, with the same ids (so saved progress keeps working), spread along the road with harder paths to them.
+- **Flags:** one about every 120 m (about 9 per level).
+
+## Stage 27: Levels built from sections
+Goal: A level is a list of sections laid end to end, so a long level is easy to write and change.
+- Each section (start bumps, hill with a chest, booster gap, arch and valley, cave, exit pit, gate run…) takes where it starts and gives back its ground, its robots, chests, flags and scenery, and where it ends.
+- Green Hills and Dusty Dunes are rewritten as section lists that come out exactly as they are today. Nothing changes for the player yet.
+
+Success Criteria:
+- Every existing level test passes unchanged, and a new test checks that sections join without a step or a gap.
+
+Status: Complete. `shared/level/builder.ts` lays a level out; `sections/hills.ts` and `sections/desert.ts` hold the sections. Compared point by point with the old data, Dusty Dunes is identical. Green Hills' ground, chests and flags are identical; its end wall is 7 cm nearer and lower. Robots get `<kind>-<n>` names unless given one; chest ids stay fixed because they're saved.
+
+## Stage 28: Green Hills, five times longer
+Goal: Green Hills is about 1,100 m.
+- An outline: start bumps and the hilltop drill (as now) → the first booster gap → a calm meadow → rolling hills with a Buzzbolt swarm → a second, longer booster gap with the spring chest over it → a rock-wall stretch to smash through → the cave with the third chest → twin hills → the exit pit → Snapjaw and the gate.
+- About 28 robots in groups that get bigger along the road; a flag about every 120 m, each out of reach of every robot.
+
+Success Criteria:
+- Tests: about 1,100 m to the gate; no flag more than 140 m from the next; 25–32 robots; the starter build (driven by the test bot) reaches the gate without being wrecked; a bare car with no engine or booster still drives the whole road; each chest still needs what it needs today (booster for the gap chest, drill and spring for the cave chest).
+- Screenshots of the new stretches at iPad and iPhone sizes.
+
+Status: In Progress
+
+## Stage 29: Dusty Dunes, five times longer
+Goal: Dusty Dunes is about 1,100 m.
+- An outline: soft dunes → the first rock shelf → a run of sinking pits, some short and some long → the skeleton chest (paddle wheels) about halfway, after a long sandy climb that paddle wheels make easy → rolling dunes with Buzzbolts → a field of rock shelves over pits → the Rumbleball ridge → Blockhead rock → Snapjaw and the gate.
+- About 6 sinking pits, more cacti and bones along the road, robots and flags as in Stage 28.
+
+Success Criteria:
+- The same tests as Stage 28, plus: driving straight through any pit never sinks a car, and paddle wheels are clearly quicker over the whole level than plain wheels.
+- Screenshots at iPad and iPhone sizes.
+
+Status: Not Started
+
+## Stage 30: Long levels play well
+Goal: Long levels stay smooth and fair in the real game.
+- The browser test that drives Green Hills to the gate gets a longer time limit. The test bot in the unit tests already drives every level end to end, much faster than a browser.
+- Check the frame rate on a long level; if drawing the whole ground at once costs too much, draw it in chunks near the camera.
+- Playing together: both players can be far apart on a long road, so check the camera, the "where's my partner" behaviour and rejoining at a far flag.
+
+Success Criteria:
+- tsc, eslint, all unit tests and the full Playwright suite pass.
+- A hand check on the iPad: the full level at 60 fps, alone and together.
+
+Status: Not Started
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
@@ -480,3 +534,4 @@ Status: Complete. The 60 fps check on a real iPad still needs a person. Screensh
 6. **Git.** github.com/burningpaper/buildandfight, pushed over SSH. Commit after each verified stage.
 7. **Robots (2026-12-28).** Three sizes of robot along the level before the boss: they fight back more as they grow; only the large one blocks the road; when together the robots are shared (host runs them); destroyed robots burst into bolts and sometimes drop a health pickup.
 8. **Robot guide (2026-12-28).** The design canvas (claude.ai artifact 76c39424…) brings nine robots. Green Hills uses Zipbug, Buzzbolt, Boingo, Rumbleball and Blockhead, with Snapjaw guarding the gate. They replace the Scrapper, Bolter and Crusher. Build order: robots, then the level map and unlocking, then the levels from `LEVELS.md`, one at a time with their bosses.
+9. **Long levels (2026-12-28).** Each level is about 1,100 m (five times the first versions). Use the existing obstacles in new mixes, about three times the robots, the same chests spread out, and a flag about every 120 m.
