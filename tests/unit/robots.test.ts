@@ -18,6 +18,9 @@ import {
   ZIPBUG,
   chanceRoll,
   makeBullet,
+  launchRocket,
+  ROCKET,
+  steerRocket,
   type RobotPlacement,
 } from '../../shared/sim/robots/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
@@ -292,7 +295,7 @@ describe('Rumbleball', () => {
 });
 
 describe('Blockhead', () => {
-  it('warns for at least 0.8 s before each bolt', () => {
+  it('its launcher glows for at least 0.8 s before each salvo', () => {
     const r = runOn(flatLevel(one('blockhead', 10)));
     expect(warningsBeforeAttacks(timeline(r, 8), BLOCKHEAD.warning)).toBeGreaterThanOrEqual(2);
   });
@@ -311,7 +314,7 @@ describe('Blockhead', () => {
     expect(head.health).toBe(ROBOTS.blockhead.health - 20);
   });
 
-  it('a cannon fired at it wins, through the gaps after each bolt', () => {
+  it('a cannon fired at it wins, through the gaps after each salvo', () => {
     const r = runOn(flatLevel(one('blockhead', 11)), starterFull);
     expect(destroyed(play(r, 45, { ...NO_CONTROLS, fire: true }))).toBe(true);
   });
@@ -319,6 +322,57 @@ describe('Blockhead', () => {
   it('the drill goes straight through the shield', () => {
     const r = runOn(flatLevel(one('blockhead', 9)), withDrill);
     expect(destroyed(play(r, 15, right))).toBe(true);
+  });
+});
+
+describe('homing rockets', () => {
+  /** A rocket heading right, `behind` metres behind the car and a little above it. */
+  function rocketBehind(r: ExploreRun, behind: number): void {
+    const { x, y } = r.car.pose();
+    r.robots.rockets.push(launchRocket('test-rocket', { x: x - behind, y: y + 1 }, 0, 'test'));
+  }
+
+  const rocketHurts = (events: ExploreEvent[]) => hurts(events).filter((e) => e.type === 'hurt' && e.amount > 0);
+
+  it('turns towards its target, no faster than its turn rate', () => {
+    const rocket = launchRocket('r', { x: 0, y: 0 }, 0, 'test');
+    steerRocket(rocket, { x: 0, y: 10 }, 0.1);
+    const heading = Math.atan2(rocket.vy, rocket.vx);
+    expect(heading).toBeCloseTo(ROCKET.turnRate * 0.1, 5);
+    expect(Math.hypot(rocket.vx, rocket.vy)).toBeCloseTo(ROCKET.speed, 5);
+  });
+
+  it('a Blockhead fires two, and they chase down a car driving away', () => {
+    const r = runOn(flatLevel(one('blockhead', 12)));
+    const events = play(r, 6, (run) => ({ ...NO_CONTROLS, right: run.car.pose().x > 2 && run.car.pose().x < 40 }));
+    const salvo = events.filter((e) => e.type === 'robotAttacked' && e.attack === 'salvo');
+    expect(salvo.length).toBeGreaterThanOrEqual(1);
+    expect(events.filter((e) => e.type === 'rocketExploded').length).toBeGreaterThanOrEqual(2);
+    expect(rocketHurts(events).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('curves after a car driving at full speed and catches it', () => {
+    const r = runOn(flatLevel([]), bare);
+    play(r, 4, right);
+    rocketBehind(r, 6);
+    const events = play(r, 3, right);
+    expect(rocketHurts(events)).toHaveLength(1);
+  });
+
+  it('boosting away outruns it, and it burns out', () => {
+    const r = runOn(flatLevel([]), starterFull);
+    play(r, 4, right);
+    rocketBehind(r, 6);
+    const events = play(r, ROCKET.lifeSeconds + 0.5, (_run, t) => ({ ...right, boost: t < 0.1 }));
+    expect(rocketHurts(events)).toHaveLength(0);
+    expect(events.some((e) => e.type === 'rocketExploded' && !e.shotDown)).toBe(true);
+    expect(r.robots.rockets).toHaveLength(0);
+  });
+
+  it('the cannon shoots rockets down before they arrive', () => {
+    const r = runOn(flatLevel(one('blockhead', 16)), starterFull);
+    const events = play(r, 10, { ...NO_CONTROLS, fire: true });
+    expect(events.some((e) => e.type === 'rocketExploded' && e.shotDown)).toBe(true);
   });
 });
 
@@ -452,7 +506,7 @@ describe('after a robot is destroyed', () => {
       expect(robot(r, id).x).toBeCloseTo(home, 0);
     }
     expect(robot(r, 'rumbleball').health).toBe(ROBOTS.rumbleball.health - 20);
-    expect(r.robots.bolts).toHaveLength(0);
+    expect(r.robots.rockets).toHaveLength(0);
   });
 });
 

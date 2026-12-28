@@ -135,23 +135,29 @@ export const RUMBLEBALL = {
   maxDrop: 2,
 };
 
-/** Medium: hides behind a shield. Shoot down from above, when it peeks, or drill. */
+/**
+ * Medium: hides behind a shield and fires homing rockets. Shoot the
+ * rockets down, outrun them, or hop them. Shoot it from above, when it
+ * peeks, or drill it.
+ */
 export const BLOCKHEAD = {
   speed: 1.5,
   /** Stops coming once the car is this close. */
   keepAway: 8,
-  interval: 2.5,
+  /** From one salvo's glow starting to the next one's. */
+  interval: 4,
   warning: 0.8,
-  damage: 15,
-  /** After firing, its shield is down this long. */
-  peekSeconds: 1,
+  rockets: 2,
+  /** Seconds between the rockets of a salvo. */
+  rocketGap: 0.3,
+  /** Launch angles above level, towards the car: one low, one higher. */
+  launchDegrees: [35, 55],
+  /** Where the launcher sits: on its roof. */
+  launcherHeight: 2.05,
+  /** Its shield is down while it aims (the warning) and this long after the salvo. */
+  peekSeconds: 1.5,
   /** Shells coming down steeper than this get over the shield. */
   overShieldDegrees: 25,
-  boltSpeed: 7,
-  boltRange: 18,
-  boltHeight: 0.35,
-  /** A car centre this far above a bolt is clear of it. */
-  clearance: 0.9,
   maxStepUp: 0.5,
   maxDrop: 1,
 };

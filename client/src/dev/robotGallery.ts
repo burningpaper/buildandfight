@@ -121,7 +121,7 @@ export class RobotGallery {
     this.time += dt;
     this.beat += dt;
     for (const robot of this.robots) this.pose(robot, dt);
-    this.view.update({ robots: this.robots, bolts: [], bullets: [], pickups: [] }, dt);
+    this.view.update({ robots: this.robots, rockets: [], bullets: [], pickups: [] }, dt);
   }
 
   /** Puts one robot into the chosen state, the way the squad would. */

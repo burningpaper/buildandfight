@@ -4,6 +4,7 @@
 import type { World } from 'planck';
 import type { Bullet } from './bullets.ts';
 import type { RobotKind } from './kinds.ts';
+import type { Rocket } from './rockets.ts';
 
 /** Half the buggy's length, centre to bumper. */
 export const CAR_HALF_LENGTH = 1.55;
@@ -77,7 +78,7 @@ export interface Robot {
   /** A leap or charge in progress: where it started and where it's going. */
   fromX: number;
   toX: number;
-  /** Buzzbolt: shots fired so far in this burst. */
+  /** Buzzbolt: shots fired so far in this burst. Blockhead: rockets in this salvo. */
   shots: number;
   /** Boingo: this leap is a hop to catch up, not an attack. */
   hopping: boolean;
@@ -88,22 +89,13 @@ export interface Robot {
   heldDamage: number;
 }
 
-/** A Blockhead's bolt, skimming the ground. */
-export interface Bolt {
-  x: number;
-  y: number;
-  dir: 1 | -1;
-  travelled: number;
-  from: string;
-}
-
 export interface Pickup {
   id: string;
   x: number;
   y: number;
 }
 
-export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'bolt' | 'grab';
+export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'salvo' | 'grab';
 
 export type RobotEvent =
   | { type: 'robotWoke'; id: string }
@@ -114,7 +106,9 @@ export type RobotEvent =
   | { type: 'robotStunned'; id: string }
   | { type: 'robotLetGo'; id: string }
   | { type: 'robotDestroyed'; id: string; kind: RobotKind; x: number; y: number; drop: boolean }
-  | { type: 'pickupTaken'; id: string; x: number; y: number };
+  | { type: 'pickupTaken'; id: string; x: number; y: number }
+  /** A rocket burst: on the car, on the ground, burnt out, or shot down. */
+  | { type: 'rocketExploded'; id: string; x: number; y: number; shotDown: boolean };
 
 /** What a robot's behaviour gets to work with each step. */
 export interface BrainContext {
@@ -122,7 +116,9 @@ export interface BrainContext {
   prey: Prey;
   dt: number;
   events: RobotEvent[];
-  bolts: Bolt[];
+  rockets: Rocket[];
+  /** A fresh id for a rocket. */
+  rocketId(): string;
   bullets: Bullet[];
   /** Hurts a robot (a Rumbleball crashing into a wall), with the usual events. */
   damage(robot: Robot, amount: number): void;

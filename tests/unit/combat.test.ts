@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { QUIET_HILLS } from '../support/physicsHarness.ts';
-import { AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
+import { AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, URGENT_RANGE_M, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from '../../shared/sim/health.ts';
 import { addGround, createPhysicsWorld } from '../../shared/sim/physicsWorld.ts';
@@ -101,6 +101,13 @@ describe('auto-aim', () => {
     const steep = (AIM_CONE_DEGREES + 5) * (Math.PI / 180);
     expect(pickTarget(from, 0, [target('up', Math.cos(steep) * 10, Math.sin(steep) * 10)])?.id).toBe('up');
     expect(pickTarget(from, 0, [target('behind', -5, 0)])?.id).toBe('behind');
+  });
+
+  it('puts an urgent target (a rocket) first once it gets close, even behind', () => {
+    const ahead = target('ahead', 6, 0);
+    const rocket = { ...target('rocket', -8, 3), urgent: true };
+    expect(pickTarget(from, 0, [ahead, rocket])?.id).toBe('rocket');
+    expect(pickTarget(from, 0, [ahead, { ...rocket, x: -URGENT_RANGE_M - 2 }])?.id).toBe('ahead');
   });
 
   it('ignores targets out of range, ahead or behind', () => {

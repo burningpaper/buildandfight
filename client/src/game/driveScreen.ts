@@ -343,6 +343,9 @@ export class DriveScreen {
         case 'robotBlocked':
           this.shellView.burst('puff', event.x, event.y);
           break;
+        case 'rocketExploded':
+          this.robotView.rocketBurst(event.x, event.y, event.shotDown);
+          break;
         case 'levelFinished':
           this.levelFinished();
           break;

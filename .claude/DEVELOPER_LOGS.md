@@ -4,6 +4,16 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 33: rockets that follow you
+
+Blockhead's old bolt along the ground is gone. Now it lowers its shield, its roof launcher glows red, and it fires two rockets. They climb, then curve after the car, trailing smoke. A rocket bursts when it reaches you, hits the ground, or burns out after four seconds.
+
+Getting the numbers right took two tries. The first rockets were too polite. From behind they barely gained on a moving car, and against a parked one they swung wide and crashed past it. Now they're faster than a car flat out but slower than a boost, and they turn tighter. Three things get you out of it: boost away until the rocket burns out, hop it at the last moment, or shoot it down.
+
+Shooting rockets down caused a problem of its own. The cannon chased every rocket, and the Blockhead only drops its shield around a salvo, so the cannon spent each opening on rockets and a fight took nearly two minutes. Two changes fixed it. Rockets only jump the queue within 10 m, and the shield now drops while the launcher glows. That fits the guide's rule, "aim for anything that glows red", and a fight now takes about thirty seconds.
+
+---
+
 ## 2026-12-28 — Stage 32: the Buzzbolt opens fire
 
 A Buzzbolt used to let go of one slow bolt and hope. Now it glows, then fires four quick shots at the car, and it aims where the car is going to be, not where it was. Driving on doesn't dodge them. Facing it with a shield does, because the shield judges "front" by the way each bullet is travelling.

@@ -593,7 +593,16 @@ Success Criteria:
 - Vitest: a rocket turns towards a moving car; it can be shot down; boosting away outruns it.
 - Screenshots of a salvo and its smoke trails.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- Rockets live in shared/sim/robots/rockets.ts: 17 m/s (a car's flat top speed is 14.2, a boost about 24), turning 3.2 rad/s, 4 s life, 14 damage in a 1.6 m blast. The blast isn't stopped by a shield.
+- The first numbers (15 m/s, 1.8 rad/s) were wrong both ways: from behind they never caught a moving car, and against a parked one they looped right over it. Launching lower (35° and 55°) and turning tighter fixed both.
+- Blockhead's ground bolt is gone, replaced by the salvo every 4 s. Its shield now drops while the launcher glows and for 1.5 s after the salvo. Without that, a cannon spent each opening on rockets and took 106 s to win; now it's about 30 s.
+- The cannon puts a rocket first only once it's within 10 m (URGENT_RANGE_M), for the same reason.
+- Screenshots (frames on iPad and iPhone): the glowing launcher, two rockets with smoke trails, a chase over the booster gap, and bursts on the car. The launcher was lowered to sit on the roof.
+- Balance, drive and fire: Green Hills 76 damage (down from 104: rockets get shot down, while the old ground bolt didn't), Dusty Dunes 150. Still no wrecks.
+
 
 ## Stage 34: Lasers
 Goal: A beam you have to jump or boost through.

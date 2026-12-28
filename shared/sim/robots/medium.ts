@@ -9,12 +9,13 @@
  *   wall, the crash costs it half its health and leaves it stunned,
  *   taking double damage.
  * - Blockhead: creeps after the car behind a shield that blocks shells from
- *   the front. It fires a bolt along the ground every few seconds, and its
- *   shield is down for a moment after each one.
+ *   the front. Every few seconds it lowers its shield, its launcher glows,
+ *   and it fires two homing rockets; the shield stays down a moment after.
  */
 import { BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
 import { groundBelow } from '../physicsWorld.ts';
 import { faceToward, groundNear, rollAlong } from './ground.ts';
+import { launchRocket } from './rockets.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
 
 export function boingo(robot: Robot, ctx: BrainContext): void {
@@ -187,17 +188,39 @@ export function blockhead(robot: Robot, ctx: BrainContext): void {
     rollAlong(ctx.world, robot, robot.facing * BLOCKHEAD.speed * dt, BLOCKHEAD.maxStepUp, BLOCKHEAD.maxDrop);
   }
   robot.timer += dt;
+  if (robot.state === 'busy') return salvo(robot, ctx);
   if (robot.state === 'awake' && robot.timer >= BLOCKHEAD.interval - BLOCKHEAD.warning) {
     robot.state = 'warning';
-    ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'bolt' });
+    // It lowers its shield to aim, and keeps it down until after the salvo.
+    robot.open = BLOCKHEAD.warning + BLOCKHEAD.peekSeconds;
+    ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'salvo' });
   }
   if (robot.timer < BLOCKHEAD.interval) return;
+  robot.state = 'busy';
   robot.timer = 0;
+  robot.shots = 0;
+  const launcher = launcherOf(robot);
+  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'salvo', x: launcher.x, y: launcher.y });
+  salvo(robot, ctx);
+}
+
+/** Where Blockhead's rockets leave from: the launcher on its roof. */
+export function launcherOf(robot: Robot): { x: number; y: number } {
+  return { x: robot.x - robot.facing * 0.2, y: robot.y + BLOCKHEAD.launcherHeight };
+}
+
+/** Fires the salvo's rockets one after another, up and towards the car. */
+function salvo(robot: Robot, ctx: BrainContext): void {
+  while (robot.shots < BLOCKHEAD.rockets && robot.timer >= robot.shots * BLOCKHEAD.rocketGap) {
+    const degrees = BLOCKHEAD.launchDegrees[robot.shots % BLOCKHEAD.launchDegrees.length]!;
+    const up = (degrees * Math.PI) / 180;
+    const angle = robot.facing > 0 ? up : Math.PI - up;
+    ctx.rockets.push(launchRocket(ctx.rocketId(), launcherOf(robot), angle, robot.id));
+    robot.shots++;
+  }
+  if (robot.shots < BLOCKHEAD.rockets) return;
   robot.state = 'awake';
-  robot.open = BLOCKHEAD.peekSeconds;
-  const x = robot.x + robot.facing * ROBOTS.blockhead.radius;
-  ctx.bolts.push({ x, y: robot.y + BLOCKHEAD.boltHeight, dir: robot.facing, travelled: 0, from: robot.id });
-  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'bolt', x, y: robot.y + BLOCKHEAD.boltHeight });
+  robot.timer = 0;
 }
 
 /**

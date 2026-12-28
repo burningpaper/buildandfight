@@ -3,17 +3,18 @@
  *
  * Each robot is a rig built from the Robot guide's art (see robotRig.ts),
  * made when it first appears and dropped when it's destroyed. Drawn over
- * them in one Graphics: the red spot under a Buzzbolt about to drop, bolts,
- * health bars once a robot is hurt, health pickups, and the pop when a
- * robot is destroyed. The squad owns all the state; this only looks at it.
+ * them in one Graphics: the red spot under a Buzzbolt about to fire, its
+ * bullets, Blockhead's launcher, rockets and their smoke, health bars once a
+ * robot is hurt, health pickups, and the pops when robots and rockets burst.
+ * The squad owns all the state; this only looks at it (the smoke is the one
+ * thing it remembers, as it lingers after a rocket has gone).
  */
 import { Container, Graphics } from 'pixi.js';
-import { ROBOTS, type Bolt, type Bullet, type Pickup, type Robot, type RobotKind } from '../../../shared/sim/robots/index.ts';
+import { BLOCKHEAD, ROBOTS, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
 import { RobotRig } from './robotRig.ts';
 import type { TextureSet } from './textures.ts';
 
 const WEAK = 0xff3b3b;
-const BOLT = 0xffd23f;
 /** Robots' bullets. */
 const TRACER = 0xff5a1f;
 const HEAL = 0x3fcf6a;
@@ -22,7 +23,7 @@ const POP_SECONDS = 0.5;
 /** The parts of a squad the view draws. */
 export interface RobotScene {
   readonly robots: readonly Robot[];
-  readonly bolts: readonly Bolt[];
+  readonly rockets: readonly Rocket[];
   readonly bullets: readonly Bullet[];
   readonly pickups: readonly Pickup[];
 }
@@ -61,6 +62,16 @@ function round(g: Graphics, x: number, y: number, r: number, squash = 1): Graphi
   return g.poly(points);
 }
 
+/** A puff of rocket smoke: it grows and fades. */
+interface Puff {
+  x: number;
+  y: number;
+  age: number;
+}
+
+const PUFF_SECONDS = 0.9;
+const ROCKET_BLAST_SIZE = 0.9;
+
 interface Pop {
   x: number;
   y: number;
@@ -75,6 +86,7 @@ export class RobotView {
   private readonly effects = new Graphics();
   private readonly rigs = new Map<string, RobotRig>();
   private readonly pops: Pop[] = [];
+  private readonly puffs: Puff[] = [];
   private clock = 0;
 
   constructor(
@@ -87,6 +99,12 @@ export class RobotView {
   /** The burst when a robot is destroyed. */
   pop(x: number, y: number, kind: RobotKind): void {
     this.pops.push({ x, y, size: POP_SIZE[kind], colour: BODY[kind], age: 0 });
+  }
+
+  /** A rocket burst. One that was shot down makes a smaller pop. */
+  rocketBurst(x: number, y: number, shotDown: boolean): void {
+    const size = shotDown ? ROCKET_BLAST_SIZE * 0.6 : ROCKET_BLAST_SIZE;
+    this.pops.push({ x, y, size, colour: 0xff7a1f, age: 0 });
   }
 
   /** A robot was hurt: it flashes. */
@@ -107,9 +125,11 @@ export class RobotView {
       const rig = this.rigFor(robot);
       rig.update(robot, frame);
       if (robot.kind === 'buzzbolt' && robot.state === 'warning') this.drawSpot(g, robot.x, -robot.y);
+      if (robot.kind === 'blockhead') this.drawLauncher(g, robot);
       this.drawHealthBar(g, robot, rig.height);
     }
-    for (const bolt of scene.bolts) this.drawBolt(g, bolt.x, bolt.y);
+    this.drawSmoke(g, scene.rockets, dt);
+    for (const rocket of scene.rockets) this.drawRocket(g, rocket);
     for (const bullet of scene.bullets) this.drawTracer(g, bullet);
     this.drawPops(g, dt);
   }
@@ -137,9 +157,58 @@ export class RobotView {
     round(g, x, groundY, 0.6 * pulse, 0.27).fill({ color: WEAK, alpha: 0.5 });
   }
 
-  private drawBolt(g: Graphics, x: number, y: number): void {
-    round(g, x, -y, 0.22).fill({ color: BOLT, alpha: 0.35 });
-    round(g, x, -y, 0.12).fill(0xfffbe0);
+  /**
+   * Blockhead's rocket launcher, on its roof: two tubes pointing up towards
+   * the car. Before a salvo it glows red: the warning.
+   */
+  private drawLauncher(g: Graphics, robot: Robot): void {
+    const x = robot.x - robot.facing * 0.2;
+    const top = -(robot.y + BLOCKHEAD.launcherHeight);
+    const lean = robot.facing * 0.12;
+    if (robot.state === 'warning') {
+      const pulse = this.calm ? 1 : 1 + 0.2 * Math.sin(this.clock * 18);
+      round(g, x + lean, top - 0.05, 0.55 * pulse).fill({ color: WEAK, alpha: 0.35 });
+    }
+    for (const dx of [-0.14, 0.14]) {
+      g.poly([x + dx - 0.1, top + 0.3, x + dx + 0.1, top + 0.3, x + dx + 0.1 + lean, top - 0.05, x + dx - 0.1 + lean, top - 0.05]).fill(0x3b4252);
+      const mouth = robot.state === 'warning' ? WEAK : 0x1b1f2a;
+      round(g, x + dx + lean, top - 0.05, 0.08).fill(mouth);
+    }
+    g.roundRect(x - 0.34, top + 0.22, 0.68, 0.16, 0.05).fill(0x5b6577);
+  }
+
+  /** A rocket: a white body with a red nose and a flame, pointing where it's going. */
+  private drawRocket(g: Graphics, rocket: Rocket): void {
+    const speed = Math.hypot(rocket.vx, rocket.vy) || 1;
+    // Along and across its heading, in screen space (y down).
+    const ax = rocket.vx / speed;
+    const ay = -rocket.vy / speed;
+    const point = (along: number, across: number): [number, number] => [rocket.x + ax * along - ay * across, -rocket.y + ay * along + ax * across];
+    const flicker = this.calm ? 1 : 0.8 + 0.3 * Math.abs(Math.sin(this.clock * 50));
+    g.poly([...point(-0.3, -0.09), ...point(-0.3 - 0.35 * flicker, 0), ...point(-0.3, 0.09)]).fill(0xffb347);
+    g.poly([...point(-0.3, -0.1), ...point(0.18, -0.1), ...point(0.18, 0.1), ...point(-0.3, 0.1)]).fill(0xf4f6fa);
+    g.poly([...point(0.18, -0.1), ...point(0.34, 0), ...point(0.18, 0.1)]).fill(WEAK);
+    g.poly([...point(-0.3, -0.1), ...point(-0.36, -0.2), ...point(-0.18, -0.1)]).fill(WEAK);
+    g.poly([...point(-0.3, 0.1), ...point(-0.36, 0.2), ...point(-0.18, 0.1)]).fill(WEAK);
+  }
+
+  /** A puff behind every rocket each frame; puffs grow and fade, and linger after it bursts. */
+  private drawSmoke(g: Graphics, rockets: readonly Rocket[], dt: number): void {
+    for (const rocket of rockets) {
+      const speed = Math.hypot(rocket.vx, rocket.vy) || 1;
+      this.puffs.push({ x: rocket.x - (rocket.vx / speed) * 0.4, y: rocket.y - (rocket.vy / speed) * 0.4, age: 0 });
+    }
+    const life = this.calm ? PUFF_SECONDS / 2 : PUFF_SECONDS;
+    for (let i = this.puffs.length - 1; i >= 0; i--) {
+      const puff = this.puffs[i]!;
+      puff.age += dt;
+      const t = puff.age / life;
+      if (t >= 1) {
+        this.puffs.splice(i, 1);
+        continue;
+      }
+      round(g, puff.x, -puff.y, 0.12 + 0.35 * t).fill({ color: 0xe9edf3, alpha: 0.55 * (1 - t) });
+    }
   }
 
   /** A bullet as a bright streak, its tail trailing back along its path. */

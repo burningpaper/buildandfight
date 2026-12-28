@@ -1,8 +1,8 @@
 /**
- * The robots along a level, as one squad: who's awake, the bolts in flight,
- * and the health pickups left behind. Each kind's behaviour lives in its own
+ * The robots along a level, as one squad: who's awake, the bullets and
+ * rockets in flight, and the health pickups left behind. Each kind's behaviour lives in its own
  * file. This is the part they share: waking and giving up, taking damage,
- * being destroyed, the drill, bolts and pickups.
+ * being destroyed, the drill, bullets, rockets and pickups.
  *
  * The squad never touches the car directly. It's handed a `Prey` each step,
  * so the host can later run it for two players (Stage 18).
@@ -11,11 +11,11 @@
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { Target } from '../cannon.ts';
-import { CATEGORY, groundBelow, type FixtureTag } from '../physicsWorld.ts';
+import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { moveBullets, type Bullet } from './bullets.ts';
+import { ROCKET, moveRockets, type Rocket } from './rockets.ts';
 import { groundNear } from './ground.ts';
 import {
-  BLOCKHEAD,
   DRILL_DPS_ON_ROBOTS,
   DRILL_HIT_ON_ROBOTS,
   DRILL_HIT_REARM_SECONDS,
@@ -33,9 +33,7 @@ import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './me
 import { buzzbolt, zipbug } from './small.ts';
 import { snapjaw } from './snapjaw.ts';
 import {
-  CAR_HALF_LENGTH,
   CAR_RIDE_HEIGHT,
-  type Bolt,
   type Box,
   type Brain,
   type BrainContext,
@@ -50,7 +48,8 @@ const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball,
 
 export class RobotSquad {
   readonly robots: Robot[];
-  readonly bolts: Bolt[] = [];
+  readonly rockets: Rocket[] = [];
+  private rocketCount = 0;
   readonly bullets: Bullet[] = [];
   readonly pickups: Pickup[] = [];
   private readonly blocks = new Map<string, Body>();
@@ -63,15 +62,27 @@ export class RobotSquad {
     this.robots = placements.map((p) => this.place(p));
   }
 
-  /** Living robots, as things the cannon can aim at. */
+  /**
+   * Living robots, and rockets in flight, as things the cannon can aim at.
+   * Rockets are urgent: the cannon shoots them down before anything else.
+   */
   targets(): Target[] {
-    return this.living().map((r) => ({
+    const robots = this.living().map((r) => ({
       id: r.id,
       x: r.x,
       y: r.y + r.lift + ROBOTS[r.kind].centreHeight,
       radius: ROBOTS[r.kind].radius,
       shellDamage: SHELL_DAMAGE_ON_ROBOTS,
     }));
+    const rockets = this.rockets.map((rocket) => ({
+      id: rocket.id,
+      x: rocket.x,
+      y: rocket.y,
+      radius: ROCKET.radius,
+      shellDamage: SHELL_DAMAGE_ON_ROBOTS,
+      urgent: true,
+    }));
+    return [...rockets, ...robots];
   }
 
   /** True while a robot is holding the car (Snapjaw), so it can't drive. */
@@ -84,6 +95,8 @@ export class RobotSquad {
    * that's hit wakes up. Some robots shrug some hits off: see `damageFor`.
    */
   hit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }): RobotEvent[] {
+    const rocket = this.rockets.findIndex((r) => r.id === id);
+    if (rocket >= 0) return this.shootDown(rocket);
     const robot = this.robots.find((r) => r.id === id);
     if (!robot || robot.state === 'destroyed' || damage <= 0) return [];
     this.events = [];
@@ -96,6 +109,12 @@ export class RobotSquad {
     return this.events;
   }
 
+  /** Any hit brings a rocket down. It bursts harmlessly where it was. */
+  private shootDown(index: number): RobotEvent[] {
+    const [rocket] = this.rockets.splice(index, 1);
+    return [{ type: 'rocketExploded', id: rocket!.id, x: rocket!.x, y: rocket!.y, shotDown: true }];
+  }
+
   step(dt: number, prey: Prey): RobotEvent[] {
     this.events = [];
     const ctx: BrainContext = {
@@ -103,7 +122,8 @@ export class RobotSquad {
       prey,
       dt,
       events: this.events,
-      bolts: this.bolts,
+      rockets: this.rockets,
+      rocketId: () => `rocket-${this.rocketCount++}`,
       bullets: this.bullets,
       damage: (robot, amount) => this.damage(robot, amount),
     };
@@ -113,7 +133,7 @@ export class RobotSquad {
       boingoRecovers(robot);
     }
     this.drill(dt, prey);
-    this.moveBolts(dt, prey);
+    moveRockets(this.rockets, dt, this.world, prey, this.events);
     moveBullets(this.bullets, dt, this.world, prey);
     this.collectPickups(prey);
     return this.events;
@@ -159,7 +179,7 @@ export class RobotSquad {
    * half won.
    */
   sendHome(): void {
-    this.bolts.length = 0;
+    this.rockets.length = 0;
     this.bullets.length = 0;
     for (const robot of this.living()) {
       Object.assign(robot, {
@@ -200,23 +220,6 @@ export class RobotSquad {
   }
 
   // ---------------------------------------------------------------- attacks in flight
-
-  private moveBolts(dt: number, prey: Prey): void {
-    for (let i = this.bolts.length - 1; i >= 0; i--) {
-      const bolt = this.bolts[i]!;
-      const step = BLOCKHEAD.boltSpeed * dt;
-      bolt.x += bolt.dir * step;
-      bolt.travelled += step;
-      // Skims the ground: up gentle slopes, but a wall or a drop ends it.
-      const ground = groundBelow(this.world, bolt.x, bolt.y + 0.5, 1.2);
-      const over = bolt.travelled >= BLOCKHEAD.boltRange || ground === null || ground > bolt.y;
-      if (!over) bolt.y = ground + BLOCKHEAD.boltHeight;
-      const above = prey.y - bolt.y;
-      const hits = prey.alive() && Math.abs(prey.x - bolt.x) < CAR_HALF_LENGTH && above > -0.5 && above < BLOCKHEAD.clearance;
-      if (hits) prey.hurt({ amount: BLOCKHEAD.damage, from: { x: bolt.x - bolt.dir, y: bolt.y }, shieldBlocks: true });
-      if (hits || over) this.bolts.splice(i, 1);
-    }
-  }
 
   // ---------------------------------------------------------------- drill and pickups
 

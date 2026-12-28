@@ -21,6 +21,12 @@ export const FIRE_INTERVAL_SECONDS = 0.6;
 export const AIM_CONE_DEGREES = 35;
 /** Targets further than this are out of reach of the auto-aim. */
 export const AIM_RANGE_M = 25;
+/**
+ * A rocket this close comes before everything else. Further off it's just
+ * another target, so a Blockhead's salvo doesn't soak up every shell while
+ * its shield is down.
+ */
+export const URGENT_RANGE_M = 10;
 export const SHELL_SPEED = 24;
 /** A little drop, so shells arc slightly instead of flying like lasers. */
 export const SHELL_GRAVITY = 4;
@@ -45,6 +51,8 @@ export interface Target {
   radius: number;
   /** Damage one shell does to it. */
   shellDamage: number;
+  /** Shoot this first once it's within URGENT_RANGE_M: a rocket coming at the car. */
+  urgent?: boolean;
 }
 
 export interface Shell {
@@ -79,20 +87,26 @@ export function cannonMounts(build: Build): Mount[] {
 
 /**
  * The target to shoot at from `from`, facing `facing` radians: the nearest
- * one within the cone ahead, or failing that the nearest anywhere in range,
- * or null. Pure, for the tests.
+ * urgent one (a rocket) that's getting close; else the nearest within the cone
+ * ahead; else the nearest anywhere in range; else null. Pure, for the tests.
  */
 export function pickTarget(from: { x: number; y: number }, facing: number, targets: readonly Target[]): Target | null {
   const cone = (AIM_CONE_DEGREES * Math.PI) / 180;
   let ahead: Target | null = null;
   let anywhere: Target | null = null;
+  let urgent: Target | null = null;
   let aheadDistance = Infinity;
   let anywhereDistance = Infinity;
+  let urgentDistance = Infinity;
   for (const target of targets) {
     const dx = target.x - from.x;
     const dy = target.y - from.y;
     const distance = Math.hypot(dx, dy);
     if (distance > AIM_RANGE_M) continue;
+    if (target.urgent && distance <= URGENT_RANGE_M && distance < urgentDistance) {
+      urgent = target;
+      urgentDistance = distance;
+    }
     if (distance < anywhereDistance) {
       anywhere = target;
       anywhereDistance = distance;
@@ -103,7 +117,7 @@ export function pickTarget(from: { x: number; y: number }, facing: number, targe
       aheadDistance = distance;
     }
   }
-  return ahead ?? anywhere;
+  return urgent ?? ahead ?? anywhere;
 }
 
 /** The signed difference a − b, in −π..π. */
