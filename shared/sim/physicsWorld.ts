@@ -38,6 +38,21 @@ export function addGround(world: World, points: readonly [number, number][]): Bo
   return body;
 }
 
+/**
+ * The height of the first ground (or rock) below a point, looking at most
+ * `depth` metres down, or null if there's none. Robots use it to keep their
+ * feet on the ground without being physics bodies.
+ */
+export function groundBelow(world: World, x: number, fromY: number, depth: number): number | null {
+  let hitY: number | null = null;
+  world.rayCast(new Vec2(x, fromY), new Vec2(x, fromY - depth), (fixture, point, _normal, fraction) => {
+    if ((fixture.getFilterCategoryBits() & (CATEGORY.ground | CATEGORY.prop)) === 0) return -1;
+    hitY = point.y;
+    return fraction;
+  });
+  return hitY;
+}
+
 export function stepWorld(world: World, tuning: Tuning): void {
   world.step(tuning.step, 10, 8);
 }

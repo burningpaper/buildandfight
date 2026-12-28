@@ -387,6 +387,20 @@ export class Vehicle {
    * What the drill is touching right now: the tags of every non-car fixture
    * pressed against the drill. Empty when no drill is fitted.
    */
+  /**
+   * The space the drill can reach, in world metres, or null without a drill.
+   * Robots aren't touched by the drill's sensor (sensors don't feel other
+   * sensors), so they check this box instead.
+   */
+  drillBox(): { minX: number; minY: number; maxX: number; maxY: number } | null {
+    for (let fixture = this.chassis.getFixtureList(); fixture; fixture = fixture.getNext()) {
+      if (!isDrill(fixture.getUserData() as FixtureTag | undefined, this.owner)) continue;
+      const box = fixture.getAABB(0);
+      return { minX: box.lowerBound.x, minY: box.lowerBound.y, maxX: box.upperBound.x, maxY: box.upperBound.y };
+    }
+    return null;
+  }
+
   drillTouching(): FixtureTag[] {
     const touching: FixtureTag[] = [];
     for (let edge = this.chassis.getContactList(); edge; edge = edge.next ?? null) {

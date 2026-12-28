@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
-import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
+import { QUIET_HILLS } from '../support/physicsHarness.ts';
 import { AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, muzzles, pickTarget, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
 import { Health, MAX_HEALTH, REGEN_DELAY_SECONDS, damageAfterParts } from '../../shared/sim/health.ts';
@@ -19,7 +19,7 @@ function target(id: string, x: number, y: number, radius = 0.6): Target {
 
 /** Runs a car on Green Hills's flat start for `seconds`, collecting events. */
 function run(build: Build, seconds: number, fire: boolean, setup?: (r: ExploreRun) => void): { r: ExploreRun; events: ExploreEvent[] } {
-  const r = new ExploreRun(build, GREEN_HILLS, defaultTuning(), 'me');
+  const r = new ExploreRun(build, QUIET_HILLS, defaultTuning(), 'me');
   setup?.(r);
   const events: ExploreEvent[] = [];
   for (let t = 0; t < seconds; t += STEP) events.push(...r.step({ ...NO_CONTROLS, fire }, STEP));
@@ -129,7 +129,7 @@ describe('the cannon', () => {
     let spawnY = 0;
     const { events } = run(starterFull, 2, true, (r) => {
       spawnY = r.spawnPoint().y;
-      r.targets = [target('dummy', r.spawnPoint().x + 14, spawnY + 1.5)];
+      r.practiceTargets = [target('dummy', r.spawnPoint().x + 14, spawnY + 1.5)];
     });
     const hit = events.find((e) => e.type === 'shellHit');
     expect(hit).toMatchObject({ type: 'shellHit', targetId: 'dummy', damage: 10 });
@@ -153,7 +153,7 @@ describe('the cannon', () => {
 
 describe('getting hurt', () => {
   it('empties the bar, wrecks the car, and comes back at full health', () => {
-    const r = new ExploreRun(starterFull, GREEN_HILLS, defaultTuning(), 'me');
+    const r = new ExploreRun(starterFull, QUIET_HILLS, defaultTuning(), 'me');
     r.step(NO_CONTROLS, STEP);
     const from = { x: r.car.pose().x - 3, y: r.car.pose().y };
     const events = [...r.hurt({ amount: 60, from, shieldBlocks: false }), ...r.hurt({ amount: 60, from, shieldBlocks: false })];
@@ -168,7 +168,7 @@ describe('getting hurt', () => {
   });
 
   it('a shield facing the robot stops a bolt; from behind it does not', () => {
-    const r = new ExploreRun(withShield, GREEN_HILLS, defaultTuning(), 'me');
+    const r = new ExploreRun(withShield, QUIET_HILLS, defaultTuning(), 'me');
     r.step(NO_CONTROLS, STEP);
     const { x, y } = r.car.pose();
     r.hurt({ amount: 12, from: { x: x + 5, y }, shieldBlocks: true });
@@ -178,7 +178,7 @@ describe('getting hurt', () => {
   });
 
   it('a wrecked car cannot be hurt again or fire', () => {
-    const r = new ExploreRun(starterFull, GREEN_HILLS, defaultTuning(), 'me');
+    const r = new ExploreRun(starterFull, QUIET_HILLS, defaultTuning(), 'me');
     r.wreck();
     expect(r.hurt({ amount: 50, from: { x: 0, y: 0 }, shieldBlocks: false })).toEqual([]);
     expect(r.step({ ...NO_CONTROLS, fire: true }, STEP).some((e) => e.type === 'fired')).toBe(false);

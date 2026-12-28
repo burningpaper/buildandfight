@@ -4,6 +4,45 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28: Robots wake up along the road (Stage 12)
+
+**What happened.** Green Hills now has seven robots on it: four Scrappers that
+roll at you and bump, two Bolters that glow orange for 0.8 s and then send a
+bolt skimming along the ground, and a Crusher parked in front of the gate.
+The Crusher lifts its foot for 1.5 s before it stomps. It is also a solid
+block, so nothing gets to the gate until it falls. Destroyed robots
+sometimes leave a green health pickup. The Crusher always does.
+
+**Why they aren't physics bodies.** Robots follow the ground by looking down
+for it (`groundBelow`) instead of being simulated. That makes them
+predictable, which matters when a seven-year-old is learning their rhythm.
+It is cheap, and it means the host can run them for both players later
+without physics drifting apart. Only the Crusher has a body, a static box,
+because it has to stop cars for real. The drill hurts robots by overlapping
+them (`Vehicle.drillBox()`), not by contact.
+
+**The squad never touches the car.** `RobotSquad.step` is handed a `Prey`
+(where the car is, plus `hurt`, `heal` and `shove`). That keeps the robots
+blind to who they are fighting, so the same squad can take two players
+in Stage 18.
+
+**The bot found a real flaw.** The headless test drives the starter build
+through the whole level, holding right and Fire. The first run cleared every
+robot, Crusher included, in 26 seconds, then got wrecked anyway. A Scrapper
+it had driven past chased it 40 m to the end and bumped it from behind for
+half a minute. The cannon only points forward, so there was no way to fight
+back. The fix is a rule: a robot you have driven past gives up and goes back to sleep.
+
+**Drops are steady, not random.** Whether a robot drops a pickup comes from
+a hash of its id, so tests and (later) both players' screens agree.
+
+**Small things.** Pixi draws a circle with a number of sides set by its radius in local units, and
+ours are metres, so a Scrapper came out as a 12-sided shape. Robot circles
+are now 32-point polygons. Tests about chests and checkpoints use
+`QUIET_HILLS` (Green Hills with no robots), so a robot bumping the car can't make them flaky.
+
+---
+
 ## 2026-12-28: The cannon fires, and cars can get hurt (Stage 11)
 
 **Why fighting before levels.** Lots of levels need a reason to fight, so the

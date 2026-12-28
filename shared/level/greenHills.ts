@@ -17,6 +17,7 @@
  * - A driller without a spring can't climb the step. They aren't trapped: the
  *   "stuck" button (see driveSession) takes them back to the last checkpoint.
  */
+import type { RobotPlacement } from '../sim/robots.ts';
 import { JUMP, ramp, rampFoot, slope, type GroundPoint } from './features.ts';
 
 export interface LevelChain {
@@ -53,6 +54,8 @@ export interface LevelData {
   rocks: LevelRock[];
   chests: LevelMarker[];
   checkpoints: LevelMarker[];
+  /** Robots to fight, from small to large (Milestone 4). */
+  robots: RobotPlacement[];
   gate: { x: number; y: number };
   trees: { x: number; y: number; scale: number }[];
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
@@ -290,6 +293,17 @@ function buildGreenHills(): LevelData {
       { id: 'hilltop', x: 57, y: H.hillTop },
       { id: 'over-the-gap', x: X.archTopEnd - 1.5, y: H.lip },
       { id: 'before-the-boss', x: exitRampTop[0] + 4, y: H.road },
+    ],
+    // Each sits further from every flag than it can reach, so nobody
+    // respawns into a fight (checked by the tests).
+    robots: [
+      { id: 'scrapper-start', kind: 'scrapper', x: 18, y: 0.3 },
+      { id: 'scrapper-pair', kind: 'scrapper', x: 24, y: 0.7 },
+      { id: 'scrapper-hill', kind: 'scrapper', x: 40, y: 3 },
+      { id: 'bolter-run-up', kind: 'bolter', x: 78, y: H.runUp },
+      { id: 'bolter-hump', kind: 'bolter', x: 131.5, y: H.road + 1.2 },
+      { id: 'scrapper-pit', kind: 'scrapper', x: 162, y: H.exitPit + 2 },
+      { id: 'crusher-gate', kind: 'crusher', x: 197, y: H.road + 0.6 },
     ],
     gate: { x: X.end - 6, y: H.road + 0.6 },
     trees: [

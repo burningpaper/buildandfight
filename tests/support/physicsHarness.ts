@@ -1,3 +1,4 @@
+import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 /**
  * Tiny driving rig for headless physics tests: make a world, lay ground,
  * drop a car on it, hold some buttons, and run time forward.
@@ -94,3 +95,6 @@ export function makeLevelRig(build: Build, level: LevelData, spawn: { x: number;
     },
   };
 }
+
+/** Green Hills with no robots, for tests about driving, chests and checkpoints. */
+export const QUIET_HILLS: LevelData = { ...GREEN_HILLS, robots: [] };

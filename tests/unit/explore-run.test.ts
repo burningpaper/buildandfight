@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
+import { QUIET_HILLS } from '../support/physicsHarness.ts';
 import { ExploreRun, STUCK_SECONDS, WRECK_SECONDS, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS, type Controls } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
@@ -17,7 +18,7 @@ const noBooster: Build = {
 };
 
 function run(build: Build, startCheckpoint = 0): ExploreRun {
-  return new ExploreRun(build, GREEN_HILLS, defaultTuning(), 'me', startCheckpoint);
+  return new ExploreRun(build, QUIET_HILLS, defaultTuning(), 'me', startCheckpoint);
 }
 
 /** Holds right (boosting on the ramp) for `seconds`; returns every event. */

@@ -6,13 +6,14 @@
  * The screen reads the events each step returns and turns them into sound,
  * effects and messages for the other player.
  */
-import type { World } from 'planck';
+import { Vec2, type World } from 'planck';
 import type { Build } from '../build.ts';
 import type { LevelData } from '../level/greenHills.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, moveShell, muzzles, type Shell, type Target } from './cannon.ts';
 import { Health, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
+import { RobotSquad, type Attack, type Prey, type RobotEvent } from './robots.ts';
 import { createPhysicsWorld, stepWorld } from './physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 
@@ -47,13 +48,7 @@ export const CHEST_REACH_ABOVE = 2.5;
 /** The car's controls plus the Fire button, which belongs to the run, not the car. */
 export type RunControls = Controls & { fire?: boolean };
 
-/** Something hurting the car: a robot's bump, a bolt, a shockwave. */
-export interface Attack {
-  amount: number;
-  /** Where it came from, to tell whether it hit the front (and a shield). */
-  from: { x: number; y: number };
-  shieldBlocks: boolean;
-}
+export type { Attack };
 
 export type ExploreEvent =
   | { type: 'checkpoint'; index: number }
@@ -61,6 +56,7 @@ export type ExploreEvent =
   | { type: 'shellHit'; targetId: string; damage: number; x: number; y: number }
   | { type: 'shellLanded'; x: number; y: number }
   | { type: 'hurt'; amount: number; health: number }
+  | RobotEvent
   | { type: 'rockSmashed'; id: string }
   | { type: 'chestTouched'; id: string }
   | { type: 'wrecked' }
@@ -80,8 +76,10 @@ export class ExploreRun {
   readonly cannons: Cannons;
   /** Shells in flight, for drawing. */
   readonly shells: Shell[] = [];
-  /** What the cannon can shoot at: robots and the boss add themselves (Stage 12). */
-  targets: Target[] = [];
+  /** The level's robots. */
+  readonly robots: RobotSquad;
+  /** Extra things to shoot at, for tests. */
+  practiceTargets: Target[] = [];
 
   constructor(
     build: Build,
@@ -95,6 +93,7 @@ export class ExploreRun {
     this.world = createPhysicsWorld(tuning);
     this.level = addLevel(this.world, data);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
+    this.robots = new RobotSquad(this.world, data.robots);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
     this.cannons = new Cannons(muzzles(build));
     this.resetStuck();
@@ -140,6 +139,7 @@ export class ExploreRun {
     this.health.update(dt);
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
+    events.push(...this.robots.step(dt, this.prey(events)));
     this.touchChests(events);
     this.passCheckpoints(events);
     this.watchForStuck(controls);
@@ -200,8 +200,31 @@ export class ExploreRun {
     return { type: 'respawned' };
   }
 
+  /** Everything the cannon can aim at right now. */
+  targets(): Target[] {
+    return [...this.practiceTargets, ...this.robots.targets()];
+  }
+
+  /** The car as the robots see it. Its hurts land in `events`. */
+  private prey(events: ExploreEvent[]): Prey {
+    const { x, y } = this.car.pose();
+    const chassis = this.car.chassis;
+    return {
+      x,
+      y,
+      alive: () => !this.wrecked,
+      drillBox: this.car.drillBox(),
+      hurt: (attack) => events.push(...this.hurt(attack)),
+      heal: (amount) => this.health.heal(amount),
+      shove: (vx, vy) => {
+        const mass = chassis.getMass();
+        chassis.applyLinearImpulse(new Vec2(vx * mass, vy * mass), chassis.getWorldCenter(), true);
+      },
+    };
+  }
+
   private fire(dt: number, firing: boolean, events: ExploreEvent[]): void {
-    for (const shell of this.cannons.update(dt, firing, this.car.chassis, this.targets)) {
+    for (const shell of this.cannons.update(dt, firing, this.car.chassis, this.targets())) {
       this.shells.push(shell);
       events.push({ type: 'fired', x: shell.x, y: shell.y });
     }
@@ -209,12 +232,13 @@ export class ExploreRun {
 
   private moveShells(dt: number, events: ExploreEvent[]): void {
     for (let i = this.shells.length - 1; i >= 0; i--) {
-      const outcome = moveShell(this.shells[i]!, dt, this.world, this.targets);
+      const outcome = moveShell(this.shells[i]!, dt, this.world, this.targets());
       if (outcome.type === 'flying') continue;
       this.shells.splice(i, 1);
       if (outcome.type === 'hit') {
         const { target, x, y } = outcome;
         events.push({ type: 'shellHit', targetId: target.id, damage: target.shellDamage, x, y });
+        events.push(...this.robots.hit(target.id, target.shellDamage));
       } else {
         events.push({ type: 'shellLanded', x: outcome.x, y: outcome.y });
       }

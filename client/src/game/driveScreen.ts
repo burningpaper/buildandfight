@@ -16,6 +16,7 @@ import { Backdrop } from '../render/backdrop.ts';
 import { Camera } from '../render/camera.ts';
 import { LevelView } from '../render/levelView.ts';
 import { partTextures, worldTextures } from '../render/textures.ts';
+import { RobotView } from '../render/robotView.ts';
 import { ShellView } from '../render/shellView.ts';
 import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.ts';
@@ -100,6 +101,7 @@ export class DriveScreen {
   private readonly carView: VehicleView;
   private readonly levelView: LevelView;
   private readonly shellView = new ShellView(prefersReducedMotion());
+  private readonly robotView = new RobotView(prefersReducedMotion());
   private readonly healthPanel = new HealthPanel();
   private firing = false;
   private readonly notices: DriveNotices;
@@ -133,7 +135,7 @@ export class DriveScreen {
     this.session = new DriveSession(build, level, tuning, 'me', options.startCheckpoint, opened);
     this.backdrop = new Backdrop(worldArt);
     this.levelView = new LevelView(level, worldArt);
-    this.world.addChild(this.levelView.root);
+    this.world.addChild(this.levelView.root, this.robotView.root);
     if (options.together) {
       // Under my car, so mine is always the one in front.
       this.partner = new PartnerCar(options.together, 'hills');
@@ -230,6 +232,7 @@ export class DriveScreen {
     this.carView.root.visible = !run.wrecked;
     this.carView.update(pose, dt);
     this.levelView.update(dt);
+    this.robotView.update(run.robots, dt);
     this.shellView.update(run.shells, dt);
     this.updateHealth();
     this.notices.wreckCountdown(run.wreckSecondsLeft);
@@ -270,6 +273,13 @@ export class DriveScreen {
           break;
         case 'shellHit':
           this.shellView.burst('spark', event.x, event.y);
+          break;
+        case 'robotDestroyed':
+          this.robotView.pop(event.x, event.y, event.kind === 'crusher' ? 1.6 : event.kind === 'bolter' ? 0.9 : 0.6);
+          if (event.kind === 'crusher') this.notices.say('The road is open!', 1.6);
+          break;
+        case 'pickupTaken':
+          this.notices.say('+25 health', 1);
           break;
         case 'wrecked':
           this.notices.wreckCountdown(this.session.run.wreckSecondsLeft);

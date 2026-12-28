@@ -247,7 +247,7 @@ Success Criteria (headless, like the other physics tests):
 - Without destroying the Crusher, no car gets past it.
 - Every attack has a warning of at least 0.8 s, and hopping clears a bolt and a shockwave.
 - Destroyed robots stay destroyed after a wreck, and Start again restores them.
-Status: Not Started
+Status: Complete. Robots live in `shared/sim/robots.ts` and their numbers in `robotKinds.ts`. Placeholder shapes are in `client/src/render/robotView.ts`. In two-player each device runs its own robots until Stage 18. One rule was added during play-testing: a robot you have driven past gives up, because the cannon only points forward.
 
 ## Stage 13: Robots on screen
 Goal: The robots look and feel like part of the game.

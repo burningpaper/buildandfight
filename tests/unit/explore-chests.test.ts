@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
-import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
+import { HILLS } from '../../shared/level/greenHills.ts';
+import { QUIET_HILLS } from '../support/physicsHarness.ts';
 import { ExploreRun, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS, type Controls } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
@@ -15,7 +16,7 @@ const drillAndSpring: Build = { parts: { ...starterFull.parts, nose: 'drill' }, 
 const drillNoSpring: Build = { parts: { ...starterFull.parts, nose: 'drill' }, springs: {} };
 
 function run(build: Build, startCheckpoint = 0, opened: string[] = []): ExploreRun {
-  return new ExploreRun(build, GREEN_HILLS, defaultTuning(), 'me', startCheckpoint, opened);
+  return new ExploreRun(build, QUIET_HILLS, defaultTuning(), 'me', startCheckpoint, opened);
 }
 
 /** Holds right, boosts on the ramp, and hops just before the cave step. */
