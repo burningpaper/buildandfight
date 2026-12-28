@@ -10,6 +10,7 @@ import {
   BOINGO,
   BUZZBOLT,
   CHECKPOINT_MARGIN,
+  GIVE_UP_DISTANCE,
   PICKUP_HEAL,
   ROBOTS,
   RUMBLEBALL,
@@ -171,10 +172,11 @@ describe('Buzzbolt', () => {
     expect(hurts(play(r, 6))[0]).toMatchObject({ amount: BUZZBOLT.damage });
   });
 
-  it('never strays more than its leash from home', () => {
+  it('follows the car, a long way from home', () => {
     const r = runOn(flatLevel(one('buzzbolt', 9)));
-    play(r, 8, right);
-    expect(Math.abs(robot(r, 'buzzbolt').x - 9)).toBeLessThanOrEqual(BUZZBOLT.leash + 0.01);
+    play(r, 6, (run) => ({ ...NO_CONTROLS, right: run.car.pose().x < 30 }));
+    expect(robot(r, 'buzzbolt').x).toBeGreaterThan(25);
+    expect(robot(r, 'buzzbolt').state).not.toBe('asleep');
   });
 
   it('a cannon brings it down', () => {
@@ -378,11 +380,44 @@ describe('after a robot is destroyed', () => {
     expect(again.robots.robots.every((x) => x.state === 'asleep' && x.health === ROBOTS[x.kind].health)).toBe(true);
   });
 
-  it('a robot you’ve driven past gives up, since the cannon only points forward', () => {
+  it('a robot you’ve driven past keeps coming, and bites when you stop', () => {
     const r = runOn(flatLevel(one('zipbug', -4)));
-    const events = play(r, 5, right);
-    expect(events.some((e) => e.type === 'robotWoke')).toBe(false);
-    expect(hurts(events)).toHaveLength(0);
+    const events = play(r, 6, (run) => ({ ...NO_CONTROLS, right: run.car.pose().x < 12 }));
+    expect(events.some((e) => e.type === 'robotWoke')).toBe(true);
+    expect(hurts(events).length).toBeGreaterThan(0);
+  });
+
+  it('the cannon turns round and shoots a robot chasing from behind', () => {
+    const r = runOn(flatLevel(one('rumbleball', -6)), starterFull);
+    const events = play(r, 20, { ...NO_CONTROLS, fire: true });
+    expect(destroyed(events)).toBe(true);
+  });
+
+  it('gives up once the car is more than 40 m away', () => {
+    const r = runOn(flatLevel(one('blockhead', 10)), starterFull);
+    play(r, 1);
+    expect(robot(r, 'blockhead').state).not.toBe('asleep');
+    // Blockhead creeps; the car races off to the far end.
+    play(r, 15, (run) => ({ ...NO_CONTROLS, right: run.car.pose().x < 120 }));
+    expect(r.car.pose().x - robot(r, 'blockhead').x).toBeGreaterThan(GIVE_UP_DISTANCE);
+    expect(robot(r, 'blockhead').state).toBe('asleep');
+  });
+
+  it('after a wreck, robots go home and fall asleep, still hurt', () => {
+    const r = runOn(flatLevel([...one('rumbleball', 15), { id: 'bug', kind: 'buzzbolt', x: 20, y: 0.5 }]), starterFull);
+    play(r, 3, (run) => ({ ...NO_CONTROLS, right: run.car.pose().x < 30 }));
+    r.robots.hit('rumbleball', 20);
+    expect(robot(r, 'rumbleball').state).not.toBe('asleep');
+    r.wreck();
+    play(r, WRECK_SECONDS + 0.2);
+    for (const id of ['rumbleball', 'bug']) {
+      const home = id === 'bug' ? 20 : 15;
+      // Back home and asleep, unless the respawned car is already close
+      // enough to wake it again.
+      expect(robot(r, id).x).toBeCloseTo(home, 0);
+    }
+    expect(robot(r, 'rumbleball').health).toBe(ROBOTS.rumbleball.health - 20);
+    expect(r.robots.bolts).toHaveLength(0);
   });
 });
 

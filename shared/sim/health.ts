@@ -1,15 +1,16 @@
 /**
- * A player's health (spec §8): 100 to start, a slow top-up after 5 seconds
- * without a hit, and parts that soften blows. Armour takes 40% off. The
- * shield takes 25% off, and stops scrap and bolts outright when they hit it
- * from the front, so facing a robot with a shield is a real tactic.
+ * A player's health (spec §8): 100 to start, and parts that soften blows.
+ * Armour takes 40% off. The shield takes 25% off, and stops scrap and bolts
+ * outright when they hit it from the front, so facing a robot with a shield
+ * is a real tactic.
+ *
+ * Health doesn't come back by itself any more (Milestone 9): a slow top-up
+ * made every fight forgiving. It comes back from health pickups, and in
+ * full at each new flag.
  */
 import { countPart, type Build } from '../build.ts';
 
 export const MAX_HEALTH = 100;
-export const REGEN_DELAY_SECONDS = 5;
-/** "Recovers slowly": empty to full in 20 seconds. */
-export const REGEN_PER_SECOND = 5;
 export const ARMOUR_FACTOR = 0.6;
 export const SHIELD_FACTOR = 0.75;
 
@@ -31,27 +32,21 @@ export function damageAfterParts(build: Build, blow: Blow): number {
 
 export class Health {
   value = MAX_HEALTH;
-  private sinceHit = Infinity;
 
   /** Takes damage; true if that emptied the bar. */
   hurt(amount: number): boolean {
     if (amount <= 0 || this.value <= 0) return false;
     this.value = Math.max(0, this.value - amount);
-    this.sinceHit = 0;
     return this.value === 0;
   }
 
+  /** A pickup, or a new flag: never brings a wrecked car back. */
   heal(amount: number): void {
     if (this.value > 0) this.value = Math.min(MAX_HEALTH, this.value + amount);
   }
 
-  update(dt: number): void {
-    this.sinceHit += dt;
-    if (this.value > 0 && this.sinceHit >= REGEN_DELAY_SECONDS) this.heal(REGEN_PER_SECOND * dt);
-  }
-
+  /** Back to full, after a wreck. */
   reset(): void {
     this.value = MAX_HEALTH;
-    this.sinceHit = Infinity;
   }
 }

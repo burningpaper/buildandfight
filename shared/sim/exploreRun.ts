@@ -10,8 +10,8 @@ import { Vec2, type World } from 'planck';
 import type { Build } from '../build.ts';
 import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
-import { Cannons, moveShell, muzzles, type Shell, type Target } from './cannon.ts';
-import { Health, damageAfterParts } from './health.ts';
+import { Cannons, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
+import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
 import { RobotSquad, type Attack, type Prey, type RobotEvent } from './robots/index.ts';
 import { createPhysicsWorld, stepWorld } from './physicsWorld.ts';
@@ -107,7 +107,7 @@ export class ExploreRun {
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
-    this.cannons = new Cannons(muzzles(build));
+    this.cannons = new Cannons(cannonMounts(build));
     this.resetStuck();
   }
 
@@ -159,7 +159,6 @@ export class ExploreRun {
     this.moveShells(dt, events);
     if (this.wrecked) return events;
 
-    this.health.update(dt);
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
     events.push(...this.robots.step(dt, this.prey(controls, events)));
@@ -220,6 +219,7 @@ export class ExploreRun {
     this.sinkTime = 0;
     this.health.reset();
     this.cannons.reset();
+    this.robots.sendHome();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
     this.resetStuck();
@@ -312,6 +312,9 @@ export class ExploreRun {
       const crossing = x >= checkpoint.x && x < checkpoint.x + CHECKPOINT_STRETCH;
       if (crossing && y > checkpoint.y - CHECKPOINT_BELOW_Y) {
         this.checkpointIndex = i;
+        // A new flag fills the health bar: with no healing over time, it's
+        // what keeps one bad fight from spoiling the rest of a long level.
+        this.health.heal(MAX_HEALTH);
         events.push({ type: 'checkpoint', index: i });
       }
     }

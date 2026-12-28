@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-28 — Stage 31: the robots fight back
+
+The complaint was fair: you could drive straight past every robot and nothing happened. They gave up the moment you were by, they hit like pillows, and your health crept back while you weren't looking. So this stage took away every safety net at once.
+
+Health no longer heals over time. A new flag fills it to full and pickups still give 25, which turns the flags into something to race for. Robots now chase you until you're 40 m clear: Buzzbolts lost their leash, Rumbleballs roll after you between rams, and Boingos hop after you, though never into a gap. They hit about twice as hard, so a starter car lasts roughly ten hits, and they're half as tough again.
+
+A chasing robot is unfair if you can't shoot back, so the cannon now aims all round. It still prefers whatever is ahead, but otherwise it swings round to the nearest robot anywhere in range. The first screenshot caught a bug that no test had: a robot passing right under the car made the turret take the short way round, straight down through the car. Now the turret only travels along an arc over the top.
+
+To stop a wreck turning into a spawn trap, every robot still standing walks home and falls asleep when you respawn, and keeps its damage. New balance tests prove the point on both levels: a car that only drives is wrecked again and again, and a car that fights reaches the gate.
+
+---
+
 ## 2026-12-28: Five times longer (Stages 27–30)
 
 **What happened.** Both levels were over in about 40 seconds. Now

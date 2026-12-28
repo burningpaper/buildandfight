@@ -1,7 +1,10 @@
 /**
  * The cannon (spec §8): one shell every 0.6 seconds for each cannon fitted,
- * aimed by itself at the nearest target within 35° of straight ahead,
- * because aiming precisely with a thumb on a touch screen is no fun.
+ * aimed by itself, because aiming precisely with a thumb on a touch screen
+ * is no fun. It turns to the nearest target within 35° of straight ahead,
+ * and if there's none, to the nearest one anywhere in range, behind the car
+ * too: robots chase you (Milestone 9), so the turret swings round to fight
+ * them. With nothing to shoot it turns back to face forward.
  *
  * Shells are simple moving points, not physics bodies: they fly fast with a
  * little drop, stop at the ground or a rock, and hit a target when their path
@@ -23,8 +26,15 @@ export const SHELL_SPEED = 24;
 export const SHELL_GRAVITY = 4;
 export const SHELL_LIFE_SECONDS = 1.4;
 
-/** Where the barrel ends in cannon.svg (196 × 82): the right edge, 34 down. */
+/** Where the turret turns in cannon.svg (196 × 82): the middle of the dome, on the barrel's line. */
+export const PIVOT_IN_ART = { x: 56 / 196, y: 34 / 82 };
+/** Where the barrel ends in cannon.svg: the right edge, 34 down. */
 const MUZZLE_IN_ART = { x: 196 / 196, y: 34 / 82 };
+/** How fast the turret swings round, radians a second. */
+export const TURN_SPEED = 9;
+/** How far the barrel tips up and down from level (either way round). */
+export const MAX_ELEVATION = (75 * Math.PI) / 180;
+export const MIN_ELEVATION = (-35 * Math.PI) / 180;
 
 /** Something a shell can hit: a robot, the boss's shield, a practice target. */
 export interface Target {
@@ -50,34 +60,73 @@ export type ShellOutcome =
   | { type: 'landed'; x: number; y: number }
   | { type: 'flying' };
 
-/** Muzzle positions in chassis-local metres, one per cannon fitted. */
-export function muzzles(build: Build): Vec2[] {
+/** A cannon on the car: where its turret turns, and how long its barrel is, in chassis-local metres. */
+export interface Mount {
+  pivot: Vec2;
+  barrel: number;
+}
+
+/** One mount per cannon fitted. */
+export function cannonMounts(build: Build): Mount[] {
   return partPlacements(build)
     .filter((p) => p.part === 'cannon')
-    .map(({ rect }) => artToLocal(rect.x + rect.w * MUZZLE_IN_ART.x, rect.y + rect.h * MUZZLE_IN_ART.y));
+    .map(({ rect }) => {
+      const pivot = artToLocal(rect.x + rect.w * PIVOT_IN_ART.x, rect.y + rect.h * PIVOT_IN_ART.y);
+      const muzzle = artToLocal(rect.x + rect.w * MUZZLE_IN_ART.x, rect.y + rect.h * MUZZLE_IN_ART.y);
+      return { pivot, barrel: Vec2.distance(pivot, muzzle) };
+    });
 }
 
 /**
  * The target to shoot at from `from`, facing `facing` radians: the nearest
- * one within the cone and in range, or null. Pure, for the tests.
+ * one within the cone ahead, or failing that the nearest anywhere in range,
+ * or null. Pure, for the tests.
  */
 export function pickTarget(from: { x: number; y: number }, facing: number, targets: readonly Target[]): Target | null {
   const cone = (AIM_CONE_DEGREES * Math.PI) / 180;
-  let best: Target | null = null;
-  let bestDistance = Infinity;
+  let ahead: Target | null = null;
+  let anywhere: Target | null = null;
+  let aheadDistance = Infinity;
+  let anywhereDistance = Infinity;
   for (const target of targets) {
     const dx = target.x - from.x;
     const dy = target.y - from.y;
     const distance = Math.hypot(dx, dy);
-    if (distance > AIM_RANGE_M || distance >= bestDistance) continue;
-    const bearing = Math.atan2(dy, dx);
-    const off = Math.abs(Math.atan2(Math.sin(bearing - facing), Math.cos(bearing - facing)));
-    if (off <= cone) {
-      best = target;
-      bestDistance = distance;
+    if (distance > AIM_RANGE_M) continue;
+    if (distance < anywhereDistance) {
+      anywhere = target;
+      anywhereDistance = distance;
+    }
+    const off = Math.abs(angleBetween(Math.atan2(dy, dx), facing));
+    if (off <= cone && distance < aheadDistance) {
+      ahead = target;
+      aheadDistance = distance;
     }
   }
-  return best;
+  return ahead ?? anywhere;
+}
+
+/** The signed difference a − b, in −π..π. */
+export function angleBetween(a: number, b: number): number {
+  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+}
+
+/**
+ * Where a turret should point for a target at `relative` radians (relative
+ * to the car, 0 = straight ahead), as an angle on the turret's arc.
+ *
+ * The arc runs over the top of the car: from 35° down at the front (−35°),
+ * up through straight up (90°), to 35° down at the back (215°). A turret only
+ * ever turns along it, so it never swings down through the car, even when a
+ * robot passes right underneath. Near straight up it stops at 75° from level
+ * either way: a barrel pointing at the sky looks silly and hits nothing.
+ */
+export function turretAngleFor(relative: number): number {
+  const onArc = relative < -Math.PI / 2 ? relative + 2 * Math.PI : relative;
+  const clamped = Math.max(MIN_ELEVATION, Math.min(Math.PI - MIN_ELEVATION, onArc));
+  const tooSteep = clamped > MAX_ELEVATION && clamped < Math.PI - MAX_ELEVATION;
+  if (!tooSteep) return clamped;
+  return clamped < Math.PI / 2 ? MAX_ELEVATION : Math.PI - MAX_ELEVATION;
 }
 
 /** The angle to fire at to land on a target, allowing for the shell's drop. */
@@ -88,41 +137,57 @@ export function aimAngle(from: { x: number; y: number }, target: { x: number; y:
   return Math.atan2(target.y - from.y + dropAllowance, dx);
 }
 
-/** A car's cannons: their cooldowns, firing while the button is held. */
+/** A car's cannons: where each turret points, their cooldowns, firing while the button is held. */
 export class Cannons {
   private readonly cooldowns: number[];
+  /**
+   * Each turret's angle relative to the car, on its arc (see
+   * `turretAngleFor`): 0 straight ahead, π/2 straight up, π straight back.
+   */
+  readonly aims: number[];
 
-  constructor(readonly muzzlesLocal: readonly Vec2[]) {
+  constructor(readonly mounts: readonly Mount[]) {
     // Two cannons take turns, so they fire twice as often rather than in pairs.
-    this.cooldowns = muzzlesLocal.map((_, i) => (i * FIRE_INTERVAL_SECONDS) / Math.max(1, muzzlesLocal.length));
+    this.cooldowns = mounts.map((_, i) => (i * FIRE_INTERVAL_SECONDS) / Math.max(1, mounts.length));
+    this.aims = mounts.map(() => 0);
   }
 
   get count(): number {
-    return this.muzzlesLocal.length;
+    return this.mounts.length;
   }
 
-  /** Counts down, and fires every ready cannon if `firing`. Returns the new shells. */
+  /**
+   * Swings each turret towards its target (or back to the front), counts
+   * down, and fires every ready cannon if `firing`. Returns the new shells.
+   */
   update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[]): Shell[] {
     const shells: Shell[] = [];
-    for (let i = 0; i < this.cooldowns.length; i++) {
+    for (let i = 0; i < this.mounts.length; i++) {
+      const pivot = chassis.getWorldPoint(this.mounts[i]!.pivot);
+      const target = pickTarget(pivot, chassis.getAngle(), targets);
+      const want = target ? turretAngleFor(angleBetween(aimAngle(pivot, target), chassis.getAngle())) : 0;
+      const turn = want - this.aims[i]!;
+      this.aims[i]! += Math.max(-TURN_SPEED * dt, Math.min(TURN_SPEED * dt, turn));
       this.cooldowns[i] = Math.max(0, this.cooldowns[i]! - dt);
       if (!firing || this.cooldowns[i]! > 0) continue;
       this.cooldowns[i] = FIRE_INTERVAL_SECONDS;
-      shells.push(this.fire(this.muzzlesLocal[i]!, chassis, targets));
+      shells.push(this.fire(i, chassis));
     }
     return shells;
   }
 
-  /** Back to ready, staggered, as when the car is new (after a respawn). */
+  /** Back to ready, staggered and facing forward, as when the car is new (after a respawn). */
   reset(): void {
     this.cooldowns.forEach((_, i) => (this.cooldowns[i] = (i * FIRE_INTERVAL_SECONDS) / this.cooldowns.length));
+    this.aims.fill(0);
   }
 
-  private fire(muzzleLocal: Vec2, chassis: Body, targets: readonly Target[]): Shell {
-    const muzzle = chassis.getWorldPoint(muzzleLocal);
-    const facing = chassis.getAngle();
-    const target = pickTarget(muzzle, facing, targets);
-    const angle = target ? aimAngle(muzzle, target) : facing;
+  /** Fires along the barrel, wherever the turret points. */
+  private fire(i: number, chassis: Body): Shell {
+    const { pivot: pivotLocal, barrel } = this.mounts[i]!;
+    const pivot = chassis.getWorldPoint(pivotLocal);
+    const angle = chassis.getAngle() + this.aims[i]!;
+    const muzzle = { x: pivot.x + Math.cos(angle) * barrel, y: pivot.y + Math.sin(angle) * barrel };
     const carVelocity = chassis.getLinearVelocity();
     return {
       x: muzzle.x,

@@ -8,6 +8,7 @@ import type { Build } from '../../../shared/build.ts';
 import { MOUNTS, UNITS_PER_METRE } from '../../../shared/mounts.ts';
 import { isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements } from '../../../shared/placements.ts';
+import { PIVOT_IN_ART } from '../../../shared/sim/cannon.ts';
 import { ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 
@@ -26,6 +27,8 @@ export class VehicleView {
   private readonly flame = new Graphics();
   private readonly wheels = new Map<AxleMountId, Sprite>();
   private readonly springs = new Map<AxleMountId, Sprite>();
+  /** One per cannon, in the order the sim's Cannons lists them. */
+  private readonly turrets: Sprite[] = [];
   private flicker = 0;
 
   constructor(build: Build, textures: TextureSet) {
@@ -34,6 +37,7 @@ export class VehicleView {
     this.root.addChild(this.body);
 
     const placements = partPlacements(build);
+    const cannons = placements.filter((p) => p.part === 'cannon');
     const order = MOUNTS.drawOrder;
     const layerOf = (mount: MountId) => order.indexOf(mount);
     this.drawFlame();
@@ -57,7 +61,14 @@ export class VehicleView {
       }
       for (const p of placements) {
         if (layerOf(p.mount) !== order.indexOf(layer) || isRolling(p.part)) continue;
-        this.body.addChild(artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y));
+        const sprite = artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y);
+        if (p.part === 'cannon') {
+          // Turns on the middle of its dome, where the sim fires from.
+          sprite.anchor.set(PIVOT_IN_ART.x, PIVOT_IN_ART.y);
+          sprite.position.set(p.rect.x + p.rect.w * PIVOT_IN_ART.x, p.rect.y + p.rect.h * PIVOT_IN_ART.y);
+          this.turrets[cannons.indexOf(p)] = sprite;
+        }
+        this.body.addChild(sprite);
       }
     }
 
@@ -83,6 +94,18 @@ export class VehicleView {
       .fill('#fff2a8');
     this.flame.pivot.set(-54, 214);
     this.flame.position.set(-54, 214);
+  }
+
+  /**
+   * Points each turret (0 = straight ahead, π = straight back, radians
+   * anticlockwise). Aiming backwards it flips over, so the dome stays on top.
+   */
+  aimTurrets(aims: readonly number[]): void {
+    this.turrets.forEach((turret, i) => {
+      const aim = aims[i] ?? 0;
+      turret.rotation = -aim;
+      turret.scale.y = (Math.cos(aim) < 0 ? -1 : 1) / TEXTURE_SCALE;
+    });
   }
 
   update(pose: VehiclePose, dt: number): void {

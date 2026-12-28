@@ -283,6 +283,7 @@ export class DriveScreen {
     const { run } = this.session;
     this.carView.root.visible = !run.wrecked;
     this.carView.update(pose, dt);
+    this.carView.aimTurrets(run.cannons.aims);
     this.showSinking(run.sinkDepth);
     this.kickUpDust(dt, pose);
     this.levelView.update(dt);

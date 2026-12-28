@@ -1,16 +1,19 @@
 /**
- * The three medium robots.
+ * The three medium robots. All of them come after the car.
  *
- * - Boingo: crouches, leaps at where the car is, and squashes. It can't be
- *   hurt in the air; after landing it's dizzy, eyes glowing red.
- * - Rumbleball: spins up, then rams. Shells bounce off while it rolls. If it
- *   misses and crashes into a wall, the crash costs it half its health and
- *   leaves it stunned, taking double damage.
- * - Blockhead: creeps forward behind a shield that blocks shells from the
- *   front. It fires a bolt along the ground every few seconds, and its
+ * - Boingo: hops after the car, then crouches, leaps at where it is, and
+ *   squashes. It can't be hurt in the air; after an attack it's dizzy, eyes
+ *   glowing red.
+ * - Rumbleball: rolls after the car, spins up, then rams, again and again.
+ *   Shells bounce off while it charges. If it misses and crashes into a
+ *   wall, the crash costs it half its health and leaves it stunned,
+ *   taking double damage.
+ * - Blockhead: creeps after the car behind a shield that blocks shells from
+ *   the front. It fires a bolt along the ground every few seconds, and its
  *   shield is down for a moment after each one.
  */
 import { BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
+import { groundBelow } from '../physicsWorld.ts';
 import { faceToward, groundNear, rollAlong } from './ground.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
 
@@ -28,23 +31,49 @@ export function boingo(robot: Robot, ctx: BrainContext): void {
     robot.toX = prey.x;
     return;
   }
+  const ready = robot.state === 'awake' && prey.alive() && robot.cooldown === 0 && robot.open === 0;
+  if (!ready) return;
   const close = Math.abs(prey.x - robot.x) < BOINGO.trigger;
-  if (robot.state === 'awake' && close && prey.alive() && robot.cooldown === 0 && robot.open === 0) {
+  if (close) {
     robot.state = 'warning';
     robot.timer = 0;
     ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'squash' });
+    return;
   }
+  hopAfter(robot, ctx);
+}
+
+/** A short hop towards the car, if there's ground to land on (never into a gap). */
+function hopAfter(robot: Robot, ctx: BrainContext): void {
+  const dx = ctx.prey.x - robot.x;
+  const toX = robot.x + Math.sign(dx) * Math.min(BOINGO.hop, Math.abs(dx));
+  const landing = groundBelow(ctx.world, toX, robot.y + BOINGO.hopHeight, BOINGO.hopHeight + 2);
+  if (landing === null) return;
+  robot.state = 'busy';
+  robot.hopping = true;
+  robot.timer = 0;
+  robot.fromX = robot.x;
+  robot.toX = toX;
 }
 
 function leap(robot: Robot, ctx: BrainContext): void {
   const { prey, dt } = ctx;
   robot.timer += dt;
-  const t = Math.min(1, robot.timer / BOINGO.airSeconds);
+  const seconds = robot.hopping ? BOINGO.hopSeconds : BOINGO.airSeconds;
+  const height = robot.hopping ? BOINGO.hopHeight : BOINGO.height;
+  const t = Math.min(1, robot.timer / seconds);
   robot.x = robot.fromX + (robot.toX - robot.fromX) * t;
-  robot.lift = 4 * BOINGO.height * t * (1 - t);
+  robot.lift = 4 * height * t * (1 - t);
   if (t < 1) return;
   robot.lift = 0;
   robot.y = groundNear(ctx.world, robot.x, robot.y);
+  if (robot.hopping) {
+    robot.hopping = false;
+    robot.state = 'awake';
+    robot.timer = 0;
+    robot.cooldown = BOINGO.hopRest;
+    return;
+  }
   robot.state = 'stunned';
   robot.timer = 0;
   robot.open = BOINGO.dizzySeconds;
@@ -82,13 +111,19 @@ export function rumbleball(robot: Robot, ctx: BrainContext): void {
     ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'ram', x: robot.x, y: robot.y });
     return;
   }
+  if (robot.state !== 'awake' || !prey.alive()) return;
   const close = Math.abs(prey.x - robot.x) < RUMBLEBALL.trigger;
   const level = Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 2.5;
-  if (robot.state === 'awake' && close && level && prey.alive() && robot.cooldown === 0) {
+  if (close && level && robot.cooldown === 0) {
     robot.state = 'warning';
     robot.timer = 0;
     faceToward(robot, prey.x);
     ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'ram' });
+    return;
+  }
+  if (!close) {
+    faceToward(robot, prey.x);
+    rollAlong(ctx.world, robot, robot.facing * RUMBLEBALL.followSpeed * dt, RUMBLEBALL.maxStepUp, RUMBLEBALL.maxDrop);
   }
 }
 

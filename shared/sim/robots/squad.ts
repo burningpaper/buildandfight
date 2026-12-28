@@ -25,6 +25,7 @@ import {
   SHELL_DAMAGE_ON_ROBOTS,
   SNAPJAW,
   BUZZBOLT,
+  GIVE_UP_DISTANCE,
   timerOnWaking,
   type RobotKind,
 } from './kinds.ts';
@@ -122,22 +123,20 @@ export class RobotSquad {
   // ---------------------------------------------------------------- waking
 
   /**
-   * Wakes when the car comes close. Dozes off when it's long gone, wrecked,
-   * or (for most) driven past: the cannon only points forward, so a robot
-   * behind the car couldn't be fought back. A robot mid-attack finishes it.
+   * Wakes when the car comes close on its own level. Once awake it chases,
+   * ahead or behind, and only dozes off when the car is wrecked or far away.
+   * The cannon turns round to fight back. A robot mid-attack finishes it.
    */
   private watch(robot: Robot, prey: Prey): void {
     const stats = ROBOTS[robot.kind];
     const dx = prey.x - robot.x;
     const sameLayer = Math.abs(prey.y - (robot.y + stats.centreHeight)) < ROBOT_SIGHT_UP_DOWN;
-    const passed = stats.givesUp && dx > stats.radius;
-    const near = prey.alive() && sameLayer && !passed && Math.abs(dx) < stats.wakeRange;
     if (robot.state === 'asleep') {
-      if (near) this.wake(robot);
+      if (prey.alive() && sameLayer && Math.abs(dx) < stats.wakeRange) this.wake(robot);
       return;
     }
     const midAttack = robot.state === 'busy' || robot.state === 'stunned' || robot.holding;
-    const gone = !prey.alive() || passed || Math.abs(dx) > stats.wakeRange * 1.6 || !sameLayer;
+    const gone = !prey.alive() || Math.hypot(dx, prey.y - robot.y) > GIVE_UP_DISTANCE;
     if (gone && !midAttack) {
       robot.state = 'asleep';
       robot.timer = 0;
@@ -152,6 +151,34 @@ export class RobotSquad {
     robot.state = 'awake';
     robot.timer = timerOnWaking(robot.kind);
     this.events.push({ type: 'robotWoke', id: robot.id });
+  }
+
+  /**
+   * After a wreck, every robot still standing goes back to where it started
+   * and falls asleep, and anything in flight vanishes: nobody respawns into
+   * a pack that chased them there. Damage stays, so a fight half won stays
+   * half won.
+   */
+  sendHome(): void {
+    this.bolts.length = 0;
+    this.drops.length = 0;
+    for (const robot of this.living()) {
+      Object.assign(robot, {
+        x: robot.homeX,
+        y: robot.homeY,
+        lift: 0,
+        state: 'asleep',
+        facing: -1,
+        timer: 0,
+        cooldown: 0,
+        recoil: 0,
+        open: 0,
+        holding: false,
+        hopping: false,
+        wiggles: 0,
+        heldDamage: 0,
+      } satisfies Partial<Robot>);
+    }
   }
 
   // ---------------------------------------------------------------- damage
@@ -258,6 +285,7 @@ export class RobotSquad {
       state: 'asleep',
       facing: -1,
       homeX: placement.x,
+      homeY: 0,
       timer: 0,
       cooldown: 0,
       recoil: 0,
@@ -265,11 +293,13 @@ export class RobotSquad {
       drillRearm: 0,
       fromX: placement.x,
       toX: placement.x,
+      hopping: false,
       holding: false,
       wiggles: 0,
       lastSteer: 0,
       heldDamage: 0,
     };
+    robot.homeY = robot.y;
     if (ROBOTS[placement.kind].blocks) this.blocks.set(robot.id, this.addBlock(robot));
     return robot;
   }

@@ -531,6 +531,86 @@ Status: Complete, except the hand check on a real iPad, which needs a person. In
 
 ---
 
+# Milestone 9: Dangerous robots
+
+Playing the long levels showed the robots are far too easy, and driving straight past them costs nothing. Today the car has 100 health, heals itself after 5 s, and robots hit for 5–15. The cannon auto-aims forward only, so every robot but Snapjaw gives up once you're past it. In testing, the starter car destroyed 16 robots without ever being wrecked. Agreed 2026-12-28:
+- **Driving past:** robots keep chasing and shooting at your back. The cannon turns round to fight them, so running away hurts but is allowed.
+- **Danger:** about 8–10 hits wreck a car. No more self-healing; health comes back from pickups and from reaching a new flag.
+- **Weapons:** rapid-fire blasters, homing rockets and lasers.
+- **Wrecks:** robots you destroyed stay destroyed. You go back to the last flag at full health.
+
+## Stage 31: Danger and consequences
+Goal: Robots are a real threat even before they get new weapons.
+- No self-heal. Reaching a new flag fills health to full. Pickups still heal 25, and robots drop them more often.
+- Robot hits sized for a wreck in 8–10 hits: about 10–15 each, still reduced by armour and shields.
+- Robots chase: nobody gives up once you've passed. Ground robots run at you (you can outrun the small ones), Buzzbolts fly after you, and robots only give up when you're about 40 m away. After a wreck, every awake robot goes home and back to sleep, so nobody respawns into a pack.
+- Tougher robots: about 1.5–2× today's health (a Zipbug still dies to one shell).
+- The cannon aims all round: it locks onto the nearest robot in range, ahead or behind, and the turret swings round to face it.
+
+Success Criteria:
+- Vitest: a robot keeps attacking after the car passes, and gives up beyond 40 m; health doesn't come back on its own but is full after a new flag; awake robots go home after a wreck; the cannon fires at a robot behind the car.
+- Balance bots, on both levels: one that only holds right (no Fire) is wrecked at least twice; one that fights (holds Fire, and stops while a robot is close) finishes.
+
+Status: Complete
+
+Notes:
+- Robot numbers: health Buzzbolt 30, Boingo 60, Rumbleball 90, Blockhead 150, Snapjaw 300 (Zipbug stays 10). Hits 8 (bite) to 18 (squash, ram), so armour makes a starter car last about ten. Drops 25–80%. The drill's first touch went up to 150, so it still smashes straight through.
+- Chasing: Zipbugs and Blockheads already walked; Buzzbolts lost their leash; Rumbleballs roll after the car between rams; Boingos hop after it (only where there's ground to land on). Giving up is at 40 m, measured as a straight line.
+- After a wreck every living robot (not only awake ones) goes home, so one that dozed off near a flag can't ambush the respawn.
+- The turret turns on an arc over the top of the car (35° down at the front to 35° down at the back), so it never swings down through the car when a robot passes underneath. Found from a screenshot.
+- Balance bots: a car that only drives is wrecked 13× on Green Hills (stuck at the cave robots) and 7× on Dusty Dunes (Snapjaw); a car that fires gets through. Driving and firing still finishes without a wreck: Stages 32–34 add the weapons that should change that.
+- Not done: a partner's turret doesn't turn on your screen yet (aims aren't sent over the network). Comes with Stage 18.
+
+
+## Stage 32: Rapid-fire blasters
+Goal: Bursts of bullets fill the screen.
+- A shared bullet system: fast, small shots that a shield stops from the front, drawn as bright tracers.
+- Buzzbolts glow, then fire a burst of 4 quick shots down at the car while chasing it. This replaces the single dropped bolt.
+- Zipbugs bite harder, and swarms of 3 become swarms of 4–5 in the later halves of both levels.
+
+Success Criteria:
+- Vitest: a burst's shots land around the car's position; a shield from the front stops them.
+- Screenshots of a Buzzbolt burst at iPad and iPhone sizes.
+
+Status: Not Started
+
+## Stage 33: Homing rockets
+Goal: Rockets you have to outrun, hop or shoot down.
+- Blockheads fire a salvo of 2 rockets that curve after the car for about 4 s, leaving a smoke trail, then burst.
+- Rockets can be shot: the cannon aims at a rocket that's coming at you.
+- A clear warning before each salvo: Blockhead's launcher glows.
+
+Success Criteria:
+- Vitest: a rocket turns towards a moving car; it can be shot down; boosting away outruns it.
+- Screenshots of a salvo and its smoke trails.
+
+Status: Not Started
+
+## Stage 34: Lasers
+Goal: A beam you have to jump or boost through.
+- Snapjaw sweeps a laser along the road as you come up to the gate: first a thin aiming line for 1 s, then a beam sweeping along the ground. Hop over it or boost through it.
+- Blockheads in the second half of each level take turns: a rocket salvo, then a laser sweep.
+
+Success Criteria:
+- Vitest: a hop at the right moment clears the beam; a car sitting in its path is hit once per sweep, not every frame.
+- Screenshots of the aiming line and the beam.
+
+Status: Not Started
+
+## Stage 35: Feel and balance
+Goal: Fights feel hectic and fair on the iPad.
+- A red flash at the screen edge and a small screen shake on every hit (off under Reduce Motion), and a low-health warning.
+- Tune with the balance bots: a child who fights should be wrecked about 1–3 times per level; one who only drives, a lot more.
+- Robot placements re-checked so no flag is in reach of the new weapons.
+
+Success Criteria:
+- tsc, eslint, all unit tests and the full Playwright suite pass.
+- A hand check on the iPad: hectic, readable, and never unfair (every attack warns first).
+
+Status: Not Started
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
@@ -542,3 +622,4 @@ Status: Complete, except the hand check on a real iPad, which needs a person. In
 7. **Robots (2026-12-28).** Three sizes of robot along the level before the boss: they fight back more as they grow; only the large one blocks the road; when together the robots are shared (host runs them); destroyed robots burst into bolts and sometimes drop a health pickup.
 8. **Robot guide (2026-12-28).** The design canvas (claude.ai artifact 76c39424…) brings nine robots. Green Hills uses Zipbug, Buzzbolt, Boingo, Rumbleball and Blockhead, with Snapjaw guarding the gate. They replace the Scrapper, Bolter and Crusher. Build order: robots, then the level map and unlocking, then the levels from `LEVELS.md`, one at a time with their bosses.
 9. **Long levels (2026-12-28).** Each level is about 1,100 m (five times the first versions). Use the existing obstacles in new mixes, about three times the robots, the same chests spread out, and a flag about every 120 m.
+10. **Dangerous robots (2026-12-28).** Robots chase you after you pass and the cannon aims all round. About 8–10 hits wreck a car, with no self-heal; health comes back from pickups and new flags. Weapons: rapid-fire blasters, homing rockets, lasers. Destroyed robots stay destroyed after a wreck.

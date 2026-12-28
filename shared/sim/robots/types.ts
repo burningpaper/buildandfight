@@ -60,7 +60,9 @@ export interface Robot {
   health: number;
   state: RobotState;
   facing: 1 | -1;
+  /** Where it was placed, and goes back to when a car is wrecked. */
   homeX: number;
+  homeY: number;
   /** Counts up through the current state. */
   timer: number;
   /** Seconds until it can attack again. */
@@ -74,6 +76,8 @@ export interface Robot {
   /** A leap or charge in progress: where it started and where it's going. */
   fromX: number;
   toX: number;
+  /** Boingo: this leap is a hop to catch up, not an attack. */
+  hopping: boolean;
   /** Snapjaw: holding a car, and how hard it's being fought. */
   holding: boolean;
   wiggles: number;

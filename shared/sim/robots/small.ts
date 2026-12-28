@@ -3,8 +3,8 @@
  *
  * - Zipbug: zooms at the car in a swarm. A car driving at it squashes it; a
  *   slow or stopped car gets bitten.
- * - Buzzbolt: hovers a little ahead of the car, glows, then drops a bolt
- *   straight down. A hop into it, or a shell, finishes it.
+ * - Buzzbolt: follows the car, hovering just ahead of it, glows, then drops
+ *   a bolt straight down. A hop into it, or a shell, finishes it.
  */
 import { groundBelow } from '../physicsWorld.ts';
 import { BUZZBOLT, ROBOTS, ZIPBUG } from './kinds.ts';
@@ -46,8 +46,8 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
   const { prey, dt } = ctx;
   if (robot.state === 'asleep') return;
 
-  // Hover a little ahead of the car, never far from home.
-  const want = Math.max(robot.homeX - BUZZBOLT.leash, Math.min(robot.homeX + BUZZBOLT.leash, prey.x + BUZZBOLT.ahead));
+  // Hover a little ahead of the car, wherever it goes.
+  const want = prey.x + BUZZBOLT.ahead;
   const step = Math.max(-BUZZBOLT.speed * dt, Math.min(BUZZBOLT.speed * dt, want - robot.x));
   robot.x += step;
   robot.y = groundUnder(ctx, robot);
