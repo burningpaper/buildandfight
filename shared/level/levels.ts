@@ -52,7 +52,7 @@ export const LEVELS: readonly LevelInfo[] = [
   info('frozen-peak', 'Frozen Peak', 'Slippery ice and giant snowballs', 'Spiked wheels', 'spikes'),
   info('train-yard', 'Train Yard', 'The ground is moving', 'Magnet', 'magnet'),
   info('deep-sea', 'Deep Sea', 'Slow and floaty', 'Propeller', 'propeller'),
-  info('giants-playroom', "Giant's Playroom", 'Everything is huge', 'Bouncy wheels', 'ball'),
+  info('giants-playroom', "Giant's Playroom", 'You are tiny. Dodge the marbles!', 'Bouncy wheels', 'ball'),
   info('skyscraper-site', 'Skyscraper Site', 'Platforms swing and lift', 'Grabber', 'grab'),
   info('cloud-islands', 'Cloud Islands', 'Let the wind carry your jumps', 'Turbo rotor', 'turbo'),
   info('moon-base', 'Moon Base', 'Low gravity makes jumps huge', 'Hover pads', 'hover'),

@@ -5,7 +5,7 @@
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -41,6 +41,7 @@ export const PARTS: Record<PartId, PartDef> = {
   spikes: { id: 'spikes', name: 'Spiked wheel', massKg: 10, source: 'chest', does: 'A wheel that grips on ice' },
   turbo: { id: 'turbo', name: 'Turbo rotor', massKg: 10, source: 'chest', does: 'Helicopters climb faster and fly higher' },
   hover: { id: 'hover', name: 'Hover pad', massKg: 9, source: 'chest', does: 'Floats over sand, ice and small gaps' },
+  ball: { id: 'ball', name: 'Bouncy wheel', massKg: 8, source: 'chest', does: 'A wheel that bounces higher the further you fall' },
 };
 
 /**
@@ -55,7 +56,7 @@ export const PRIZES: Record<PrizeId, { name: string; does: string }> = {
 };
 
 /** Parts that go on an axle and drive the car: a car needs one on each axle to leave the garage. */
-export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes', 'hover'];
+export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes', 'hover', 'ball'];
 
 export function isRolling(part: PartId | undefined): boolean {
   return part !== undefined && ROLLING_PARTS.includes(part);
@@ -77,8 +78,8 @@ export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   cabinRoof: ['engine', 'cannon', 'wing'],
   nose: ['armour', 'drill', 'saw', 'shield'],
   back: ['booster'],
-  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],
-  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],
+  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
   // The top of a helicopter's mast. A car has none (see `canFit`).
   rotor: ['turbo'],
 };

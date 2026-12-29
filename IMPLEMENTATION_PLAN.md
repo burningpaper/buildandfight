@@ -1269,6 +1269,51 @@ Goal: Checked end to end.
 - Success Criteria: Full unit and browser suites pass; frame cost no higher than now.
 - Status: Not Started
 
+# Milestone 16: Giant's Playroom and the bouncy wheels (agreed 2026-12-29)
+
+Level 7, from the design's animated Playroom screen (`LevelPlayroom`, read 2026-12-29) and `LEVELS.md`. Stages 71 and 72 still wait for the players' verdict on Green Hills.
+
+Agreed:
+- **Driving:** you are toy-sized. Pencils are ramps, stacks of books are cliffs, alphabet blocks are steps, and the orange marble run crosses the room overhead.
+- **Danger:** marbles as big as a car roll down the track at you. They warn first. Hop one or get out of the way; a shell sends one back; one hit hurts and shoves but never wrecks a healthy car.
+- **Marbles and robots:** a marble flattens robots too, so a fight can be won with one.
+- **Switches:** shoot or bump a switch on the marble run to choose where the next marble goes. Never needed to finish.
+- **Fights:** built with energy fences from the start, 6 to 8 of them, on Green Hills' numbers (`fighting.ts`).
+- **Gate:** Snapjaw. Jack Springer, the design's own boss, is a milestone of its own.
+- **Prize:** bouncy wheels, in a chest beside the alphabet blocks. They go on the axles and bounce higher the further you fall.
+- **As the other long levels:** about 1,100 m, a flag at least every 140 m, finished with starter parts, alone or together, in a car, helicopter or walking robot.
+- **How hard:** between Frozen Peak and Cloud Islands, its neighbours on the map.
+- **Map:** opens after Frozen Peak, which goes on opening Cloud Islands too, so nothing already open is locked.
+
+How it is shared out: Stage 73 fixes the data shapes first. Stages 74, 75 and 76 touch different files, so three agents build them side by side, each running only its own tests. Stage 77 joins them, and the full suites run once, there.
+
+## Stage 73: The shapes everyone builds on
+Goal: Level data for marbles, switches and the new scenery; the new part's name and place in the rules. No behaviour yet.
+- Success Criteria: Everything compiles; every existing test passes; older saves still load.
+- Status: Complete
+
+## Stage 74: Marbles, switches and the level (simulation)
+Goal: The Playroom can be played from start to gate without pictures.
+- Each player has marbles of their own, as with logs and snowballs; what a marble does to a robot is shared, as a shell's hit is.
+- Success Criteria: Unit: a marble warns first, can be hopped by a starter car, never wrecks a healthy car, flattens a robot; a switch changes the next marble's way; no marble is left stuck; the level rules pass; the chest can be reached with starter parts. Test pilots finish in all three bodies, alone and together. Rushing doesn't.
+- Status: Not Started
+
+## Stage 75: The Playroom on screen
+Goal: It looks and moves like the design's screen.
+- Striped starry wallpaper, window with curtains and clouds, shelf and teddy, planet mobile, paper plane, floorboards, sunbeams and dust; books, pencils, blocks, bouncing beach ball, marble run and marbles.
+- Success Criteria: Screenshots at iPad and iPhone sizes next to the design; the road is always easy to tell from the background; still under Reduce Motion; frame cost no higher than Dino Volcano's.
+- Status: Not Started
+
+## Stage 76: Bouncy wheels
+Goal: A new axle part, won from the chest: rules, saves, build screen, and the bounce.
+- Success Criteria: Unit: a longer fall gives a higher bounce, up to a limit; bounces die away on flat ground, so the car can still be driven and aimed; never flips a level car; won once per player and kept.
+- Status: Not Started
+
+## Stage 77: Put together, feel and balance
+Goal: Checked end to end, alone and together.
+- Success Criteria: Full unit and browser suites pass, with a new one for winning and fitting the wheels. Difficulty measured with the players' own builds.
+- Status: Not Started
+
 ---
 
 ## Decisions (agreed 2026-12-27)

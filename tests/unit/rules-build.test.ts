@@ -27,8 +27,8 @@ const SPEC_TABLE: Record<MountId, PartId[]> = {
   cabinRoof: ['engine', 'cannon', 'wing'],
   nose: ['armour', 'drill', 'saw', 'shield'],
   back: ['booster'],
-  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],
-  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],
+  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
   // Only a helicopter has a mast, and these tests build a car.
   rotor: [],
 };

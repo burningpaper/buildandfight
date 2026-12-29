@@ -24,7 +24,7 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarker, LevelMeteor, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelWater } from './types.ts';
+import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelToy, LevelWater } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -72,6 +72,8 @@ export class LevelBuilder {
   private readonly bridgeList: LevelBridge[] = [];
   private readonly waterList: LevelWater[] = [];
   private readonly vineList: LevelMarker[] = [];
+  private readonly toyList: LevelToy[] = [];
+  private readonly marbleRunList: LevelMarbleRun[] = [];
   /** Steep segments that aren't vertical walls but are meant to be, like a bevelled step. */
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
@@ -306,6 +308,17 @@ export class LevelBuilder {
     return this;
   }
 
+  /** What to draw where the road runs over a giant toy. The road is laid with `roadOnly`, on earth that stays at floor level. */
+  toy(toy: LevelToy): this {
+    this.toyList.push(toy);
+    return this;
+  }
+
+  marbleRun(run: LevelMarbleRun): this {
+    this.marbleRunList.push(run);
+    return this;
+  }
+
   gust(gust: LevelGust): this {
     this.gustList.push(gust);
     return this;
@@ -391,6 +404,8 @@ export class LevelBuilder {
       ...(this.bridgeList.length ? { bridges: this.bridgeList } : {}),
       ...(this.waterList.length ? { water: this.waterList } : {}),
       ...(this.vineList.length ? { vines: this.vineList } : {}),
+      ...(this.toyList.length ? { toys: this.toyList } : {}),
+      ...(this.marbleRunList.length ? { marbleRuns: this.marbleRunList } : {}),
       ...(this.gustList.length ? { gusts: this.gustList } : {}),
       ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
       walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],

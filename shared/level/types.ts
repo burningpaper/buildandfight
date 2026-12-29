@@ -64,6 +64,37 @@ export interface LevelLog {
   wait?: number;
 }
 
+/**
+ * A giant toy that is part of the road (Giant's Playroom). The road itself is
+ * made of chains, like everywhere else; this says what to draw there, and its
+ * edges match them.
+ */
+export type LevelToy =
+  /** A ramp. `from` to `to` is the line along its top, where wheels go. Its rubber is at the right-hand end. */
+  | { kind: 'pencil'; from: GroundPoint; to: GroundPoint }
+  /** One book lying flat, its pages showing at the right. Stacks are several of these. */
+  | { kind: 'book'; left: number; right: number; bottom: number; top: number }
+  | { kind: 'block'; left: number; bottom: number; size: number; letter: string };
+
+/**
+ * An orange track overhead that marbles come down (Giant's Playroom). While a
+ * car is between `trigger` and `until`, one sets off every `every` seconds.
+ */
+export interface LevelMarbleRun {
+  id: string;
+  /** The middle line of the track, from where marbles come into view to its open end. */
+  track: GroundPoint[];
+  trigger: number;
+  until: number;
+  every: number;
+  /** A marble rolling left breaks here... */
+  leftEnd: number;
+  /** ...and one rolling right, sent back or switched, breaks here. */
+  rightEnd: number;
+  /** A switch to shoot or bump, that changes which way the next marbles roll. */
+  switch?: { x: number; y: number };
+}
+
 /** A rope bridge from bank to bank (Whispering Woods). */
 export interface LevelBridge {
   id: string;
@@ -178,7 +209,7 @@ export interface LevelData {
   gate: { x: number; y: number } | null;
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
-  scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket' | 'mushroom' | 'treehouse'; x: number; y: number; scale: number }[];
+  scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket' | 'mushroom' | 'treehouse' | 'beachBall'; x: number; y: number; scale: number }[];
   /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles, Moon Base's meteors). */
   hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[]; meteors?: LevelMeteor[]; logs?: LevelLog[] };
   /** Stones to cross the lava valleys on, and the lava in them (Dino Volcano). */
@@ -187,6 +218,9 @@ export interface LevelData {
   /** Rope bridges, and the water under them (Whispering Woods). */
   bridges?: LevelBridge[];
   water?: LevelWater[];
+  /** Giant toys to drive on, and marble runs overhead (Giant's Playroom). */
+  toys?: LevelToy[];
+  marbleRuns?: LevelMarbleRun[];
   /** Vines hanging over the road, for a saw to cut. */
   vines?: LevelMarker[];
   /** Wind to ride from island to island (Cloud Islands). */
