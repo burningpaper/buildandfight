@@ -10,6 +10,7 @@ import { dodger, stander } from '../support/bossPilots.ts';
 import { Pair, type Device } from '../support/pair.ts';
 import { playTogether } from '../support/pairGame.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
+import { heli, walker } from '../support/pilots.ts';
 
 const FULL_SHIELD = BOSS.shieldHealth * BOSS.togetherShield;
 const FULL = BOSS.health * BOSS.togetherHealth;
@@ -25,6 +26,10 @@ function inArena(flags: [number, number] = [0, 0], build: Build = starterFull): 
   pair.play(0.3);
   return pair;
 }
+
+/** Ways into the boss's body, metres from its middle. */
+const OFFSETS = [-1.8, -1.2, -0.6, 0, 0.6, 1.2, 1.8];
+const VEHICLES = [['car', starterFull], ['helicopter', heli], ['walker', walker]] as const;
 
 const bossOf = (device: Device) => device.run.boss!;
 const both = (pair: Pair) => [pair.one, pair.two];
@@ -221,5 +226,49 @@ describe('messages about the boss', () => {
     ['scrap landing, which each device sees for itself', { type: 'lumpLanded', x: 1, y: 2, hit: true }],
   ])('turns away %s', (_what, event) => {
     expect(isRobotNews(news(event))).toBe(false);
+  });
+});
+
+describe('coming back at the flag while it stands there, fighting the other player', () => {
+  it.each(VEHICLES)('never pushes a %s down through the floor, on either screen', (_name, build) => {
+    for (const offset of OFFSETS) {
+      for (const who of ['one', 'two'] as const) {
+        const pair = inArena([0, 1], build);
+        const back = pair[who].run;
+        // Nobody is at the flag when it paces over there.
+        for (const { run } of both(pair)) run.car.placeAt({ x: 12, y: 1.2 });
+        bossOf(pair.one).state.x = offset;
+        pair.play(0.3);
+        bossOf(pair.one).state.x = offset;
+        pair.play(0.3);
+        back.car.placeAt({ x: 0, y: 1.2 });
+        for (let t = 0; t < 3; t += 0.1) {
+          pair.play(0.1);
+          expect(back.car.pose().y, `${who}, ${offset} m off, after ${t.toFixed(1)} s`).toBeGreaterThan(0);
+        }
+      }
+    }
+  }, 60_000);
+
+  it('is solid again once they have driven out', () => {
+    const pair = inArena([0, 1]);
+    const { run } = pair.one;
+    const boss = bossOf(pair.one);
+    boss.state.x = 0;
+    boss.state.timer = 1000;
+    run.car.placeAt({ x: 0, y: 1.2 });
+    pair.play(0.5);
+    run.car.placeAt({ x: boss.state.x + 5, y: 1.2 });
+    pair.play(0.2);
+    pair.one.play = () => ({ ...NO_CONTROLS, left: true });
+    pair.play(1.5);
+    expect(run.car.pose().x).toBeGreaterThan(boss.state.x + 1.4);
+  });
+
+  it('lifts out anyone who gets under the floor all the same', () => {
+    const { run } = inArena().one;
+    run.car.placeAt({ x: 1, y: -3 });
+    run.step(NO_CONTROLS, 1 / 60);
+    expect(run.car.pose().y).toBeGreaterThan(0.5);
   });
 });

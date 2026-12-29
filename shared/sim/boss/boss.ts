@@ -103,6 +103,8 @@ export const CORE_ID = 'boss-core';
 /** Following: how fast it glides to where it was last said to be (1/s), and the most it will glide before it just jumps, metres. */
 const GLIDE_PER_S = 14;
 const JUMP_M = 4;
+/** A car whose middle is this close to its body, or closer, isn't beside the boss but inside it, metres. */
+const INSIDE_M = 0.6;
 
 const NEAR_ATTACKS: readonly BossAttack[] = ['stomp', 'sweep', 'spit'];
 const FAR_ATTACKS: readonly BossAttack[] = ['spit', 'pounce', 'charge', 'spit', 'pounce'];
@@ -205,6 +207,8 @@ export class Boss {
    * takes a breath first. Its damage stays: trying again always helps.
    */
   playerReturns(someoneFighting: boolean): void {
+    // It may be standing on the flag. It turns solid again once nobody is in the way (settleSolid).
+    this.solid.setActive(false);
     if (this.defeated || someoneFighting || !this.leading) return;
     this.lumps.length = 0;
     Object.assign(this.state, { phase: 'resting', attack: null, timer: BOSS.firstRest, x: this.place.x, y: 0, facing: -1, speed: 0, aim: null, wave: null });
@@ -630,6 +634,12 @@ export class Boss {
     return preys.some((p) => p.alive() && overlaps(box, carBox(p)));
   }
 
+  /** A car can press against its side, or land on its back, but only get this far in by appearing there. */
+  private isInside(preys: readonly Prey[]): boolean {
+    const { x } = this.solid.getPosition();
+    return preys.some((p) => p.alive() && Math.abs(p.x - x) < BOSS.body.ahead + INSIDE_M && p.y - this.place.y < BOSS.body.height);
+  }
+
   /**
    * On its feet it's solid. Charging or leaping it isn't, so it can't squash a car
    * into the floor, and it never turns solid on top of one.
@@ -641,6 +651,8 @@ export class Boss {
       if (this.solid.isActive()) this.solid.setActive(false);
       return;
     }
+    // Someone came back at the flag it's standing on: let them out, not down through the floor.
+    if (this.solid.isActive() && this.isInside(preys)) this.solid.setActive(false);
     if (this.isOnCar(this.bodyBox(), preys)) return;
     if (this.solid.getPosition().x !== x) this.solid.setPosition(new Vec2(x, this.place.y + BOSS.body.height / 2));
     if (!this.solid.isActive()) this.solid.setActive(true);

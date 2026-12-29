@@ -4,6 +4,16 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Fix: the boss who stood on people
+
+"Vehicles are being trapped underground," came the report from the arena, and hours of simulated fights couldn't make it happen. The trouble was how we'd looked: our test drivers were healed every step, so none was ever wrecked, and none ever came back.
+
+Coming back was the whole bug. Since Clankosaurus learned to pace the arena, he sometimes stands on the flag. A wrecked car reappeared there, inside a solid dinosaur, and the physics pushed it out the quickest way: down, through a floor that's only a line. Alone he was sent home at once, but his body stayed one moment longer, and one moment was enough. With a friend still fighting he wasn't sent home at all.
+
+Now he's never solid at the instant somebody comes back, and he turns soft if anyone is inside him. If a vehicle ever does get under that floor again, it's lifted straight back up. The lesson for the test drivers: let them lose.
+
+---
+
 ## 2026-12-29 — Stages 70-72: The fences spread
 
 "The laser walls need to be added to all levels." The verdict on Green Hills was in, and so were the numbers: Player 1 had beaten all eight fences there, wrecked eight times, four of them on one hill. Hard, but beaten. So we left every dial alone and took the fences on tour.

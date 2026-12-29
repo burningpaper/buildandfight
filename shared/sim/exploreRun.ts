@@ -50,6 +50,8 @@ export const SINK_SECONDS = 4;
 const UNSINK_RATE = 2;
 /** How far down to look for the ground under a flying car. */
 const LOOK_DOWN_M = 25;
+/** A vehicle lifted out from under the arena is put down from this far above it, as at a flag, metres. */
+const LIFT_M = 1.2;
 /** About what a car with a few parts on it weighs. */
 const ORDINARY_CAR_KG = 220;
 /** Cars spawn this far above the ground at a checkpoint. */
@@ -256,6 +258,7 @@ export class ExploreRun {
     this.fallIntoClouds(events);
     this.fallIntoWater(events);
     this.riseLava(dt, events);
+    this.liftOntoArena();
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
   }
@@ -370,6 +373,18 @@ export class ExploreRun {
     const { chassis } = this.car;
     const mass = chassis.getMass();
     chassis.applyLinearImpulse(new Vec2(vx * mass, vy * mass), chassis.getWorldCenter(), true);
+  }
+
+  /**
+   * The arena's floor is a line, and there's nothing under it. Whatever pushed
+   * a vehicle through it, nobody is left stuck down there.
+   */
+  private liftOntoArena(): void {
+    if (!this.boss || this.wrecked) return;
+    const { x, y } = this.car.pose();
+    if (groundBelow(this.world, x, y, LOOK_DOWN_M) !== null) return;
+    const floor = groundBelow(this.world, x, y + LOOK_DOWN_M, LOOK_DOWN_M);
+    if (floor !== null) this.car.placeAt({ x, y: floor + LIFT_M });
   }
 
   /** Metres off the ground, for a helicopter; 0 for a car. */

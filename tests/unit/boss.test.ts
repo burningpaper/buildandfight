@@ -2,7 +2,7 @@
  * Clankosaurus (shared/sim/boss): the shield and the core, the attacks that
  * all warn first and can all be dodged, and a fight that is hard but fair.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { ARENA_DIP, CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import type { LevelData } from '../../shared/level/types.ts';
@@ -236,6 +236,23 @@ describe('the fight', () => {
     expect(run.boss!.state).toMatchObject({ health: 400, phase: 'resting' });
     // Back at its own end, give or take the pacing it does there.
     expect(run.boss!.state.x).toBeGreaterThan(19);
+  });
+
+  it.each([['car', starterFull], ['helicopter', heli]])('does not push a %s through the floor if it was standing on the flag when you come back', (_name, build) => {
+    for (const x of [-1, -0.5, 0, 0.5, 1]) {
+      const run = arena(build);
+      run.car.placeAt({ x: 12, y: 1.2 });
+      Object.assign(run.boss!.state, { x, phase: 'resting', timer: 1000 });
+      run.step(NO_CONTROLS, STEP);
+      run.wreck();
+      while (run.wrecked) run.step(NO_CONTROLS, STEP);
+      const lifted = vi.spyOn(run.car, 'placeAt');
+      for (let t = 0; t < 2; t += STEP) {
+        run.step(NO_CONTROLS, STEP);
+        expect(run.car.pose().y, `boss at ${x}`).toBeGreaterThan(0);
+      }
+      expect(lifted).not.toHaveBeenCalled();
+    }
   });
 
   it.each([['car', starterFull], ['helicopter', heli]])('wrecks a starter %s that ignores the warnings again and again, but it still wins', (_name, build) => {
