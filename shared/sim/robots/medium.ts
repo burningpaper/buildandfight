@@ -19,6 +19,9 @@ import { faceToward, rollAlong } from './ground.ts';
 import { launchRocket } from './rockets.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Prey, type Robot } from './types.ts';
 
+/** Higher than any hill a leap can end on, metres. */
+const SKY_M = 40;
+
 export function boingo(robot: Robot, ctx: BrainContext): void {
   const { prey, dt } = ctx;
   robot.cooldown = Math.max(0, robot.cooldown - dt);
@@ -99,8 +102,9 @@ function leap(robot: Robot, ctx: BrainContext): void {
   robot.lift = 0;
   // Look for the ground from the top of the leap, not from where it took
   // off: landing on higher ground used to bury it inside the hill, where
-  // no shell could reach it.
-  robot.y = groundBelow(ctx.world, robot.x, robot.y + height + 1, height + 8) ?? robot.y;
+  // no shell could reach it. A long leap up a hill can end higher still, so
+  // if there's nothing there, look from the sky.
+  robot.y = groundBelow(ctx.world, robot.x, robot.y + height + 1, height + 8) ?? groundBelow(ctx.world, robot.x, robot.y + SKY_M, SKY_M * 2) ?? robot.y;
   if (robot.hopping) {
     robot.hopping = false;
     robot.state = 'awake';

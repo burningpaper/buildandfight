@@ -57,6 +57,20 @@ describe('a fence', () => {
     expect(run.car.pose().x).toBeLessThan(80);
   });
 
+  it('is taller than the highest leap on the Moon, nearly 40 m up', () => {
+    const run = start(starterFull, road(['blockhead']), 1);
+    const wallAt = (y: number) => {
+      let hit = false;
+      run.world.rayCast({ x: 70, y }, { x: 90, y }, (fixture) => {
+        hit ||= (fixture.getUserData() as { id?: string } | null)?.id === 'fence';
+        return 1;
+      });
+      return hit;
+    };
+    expect(wallAt(1)).toBe(true);
+    expect(wallAt(45)).toBe(true);
+  });
+
   it('opens when half the pack is beaten only once the other half is too', () => {
     const run = start(starterFull, road(['zipbug', 'zipbug']));
     run.robots.hit('zipbug-0', 99);

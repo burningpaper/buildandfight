@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 70-72: The fences spread
+
+"The laser walls need to be added to all levels." The verdict on Green Hills was in, and so were the numbers: Player 1 had beaten all eight fences there, wrecked eight times, four of them on one hill. Hard, but beaten. So we left every dial alone and took the fences on tour.
+
+First came one test, over every long level, that says what a fair fence is: six to eight to a level, a flag close by, and solid ground from the flag to the fence. No fighting on a bridge, over lava or in a gust, because a fight means backing away, and backing away into a river isn't a fight. Then three agents took two levels each.
+
+They found things. On the Moon, a car on springs could boost off a crater's rim and sail over a fence with 15 metres to spare, so fences are now 60 metres tall. A Boingo leaping up a hill after a helicopter could land inside the hill, unhurt and unreachable, holding its fence shut; it now looks for the ground from the sky. And a Blockhead in a big pack is a wall behind a wall: plain cars were wrecked 25 times and more. Each level keeps two or three, with small friends.
+
+Levels are about a tenth longer, because you can't stop and fight on a road that's all jumps. Clankosaurus has no fences. He is one.
+
+---
+
 ## 2026-12-29 — Stages 73-77: Giant's Playroom, where the toys are bigger than you
 
 Somewhere there's a bedroom with starry wallpaper and a paper plane going round and round, and you are the smallest thing in it. The hills are stacks of books. The ramps are pencils. And overhead, on a bright orange track, something the size of your car is rolling closer.

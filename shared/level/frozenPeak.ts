@@ -1,21 +1,29 @@
 /**
  * Frozen Peak (LEVELS.md, level 4), laid out one section at a time.
- * Metres, x right, y up. About 1,100 m.
+ * Metres, x right, y up. About 1,300 m.
  *
  * The mountain is snow and ice. Snow grips like ordinary ground; on ice,
  * plain tyres spin and slither, and spiked wheels (the prize) grip as if it
  * were dry. So the climbs are snowy, the flats between them are icy
  * terraces, and the only icy climbs are gentle ones (see `sections/snow.ts`).
  *
+ * As in Green Hills, fights hold the road: eight energy fences, each with a
+ * pack. They stand on the terraces, the lake and the flats, where a car can
+ * back away even on ice. None is on the slide, where the snowball would catch
+ * whoever stopped, or in the tunnel, under the icicles.
+ *
  * The road, left to right:
  *
- *   snowfield start · first ice sheet (Zipbugs) · up the mountain in snowy
- *   steps, with icy terraces and gentle icy ramps between them
+ *   snowfield start · first ice sheet (a small fight) · up the mountain in
+ *   snowy steps, with fights on two icy terraces and on the shoulder, and
+ *   gentle icy ramps between them
  *   · the peak · the long icy slide down
  *   · the pine trees at the bottom, with the spiked-wheel chest behind them
- *   · the frozen lake · icy ledges, one drop after another
+ *   · a fight on the frozen lake · icy ledges, one drop after another
+ *   · a fight at the foot of them
  *   · the crevasse (a booster gap, with a lower road under its ice bridge)
- *   · rolling ice · a last snowy hill · Snapjaw and the gate
+ *   · the icicle tunnel · a fight on rolling ice · a last snowy hill
+ *   · the last fight · Snapjaw and the gate
  *
  * The sections are in `sections/snow.ts`, and the snowy climbs, descents and
  * the crevasse reuse Green Hills' (`sections/hills.ts`) on snow.
@@ -48,38 +56,45 @@ function buildFrozenPeak() {
   meadow(b, { length: 40, humps: 2, humpWidth: 14, humpHeight: 0.6 });
   b.flag('start', 0);
   pines(b, -8, 2);
-  const firstIce = iceSheet(b, { length: 36 });
+  const firstIce = iceSheet(b, { length: 38 });
   swarm(b, firstIce.start + 12);
   b.robot('buzzbolt', firstIce.start + 24);
+  b.fight('first-fence', firstIce.start, firstIce.start + 34);
 
   // ------------------------------------------------ up the mountain, step by step
   const step1 = climb(b, { height: 3, top: 12 });
   b.flag('first-step', step1.topStart + 4);
-  const terrace1 = iceSheet(b, { length: 34, humps: 1, humpWidth: 16 });
-  b.robot('boingo', terrace1.start + 18, 0.5);
-  swarm(b, terrace1.start + 24);
-  b.robot('buzzbolt', terrace1.start + 30);
+  const terrace1 = iceSheet(b, { length: 46, humps: 1, humpWidth: 16 });
+  b.robot('boingo', terrace1.start + 20, 0.5);
+  swarm(b, terrace1.start + 26);
+  b.robot('buzzbolt', terrace1.start + 32);
+  b.fight('step-fence', terrace1.start, terrace1.start + 42);
   climb(b, { height: 4, top: 8 });
   const ramp1 = iceSlope(b, { rise: 3, length: 40 });
-  b.robot('buzzbolt', ramp1.start + 18).robot('rumbleball', ramp1.end - 4);
+  b.robot('buzzbolt', ramp1.start + 18);
   const snowfield = meadow(b, { length: 30, humps: 1, humpWidth: 16, humpHeight: 0.6 });
   b.flag('snowfield', snowfield.start + 12);
   pines(b, snowfield.start + 2, 3);
+  swarm(b, snowfield.end - 3);
 
   const step3 = climb(b, { height: 5, top: 14 });
-  b.robot('rumbleball', step3.topEnd - 2);
-  const terrace2 = iceSheet(b, { length: 40, humps: 2, humpWidth: 15 });
-  swarm(b, terrace2.start + 8);
-  b.robot('buzzbolt', terrace2.start + 16).robot('blockhead', terrace2.start + 26);
-  b.robot('buzzbolt', terrace2.start + 34).robot('rumbleball', terrace2.end - 4);
+  b.flag('icy-terrace', step3.topStart + 4);
+  const terrace2 = iceSheet(b, { length: 46, humps: 2, humpWidth: 15 });
+  b.robot('buzzbolt', terrace2.start + 12);
+  swarm(b, terrace2.start + 18, 2);
+  b.robot('rumbleball', terrace2.start + 26).robot('buzzbolt', terrace2.start + 32);
+  b.fight('terrace-fence', terrace2.start, terrace2.start + 42);
   const step4 = climb(b, { height: 4, top: 10 });
   b.flag('high-ice', step4.topStart + 5);
   const ramp2 = iceSlope(b, { rise: 3, length: 40 });
-  // A Blockhead at the top of an icy ramp: plain tyres can't push past it on the ice.
-  b.robot('buzzbolt', ramp2.start + 22).robot('blockhead', ramp2.end - 3, 0, 'blockhead-icy-ramp');
-  const shoulder = meadow(b, { length: 40, humps: 2, humpWidth: 14, humpHeight: 0.6 });
-  b.robot('boingo', shoulder.start + 10, 0.5).robot('buzzbolt', shoulder.start + 20);
+  b.robot('buzzbolt', ramp2.start + 22);
+  // The shoulder's fight is on snow: a rest from the ice.
+  const shoulder = meadow(b, { length: 58, humps: 2, humpWidth: 14, humpHeight: 0.6 });
+  b.flag('shoulder', shoulder.start + 4);
+  b.robot('buzzbolt', shoulder.start + 22);
   swarm(b, shoulder.start + 28);
+  b.robot('blockhead', shoulder.start + 40);
+  b.fight('shoulder-fence', shoulder.start + 5, shoulder.start + 50);
   pines(b, shoulder.end - 6, 2);
 
   // ------------------------------------------------ the peak, and the long icy slide
@@ -89,11 +104,10 @@ function buildFrozenPeak() {
   // The giant snowball: it waits at the top, and chases whoever rolls past.
   // It bursts at the bottom, before the flag there.
   b.snowball({ id: 'slide-snowball', trigger: slide.start + 12, from: slide.start + 9, to: slide.end - 2 });
-  b.robot('buzzbolt', slide.start + 60).robot('buzzbolt', slide.start + 74);
-  swarm(b, slide.start + 66);
+  // Only robots to run over up here: nobody should have to stop with the snowball coming.
+  swarm(b, slide.start + 66, 4);
   b.flag('mid-slide', slide.start + 128);
-  b.robot('boingo', slide.start + 168, 0.5).robot('blockhead', slide.start + 186).robot('buzzbolt', slide.start + 178);
-  b.robot('rumbleball', slide.start + 206);
+  b.robot('boingo', slide.start + 168, 0.5).robot('buzzbolt', slide.start + 178);
 
   // ------------------------------------------------ the pines at the bottom, and the chest behind them
   const bottom = meadow(b, { length: 50, humps: 1, humpWidth: 18, humpHeight: 0.5 });
@@ -102,22 +116,30 @@ function buildFrozenPeak() {
   const chestX = bottom.start + 40;
   b.chest({ id: 'behind-the-pines', x: chestX, y: b.heightAt(chestX), part: 'spikes' });
   pines(b, bottom.end - 3, 2);
+  b.flag('frozen-lake', bottom.end - 3);
 
   // ------------------------------------------------ the frozen lake
   const lake = iceSheet(b, { length: 60, humps: 2, humpWidth: 16, humpHeight: 0.4 });
-  b.robot('rumbleball', lake.start + 12).robot('buzzbolt', lake.start + 20).robot('buzzbolt', lake.start + 36);
-  swarm(b, lake.start + 28, 4);
-  b.robot('blockhead', lake.start + 42).robot('rumbleball', lake.start + 54);
+  b.robot('buzzbolt', lake.start + 18).robot('rumbleball', lake.start + 24);
+  swarm(b, lake.start + 30);
+  b.robot('boingo', lake.start + 40, 0.5);
+  b.fight('lake-fence', lake.start, lake.start + 52);
 
   // ------------------------------------------------ icy ledges, one drop after another
   ledge(b, { flat: 16, drop: 1.4 });
   const ledgeIce = iceSheet(b, { length: 22 });
   b.flag('ledges', ledgeIce.start + 11);
   ledge(b, { flat: 10, drop: 1.4 });
-  const underLedges = iceSheet(b, { length: 24 });
-  b.robot('boingo', underLedges.start + 12, 0.5);
+  // The fight is below the last ledge, and so is its flag, so no robot can be left up where cars can't go.
+  const underLedges = iceSheet(b, { length: 52 });
+  b.flag('under-the-ledges', underLedges.start + 4);
+  b.robot('buzzbolt', underLedges.start + 22);
+  swarm(b, underLedges.start + 27, 2);
+  b.robot('boingo', underLedges.start + 32, 0.5).robot('buzzbolt', underLedges.start + 38);
+  b.fight('ledge-fence', underLedges.start + 5, underLedges.start + 48);
+  // Nobody up here: it's the run-up to the leap.
   const upAgain = climb(b, { height: 3, top: 10 });
-  b.robot('buzzbolt', upAgain.topEnd - 3);
+  b.flag('before-the-crevasse', upAgain.topStart + 5);
 
   // ------------------------------------------------ the crevasse
   const crevasse = boosterGap(b, { drop: 2, rampAt: 24, flag: 'ice-bridge' });
@@ -125,19 +147,23 @@ function buildFrozenPeak() {
   meadow(b, { length: 13, humps: 1, humpWidth: 12, humpHeight: 0.5 });
   // Through the ice tunnel, under the icicles.
   const tunnel = iceTunnel(b, { id: 'icicle', length: 30, height: 4.4, icicles: 6 });
-  meadow(b, { length: 10, humps: 0, humpWidth: 10, humpHeight: 0 });
+  const mouth = meadow(b, { length: 16, humps: 0, humpWidth: 10, humpHeight: 0 });
+  b.flag('out-of-the-tunnel', mouth.start + 12);
 
   // ------------------------------------------------ rolling ice, and a last snowy hill
   const rollingIce = iceSheet(b, { length: 56, humps: 3, humpWidth: 16, humpHeight: 0.6 });
-  b.robot('boingo', rollingIce.start + 14, 0.5).robot('buzzbolt', rollingIce.start + 22);
-  b.robot('buzzbolt', rollingIce.start + 44);
+  b.robot('boingo', rollingIce.start + 16, 0.5).robot('buzzbolt', rollingIce.start + 22);
+  swarm(b, rollingIce.start + 28);
+  b.robot('buzzbolt', rollingIce.start + 38);
+  b.fight('rolling-fence', rollingIce.start, rollingIce.start + 49);
   const lastHill = climb(b, { height: 3, top: 14 });
   b.flag('last-hill', lastHill.topStart + 4);
   descend(b, { drop: 3, flat: 6 });
-  const lastIce = iceSheet(b, { length: 44 });
-  b.robot('buzzbolt', lastIce.start + 14).robot('rumbleball', lastIce.start + 8).robot('blockhead', lastIce.start + 36);
-  b.robot('buzzbolt', lastIce.start + 24).robot('boingo', lastIce.start + 30, 0.5);
-  swarm(b, lastIce.start + 20);
+  const lastIce = iceSheet(b, { length: 50 });
+  b.robot('buzzbolt', lastIce.start + 8);
+  swarm(b, lastIce.start + 16);
+  b.robot('blockhead', lastIce.start + 34);
+  b.fight('last-fence', lastIce.start, lastIce.start + 45);
   pines(b, lastIce.end - 4, 2);
 
   // ------------------------------------------------ Snapjaw and the gate

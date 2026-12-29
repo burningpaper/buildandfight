@@ -1,6 +1,6 @@
 /**
  * Dusty Dunes (LEVELS.md, level 3), laid out one section at a time.
- * Metres, x right, y up. About 1,100 m.
+ * Metres, x right, y up. About 1,240 m.
  *
  * The desert is about the ground under your wheels. Sand grips less and holds
  * plain wheels back; flat rock is fast. Sinking pits sit in hollows in the
@@ -12,14 +12,19 @@
  *
  * The road, left to right:
  *
- *   start rock · flat sand (Zipbugs) · two dunes · rock shelf · pit
- *   · two dunes (Buzzbolts)                         ← the first 120 m, as before
- *   · soft dunes · a run of pits, short and long, with rock between
+ *   start rock · flat sand, and a small fight · two dunes · rock shelf · pit
+ *   · two dunes (Buzzbolts) · a fight in the soft dunes
+ *   · a run of pits, short and long, with rock between · a fight before the climb
  *   · the long sandy climb (paddle wheels romp up it) to the skeleton,
  *     on its rock floor halfway along, with the paddle-wheel chest
- *   · down again, and rolling dunes under Buzzbolts
- *   · a field of rock shelves with pits between them
- *   · the Rumbleball ridges · Blockhead rock · Snapjaw and the gate
+ *   · down again, and a fight in the rolling dunes
+ *   · a field of rock shelves with pits between them, and a fight past the last
+ *   · the dune sea · a fight on top of the mesa
+ *   · the Rumbleball ridges · the fight on Blockhead rock · Snapjaw and the gate
+ *
+ * Seven energy fences hold the road, each until its pack is beaten. A fight
+ * means backing away, so there's never a pit between a fence and the flag
+ * before it, and hardly a robot near the pits.
  *
  * The sections are in `sections/desert.ts`.
  */
@@ -27,10 +32,7 @@ import { LevelBuilder } from './builder.ts';
 import { rock, rockShelf, sand, sandSlope, sinkingPit } from './sections/desert.ts';
 import type { LevelData } from './types.ts';
 
-/**
- * Zipbugs in a row, 1.3 m apart: drive straight through them. Three early
- * on; the later swarm is bigger.
- */
+/** Zipbugs in a row, 1.3 m apart: drive straight through them. */
 function swarm(b: LevelBuilder, x: number, count = 3): void {
   for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
 }
@@ -43,26 +45,30 @@ function buildDustyDunes() {
   // to a crawl can't climb out of the sinking sand, so short pits are shallower.
   const pit = (width: 7 | 8) => pits.push(sinkingPit(b, { width, depth: width === 8 ? 0.8 : 0.7 }).pit);
 
-  // ------------------------------------------------ the first 120 m, as before
+  // ------------------------------------------------ the first sand, a shelf and a pit
   rock(b, 20);
   b.flag('start', 0);
   b.scenery('cactus', -6, 0, 1).scenery('cactus', 11, 0, 0.7);
-  const flat = sand(b, { flat: 14, count: 2 });
-  swarm(b, flat.start + 7.5);
+  const flat = sand(b, { flat: 38, count: 2 });
+  // A small pack, so the first fence explains itself.
+  swarm(b, flat.start + 14);
+  b.robot('buzzbolt', flat.start + 23);
+  b.fight('first-sand-fence', 1, flat.start + 33);
   const shelf = rockShelf(b, { height: 1.2, length: 18 });
   b.flag('rock-shelf', shelf.start + 6, shelf.top);
   b.scenery('cactus', shelf.start + 8.5, shelf.top, 0.8);
   pit(8);
   const dunes2 = sand(b, { flat: 6, count: 2 });
   b.robot('buzzbolt', dunes2.start + 14).robot('buzzbolt', dunes2.start + 26);
-  // Packs (Stage 33b): most robots come in mixed groups now.
-  swarm(b, dunes2.start + 20);
+  swarm(b, dunes2.start + 20, 2);
 
   // ------------------------------------------------ soft dunes
   const soft = sand(b, { flat: 10, count: 3, width: 18, height: 1.5 });
   b.flag('soft-dunes', soft.start + 4);
-  swarm(b, soft.dunesStart + 26);
-  b.robot('buzzbolt', soft.dunesStart + 32);
+  b.robot('buzzbolt', soft.dunesStart + 26);
+  swarm(b, soft.dunesStart + 31);
+  b.robot('buzzbolt', soft.dunesStart + 40);
+  b.fight('soft-dunes-fence', soft.start + 5, soft.end - 1);
   b.scenery('cactus', soft.dunesStart + 18, b.heightAt(soft.dunesStart + 18), 0.8);
 
   // ------------------------------------------------ a run of pits, short and long
@@ -72,17 +78,19 @@ function buildDustyDunes() {
   sand(b, { flat: 20 });
   pit(8);
   const between = rock(b, 20);
-  b.robot('blockhead', between.start + 12).robot('buzzbolt', between.start + 6);
+  b.robot('buzzbolt', between.start + 8);
   pit(7);
-  const afterPits = sand(b, { flat: 18, count: 2, width: 16, height: 1.6 });
+  const afterPits = sand(b, { flat: 34, count: 2, width: 16, height: 1.6 });
+  // Well clear of the pit, so there's room to back away from the fight.
+  b.flag('before-the-climb', afterPits.start + 20);
   b.robot('buzzbolt', afterPits.dunesStart + 8);
-  swarm(b, afterPits.dunesStart + 20);
-  b.flag('before-the-climb', afterPits.start + 10);
+  swarm(b, afterPits.dunesStart + 13);
+  b.robot('rumbleball', afterPits.dunesStart + 20);
+  b.fight('climb-fence', afterPits.start + 21, afterPits.dunesStart + 31);
 
   // ------------------------------------------------ the long sandy climb to the skeleton
   const up = sandSlope(b, { rise: 5, length: 46 });
   b.robot('buzzbolt', up.start + 30);
-  swarm(b, up.start + 20, 2);
   sand(b, { flat: 8 });
   const skeleton = rock(b, 22);
   b.flag('skeleton', skeleton.start + 3);
@@ -95,9 +103,10 @@ function buildDustyDunes() {
 
   // ------------------------------------------------ rolling dunes under Buzzbolts
   const rolling = sand(b, { flat: 14, count: 4, width: 16, height: 2 });
-  b.robot('buzzbolt', rolling.dunesStart + 12).robot('buzzbolt', rolling.dunesStart + 46);
-  swarm(b, rolling.dunesStart + 38, 5);
-  b.robot('blockhead', rolling.dunesStart + 30).robot('rumbleball', rolling.dunesStart + 54);
+  b.robot('buzzbolt', rolling.dunesStart + 16);
+  swarm(b, rolling.dunesStart + 24);
+  b.robot('buzzbolt', rolling.dunesStart + 32).robot('rumbleball', rolling.dunesStart + 38);
+  b.fight('rolling-dunes-fence', rolling.start, rolling.dunesStart + 48);
   const restRock = rock(b, 16);
   b.flag('rolling-dunes', restRock.start + 8);
 
@@ -113,43 +122,53 @@ function buildDustyDunes() {
   pit(7);
   sand(b, { flat: 6 });
   const shelf3 = rockShelf(b, { height: 1.2, length: 20 });
-  b.robot('blockhead', shelf3.topEnd - 1, 0).robot('buzzbolt', shelf3.topEnd - 8);
-  sand(b, { flat: 20 });
+  b.flag('last-shelf', shelf3.topStart + 6, shelf3.top);
+  const pastShelves = sand(b, { flat: 50 });
+  b.robot('buzzbolt', pastShelves.start + 20);
+  swarm(b, pastShelves.start + 23, 2);
+  b.robot('buzzbolt', pastShelves.start + 28).robot('rumbleball', pastShelves.start + 32);
+  b.fight('shelves-fence', shelf3.topEnd, pastShelves.start + 42);
 
   // ------------------------------------------------ the dune sea, and a mesa to rest on
   const sea = sand(b, { count: 3, width: 18, height: 2.2 });
-  b.robot('buzzbolt', sea.start + 27).robot('blockhead', sea.start + 36);
-  swarm(b, sea.start + 12, 2);
-  swarm(b, sea.start + 44);
+  b.robot('buzzbolt', sea.start + 27);
+  swarm(b, sea.start + 36);
   const seaRock = rock(b, 16);
   b.flag('dune-sea', seaRock.start + 10);
   pit(8);
   sand(b, { flat: 20 });
   const mesaUp = sandSlope(b, { rise: 3, length: 28 });
-  const mesa = rock(b, 24);
+  const mesa = rock(b, 56);
   b.flag('mesa', mesa.start + 4);
-  b.robot('blockhead', mesa.end - 2, 0, 'blockhead-mesa');
+  b.robot('buzzbolt', mesa.start + 30);
+  swarm(b, mesa.start + 34);
+  b.robot('buzzbolt', mesa.start + 39).robot('rumbleball', mesa.start + 43);
+  b.fight('mesa-fence', mesa.start + 5, mesa.start + 52);
   b.scenery('cactus', mesa.start + 12, b.y, 1);
   sandSlope(b, { rise: -3, length: 28 });
-  sand(b, { flat: 16, count: 2, width: 16, height: 1.6 });
+  const belowMesa = sand(b, { flat: 16, count: 2, width: 16, height: 1.6 });
+  b.flag('below-the-mesa', belowMesa.start + 8);
   b.robot('buzzbolt', mesaUp.start + 14);
 
   // ------------------------------------------------ the Rumbleball ridges
   const ridge = sand(b, { count: 1, height: 2.4, flatAfter: 2 });
-  b.robot('rumbleball', ridge.start + 8, 0, 'rumbleball-ridge').robot('buzzbolt', ridge.start + 4);
+  b.robot('rumbleball', ridge.start + 8, 0, 'rumbleball-ridge');
   pit(8);
   const gap = sand(b, { flat: 22 });
   b.flag('ridges', gap.start + 14);
   const ridge2 = sand(b, { count: 1, width: 20, height: 2.6, flatAfter: 10 });
-  b.robot('rumbleball', ridge2.start + 10, 0, 'rumbleball-ridge-2').robot('buzzbolt', ridge2.start + 16);
+  b.robot('rumbleball', ridge2.start + 10, 0, 'rumbleball-ridge-2');
 
   // ------------------------------------------------ Blockhead rock, a last pit, and the gate
-  const blockRock = rock(b, 40);
+  const blockRock = rock(b, 60);
   b.flag('blockhead-rock', blockRock.start + 4);
-  b.robot('blockhead', blockRock.start + 26, 0, 'blockhead-rock').robot('rumbleball', blockRock.start + 34);
-  swarm(b, blockRock.start + 19);
+  // Few friends for the Blockhead: its shield makes for a long fight already.
+  swarm(b, blockRock.start + 31);
+  b.robot('blockhead', blockRock.start + 42, 0, 'blockhead-rock');
+  b.fight('blockhead-rock-fence', blockRock.start + 5, blockRock.start + 54);
   b.scenery('cactus', blockRock.start + 34, b.y, 0.7);
   const lastDunes = sand(b, { flat: 8, count: 2, width: 16, height: 1.8, flatAfter: 4 });
+  b.flag('last-dunes', lastDunes.start + 3);
   b.robot('buzzbolt', lastDunes.dunesStart + 10).robot('buzzbolt', lastDunes.dunesStart + 24);
   pit(7);
   sand(b, { flat: 20 });

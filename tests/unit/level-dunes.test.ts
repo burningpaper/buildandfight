@@ -11,6 +11,7 @@ import { ExploreRun, SINK_SECONDS, type ExploreEvent, type RunControls } from '.
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
+import { FENCED, brawler } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
 const QUIET: LevelData = { ...DUSTY_DUNES, robots: [] };
@@ -121,13 +122,14 @@ describe('sinking pits', () => {
 });
 
 describe('playing Dusty Dunes through', () => {
-  // Since Stage 33b a few wrecks on the way are expected: see balance.test.ts.
+  // A few wrecks on the way are expected: see balance.test.ts. Since Stage 71
+  // fences hold the road, so it stops to fight instead of holding right and Fire.
   it('the starter build fights its way from the start to the gate', () => {
-    const p = play(DUSTY_DUNES, starterFull, 600);
+    const p = play(DUSTY_DUNES, starterFull, FENCED.seconds, brawler);
     expect(happened(p, 'levelFinished')).toHaveLength(1);
     expect(happened(p, 'chestTouched').map(({ e }) => (e.type === 'chestTouched' ? e.id : ''))).toEqual(['skeleton']);
-    // Holding right and Fire, it's about five minutes now.
-    expect(p.seconds).toBeLessThan(420);
+    // About seven and a half minutes for a player who never dodges.
+    expect(p.seconds).toBeLessThan(600);
   });
 
   it('a bare car with no engine or booster still drives the whole road, and never sinks', () => {
@@ -154,7 +156,8 @@ describe('playing Dusty Dunes through', () => {
   });
 
   it('a car with no cannon and no drill cannot get past Snapjaw', () => {
-    const p = play(DUSTY_DUNES, bare, 120);
+    // Without the fences, which would stop it long before the gate.
+    const p = play({ ...DUSTY_DUNES, fights: undefined }, bare, 120);
     expect(happened(p, 'levelFinished')).toHaveLength(0);
   });
 });

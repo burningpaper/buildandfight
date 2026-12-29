@@ -63,6 +63,17 @@ describe('the shape of Cloud Islands', () => {
   });
 });
 
+describe('the fights', () => {
+  it('are each on one island, with room behind the flag to back away', () => {
+    for (const fight of CLOUD_ISLANDS.fights!) {
+      const before = CLOUDS.crossings.filter((c) => c.farLip < fight.back).at(-1);
+      const after = CLOUDS.crossings.find((c) => c.lip > fight.back)!;
+      if (before) expect(fight.back - before.farLip, fight.id).toBeGreaterThan(15);
+      expect(after.lip - fight.x, fight.id).toBeGreaterThan(10);
+    }
+  });
+});
+
 describe('gusts', () => {
   const steady: LevelGust = { id: 'steady', path: [[0, 1], [10, 5], [20, 1]] };
   const puffing: LevelGust = { ...steady, id: 'puffing', puffs: { blow: 2, rest: 1 } };

@@ -34,9 +34,10 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, lev
     }
   });
 
-  it('is about 1,100 m long (decision 9: five times the first levels)', () => {
+  // Fences need clear road in front of them, so levels grew by about a tenth (Stage 71).
+  it('is about 1,100 to 1,300 m long (decision 9: five times the first levels)', () => {
     expect(level.gate!.x).toBeGreaterThan(1000);
-    expect(level.gate!.x).toBeLessThan(1250);
+    expect(level.gate!.x).toBeLessThan(1350);
   });
 
   it('has 40 to 60 robots, mostly in packs (Stage 33b)', () => {

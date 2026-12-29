@@ -7,7 +7,7 @@
  * stays open.
  *
  * It's a wall only vehicles feel: shells and rockets fly through. It's taller
- * than any helicopter can fly.
+ * than any helicopter can fly or any car can leap.
  */
 import { Box, Vec2, type Body, type World } from 'planck';
 import type { LevelFight } from '../level/types.ts';
@@ -18,8 +18,8 @@ export const FENCE = {
   halfWidth: 0.2,
   /** From this far below the ground at its foot (so nothing slips under)... */
   below: 2,
-  /** ...to this far above it. */
-  height: 24,
+  /** ...to this far above it. On the Moon a sprung car boosting off a crater's rim gets nearly 40 m up. */
+  height: 60,
   /** A car this close is held up by the fence, not stuck, metres from its middle. */
   heldUpWithin: 4,
 };

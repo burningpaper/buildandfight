@@ -1263,12 +1263,12 @@ Goal: The players try Green Hills before the other levels change.
 Goal: Whispering Woods, Dusty Dunes, Frozen Peak, Cloud Islands, Moon Base and Dino Volcano get the same shape. Clankosaurus is unchanged.
 - The rules for a fair fence are one test over every long level (`tests/unit/fences.test.ts`), written first. Then three agents take two levels each.
 - Success Criteria: The same tests on every level, in car, helicopter and walker, alone and together. No fight on a bridge, a leap or rising lava.
-- Status: In Progress
+- Status: Complete (2026-12-29). Seven or eight fences in each. A plain car that never dodges is wrecked about 3 times in Whispering Woods and Dusty Dunes, 6 to 8 in Frozen Peak, Cloud Islands and Dino Volcano, 10 on Moon Base; the players' own builds 1 to 5. Levels grew by up to a tenth, for clear road to fight on. Blockheads went from about five a level to two or three, because a Blockhead in a big pack wrecked plain cars 25 times and more. Fences are 60 m tall now: on the Moon, a sprung car could leap the old 24.
 
 ## Stage 72: Feel and balance
 Goal: Checked end to end.
 - Success Criteria: Full unit and browser suites pass; frame cost no higher than now.
-- Status: Not Started
+- Status: Complete (2026-12-29), except that nobody has tried it on a real iPad. Player notes from every level land in `data/fights.jsonl`.
 
 # Milestone 16: Giant's Playroom and the bouncy wheels (agreed 2026-12-29)
 

@@ -103,6 +103,27 @@ describe('driving Moon Base', () => {
     lowest.forEach((low, i) => expect(low, `crater ${i + 1}`).toBeGreaterThan(0));
   });
 
+  it.each([
+    ['the starter build', starterFull],
+    ['a bare car', bare],
+  ])('%s clears the next crater from a standing start at a fence', (_name, build) => {
+    for (const fight of MOON_BASE.fights!) {
+      const next = MOON.craters.find((c) => c.lipX > fight.x);
+      if (!next) continue;
+      const run = new ExploreRun(build, { ...QUIET, fights: undefined }, defaultTuning(), 'me');
+      run.car.placeAt({ x: fight.x - 2.5, y: fight.y + 1.2 });
+      for (let t = 0; t < 1.5; t += STEP) run.step(NO_CONTROLS, STEP);
+      let lowest = Infinity;
+      for (let t = 0; t < 30 && run.car.pose().x < next.farX; t += STEP) {
+        run.step({ ...NO_CONTROLS, right: true }, STEP);
+        const { x, y } = run.car.pose();
+        if (x > next.lipX) lowest = Math.min(lowest, y - next.farY);
+      }
+      expect(run.car.pose().x, fight.id).toBeGreaterThan(next.farX);
+      expect(lowest, fight.id).toBeGreaterThan(0);
+    }
+  });
+
   it('lands boosted jumps on its wheels', () => {
     const { finished, worstLanding } = cross(starterFull, true);
     expect(finished).toBe(true);

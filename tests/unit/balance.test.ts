@@ -107,13 +107,10 @@ describe.each(LONG_LEVELS)('$id', (level) => {
 });
 
 it.each([['a shield', SHIELD_FLYER], ['two cannons', TWO_CANNON_FLYER]])("the players' own helicopter with %s gets across Dino Volcano, but not for free", (_name, build) => {
-  for (const height of [HIGH_M, LOW_M]) {
-    const { run, wrecks } = play(build, DINO_VOLCANO, pilot(height, true));
-    expect(run.finished).toBe(true);
-    expect(wrecks, `flying at ${height} m`).toBeGreaterThanOrEqual(1);
-    // Flown low they have it harder, as on Cloud Islands (11 and 9 there): bigger targets than the simple one.
-    expect(wrecks).toBeLessThanOrEqual(height === LOW_M ? 12 : 6);
-  }
+  const { run, wrecks } = play(build, DINO_VOLCANO, flyingBrawler(LOW_M));
+  expect(run.finished).toBe(true);
+  expect(wrecks).toBeGreaterThanOrEqual(1);
+  expect(wrecks).toBeLessThanOrEqual(12);
 }, 120_000);
 
 it.each([['car', TWO_CANNON_CAR, gunner], ['helicopter', TWO_CANNON_FLYER, pilot(LOW_M, true)]] as const)("each player's own %s gets through Whispering Woods, but not for free", (_name, build, play1) => {

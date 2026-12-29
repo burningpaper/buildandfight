@@ -11,12 +11,14 @@ import { isBuilt } from '../../shared/level/registry.ts';
 import { ICE_CLIMB_LIMIT } from '../../shared/level/sections/snow.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
+import { FENCED, brawler } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
-const QUIET: LevelData = { ...FROZEN_PEAK, robots: [] };
+const QUIET: LevelData = { ...FROZEN_PEAK, robots: [], fights: undefined };
 const withSpikes = (build: Build): Build => ({ parts: { ...build.parts, rearAxle: 'spikes', frontAxle: 'spikes' }, springs: {} });
 const boosting = (run: ExploreRun) => PEAK.gaps.some((gap) => run.car.pose().x > gap.rampStart + 1 && run.car.pose().x < gap.lip);
 const holdRight = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right: true, fire: true, boost: boosting(run) });
@@ -78,24 +80,40 @@ describe('driving Frozen Peak', () => {
   });
 
   // At full speed ice doesn't slow a car down; it bites when you set off,
-  // which on a real run means after every fight. So this one has robots.
-  it('with the robots there, spiked wheels get through quicker and with no more wrecks', () => {
-    const fight = (build: Build) => {
+  // which on a real run means in and after every fight. How long a whole run
+  // takes is now mostly about the fights, so this looks at setting off itself.
+  it('on every icy fight ground, spiked wheels set off quicker', () => {
+    const secondsToSetOff = (build: Build, from: number) => {
+      const run = new ExploreRun(build, QUIET, defaultTuning(), 'me');
+      run.car.placeAt({ x: from, y: groundBelow(run.world, from, 60, 100)! + 1.2 });
+      for (let i = 0; i < 60; i++) run.step(NO_CONTROLS, STEP);
+      let t = 0;
+      for (; t < 20 && run.car.pose().x < from + 15; t += STEP) run.step(holdRight(run), STEP);
+      return t;
+    };
+    const onIce = FROZEN_PEAK.fights!.filter(({ id }) => id !== 'shoulder-fence');
+    expect(onIce).toHaveLength(7);
+    for (const { id, x } of onIce) {
+      expect(secondsToSetOff(withSpikes(starterFull), x - 20), id).toBeLessThan(secondsToSetOff(starterFull, x - 20) * 0.95);
+    }
+  });
+
+  // One fight can go either way, so this is the sum of several runs.
+  it('at the fences, spiked wheels mean fewer wrecks', () => {
+    const wrecksIn = (build: Build, waitSteps: number) => {
       const run = new ExploreRun(build, FROZEN_PEAK, defaultTuning(), 'me');
       let wrecks = 0;
-      let t = 0;
-      for (; t < 600 && !run.finished; t += STEP) {
+      for (let i = 0; i < waitSteps; i++) run.step(NO_CONTROLS, STEP);
+      for (let t = 0; t < FENCED.seconds && !run.finished; t += STEP) {
         if (run.stuck) run.backToCheckpoint();
-        for (const e of run.step(holdRight(run), STEP)) if (e.type === 'wrecked') wrecks++;
+        for (const e of run.step(brawler(run), STEP)) if (e.type === 'wrecked') wrecks++;
       }
-      return { t, wrecks, finished: run.finished };
+      expect(run.finished).toBe(true);
+      return wrecks;
     };
-    const tyres = fight(starterFull);
-    const spikes = fight(withSpikes(starterFull));
-    expect(tyres.finished && spikes.finished).toBe(true);
-    expect(spikes.t).toBeLessThan(tyres.t * 0.95);
-    expect(spikes.wrecks).toBeLessThanOrEqual(tyres.wrecks);
-  }, 120_000);
+    const allWrecks = (build: Build) => [0, 11, 22, 33, 44, 55, 66, 77].reduce((sum, wait) => sum + wrecksIn(build, wait), 0);
+    expect(allWrecks(withSpikes(starterFull))).toBeLessThan(allWrecks(starterFull));
+  }, 240_000);
 
   it('the starter build on plain tyres drives the whole road', () => {
     expect(secondsToGate(QUIET, starterFull)).toBeLessThan(300);

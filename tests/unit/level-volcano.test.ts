@@ -16,10 +16,10 @@ import type { Prey } from '../../shared/sim/robots/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
-import { heli } from '../support/pilots.ts';
+import { P1_SAW_CAR, heli } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
-const QUIET: LevelData = { ...DINO_VOLCANO, robots: [] };
+const QUIET: LevelData = { ...DINO_VOLCANO, robots: [], fights: undefined };
 const right = (): RunControls => ({ ...NO_CONTROLS, right: true });
 const still = (): RunControls => NO_CONTROLS;
 const crumbler = VOLCANO.crossings[1]!.stones[0]!;
@@ -49,9 +49,10 @@ describe('getting across', () => {
     expect(count(events, 'lavaTouched')).toBe(0);
   });
 
-  it('a car that starts from a standstill at any flag can still get to the next', () => {
+  // The flags past the fences are close to the stones, so the run-up matters, most of all to Player 1's heavier car.
+  it.each([['the starter car', starterFull], ["Player 1's car", P1_SAW_CAR]])('%s, starting from a standstill at any flag, can still get to the next', (_name, build) => {
     for (let flag = 0; flag < QUIET.checkpoints.length - 1; flag++) {
-      const run = new ExploreRun(starterFull, QUIET, defaultTuning(), 'me', flag);
+      const run = new ExploreRun(build, QUIET, defaultTuning(), 'me', flag);
       const { events } = play(run, right, 40, (seen) => count(seen, 'checkpoint') > 0);
       expect(count(events, 'checkpoint'), QUIET.checkpoints[flag]!.id).toBeGreaterThan(0);
       expect(count(events, 'lavaTouched'), QUIET.checkpoints[flag]!.id).toBe(0);

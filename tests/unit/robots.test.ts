@@ -576,3 +576,16 @@ describe('fighting through Green Hills', () => {
     expect(r.car.pose().x).toBeLessThan(GREEN_HILLS.robots.find((x) => x.kind === 'snapjaw')!.x);
   });
 });
+
+describe('a Boingo leaping up a long hill at a helicopter', () => {
+  it('lands on the hill, not inside it, where nobody could reach it', () => {
+    const slope = flatLevel(one('boingo', 40, 0), [[-100, 20], [-100, 0], [40, 0], [80, 18], [400, 18], [400, 30]]);
+    const run = new ExploreRun(bare, slope, defaultTuning(), 'me');
+    const robot = run.robots.robots[0]!;
+    // Half a leap ahead of a fast helicopter, this is how far it can go.
+    Object.assign(robot, { state: 'busy', timer: 0, fromX: 40, toX: 66, leapHeight: 5, leapHit: true });
+    for (let t = 0; t < 2; t += STEP) run.step(NO_CONTROLS, STEP);
+    expect(robot.x).toBeGreaterThan(60);
+    expect(robot.y).toBeCloseTo(groundBelow(run.world, robot.x, 60, 100)!, 1);
+  });
+});
