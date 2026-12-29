@@ -139,7 +139,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
   if (typeof v.wrecked !== 'boolean' || (v.steer !== -1 && v.steer !== 0 && v.steer !== 1)) return false;
   if (v.drillBox !== null && !isBox(v.drillBox)) return false;
-  if (![v.saw, v.magnet, v.carrying, v.lifting].every(isMaybe)) return false;
+  if (![v.saw, v.magnet, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;

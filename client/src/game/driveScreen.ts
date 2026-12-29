@@ -24,6 +24,7 @@ import { bossTextures, type BossTextures } from '../render/bossRig.ts';
 import { BossFall } from '../render/bossFall.ts';
 import { BossView } from '../render/bossView.ts';
 import type { ChestOpened } from '../net/profileClient.ts';
+import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
 import { LivingBackdrop } from '../render/living/livingBackdrop.ts';
 import { CloudsView } from '../render/cloudsView.ts';
 import { DustView } from '../render/dustView.ts';
@@ -187,6 +188,8 @@ export class DriveScreen {
   private readonly world = new Container();
   private readonly camera: Camera;
   private readonly carView: VehicleView;
+  /** Under water, a car or walker rides in a bubble of air. */
+  private readonly bubble: AirBubble | null;
   private readonly levelView: LevelView;
   private readonly dust: DustView;
   /** The car blowing apart when robots wreck it. */
@@ -214,6 +217,12 @@ export class DriveScreen {
   private toldAboutLogs = false;
   private toldAboutMarbles = false;
   private toldAboutSwitch = false;
+  /** Train Yard's three things to know. */
+  private readonly trainsTold = new Set<'train' | 'signal' | 'bridge'>();
+  private toldAboutBubbles = false;
+  private toldAboutJellyfish = false;
+  private toldAboutBalls = false;
+  private toldToThrow = false;
   /** Valleys whose lava has been warned about. */
   private readonly lavaTold = new Set<string>();
   private readonly cards: LevelCards | null;
@@ -283,7 +292,7 @@ export class DriveScreen {
     this.playroomView = level.toys || level.marbleRuns ? new PlayroomView(level, prefersReducedMotion()) : null;
     if (this.playroomView) this.levelView.dress(this.playroomView.under, this.playroomView.over);
     this.placeView = placeViewFor(level, prefersReducedMotion());
-    this.fenceView = level.fights ? new FenceView(prefersReducedMotion()) : null;
+    this.fenceView = level.fights ? new FenceView(prefersReducedMotion(), level.tower) : null;
     this.fightNotes = new FightNotes(level.id, () => this.friendHere() !== null, (record) => options.onFight?.(record));
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
@@ -303,7 +312,8 @@ export class DriveScreen {
       this.world.addChild(this.partner.root);
     }
     this.carView = new VehicleView(build, parts, prefersReducedMotion());
-    this.world.addChild(this.dust.root, this.carView.root, this.hazardView.root, this.explosion.root);
+    this.bubble = airBubbleFor(level.id, build, prefersReducedMotion());
+    this.world.addChild(this.dust.root, this.carView.root, ...(this.bubble ? [this.bubble.root] : []), this.hazardView.root, this.explosion.root);
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
     if (this.cloudsView) this.world.addChild(this.cloudsView.front);
@@ -412,7 +422,9 @@ export class DriveScreen {
     const pose = this.session.pose(blend);
     const { run } = this.session;
     this.carView.root.visible = !run.wrecked;
+    this.carView.carry(run.grabber?.holding != null);
     this.carView.update(pose, dt);
+    this.bubble?.update(pose, { wrecked: run.wrecked, health: run.health.value }, dt);
     this.carView.aimTurrets(run.cannons.aims);
     this.showSinking(run.sinkDepth);
     this.kickUpDust(dt, pose);
@@ -434,9 +446,10 @@ export class DriveScreen {
     this.camera.apply(this.world);
     const view = { left: this.camera.leftEdge(), width: this.camera.visibleWidth() };
     this.hazardView.update(run.hazards, dt, view);
-    this.fenceView?.update(run.fences.fences, run.robots.robots, pose.x, dt, view);
+    this.fenceView?.update(run.fences.fences, run.robots.robots, pose.x, dt, view, pose.y);
     this.hitFlash.update(run.health.value, run.wrecked);
     this.askForWeapon();
+    this.tellOfTrains(pose.x);
     this.woodsView?.update(run.bridges.bridges, run.vines.vines, dt, view);
     this.playroomView?.update(run.marbles.runs, dt, view);
     this.placeView?.update(run, dt, view);
@@ -451,8 +464,9 @@ export class DriveScreen {
     this.partner?.update(dt, this.camera, width, height);
     this.dropout?.update(dt);
     this.sendMove(dt);
-    this.backdrop.update(this.camera.x, this.camera.usualPixelsPerMetre, this.time);
+    this.backdrop.update(this.camera.x, this.camera.usualPixelsPerMetre, this.time, this.options.level.tower ? Math.max(0, this.camera.y) : 0);
     this.controls.setCharge('boost', this.session.car.boostCharge());
+    if (run.grabber) this.controls.setCharge('grab', run.grabber.charge);
     this.debug?.tick(dt);
   }
 
@@ -478,7 +492,7 @@ export class DriveScreen {
       if (this.shellsNoted.has(shell)) continue;
       this.shellsNoted.add(shell);
       if (this.shotsToTell.length >= MAX_SHOTS_TOLD) continue;
-      this.shotsToTell.push({ x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy });
+      this.shotsToTell.push({ x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy, ...(shell.rock ? { rock: true } : {}) });
     }
   }
 
@@ -518,6 +532,19 @@ export class DriveScreen {
           this.shellView.burst('flash', event.x, event.y);
           break;
         case 'shellLanded':
+          this.shellView.burst('puff', event.x, event.y);
+          break;
+        case 'wreckingBallHit':
+          this.explosion.shakeScreen(0.25);
+          if (!this.toldAboutBalls) this.notices.say('Bonk! Go when it swings away!', 2.2);
+          this.toldAboutBalls = true;
+          break;
+        case 'grabbed':
+          if (event.what !== 'nothing') this.shellView.burst('spark', event.x, event.y);
+          if (event.what !== 'nothing' && !this.toldToThrow) this.notices.say('Got it! Grab again to throw!', 2);
+          this.toldToThrow ||= event.what !== 'nothing';
+          break;
+        case 'thrown':
           this.shellView.burst('puff', event.x, event.y);
           break;
         case 'shellHit':
@@ -569,6 +596,30 @@ export class DriveScreen {
           this.playroomView?.switched(event.id);
           if (!this.toldAboutSwitch) this.notices.say(event.way === 1 ? 'Now the marbles roll at the robots!' : 'Now the marbles roll at you!', 2.2);
           this.toldAboutSwitch = true;
+          break;
+        case 'signalFlashing':
+          this.sayOfTrains('signal', Object.values(this.options.build.parts).includes('cannon') ? 'A signal! Shoot it or hold back!' : 'A signal! Hold back!');
+          break;
+        case 'lowBridgeAhead':
+          this.sayOfTrains('bridge', isHelicopter(this.options.build) ? 'Low bridge! Fly lower!' : 'Low bridge! Get down off the boxes!');
+          break;
+        case 'signalHit':
+        case 'lowBridgeHit':
+          this.explosion.shakeScreen(0.2);
+          break;
+        case 'jetCaught':
+          if (!this.toldAboutBubbles) this.notices.say('Bubbles lift you up!', 2);
+          this.toldAboutBubbles = true;
+          break;
+        case 'rideAhead':
+          this.notices.say('Stop in the bubbles to reach the ship!', 2.6);
+          break;
+        case 'jellyWarning':
+          if (!this.toldAboutJellyfish) this.notices.say('Keep away from glowing jellyfish!', 2.4);
+          this.toldAboutJellyfish = true;
+          break;
+        case 'jellyZapped':
+          if (event.hit) this.explosion.shakeScreen(0.2);
           break;
         case 'vineCut':
           this.hazardView.vineCut(event.x, event.y);
@@ -644,11 +695,28 @@ export class DriveScreen {
 
   /** At a shut fence with nothing to fight with: say what's missing. */
   private askForWeapon(): void {
-    if (this.toldToFitWeapon || !this.session.run.fences.holdingUp(this.session.car.pose().x)) return;
+    if (this.toldToFitWeapon || !this.heldUp()) return;
     this.toldToFitWeapon = true;
     const { parts } = this.options.build;
-    if (Object.values(parts).some((part) => part === 'cannon' || part === 'drill' || part === 'saw')) return;
+    if (Object.values(parts).some((part) => part === 'cannon' || part === 'drill' || part === 'saw' || part === 'grab')) return;
     this.notices.say('You need a cannon! Fit one in the garage.', 4);
+  }
+
+  /** Coming to the first platform's edge: nobody has to drive over the gap. */
+  private tellOfTrains(x: number): void {
+    const line = this.options.level.railways?.[0];
+    if (line && x > line.from[0] - 16 && x < line.from[0]) this.sayOfTrains('train', 'Wait for a train, then ride it!');
+  }
+
+  private sayOfTrains(what: 'train' | 'signal' | 'bridge', words: string): void {
+    if (this.trainsTold.has(what)) return;
+    this.trainsTold.add(what);
+    this.notices.say(words, 2.6);
+  }
+
+  private heldUp(): boolean {
+    const { x, y } = this.session.car.pose();
+    return this.session.run.fences.holdingUp(x, y) !== null;
   }
 
   /** What to do about a rolling log, with what's on this build. */
@@ -843,6 +911,7 @@ export class DriveScreen {
     this.woodsView?.destroy();
     this.playroomView?.destroy();
     this.placeView?.destroy();
+    this.bubble?.destroy();
     this.levelView.destroy();
     this.world.destroy({ children: true });
   }

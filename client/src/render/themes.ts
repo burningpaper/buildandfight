@@ -169,6 +169,38 @@ export const DINO_VOLCANO_THEME: LevelTheme = {
   dust: '#8a5566',
 };
 
+export const TRAIN_YARD_THEME: LevelTheme = {
+  // The high bridge is six metres up, and the engines on it are taller than a car.
+  viewHeightM: 13,
+  ground: {
+    soil: ['#8a6350', '#6b4838', '#3b2822'],
+    stone: 'rgba(214,170,140,.24)',
+    cave: '#3b2822',
+    // Gravel, under the rails.
+    cap: { depth: 13, edge: ['#c4a08a', '#8f6f5e', '#6b5048'] },
+    capped: ['sand'],
+    // Platforms are pale stone, so you can see at a glance what stands still.
+    strokes: lines({ colour: '#8f6f5e', width: 0.2 }, { colour: '#cdbba9', width: 0.12, light: '#fff3dc', slab: 0.34 }),
+  },
+  dust: '#d9b59a',
+};
+
+export const DEEP_SEA_THEME: LevelTheme = {
+  // Room above for the bubble jets and the ship; and swimming high, the camera pulls back to keep the sand in view.
+  viewHeightM: 13,
+  cameraPullsBack: true,
+  ground: {
+    soil: ['#dcb878', '#a87f4b', '#5f4a3c'],
+    stone: 'rgba(255,240,205,.28)',
+    cave: '#4a3a33',
+    cap: { depth: 18, edge: ['#fff0c0', '#eacb8c', '#c9a062'] },
+    capped: SOFT,
+    strokes: lines({ colour: '#eacb8c', width: 0.3 }, { colour: '#8d7a78', width: 0.22 }),
+  },
+  dust: '#f3dfae',
+  dustDrifts: true,
+};
+
 export const GIANTS_PLAYROOM_THEME: LevelTheme = {
   // Room above the cars for the marble runs, at the design's own scale.
   viewHeightM: 13,
@@ -184,6 +216,21 @@ export const GIANTS_PLAYROOM_THEME: LevelTheme = {
     strokes: lines({ colour: '#e9b478', width: 0.1, light: '#fff0d2', slab: 0.2 }, { colour: '#e9b478', width: 0.1, light: '#fff0d2', slab: 0.2 }),
   },
   dust: '#f6dcb4',
+};
+
+export const SKYSCRAPER_SITE_THEME: LevelTheme = {
+  // Room to see what's swinging overhead.
+  viewHeightM: 13,
+  ground: {
+    // Only the street has any: the floors above it are drawn by cityView.ts.
+    soil: ['#4a3a72', '#2f2453', '#1c1538'],
+    stone: 'rgba(190,170,255,.12)',
+    cave: '#1c1538',
+    cap: { depth: 12, edge: ['#8d7fc0', '#5d4f8f', '#3a2f66'] },
+    capped: [],
+    strokes: lines({ colour: '#8d7fc0', width: 0.14 }, { colour: '#7a6cae', width: 0.12, light: '#c4b8ec', slab: 0.3 }),
+  },
+  dust: '#d9c3d8',
 };
 
 export const ARENA_THEME: LevelTheme = {
@@ -205,7 +252,10 @@ const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'whispering-woods': WHISPERING_WOODS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
   'frozen-peak': FROZEN_PEAK_THEME,
+  'train-yard': TRAIN_YARD_THEME,
+  'deep-sea': DEEP_SEA_THEME,
   'giants-playroom': GIANTS_PLAYROOM_THEME,
+  'skyscraper-site': SKYSCRAPER_SITE_THEME,
   'cloud-islands': CLOUD_ISLANDS_THEME,
   'moon-base': MOON_BASE_THEME,
   'dino-volcano': DINO_VOLCANO_THEME,

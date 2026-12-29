@@ -16,6 +16,7 @@
  * stay round (see DustView).
  */
 import { Container, Graphics } from 'pixi.js';
+import { sameStorey, type LevelTower } from '../../../shared/level/tower.ts';
 import type { Fence } from '../../../shared/sim/fences.ts';
 import type { Robot } from '../../../shared/sim/robots/index.ts';
 
@@ -58,7 +59,11 @@ export class FenceView {
   private readonly dying = new Map<string, number>();
   private clock = 0;
 
-  constructor(private readonly calm: boolean) {
+  /** `tower`: in a level with floors, only the fence on your own floor points. */
+  constructor(
+    private readonly calm: boolean,
+    private readonly tower?: LevelTower,
+  ) {
     this.drawing.scale.set(1 / CM);
     this.arrow.scale.set(1 / CM);
     this.root.addChild(this.drawing);
@@ -70,7 +75,7 @@ export class FenceView {
     this.dying.set(id, DYING_S);
   }
 
-  update(fences: readonly Fence[], robots: readonly Robot[], carX: number, dt: number, view: View): void {
+  update(fences: readonly Fence[], robots: readonly Robot[], carX: number, dt: number, view: View, carY = 0): void {
     this.clock += dt;
     this.drawing.clear();
     this.arrow.clear();
@@ -81,7 +86,7 @@ export class FenceView {
       if (fence.fight.x < view.left - 2 || fence.fight.x > view.left + view.width + 2) continue;
       this.drawFence(fence, fence.open ? this.dyingGlow(left) : 1);
     }
-    this.pointAtWhoIsLeft(fences, robots, carX, view);
+    this.pointAtWhoIsLeft(fences.filter(({ fight }) => sameStorey(this.tower, fight.y, carY)), robots, carX, view);
   }
 
   /** An opened fence flickers as it dies; under Reduce Motion it fades. */

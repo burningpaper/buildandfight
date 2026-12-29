@@ -19,6 +19,8 @@ export interface SceneView {
   width: number;
   /** How far the ground has slid past since the start of the level. */
   scroll: number;
+  /** How far up you are, metres, in a level that climbs. Elsewhere it's 0, and the scenery only slides sideways. */
+  climb: number;
 }
 
 /** Draws one frame. */

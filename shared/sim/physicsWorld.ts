@@ -41,8 +41,12 @@ export interface FixtureTag {
   surface?: Surface;
   /** Wheel only: a plain, paddle or spiked or bouncy wheel, or a hover pad. */
   tread?: Tread;
-  /** A moving platform's top, from its own middle: it only holds up what's above it. */
+  /** The top of a moving platform, from its own middle, or of a one-way floor: it only holds up what's above it. */
   deck?: readonly GroundPoint[];
+  /** That deck is part of a tower, which holds up the whole of a vehicle or none of it (oneWayFloors.ts). */
+  storey?: boolean;
+  /** That platform is a wagon: it goes along and round, not up and down. */
+  train?: boolean;
 }
 
 export function createPhysicsWorld(tuning: Tuning): World {

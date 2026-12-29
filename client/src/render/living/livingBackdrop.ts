@@ -36,9 +36,9 @@ export class LivingBackdrop {
     this.set.front.scale.set(this.unit);
   }
 
-  /** `cameraX` in metres; `pixelsPerMetre` from the camera. */
-  update(cameraX: number, pixelsPerMetre: number, seconds: number): void {
-    const view = { time: this.calm ? STILL_SECONDS : STILL_SECONDS + seconds, width: this.width, scroll: (cameraX * pixelsPerMetre) / this.unit };
+  /** `cameraX` and `climb` in metres; `pixelsPerMetre` from the camera. */
+  update(cameraX: number, pixelsPerMetre: number, seconds: number, climb = 0): void {
+    const view = { time: this.calm ? STILL_SECONDS : STILL_SECONDS + seconds, width: this.width, scroll: (cameraX * pixelsPerMetre) / this.unit, climb };
     this.set.slide(view);
     this.frame(view);
   }

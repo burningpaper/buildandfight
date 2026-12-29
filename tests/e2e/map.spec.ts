@@ -29,7 +29,7 @@ test('the map shows every level, with the open one ready to go', async ({ browse
   await expect(hills).not.toHaveAttribute('aria-disabled');
   // The furthest open level has the focus: Green Hills, or Dusty Dunes once another test finished it.
   await expect(page.locator('.stop.is-newest')).toBeFocused();
-  await expect(page.getByRole('button', { name: /^Level 5, .*Coming soon\./ })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('button', { name: /^Level 5, Train Yard\..*to open it\./ })).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('.map')).toHaveClass(/is-settled/);
   await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/map-ipad.png` });
 });
@@ -91,8 +91,8 @@ test('a closed level says why, and starts nothing', async ({ browser }) => {
   const page = await device(browser);
   await toMap(page);
   // Marked aria-disabled, so Playwright won't tap it unless told; a finger can.
-  await page.getByRole('button', { name: /^Level 6, Deep Sea\./ }).click({ force: true });
-  await expect(page.getByRole('status')).toHaveText('Deep Sea is coming soon.');
+  await page.getByRole('button', { name: /^Level 10, Moon Base\./ }).click({ force: true });
+  await expect(page.getByRole('status')).toHaveText('Finish Cloud Islands to open Moon Base.');
   await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
 });
 

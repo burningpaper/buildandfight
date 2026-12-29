@@ -36,6 +36,8 @@ export const SHELL_SPEED = 24;
 /** A little drop, so shells arc slightly instead of flying like lasers. */
 export const SHELL_GRAVITY = 4;
 export const SHELL_LIFE_SECONDS = 1.4;
+/** What a grabber throws flies until it lands. This is only for a throw off the side of a level. */
+export const ROCK_LIFE_SECONDS = 6;
 
 /** Where the turret turns in cannon.svg (196 × 82): the middle of the dome, on the barrel's line. */
 export const PIVOT_IN_ART = { x: 56 / 196, y: 34 / 82 };
@@ -66,6 +68,8 @@ export interface Shell {
   vx: number;
   vy: number;
   age: number;
+  /** A rock or scrap, thrown by a grabber (grabber.ts): it's slower, and falls faster. */
+  rock?: boolean;
 }
 
 export type ShellOutcome =
@@ -311,7 +315,7 @@ export function moveShell(shell: Shell, dt: number, world: World, targets: reado
   if (wallFraction <= 1) return { type: 'landed', ...lerpPoint(from, to, wallFraction) };
   shell.x = to.x;
   shell.y = to.y;
-  return shell.age >= SHELL_LIFE_SECONDS ? { type: 'landed', x: to.x, y: to.y } : { type: 'flying' };
+  return shell.age >= (shell.rock ? ROCK_LIFE_SECONDS : SHELL_LIFE_SECONDS) ? { type: 'landed', x: to.x, y: to.y } : { type: 'flying' };
 }
 
 /** Where along a→b (0..1) the segment first enters the circle, or null. */

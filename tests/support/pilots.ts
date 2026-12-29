@@ -5,7 +5,9 @@ import { HILLS } from '../../shared/level/greenHills.ts';
 import { switchBody } from '../../shared/rules/build.ts';
 import type { ExploreRun, RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
+import { sameStorey } from '../../shared/level/tower.ts';
 import { starterFull } from './physicsHarness.ts';
+import { climbs, onwards } from './towerPilots.ts';
 
 /** The booster gaps on each level, by where the ramp starts and where its lip is. */
 const GAPS: Record<string, readonly { rampStart: number; lip: number }[]> = {
@@ -19,7 +21,7 @@ function boosting(run: ExploreRun): boolean {
   return run.car.inSinkingSand() || (GAPS[run.data.id] ?? []).some((gap) => x > gap.rampStart + 1 && x < gap.lip);
 }
 
-export const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right: true, boost: boosting(run) });
+export const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, ...onwards(run), boost: boosting(run) });
 export const gunner = (run: ExploreRun): RunControls => ({ ...driver(run), fire: true });
 
 export const heli = switchBody(starterFull, 'helicopter');
@@ -45,13 +47,16 @@ export function pilot(height: number, fire: boolean) {
     const boss = run.robots.robots.find((r) => r.kind === 'snapjaw')!;
     const nearBoss = boss.state !== 'destroyed' && boss.x - run.car.pose().x < 22;
     const wanted = nearBoss ? 1 : height;
-    return { ...NO_CONTROLS, right: true, fire, lift: run.car.rotor!.heightAboveGround() < wanted };
+    return { ...NO_CONTROLS, ...onwards(run), fire, lift: climbs(run, wanted) };
   };
 }
 export const HIGH_M = 20;
 export const LOW_M = 2;
 
-/** Holds everything down and never stops: how the levels used to be won (Stage 67). */
+/**
+ * Holds everything down and never stops: how the levels used to be won (Stage 67).
+ * Up a tower it still looks where it's going, or it would only ever fall off.
+ */
 export const rusher = (run: ExploreRun): RunControls => ({ ...gunner(run), boost: true });
 
 /** A fighter keeps about this far from the robot it's shooting at, metres. */
@@ -62,8 +67,8 @@ const FIGHT_WITHIN_M = 22;
 /** Up against a shut fence with a robot close by. It stays cornered until there's room again. */
 const wasCornered = new WeakMap<ExploreRun, boolean>();
 function cornered(run: ExploreRun): boolean {
-  const { x } = run.car.pose();
-  const fence = run.fences.fences.find((f) => !f.open);
+  const { x, y } = run.car.pose();
+  const fence = run.fences.fences.find((f) => !f.open && sameStorey(run.data.tower, y, f.fight.y));
   const room = fence ? fence.fight.x - x : Infinity;
   const now = room < (wasCornered.get(run) ? CORNER_ROOM_M : 4);
   wasCornered.set(run, now);
@@ -79,12 +84,13 @@ const stepsPlayed = new WeakMap<ExploreRun, number>();
  * shut and nobody has come, it goes back and looks for whoever is left.
  */
 export function fighter(run: ExploreRun): RunControls {
-  const { x } = run.car.pose();
+  const { x, y } = run.car.pose();
+  const here = (thing: { y: number }) => sameStorey(run.data.tower, y, thing.y);
   // Nobody stands off for ever: now and then it just drives on.
   const steps = (stepsPlayed.get(run) ?? 0) + 1;
   stepsPlayed.set(run, steps);
   if ((steps / 60) % 12 > 10.5) return gunner(run);
-  const standing = run.robots.robots.filter((r) => r.state !== 'destroyed' && r.state !== 'away');
+  const standing = run.robots.robots.filter((r) => r.state !== 'destroyed' && r.state !== 'away' && here(r));
   const near = standing.filter((r) => r.state !== 'asleep' && Math.abs(r.x - x) < FIGHT_WITHIN_M);
   const base = { ...NO_CONTROLS, fire: true };
   const onRamp = boosting(run);
@@ -99,16 +105,16 @@ export function fighter(run: ExploreRun): RunControls {
     if (apart < FIGHT_FROM_M - 1) return { ...base, ...away };
     return apart > FIGHT_FROM_M + 5 ? { ...base, ...towards } : base;
   }
-  const fence = run.fences.fences.find((f) => !f.open);
+  const fence = run.fences.fences.find((f) => !f.open && here(f.fight));
   if (fence && fence.started && fence.fight.x > x) {
     const left = standing.find((r) => fence.fight.robots.includes(r.id));
     if (left) return { ...base, left: left.x < x, right: left.x > x };
   }
-  return { ...base, right: true, boost: onRamp };
+  return { ...base, ...onwards(run), boost: onRamp };
 }
 
 /** The same, in a helicopter: it fights from just off the ground. */
-export const flyingFighter = (run: ExploreRun): RunControls => ({ ...fighter(run), lift: run.car.rotor!.heightAboveGround() < LOW_M });
+export const flyingFighter = (run: ExploreRun): RunControls => ({ ...fighter(run), lift: climbs(run, LOW_M) });
 
 /** The players' own vehicles after they won the saw, as saved on 2026-12-29. */
 export const P1_SAW_CAR: Build = {

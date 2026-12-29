@@ -24,7 +24,7 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelToy, LevelWater } from './types.ts';
+import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRailway, LevelRock, LevelSignal, LevelSnowball, LevelStroke, LevelToy, LevelTunnel, LevelWater } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -76,6 +76,9 @@ export class LevelBuilder {
   private readonly marbleRunList: LevelMarbleRun[] = [];
   private readonly moverList: LevelMover[] = [];
   private readonly dropList: LevelDrop[] = [];
+  private readonly signalList: LevelSignal[] = [];
+  private readonly tunnelList: LevelTunnel[] = [];
+  private readonly railwayList: LevelRailway[] = [];
   /** Steep segments that aren't vertical walls but are meant to be, like a bevelled step. */
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
@@ -332,6 +335,23 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A signal arm over the railway line. */
+  signal(signal: LevelSignal): this {
+    this.signalList.push(signal);
+    return this;
+  }
+
+  /** A low bridge over the line. */
+  tunnel(tunnel: LevelTunnel): this {
+    this.tunnelList.push(tunnel);
+    return this;
+  }
+
+  railway(railway: LevelRailway): this {
+    this.railwayList.push(railway);
+    return this;
+  }
+
   gust(gust: LevelGust): this {
     this.gustList.push(gust);
     return this;
@@ -421,6 +441,9 @@ export class LevelBuilder {
       ...(this.marbleRunList.length ? { marbleRuns: this.marbleRunList } : {}),
       ...(this.moverList.length ? { movers: this.moverList } : {}),
       ...(this.dropList.length ? { drops: this.dropList } : {}),
+      ...(this.signalList.length ? { signals: this.signalList } : {}),
+      ...(this.tunnelList.length ? { tunnels: this.tunnelList } : {}),
+      ...(this.railwayList.length ? { railways: this.railwayList } : {}),
       ...(this.gustList.length ? { gusts: this.gustList } : {}),
       ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
       walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],

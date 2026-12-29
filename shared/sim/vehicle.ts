@@ -23,10 +23,12 @@ import { partPlacements } from '../placements.ts';
 import { CHASSIS_MASS_KG, LEGS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, type PartId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
 import { GUST, type Wind } from './gusts.ts';
-import { Rotor } from './flight.ts';
-import { Legs, type FootPose } from './legs.ts';
+import { FLIGHT, Rotor } from './flight.ts';
+import { LEGS, Legs, type FootPose } from './legs.ts';
 import { HoverPad } from './hover.ts';
 import { Bounce } from './bounce.ts';
+import { PROPELLER, Propeller } from './propeller.ts';
+import { WATER, drawnIn, swimAlong, type WaterPush } from './water.ts';
 import { CATEGORY, GROUND_FRICTION, footingBelow, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
@@ -68,6 +70,9 @@ const ROOF_REACH_M = 3;
 /** Parked on something that moves, a car can keep up with it speeding up this much, m/s². */
 const RIDING_BRAKE = 9;
 
+/** Between the jaws, in grab.svg. */
+export const CLAW_IN_ART = { x: 0.8, y: 0.48 };
+
 /** Parts' collision boxes are a little smaller than their art, so they don't snag. */
 const PART_BOX_SCALE = 0.85;
 
@@ -99,10 +104,12 @@ export interface VehiclePose {
   vy: number;
   wheels: WheelPose[];
   boosting: boolean;
+  /** Boosting to the left, up a tower. Left out everywhere else. */
+  boostingLeft?: boolean;
   /** 0..1, how charged the booster is. */
   boostCharge: number;
   grounded: boolean;
-  /** Helicopters: climbing under Lift right now. Optional, as older devices don't send it. */
+  /** Helicopters: climbing under Lift right now. With a propeller: Float is held. Optional, as older devices don't send it. */
   lifting?: boolean;
   /** A walking robot's soles: back, then front. */
   feet?: FootPose[];
@@ -161,9 +168,15 @@ export class Vehicle {
   readonly legs: Legs | null = null;
   /** Set with a bouncy wheel on either axle. */
   private readonly bounce: Bounce | null = null;
+  /** Set with a propeller on top. */
+  readonly propeller: Propeller | null = null;
+  /** The middle of the grabber's jaws, from the chassis's own middle. */
+  private readonly claw: Vec2 | null;
   private controls: Controls = NO_CONTROLS;
   private motorSpeed = 0;
   private boostTimeLeft = 0;
+  /** Which way the booster pushes: 1 is right. */
+  private boostWay: 1 | -1 = 1;
   private rechargeTimeLeft = 0;
   private upsideDownTime = 0;
   private hopWasDown = false;
@@ -177,11 +190,15 @@ export class Vehicle {
     readonly owner: string,
     /** A unique negative number per car, so a car's own pieces never collide. */
     groupIndex: number,
+    /** Up a tower half the floors go left, so there the booster pushes whichever way you steer. */
+    private readonly boostsBothWays = false,
   ) {
     this.engines = countPart(build, 'engine');
     this.wings = countPart(build, 'wing');
     this.hasBooster = build.parts.back === 'booster';
     this.canHop = Object.values(build.springs).some(Boolean);
+    const grab = partPlacements(build).find((p) => p.part === 'grab')?.rect;
+    this.claw = grab ? artToLocal(grab.x + grab.w * CLAW_IN_ART.x, grab.y + grab.h * CLAW_IN_ART.y) : null;
 
     const filter = {
       filterGroupIndex: groupIndex,
@@ -225,6 +242,7 @@ export class Vehicle {
     }
     const balls = this.wheels.filter((w) => w.tread === 'ball').length;
     if (balls > 0) this.bounce = new Bounce(balls / 2, tuning);
+    if (countPart(build, 'propeller') > 0) this.propeller = new Propeller(this.chassis, world, tuning);
     if (isWalker(build)) this.legs = new Legs(this.chassis, world, tuning, this.engines, this.reach());
   }
 
@@ -329,6 +347,8 @@ export class Vehicle {
 
   setControls(controls: Controls): void {
     this.controls = controls;
+    // It follows the steering all the way through a boost, so holding the other way is always a brake.
+    if (this.boostsBothWays && controls.left !== controls.right) this.boostWay = controls.right ? 1 : -1;
   }
 
   isGrounded(): boolean {
@@ -343,6 +363,7 @@ export class Vehicle {
   update(dt: number): void {
     this.updateBooster(dt);
     this.updateDrag();
+    this.updatePropeller();
     if (this.rotor) {
       this.rotor.update({ left: this.controls.left, right: this.controls.right, lift: this.controls.lift ?? false }, dt);
       this.updateSelfRighting(dt);
@@ -370,7 +391,7 @@ export class Vehicle {
     this.boostWasDown = this.controls.boost;
     if (this.boostTimeLeft > 0) {
       this.boostTimeLeft -= dt;
-      const forward = this.chassis.getWorldVector(new Vec2(1, 0));
+      const forward = this.chassis.getWorldVector(new Vec2(this.boostWay, 0));
       this.chassis.applyForceToCenter(forward.mul(this.tuning.boosterForceN), true);
       if (this.boostTimeLeft <= 0) this.rechargeTimeLeft = this.tuning.boosterRechargeSeconds;
       return;
@@ -436,6 +457,39 @@ export class Vehicle {
     if (drag === 0) return;
     const share = drag / this.totalMass();
     for (const body of this.bodies()) body.applyForceToCenter(body.getLinearVelocity().clone().mul(-share * body.getMass()), true);
+  }
+
+  private updatePropeller(): void {
+    const push = this.propeller?.push(this.controls.lift ?? false, this.throttle(), this.isGrounded());
+    if (push) this.pushEverything(push.along, push.up);
+  }
+
+  private throttle(): number {
+    return Number(this.controls.right) - Number(this.controls.left);
+  }
+
+  /** Speeds the whole vehicle up evenly, m/s², so it can't tip. */
+  private pushEverything(along: number, up: number): void {
+    for (const body of this.bodies()) body.applyForceToCenter(new Vec2(along * body.getMass(), up * body.getMass()), true);
+  }
+
+  /** Bubbles and currents (see sea.ts). Call once per step, after update(). */
+  swim({ up, along, toMiddle }: WaterPush): void {
+    const v = this.chassis.getLinearVelocity();
+    const current = along * this.currentGain();
+    if (up === null) return this.pushEverything(current, 0);
+    const lift = Math.max(0, Math.min(WATER.maxLift, this.tuning.gravity + WATER.liftGain * (up - v.y)));
+    const swimming = toMiddle === undefined ? swimAlong(this.throttle(), v.x) : drawnIn(toMiddle, v.x);
+    // A helicopter already steers itself.
+    this.pushEverything(current + (this.rotor ? 0 : swimming), lift);
+    if (!this.rotor && !this.legs) this.levelOut(0, WATER.levelGain);
+  }
+
+  /** What each m/s of a current does to this vehicle, m/s². Feet hold on when they're standing still. */
+  private currentGain(): number {
+    if (this.rotor) return FLIGHT.pushGain * WATER.currentOnSteered;
+    if (!this.legs?.standing) return WATER.currentOnWheels;
+    return this.throttle() === 0 ? 0 : LEGS.pushGain * WATER.currentOnSteered;
   }
 
   /** Hover pads over a small gap hold the car up and push it on. True while any of them does. */
@@ -551,19 +605,24 @@ export class Vehicle {
   /**
    * In the air: left/right lean the car back or forward towards a set angle,
    * and with no button it gently levels itself (more firmly with wings, or after a bounce).
-   * Both are a damped spring towards a target angle, so nothing spins wildly.
+   * Both are a damped spring towards a target angle (`levelOut`), so nothing spins wildly.
    */
   private updateAirControl(): void {
     const { tuning } = this;
-    const angle = normaliseAngle(this.chassis.getAngle());
-    const spin = this.chassis.getAngularVelocity();
     // Right leans the nose down (clockwise, negative), left lifts it.
     const lean = Number(this.controls.left) - Number(this.controls.right);
     const bouncing = this.bounce?.flying ?? false;
-    const furthest = bouncing ? Math.min(tuning.bounceTiltMaxDegrees, tuning.airTiltMaxDegrees) : tuning.airTiltMaxDegrees;
+    const mostLean = this.propeller?.turning ? Math.min(PROPELLER.leanDegrees, tuning.airTiltMaxDegrees) : tuning.airTiltMaxDegrees;
+    const furthest = bouncing ? Math.min(tuning.bounceTiltMaxDegrees, mostLean) : mostLean;
     const target = (lean * furthest * Math.PI) / 180;
     const gain = lean !== 0 || bouncing ? tuning.airTiltGain : tuning.airLevelGain + this.wings * tuning.wingLevelGain;
-    const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * spin;
+    this.levelOut(target, gain);
+  }
+
+  /** A damped spring towards an angle. */
+  private levelOut(target: number, gain: number): void {
+    const angle = normaliseAngle(this.chassis.getAngle());
+    const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * this.chassis.getAngularVelocity();
     this.chassis.applyTorque(this.chassis.getInertia() * accel, true);
   }
 
@@ -587,7 +646,9 @@ export class Vehicle {
   /** Lifts the car a little, sets it upright and stops it. */
   flipUpright(): void {
     const p = this.chassis.getPosition();
+    const way = this.boostWay;
     this.placeAt({ x: p.x, y: p.y + 1.2 });
+    this.boostWay = way;
   }
 
   /** Puts the whole car, wheels included, upright at a point (respawns use this too). */
@@ -605,6 +666,7 @@ export class Vehicle {
     }
     this.upsideDownTime = 0;
     this.motorSpeed = 0;
+    this.boostWay = 1;
     for (const wheel of this.wheels) wheel.hover?.reset();
     this.bounce?.reset();
     this.rotor?.reset();
@@ -621,9 +683,10 @@ export class Vehicle {
       vx: v.x,
       vy: v.y,
       boosting: this.isBoosting(),
+      ...(this.isBoosting() && this.boostWay === -1 ? { boostingLeft: true } : {}),
       boostCharge: this.boostCharge(),
       grounded: this.isGrounded(),
-      lifting: this.rotor?.isLifting() ?? false,
+      lifting: this.rotor?.isLifting() ?? this.propeller?.turning ?? false,
       ...(this.legs ? { feet: this.legs.feet() } : {}),
       wheels: this.wheels.map((wheel) => {
         const wp = wheel.body.getPosition();
@@ -645,6 +708,13 @@ export class Vehicle {
 
   get hasMagnet(): boolean {
     return this.build.parts.nose === 'magnet';
+  }
+
+  /** The middle of the grabber's jaws, in the world, or null without one. */
+  clawAt(): { x: number; y: number } | null {
+    if (!this.claw) return null;
+    const { x, y } = this.chassis.getWorldPoint(this.claw);
+    return { x, y };
   }
 
   /** True with a saw blade on the nose. */

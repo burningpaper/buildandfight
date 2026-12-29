@@ -39,6 +39,7 @@ const robot = (id: string, changes: Partial<RobotCopy> = {}): RobotCopy => ({
   wiggles: 0,
   lastSteer: 0,
   heldDamage: 0,
+  gripped: 0,
   ...changes,
 });
 const destroyed = (id: string) => robot(id, { state: 'destroyed', health: 0 });

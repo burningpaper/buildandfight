@@ -80,13 +80,14 @@ const ease = (t: number): number => t * t * (3 - 2 * t);
 export class Movers {
   readonly movers: Mover[];
   private readonly bodies: Body[];
+  private readonly oneWay: OneWay;
   private now = 0;
   private hurry = 0;
 
   constructor(world: World, defs: readonly LevelMover[] = []) {
     this.movers = defs.map((def) => ({ def, ...motionAt(def.motion, 0), vx: 0, vy: 0 }));
     this.bodies = this.movers.map((mover) => addMover(world, mover));
-    if (defs.length > 0) world.on('pre-solve', letThroughFromBelow);
+    this.oneWay = new OneWay(world);
   }
 
   /** The time everything here moves by. A level's other dangers keep to it too. */
@@ -118,6 +119,7 @@ export class Movers {
   /** Call just before the world steps: it sets each platform moving to where it will be. */
   step(dt: number): void {
     this.now += dt * (1 + this.hurry);
+    this.oneWay.step();
     this.movers.forEach((mover, i) => {
       const body = this.bodies[i]!;
       const next = motionAt(mover.def.motion, this.now);
@@ -131,6 +133,12 @@ export class Movers {
       mover.vy = wrapped ? 0 : dy / dt;
       body.setLinearVelocity(new Vec2(mover.vx, mover.vy));
     });
+  }
+
+  /** How far (x, y) is above this platform's top, metres. */
+  heightOver(mover: Mover, x: number, y: number): number {
+    const top = topAt(mover.def.top, x - mover.x);
+    return top === null ? Infinity : y - mover.y - top;
   }
 
   /** The platform something with its middle at (x, y) is riding, if any. */
@@ -154,25 +162,91 @@ function addMover(world: World, { def, x, y }: Mover): Body {
       friction: GROUND_FRICTION,
       filterCategoryBits: CATEGORY.mover,
       filterMaskBits: CATEGORY.car,
-      userData: { kind: 'ground', id: def.id, deck: def.top } satisfies FixtureTag,
+      userData: { kind: 'ground', id: def.id, deck: def.top, train: def.motion.kind === 'loop', ...(def.storey ? { storey: true } : {}) } satisfies FixtureTag,
     });
   }
   return body;
 }
 
-/** Only a wheel or a hull whose middle is above the platform feels it. */
-function letThroughFromBelow(contact: Contact): void {
-  const [a, b] = [contact.getFixtureA(), contact.getFixtureB()];
-  const deck = deckOf(a) ? a : deckOf(b) ? b : null;
-  if (!deck) return;
-  const rider = (deck === a ? b : a).getBody().getPosition();
-  const at = deck.getBody().getPosition();
-  if (rider.y <= at.y + topNear(deckOf(deck)!, rider.x - at.x)) contact.setEnabled(false);
+/** Something that was passing through a platform is clear of it once it's no further in than this, metres. */
+const CLEAR_M = 0.06;
+
+/** A wheel passing through with its middle no higher than this over the top won't get back up on it, metres. */
+const HANGING_M = 0.2;
+
+/** Touching at a steeper angle than this isn't standing on it: the upward part of the push. */
+const STANDING = 0.5;
+
+/**
+ * Only a wheel or a hull whose middle is above the platform feels it. One
+ * that was passing through goes on doing so until it's clear: a wagon's ramp
+ * going by under a parked car would otherwise get hold of it halfway up the
+ * wheel, and throw it.
+ *
+ * A hull goes through whatever its wheels are going through. If it didn't, a
+ * car driving off a lift a moment too soon would land on its belly, with its
+ * wheels hanging inside the platform, and have no way of driving off. Not on
+ * a train, where it would sink in front of the station it's arriving at.
+ */
+class OneWay {
+  /** Who is passing through what, and whether it was still in there last step. */
+  private readonly passing = new Map<Body, Map<Body, boolean>>();
+
+  constructor(world: World) {
+    world.on('pre-solve', (contact) => this.look(contact));
+  }
+
+  /** Before each world step: whoever wasn't in there last time has come out. */
+  step(): void {
+    for (const riders of this.passing.values()) {
+      for (const [rider, inside] of riders) {
+        if (inside) riders.set(rider, false);
+        else riders.delete(rider);
+      }
+    }
+  }
+
+  private look(contact: Contact): void {
+    const [a, b] = [contact.getFixtureA(), contact.getFixtureB()];
+    const deck = deckOf(a) ? a : deckOf(b) ? b : null;
+    // A tower has its own rule (oneWayFloors.ts).
+    if (!deck || isStorey(deck)) return;
+    const platform = deck.getBody();
+    const rider = (deck === a ? b : a).getBody();
+    const [at, from] = [rider.getPosition(), platform.getPosition()];
+    const riders = this.passing.get(platform) ?? new Map<Body, boolean>();
+    const isBelow = (point: Vec2, above = 0) => point.y <= from.y + topNear(deckOf(deck)!, point.x - from.x) + above;
+    const hanging = !isTrain(deck) && wheelsOf(rider).some((wheel) => riders.has(wheel) && isBelow(wheel.getPosition(), HANGING_M));
+    const stillInside = riders.has(rider) && depthOf(contact) > CLEAR_M;
+    if (isBelow(at) || hanging || stillInside || fromTheSide(contact)) riders.set(rider, true);
+    if (!riders.has(rider)) return;
+    this.passing.set(platform, riders);
+    contact.setEnabled(false);
+  }
 }
+
+/** The wheels on a hull: the round things joined to it. */
+function wheelsOf(hull: Body): Body[] {
+  const wheels: Body[] = [];
+  for (let edge = hull.getJointList(); edge; edge = edge.next ?? null) {
+    if (edge.other?.getFixtureList()?.getType() === 'circle') wheels.push(edge.other);
+  }
+  return wheels;
+}
+
+/** How far into each other two touching things are, metres. */
+const depthOf = (contact: Contact): number => -Math.min(0, ...(contact.getWorldManifold(null)?.separations ?? []));
+
+/** A platform holds things up; its ends are nothing to run into. */
+const fromTheSide = (contact: Contact): boolean => Math.abs(contact.getWorldManifold(null)?.normal.y ?? 1) < STANDING;
+
+const isTrain = (deck: Fixture): boolean => (deck.getUserData() as FixtureTag).train === true;
 
 const deckOf = (fixture: Fixture) => (fixture.getUserData() as FixtureTag | null)?.deck ?? null;
 
+const isStorey = (fixture: Fixture) => (fixture.getUserData() as FixtureTag).storey === true;
+
 /** The height of the deck at `x`, or at its nearest end. */
-function topNear(top: readonly GroundPoint[], x: number): number {
+export function topNear(top: readonly GroundPoint[], x: number): number {
   return topAt(top, Math.max(top[0]![0], Math.min(top[top.length - 1]![0], x))) ?? top[0]![1];
 }

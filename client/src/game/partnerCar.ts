@@ -12,6 +12,7 @@ import type { Build } from '../../../shared/build.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import type { Camera } from '../render/camera.ts';
+import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
 import { partTextures } from '../render/textures.ts';
 import { VehicleView } from '../render/vehicleView.ts';
 import { PartnerArrow } from '../ui/partnerArrow.ts';
@@ -21,6 +22,8 @@ export class PartnerCar {
   readonly root = new Container();
   readonly arrow = new PartnerArrow();
   private view: VehicleView | null = null;
+  /** Under water, their car rides in one too. */
+  private bubble: AirBubble | null = null;
   private drawnLook = '';
   private readonly track = new RemoteTrack();
   private readonly stops: (() => void)[];
@@ -46,8 +49,10 @@ export class PartnerCar {
     const partner = this.room.partner();
     const state = partner?.connected && partner.place === 'level' && partner.level === this.level ? this.track.sample(performance.now()) : null;
     this.root.visible = state !== null && this.view !== null;
-    if (state?.wrecked) this.root.visible = false;
     if (state && this.view) {
+      this.view.root.visible = !state.wrecked;
+      this.bubble?.update(state, state, dt);
+      this.view.carry(state.carrying === true);
       this.view.update(state, dt);
       this.view.aimTurrets(state.aims);
     }
@@ -77,6 +82,9 @@ export class PartnerCar {
       this.view?.destroy();
       this.view = new VehicleView(build, textures, prefersReducedMotion());
       this.root.addChild(this.view.root);
+      this.bubble?.destroy();
+      this.bubble = airBubbleFor(this.level, build, prefersReducedMotion());
+      if (this.bubble) this.root.addChild(this.bubble.root);
     } catch (error) {
       console.error("[partner] couldn't draw the other player's car:", error);
     }
@@ -86,6 +94,7 @@ export class PartnerCar {
     this.destroyed = true;
     for (const stop of this.stops) stop();
     this.arrow.element.remove();
+    this.bubble?.destroy();
     this.root.destroy({ children: true }); // takes the car view with it
   }
 }

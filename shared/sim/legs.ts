@@ -23,6 +23,7 @@ import { Vec2, type Body, type World } from 'planck';
 import { ORIGIN_ART_Y, UNITS_PER_METRE, WALKER_ART } from '../mounts.ts';
 import type { Tuning } from '../tuning.ts';
 import { footingBelow } from './physicsWorld.ts';
+import { waterPace } from './water.ts';
 
 /** Where one sole is, in the world. */
 export interface FootPose {
@@ -117,7 +118,7 @@ export class Legs {
 
   topSpeed(): number {
     const extra = Math.max(0, this.chassis.getMass() - REFERENCE_MASS_KG) / 100;
-    return LEGS.topSpeed + this.engines * LEGS.topSpeedPerEngine - extra * LEGS.slowerPer100Kg;
+    return (LEGS.topSpeed + this.engines * LEGS.topSpeedPerEngine - extra * LEGS.slowerPer100Kg) * waterPace(this.tuning);
   }
 
   feet(): FootPose[] {

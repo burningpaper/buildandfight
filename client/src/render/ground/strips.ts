@@ -82,14 +82,16 @@ export function columnsAlong(
   caves: readonly GroundPoint[][],
 ): Column[] {
   const columns: Column[] = [];
-  const add = (x: number, y: number) => columns.push({ x, y, depth: Math.max(THINNEST_M, solidDepth(earth, caves, x, y, most)) });
+  const add = (x: number, y: number, lookAt = x) => columns.push({ x, y, depth: Math.max(THINNEST_M, solidDepth(earth, caves, lookAt, y, most)) });
   for (let i = 0; i < run.length - 1; i++) {
     const [ax, ay] = run[i]!;
     const [bx, by] = run[i + 1]!;
     const pieces = Math.max(1, Math.ceil((bx - ax) / step));
     for (let p = 0; p < pieces; p++) add(ax + ((bx - ax) * p) / pieces, ay + ((by - ay) * p) / pieces);
   }
-  add(...run.at(-1)!);
+  // The end can be the very edge of a cliff: measure the earth just inside it, not the drop outside.
+  const [endX, endY] = run.at(-1)!;
+  add(endX, endY, endX - HAIR_M / 2);
   return columns;
 }
 

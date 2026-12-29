@@ -57,6 +57,7 @@ function standing(kind: RobotKind, x: number): Robot {
     wiggles: 0,
     lastSteer: 0,
     heldDamage: 0,
+    gripped: 0,
     leapHeight: 0,
     leapHit: false,
   };

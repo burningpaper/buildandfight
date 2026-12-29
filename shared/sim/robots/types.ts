@@ -110,6 +110,8 @@ export interface Robot {
   wiggles: number;
   lastSteer: -1 | 0 | 1;
   heldDamage: number;
+  /** Seconds a magnet still has hold of it (magnet.ts): it does nothing by itself. */
+  gripped: number;
 }
 
 export interface Pickup {

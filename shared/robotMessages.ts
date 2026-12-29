@@ -87,7 +87,7 @@ const EVENTS: Record<RobotEvent['type'], true> = {
 
 const COPY_NUMBERS = [
   'x', 'y', 'lift', 'health', 'maxHealth', 'timer', 'cooldown', 'recoil', 'open', 'touchRearm',
-  'fromX', 'toX', 'shots', 'leapHeight', 'wiggles', 'heldDamage',
+  'fromX', 'toX', 'shots', 'leapHeight', 'wiggles', 'heldDamage', 'gripped',
 ] as const satisfies readonly (keyof RobotCopy)[];
 const COPY_BOOLEANS = ['leapHit', 'hopping', 'holding'] as const satisfies readonly (keyof RobotCopy)[];
 

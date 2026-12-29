@@ -12,6 +12,8 @@ import type { Shell } from '../../../shared/sim/cannon.ts';
 
 const SHELL_RADIUS = 0.13;
 const TRAIL_SECONDS = 0.045;
+/** What a grabber throws: a lump of rock, tumbling. */
+const ROCK = { radius: 0.36, face: 0x9b8f86, edge: 0x5d534c, light: 0xc9bfb4, spin: 9 } as const;
 
 type BurstKind = 'flash' | 'puff' | 'spark';
 
@@ -37,6 +39,10 @@ export class ShellView {
   update(shells: readonly Shell[], dt: number): void {
     const g = this.root.clear();
     for (const shell of shells) {
+      if (shell.rock) {
+        this.drawRock(g, shell);
+        continue;
+      }
       const tailX = shell.x - shell.vx * TRAIL_SECONDS;
       const tailY = shell.y - shell.vy * TRAIL_SECONDS;
       g.moveTo(tailX, -tailY).lineTo(shell.x, -shell.y).stroke({ color: 0xff9a1f, width: 0.14, alpha: 0.8, cap: 'round' });
@@ -52,6 +58,17 @@ export class ShellView {
       }
       this.drawBurst(g, burst, life);
     }
+  }
+
+  private drawRock(g: Graphics, { x, y, age }: Shell): void {
+    const turn = this.calm ? 0 : age * ROCK.spin;
+    const corners = Array.from({ length: 7 }, (_, i) => {
+      const r = ROCK.radius * (i % 2 ? 0.86 : 1.04);
+      const at = turn + (i / 7) * Math.PI * 2;
+      return [x + Math.cos(at) * r, -y + Math.sin(at) * r];
+    });
+    g.poly(corners.flat()).fill(ROCK.face).stroke({ color: ROCK.edge, width: 0.07, join: 'round' });
+    g.circle(x - 0.1, -y - 0.12, 0.09).fill(ROCK.light);
   }
 
   private drawBurst(g: Graphics, burst: Burst, life: number): void {

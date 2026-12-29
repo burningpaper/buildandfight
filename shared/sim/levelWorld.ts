@@ -4,6 +4,7 @@
  */
 import { Chain, Polygon, Vec2, type Body, type World } from 'planck';
 import type { LevelData } from '../level/types.ts';
+import { allOrNothing } from './oneWayFloors.ts';
 import { CATEGORY, GROUND_FRICTION, type FixtureTag } from './physicsWorld.ts';
 
 export interface LevelBodies {
@@ -22,12 +23,13 @@ export const DRILL_DAMAGE_PER_SECOND = 40;
 const toVec = ([x, y]: readonly [number, number]): Vec2 => new Vec2(x, y);
 
 export function addLevel(world: World, level: LevelData): LevelBodies {
+  if (level.chains.some((chain) => chain.oneWay)) world.on('pre-solve', allOrNothing);
   const ground = level.chains.map((chain) => {
     const body = world.createBody({ type: 'static' });
     body.createFixture(new Chain(chain.points.map(toVec), chain.loop ?? false), {
       friction: GROUND_FRICTION,
       filterCategoryBits: CATEGORY.ground,
-      userData: { kind: 'ground', id: chain.id, ...(chain.surface ? { surface: chain.surface } : {}) } satisfies FixtureTag,
+      userData: { kind: 'ground', id: chain.id, ...(chain.surface ? { surface: chain.surface } : {}), ...(chain.oneWay ? { deck: chain.points, storey: true } : {}) } satisfies FixtureTag,
     });
     return body;
   });

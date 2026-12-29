@@ -10,6 +10,7 @@
  * than any helicopter can fly or any car can leap.
  */
 import { Box, Vec2, type Body, type World } from 'planck';
+import { sameStorey, type LevelTower } from '../level/tower.ts';
 import type { LevelFight } from '../level/types.ts';
 import { CATEGORY, type FixtureTag } from './physicsWorld.ts';
 import type { Robot } from './robots/index.ts';
@@ -20,6 +21,8 @@ export const FENCE = {
   below: 2,
   /** ...to this far above it. On the Moon a sprung car boosting off a crater's rim gets nearly 40 m up. */
   height: 60,
+  /** In a tower it stops this far short of the floor above, so it's in nobody's way up there. */
+  underNextFloor: 0.6,
   /** A car this close is held up by the fence, not stuck, metres from its middle. */
   heldUpWithin: 4,
 };
@@ -45,6 +48,7 @@ export class Fences {
   constructor(
     private readonly world: World,
     fights: readonly LevelFight[] = [],
+    private readonly tower?: LevelTower,
   ) {
     this.fences = fights.map((fight) => ({ fight, open: false, started: false, left: fight.robots.length }));
     for (const fight of fights) this.walls.set(fight.id, this.addWall(fight));
@@ -73,15 +77,16 @@ export class Fences {
     return events;
   }
 
-  /** The closed fence holding up a car at `x`, if there is one just ahead of it. */
-  holdingUp(x: number): Fence | null {
-    return this.fences.find((f) => !f.open && f.fight.x > x && f.fight.x - x < FENCE.heldUpWithin) ?? null;
+  /** The closed fence holding up a car at (x, y), if there is one just ahead of it. */
+  holdingUp(x: number, y = 0): Fence | null {
+    return this.fences.find((f) => !f.open && f.fight.x > x && f.fight.x - x < FENCE.heldUpWithin && sameStorey(this.tower, y, f.fight.y)) ?? null;
   }
 
   private addWall({ id, x, y }: LevelFight): Body {
-    const middle = (FENCE.height - FENCE.below) / 2;
+    const [height, below] = this.tower ? [this.tower.storey - FENCE.underNextFloor, 0] : [FENCE.height, FENCE.below];
+    const middle = (height - below) / 2;
     const body = this.world.createBody({ type: 'static', position: new Vec2(x, y + middle) });
-    body.createFixture(new Box(FENCE.halfWidth, (FENCE.height + FENCE.below) / 2), {
+    body.createFixture(new Box(FENCE.halfWidth, (height + below) / 2), {
       friction: 0,
       filterCategoryBits: CATEGORY.boss,
       filterMaskBits: CATEGORY.car,

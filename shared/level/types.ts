@@ -4,6 +4,7 @@ import type { Surface } from '../sim/physicsWorld.ts';
 import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
+import type { LevelTower } from './tower.ts';
 
 export interface LevelChain {
   id: string;
@@ -11,6 +12,8 @@ export interface LevelChain {
   loop?: boolean;
   /** Sand slows wheels and grips less (LEVELS.md §4). Ordinary ground when left out. */
   surface?: Surface;
+  /** Holds vehicles up from above only, left to right, so a lift can carry them up through it (Skyscraper Site). */
+  oneWay?: boolean;
 }
 
 export interface LevelStroke {
@@ -182,10 +185,17 @@ export type LevelMotion =
 /** A platform that moves, and carries whatever stands on it. */
 export interface LevelMover {
   id: string;
-  look: 'engine' | 'wagon' | 'goodsWagon' | 'lift' | 'crane' | 'girder';
+  /**
+   * Train Yard's: the two engines, a flat wagon, one loaded with containers to
+   * drive along the top of, the ramp wagons up to and down from those, and the
+   * high bridge, which stays where it is but lets anyone under it pass.
+   */
+  look: 'engine' | 'greenEngine' | 'wagon' | 'goodsWagon' | 'rampUp' | 'rampDown' | 'steelBridge' | 'steelRamp' | 'goodsLift' | 'lift' | 'crane' | 'girder';
   /** Its top, left to right, measured from the point that moves. */
   top: GroundPoint[];
   motion: LevelMotion;
+  /** Part of a tower of one-way floors, and keeps to their rule (oneWayFloors.ts). */
+  storey?: boolean;
 }
 
 /** Somewhere to fall: between trains, or off a tower. Below `y` here, you're back at the last flag, unharmed. */
@@ -194,6 +204,8 @@ export interface LevelDrop {
   from: number;
   to: number;
   y: number;
+  /** ...but not below this, where there's another floor. */
+  low?: number;
 }
 
 /**
@@ -211,7 +223,11 @@ export interface LevelSignal {
   start?: number;
 }
 
-/** A tunnel or a low bridge over the line, for drawing and for warning about. */
+/**
+ * A low bridge over the line (Train Yard). There's room under it on a flat
+ * wagon, but not up on the containers, nor flying high. It flashes at anyone
+ * coming who is too tall.
+ */
 export interface LevelTunnel {
   id: string;
   from: number;
@@ -220,15 +236,29 @@ export interface LevelTunnel {
   y: number;
 }
 
-/** Bubbles that carry you up, from the vent at (x, y) to `top` (Deep Sea). */
+/** A railway line, for drawing: its trains are `movers`. Heights are of the wagon tops. */
+export interface LevelRailway {
+  from: GroundPoint;
+  to: GroundPoint;
+  /** What it lies on: gravel, a steel bridge over a canyon, or the high bridge's girders. */
+  bed: 'gravel' | 'canyon' | 'highBridge';
+  /** Engine sheds hide where the trains come from and go to. The high bridge has one at neither end or both. */
+  sheds: boolean;
+}
+
+/** Bubbles that carry you up, from the vent at (x, y) until your middle is at `top` (Deep Sea). */
 export interface LevelJet {
   id: string;
   x: number;
   y: number;
   top: number;
   width: number;
-  /** Blows for `blow` seconds, then rests for `rest`. A jet without this never stops. */
-  puffs?: { blow: number; rest: number };
+  /** The top of it spills this much further to the right, onto whatever it lifts you up to, metres. */
+  spill?: number;
+  /** It lets whoever is steering drive on through. Stop in it and it takes you all the way up. */
+  stopToRide?: boolean;
+  /** Blows for `blow` seconds, then rests for `rest`, `start` seconds into that at the beginning. A jet without this never stops. */
+  puffs?: { blow: number; rest: number; start?: number };
 }
 
 /** Water that pushes along at `push` m/s: against you when negative (Deep Sea). */
@@ -245,7 +275,25 @@ export interface LevelCurrent {
 export interface LevelJelly {
   id: string;
   motion: LevelMotion;
-  colour: 'purple' | 'pink';
+  colour: 'purple' | 'pink' | 'pale';
+  /** How far it is between two zaps at the beginning, seconds. */
+  start?: number;
+}
+
+/** The sunken ship: its middle, at the height of the floor you drive in along, and how long that is (Deep Sea). */
+export interface LevelShip {
+  x: number;
+  y: number;
+  length: number;
+}
+
+/** Things that grow on the bottom, to look at (Deep Sea). */
+export interface LevelPlant {
+  kind: 'weed' | 'coral';
+  x: number;
+  y: number;
+  scale: number;
+  colour: 'green' | 'pink' | 'orange' | 'purple';
 }
 
 /** A wrecking ball, swinging at a steady beat (Skyscraper Site). */
@@ -321,9 +369,13 @@ export interface LevelData {
   /** What to duck on the trains. */
   signals?: LevelSignal[];
   tunnels?: LevelTunnel[];
+  /** The lines the trains run on. */
+  railways?: LevelRailway[];
   /** The whole level is under water, up to `surfaceY` (Deep Sea). */
-  sea?: { surfaceY: number; jets: LevelJet[]; currents: LevelCurrent[]; jellies: LevelJelly[] };
+  sea?: { surfaceY: number; jets: LevelJet[]; currents: LevelCurrent[]; jellies: LevelJelly[]; ship: LevelShip; plants: LevelPlant[] };
   wreckingBalls?: LevelWreckingBall[];
+  /** Floors one above another, instead of one road (Skyscraper Site). */
+  tower?: LevelTower;
   /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
   flightCeilingM?: number;
   boss?: LevelBoss;

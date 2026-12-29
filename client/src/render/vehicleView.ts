@@ -8,16 +8,19 @@
  * spinning rotor's blades seem to shrink and grow; they spin faster while it
  * climbs. With Reduce Motion on the blades stay still.
  *
+ * A propeller on a car's roof is two pictures: its blades, which do the same,
+ * and in front of them the pole they turn on.
+ *
  * The walking robot's legs are drawn from the hull to wherever its feet are
  * (walkerLegs.ts); the physics says where that is.
  */
-import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
 import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE, WALKER_ART, type Rect } from '../../../shared/mounts.ts';
 import { isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
-import { partPlacements } from '../../../shared/placements.ts';
+import { partPlacements, type Placement } from '../../../shared/placements.ts';
 import { PIVOT_IN_ART } from '../../../shared/sim/cannon.ts';
-import { ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
+import { CLAW_IN_ART, ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { LEG_BOXES, STANDING_FEET, legPieces, type LegPiece, type Point } from './walkerLegs.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 
@@ -37,10 +40,45 @@ const BALL_FIRM_M = 0.04;
 /** Half the height of ball.svg's ball. */
 const BALL_RADIUS_M = 60 * ART_TO_METRES;
 
+/** The grabber: where its jaws turn in grab.svg, how far apart they stand, and shut on something. Radians, from as they're drawn. */
+const CLAW = { hub: { x: 58, y: 62 }, open: 0.2, shut: 0.06, quick: 14 } as const;
+/** What's in the claw, in art units. */
+const LOAD = { radius: 42, face: 0xb98a5e, edge: 0x4a3222, light: 0xe6c39a } as const;
+
+/** A flame out of the front starts this far inside the nose part's tip, art units, so there's no gap. */
+const FLAME_INSIDE_NOSE = 10;
+/** The front end of a body with nothing on its nose, art units. */
+const frontOf = (build: Build): number => {
+  const { x, w } = isHelicopter(build) ? HELICOPTER_ART.body : isWalker(build) ? WALKER_ART.hull : { x: 0, w: MOUNTS.mounts.nose.x };
+  return x + w;
+};
+
 /** The middle of the blade in saw.svg. */
 const SAW_HUB_ART = { x: 88, y: 62 } as const;
 /** Radians a second: fast, but its teeth can still be seen. */
 const SAW_SPIN = 11;
+
+/** The magnet's pull: rings closing in on its poles, over and over. Art units, and rounds a second. */
+const MAGNET_PULL = { rings: 3, reach: 120, spread: 0.62, perSecond: 0.75, colour: 0xbfeaff, width: 7 } as const;
+/** propeller.svg's blades, which turn, and its pole, which doesn't, in the art's own units. */
+const PROPELLER_BLADES = new Rectangle(0, 0, 260, 27);
+const PROPELLER_POLE = new Rectangle(106, 0, 48, 84);
+/** Radians a second, waiting and with Float held. */
+const PROPELLER_SPIN = { idle: 3, held: 26 } as const;
+
+/** Part of a picture. Kept for as long as the picture is, since the explosion may still be showing it when the car has gone. */
+const pictureParts = new WeakMap<Texture, Map<Rectangle, Texture>>();
+function pictureOf(whole: Texture, part: Rectangle): Texture {
+  const parts = pictureParts.get(whole) ?? new Map<Rectangle, Texture>();
+  pictureParts.set(whole, parts);
+  let texture = parts.get(part);
+  if (!texture) {
+    const { x, y, width, height } = part;
+    texture = new Texture({ source: whole.source, frame: new Rectangle(x * TEXTURE_SCALE, y * TEXTURE_SCALE, width * TEXTURE_SCALE, height * TEXTURE_SCALE) });
+    parts.set(part, texture);
+  }
+  return texture;
+}
 
 function artSprite(texture: Texture, x: number, y: number): Sprite {
   const sprite = new Sprite(texture);
@@ -86,11 +124,22 @@ export class VehicleView {
   /** One per cannon, in the order the sim's Cannons lists them. */
   private readonly turrets: Sprite[] = [];
   private flicker = 0;
+  /** Where the flame starts, in art units: at the booster, or at the front when it's pushing backwards. */
+  private flameAt = { back: { x: 0, y: 0 }, front: { x: 0, y: 0 } };
   /** The helicopter's rotor blades, or null for a car. */
   private rotor: Sprite | null = null;
   private rotorTurn = 0;
   /** The saw's blade, if it has one. */
   private blade: Sprite | null = null;
+  /** The magnet's rings, if it has one. */
+  private pull: Graphics | null = null;
+  private pullClock = 0;
+  /** A propeller part's blades: every one of them turns, though only the first does anything. */
+  private readonly propellers: Sprite[] = [];
+  private propellerTurn = 0;
+  /** The grabber's jaws and what's in them, if it has one. */
+  private claw: { top: Sprite; bottom: Sprite; load: Graphics; turn: number } | null = null;
+  private carrying = false;
   /** The walking robot's leg pieces, in the order `legPieces` lists them. */
   private legs: Sprite[] = [];
 
@@ -107,7 +156,7 @@ export class VehicleView {
     const cannons = placements.filter((p) => p.part === 'cannon');
     const order = MOUNTS.drawOrder;
     const layerOf = (mount: MountId) => order.indexOf(mount);
-    this.drawFlame(placements.find((p) => p.part === 'booster')?.rect);
+    this.drawFlame(build, placements);
     this.body.addChild(this.flame);
     const helicopter = isHelicopter(build);
     if (helicopter) this.addRotor(textures, build.parts.rotor === 'turbo' ? 'turbo' : 'propeller');
@@ -145,6 +194,15 @@ export class VehicleView {
           this.addSaw(textures, p.rect);
           continue;
         }
+        if (p.part === 'magnet') this.addPull(p.rect);
+        if (p.part === 'propeller') {
+          this.addPropeller(textures, p.rect);
+          continue;
+        }
+        if (p.part === 'grab') {
+          this.addClaw(textures, p.rect);
+          continue;
+        }
         const sprite = artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y);
         if (p.part === 'cannon') {
           // Turns on the middle of its dome, where the sim fires from.
@@ -180,6 +238,63 @@ export class VehicleView {
     this.blade = artSprite(requireTexture(textures, 'saw-blade'), rect.x + SAW_HUB_ART.x, rect.y + SAW_HUB_ART.y);
     this.blade.anchor.set(0.5);
     this.body.addChild(this.blade, artSprite(requireTexture(textures, 'saw-arm'), rect.x, rect.y));
+  }
+
+  /** Drawn from the middle of the gap between the magnet's poles. */
+  private addPull(rect: Rect): void {
+    this.pull = new Graphics({ position: { x: rect.x + rect.w * 0.8, y: rect.y + rect.h / 2 } });
+    this.body.addChild(this.pull);
+  }
+
+  private updatePull(g: Graphics, dt: number): void {
+    // With Reduce Motion on the rings hang still.
+    this.pullClock += this.calm ? 0 : dt * MAGNET_PULL.perSecond;
+    g.clear();
+    for (let i = 0; i < MAGNET_PULL.rings; i++) {
+      const near = (this.pullClock + (i + 0.5) / MAGNET_PULL.rings) % 1;
+      const r = 26 + MAGNET_PULL.reach * (1 - near);
+      g.arc(0, 0, r, -MAGNET_PULL.spread, MAGNET_PULL.spread).stroke({ color: MAGNET_PULL.colour, width: MAGNET_PULL.width, alpha: 0.75 * Math.sin(near * Math.PI), cap: 'round' });
+    }
+  }
+
+  private addPropeller(textures: TextureSet, rect: Rect): void {
+    const whole = requireTexture(textures, 'propeller');
+    const blades = artSprite(pictureOf(whole, PROPELLER_BLADES), rect.x + rect.w / 2, rect.y);
+    blades.anchor.set(0.5, 0);
+    this.propellers.push(blades);
+    this.body.addChild(blades, artSprite(pictureOf(whole, PROPELLER_POLE), rect.x + PROPELLER_POLE.x, rect.y));
+  }
+
+  /** Two jaws that turn on one pin, and what they're holding between them. */
+  private addClaw(textures: TextureSet, rect: Rect): void {
+    const jaw = (name: string): Sprite => {
+      const sprite = artSprite(requireTexture(textures, name), rect.x + CLAW.hub.x, rect.y + CLAW.hub.y);
+      sprite.anchor.set(CLAW.hub.x / 150, CLAW.hub.y / 130);
+      return sprite;
+    };
+    const load = new Graphics();
+    const r = LOAD.radius;
+    load.poly([-r, 6, -r * 0.7, -r * 0.8, 4, -r, r * 0.9, -r * 0.55, r, r * 0.4, r * 0.35, r, -r * 0.6, r * 0.85]).fill(LOAD.face).stroke({ color: LOAD.edge, width: 6, join: 'round' });
+    load.circle(-9, -11, 7).fill(LOAD.light);
+    load.position.set(rect.x + rect.w * CLAW_IN_ART.x, rect.y + rect.h * CLAW_IN_ART.y);
+    load.visible = false;
+    this.claw = { top: jaw('grab-jaw-top'), bottom: jaw('grab-jaw-bottom'), load, turn: CLAW.open };
+    this.body.addChild(artSprite(requireTexture(textures, 'grab-arm'), rect.x, rect.y), load, this.claw.top, this.claw.bottom, artSprite(requireTexture(textures, 'grab-pin'), rect.x, rect.y));
+  }
+
+  /** Whether the claw is holding something. It's part of every pose sent, so the other player sees it too. */
+  carry(carrying: boolean): void {
+    this.carrying = carrying;
+  }
+
+  /** The jaws snap shut on what they take, and open again when it's thrown. */
+  private moveClaw(dt: number): void {
+    if (!this.claw) return;
+    const to = this.carrying ? CLAW.shut : CLAW.open;
+    this.claw.turn += (to - this.claw.turn) * (this.calm ? 1 : Math.min(1, dt * CLAW.quick));
+    this.claw.top.rotation = -this.claw.turn;
+    this.claw.bottom.rotation = this.claw.turn;
+    this.claw.load.visible = this.carrying;
   }
 
   private addBallHolder(mount: AxleMountId, ball: Sprite): void {
@@ -250,14 +365,18 @@ export class VehicleView {
   }
 
   /** The booster flame, using the shape from the explore reference picture, at the back of the booster wherever this body carries it. */
-  private drawFlame(booster: Rect | undefined): void {
+  private drawFlame(build: Build, placements: readonly Placement[]): void {
     this.flame
       .poly([-54, 195.8, -119, 198.4, -150.2, 214, -119, 229.6, -54, 232.2])
       .fill('#ff9d1f')
       .poly([-54, 204.9, -90.4, 206.2, -108.6, 214, -90.4, 221.8, -54, 223.1])
       .fill('#fff2a8');
     this.flame.pivot.set(-54, 214);
-    if (booster) this.flame.position.set(booster.x, booster.y + booster.h / 2);
+    const booster = placements.find((p) => p.part === 'booster')?.rect;
+    if (!booster) return;
+    const nose = placements.find((p) => p.mount === 'nose')?.rect;
+    const y = booster.y + booster.h / 2;
+    this.flameAt = { back: { x: booster.x, y }, front: { x: nose ? nose.x + nose.w - FLAME_INSIDE_NOSE : frontOf(build), y: nose ? nose.y + nose.h / 2 : y } };
   }
 
   /**
@@ -292,12 +411,19 @@ export class VehicleView {
       if (spring) spring.scale.y = (1 - wheel.compression * 1.6) / TEXTURE_SCALE;
     }
     this.spinRotor(pose, dt);
+    this.spinPropellers(pose, dt);
+    this.moveClaw(dt);
     if (this.blade && !this.calm) this.blade.rotation += SAW_SPIN * dt;
+    if (this.pull) this.updatePull(this.pull, dt);
     this.moveLegs(pose);
     this.flame.visible = pose.boosting;
     if (pose.boosting) {
       this.flicker += dt * 40;
-      this.flame.scale.set(0.85 + 0.25 * Math.abs(Math.sin(this.flicker)), 1);
+      const left = pose.boostingLeft === true;
+      const { x, y } = left ? this.flameAt.front : this.flameAt.back;
+      this.flame.position.set(x, y);
+      // Drawn pointing back; turned round, it comes out of the front.
+      this.flame.scale.set((left ? -1 : 1) * (0.85 + 0.25 * Math.abs(Math.sin(this.flicker))), 1);
     }
   }
 
@@ -309,6 +435,12 @@ export class VehicleView {
     this.rotorTurn += speed * dt;
     const size = HELICOPTER_ART.rotor.w / rotor.texture.width;
     rotor.scale.x = size * (0.25 + 0.75 * Math.abs(Math.cos(this.rotorTurn)));
+  }
+
+  private spinPropellers(pose: VehiclePose, dt: number): void {
+    if (this.calm || this.propellers.length === 0) return;
+    this.propellerTurn += (pose.lifting ? PROPELLER_SPIN.held : PROPELLER_SPIN.idle) * dt;
+    for (const blades of this.propellers) blades.scale.x = (0.25 + 0.75 * Math.abs(Math.cos(this.propellerTurn))) / TEXTURE_SCALE;
   }
 
   /**

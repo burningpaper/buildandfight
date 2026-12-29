@@ -42,11 +42,13 @@ describe('the level list', () => {
     expect(open.has('giants-playroom')).toBe(true);
     expect(open.has('cloud-islands')).toBe(true);
     expect(openedBy('giants-playroom')).toBe('frozen-peak');
-    expect(nextLevel('giants-playroom')).toBe('cloud-islands');
+    expect(nextLevel('giants-playroom')).toBe('skyscraper-site');
+    expect(nextLevel('skyscraper-site')).toBe('cloud-islands');
   });
 
-  it('locks nothing that was open before the Playroom was built', () => {
-    const before = (id: LevelId) => id !== 'giants-playroom' && isBuilt(id);
+  it('locks nothing that was open before the Playroom and the levels after it were built', () => {
+    const newer: readonly LevelId[] = ['giants-playroom', 'train-yard', 'deep-sea', 'skyscraper-site'];
+    const before = (id: LevelId) => !newer.includes(id) && isBuilt(id);
     for (const finished of LEVEL_IDS.filter(before)) {
       const now = openLevels([[finished]]);
       for (const id of openLevels([[finished]], before)) expect(now.has(id), `${id} after ${finished}`).toBe(true);

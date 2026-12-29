@@ -21,6 +21,7 @@
 import { Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
 import { footingBelow, type FixtureTag } from './physicsWorld.ts';
+import { waterPace } from './water.ts';
 
 export interface FlightControls {
   left: boolean;
@@ -137,7 +138,7 @@ export class Rotor {
   }
 
   topSpeed(): number {
-    return FLIGHT.topSpeed + this.engines * FLIGHT.topSpeedPerEngine;
+    return (FLIGHT.topSpeed + this.engines * FLIGHT.topSpeedPerEngine) * waterPace(this.tuning);
   }
 
   /** Metres from the skids to the real ground right under them, or null if none is in reach. */
@@ -230,7 +231,8 @@ export class Rotor {
   private pushAlong(controls: FlightControls, mass: number, vx: number): void {
     const throttle = Number(controls.right) - Number(controls.left);
     const target = throttle * this.topSpeed();
-    const accel = Math.max(-FLIGHT.pushAccel, Math.min(FLIGHT.pushAccel, FLIGHT.pushGain * (target - vx)));
+    const most = FLIGHT.pushAccel * waterPace(this.tuning);
+    const accel = Math.max(-most, Math.min(most, FLIGHT.pushGain * (target - vx)));
     this.chassis.applyForceToCenter(new Vec2(mass * accel, 0), true);
   }
 

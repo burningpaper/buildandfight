@@ -12,22 +12,25 @@ export interface EdgePoint {
 /**
  * Where to put the arrow for a point at (`sx`, `sy`) on a `width` x `height`
  * screen, or null if the point is on screen. The arrow sits `margin` in from
- * the edge, on the line from the screen's centre to the point.
+ * the edge (`top` in from the top one), on the line from the screen's centre
+ * to the point.
  */
-export function edgePoint(sx: number, sy: number, width: number, height: number, margin: number): EdgePoint | null {
+export function edgePoint(sx: number, sy: number, width: number, height: number, margin: number, top = margin): EdgePoint | null {
   if (sx >= 0 && sx <= width && sy >= 0 && sy <= height) return null;
   const cx = width / 2;
   const cy = height / 2;
   const dx = sx - cx;
   const dy = sy - cy;
   const halfW = Math.max(1, cx - margin);
-  const halfH = Math.max(1, cy - margin);
+  const halfH = Math.max(1, cy - (dy < 0 ? top : margin));
   const scale = Math.min(dx === 0 ? Infinity : halfW / Math.abs(dx), dy === 0 ? Infinity : halfH / Math.abs(dy));
   return { x: cx + dx * scale, y: cy + dy * scale, angle: Math.atan2(dy, dx) };
 }
 
 /** Far enough in from the edge for the arrow and the name under it. */
 const ARROW_MARGIN = 52;
+/** Below the health bars and buttons: up a tower, a friend is often straight overhead. */
+const ARROW_TOP = 122;
 
 export class PartnerArrow {
   readonly element = document.createElement('div');
@@ -48,7 +51,7 @@ export class PartnerArrow {
 
   /** Points at the partner's screen position; hides when they're on screen (or `null`). */
   update(screen: { x: number; y: number } | null, width: number, height: number): void {
-    const point = screen ? edgePoint(screen.x, screen.y, width, height, ARROW_MARGIN) : null;
+    const point = screen ? edgePoint(screen.x, screen.y, width, height, ARROW_MARGIN, ARROW_TOP) : null;
     this.element.hidden = point === null;
     if (!point) return;
     this.element.style.transform = `translate(${point.x}px, ${point.y}px)`;

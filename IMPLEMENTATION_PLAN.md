@@ -1337,22 +1337,22 @@ Goal: Moving platforms and the shared clock, water, the three parts' names, moun
 ## Stage 79: Train Yard and the magnet
 Goal: Playable from start to gate, and looks like the design.
 - Success Criteria: Fair-fence and balance tests pass; no wagon ever traps a vehicle; every signal is announced in time to act; screenshots match the design.
-- Status: In Progress
+- Status: Complete
 
 ## Stage 80: Deep Sea and the propeller
 Goal: As above.
 - Success Criteria: As above; every body can cross with starter parts; takes 3 to 6 minutes.
-- Status: In Progress
+- Status: Complete
 
 ## Stage 81: Skyscraper Site and the grabber
 Goal: As above.
 - Success Criteria: As above; a fall never leaves anyone stuck; robots and fences work on stacked floors.
-- Status: In Progress
+- Status: Complete
 
 ## Stage 82: Put together
 Goal: Checked end to end, alone and together.
 - Success Criteria: Full unit and browser suites; frame cost no higher than Cloud Islands'; the kids' own builds measured on each level.
-- Status: Not Started
+- Status: Complete
 
 How it is shared out: Stage 78 first. Then 79, 80 and 81 side by side, one agent each. Stage 82 joins them.
 

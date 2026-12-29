@@ -64,4 +64,9 @@ describe('the arrow to the other player', () => {
     expect(p.y).toBeCloseTo(50);
     expect(p.angle).toBeLessThan(-Math.PI / 2);
   });
+
+  it('stays below the buttons at the top when they are straight overhead, and low when they are below', () => {
+    expect(edgePoint(400, -900, 800, 600, 50, 120)!.y).toBeCloseTo(120);
+    expect(edgePoint(400, 1500, 800, 600, 50, 120)!.y).toBeCloseTo(550);
+  });
 });

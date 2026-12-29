@@ -354,7 +354,7 @@ export class RobotRig {
         g.circle(spot.x, spot.y, spot.r * 1.5).stroke({ color: 0xffe0e0, width: spot.r * 0.25 });
       }
     }
-    if (robot.state === 'stunned') this.drawStars(g, robot, frame);
+    if (robot.state === 'stunned' || robot.gripped > 0) this.drawStars(g, robot, frame);
   }
 
   /** Little stars circling its head while it's dizzy. */

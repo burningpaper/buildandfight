@@ -4,6 +4,28 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 78-82: The map is full
+
+Three stops on the map still said "Coming soon": a train yard, the bottom of the sea, and a skyscraper with no walls. They had one thing in common. In each of them, the ground is not where you left it.
+
+So first came one small commit about ground that moves. A platform's place depends on the time and nothing else, and both iPads read the same clock, so two children can stand on one wagon without a word about it crossing the network. Platforms hold you up from above and let you through from below. After what Clankosaurus did to people, nothing that moves is allowed to press anybody into the floor.
+
+Then three agents took a level each.
+
+**Train Yard** taught us that a parked car is not parked if its parking place leaves. Wagons slide under you, signals flash before their arms drop, and the magnet's chest rides a goods train along the high bridge. The magnet itself pulls in health and small robots, and holds on to trains.
+
+**Deep Sea** was too easy, for a sly reason. Robots don't go back past a flag, so you could stand behind yours and shoot in perfect safety. Now each fight starts at the foot of a ledge, with nowhere to hide. More robots only made it longer; fewer in better places made it harder. Then somebody asked how a car drives under water at all, and suggested a bubble. Of course. Every car and walker now has one, and it pops when you're wrecked.
+
+**Skyscraper Site** goes up. Right along one floor, left along the next. And there our tests nearly fooled us: the test driver who holds everything down had been told not to boost in the tower, "or it would only ever fall off". That was not a reason to stop testing. It was the bug. Vehicles always face right, so Boost always pushed right, and on every leftward floor it threw you off backwards. In the tower Boost now pushes the way you steer, and everywhere else it is exactly as it was. The lesson: when a test needs an excuse, read the excuse twice.
+
+Floors hold up a whole car or none of it. Judged wheel by wheel, a car that just missed an edge hung there by its nose, and nothing a child could press would free it.
+
+All three were first tuned on the starter vehicles, and the kids don't drive those. Measured with their own builds, two of the levels were a stroll, and went back for tougher packs.
+
+The magnet, the propeller and the grabber work on every level. The design's own bosses for these places are still to come. So is the best test there is, on a real iPad with a real child holding it.
+
+---
+
 ## 2026-12-29 — Fix: the boss who stood on people
 
 "Vehicles are being trapped underground," came the report from the arena, and hours of simulated fights couldn't make it happen. The trouble was how we'd looked: our test drivers were healed every step, so none was ever wrecked, and none ever came back.

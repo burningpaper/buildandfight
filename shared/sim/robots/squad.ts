@@ -13,6 +13,7 @@
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { Target } from '../cannon.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
+import { sameStorey, type LevelTower } from '../../level/tower.ts';
 import type { LevelFight } from '../../level/types.ts';
 import { FIGHTING } from './fighting.ts';
 import { moveBullets, type Bullet } from './bullets.ts';
@@ -39,6 +40,7 @@ import {
   timerOnWaking,
   type RobotKind,
 } from './kinds.ts';
+import { Magnets } from './magnet.ts';
 import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './medium.ts';
 import { buzzbolt, zipbug } from './small.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
@@ -84,6 +86,7 @@ function atHome(robot: Robot): Partial<Robot> {
     shots: 0,
     wiggles: 0,
     heldDamage: 0,
+    gripped: 0,
     target: null,
   };
 }
@@ -101,6 +104,7 @@ export class RobotSquad {
   readonly bullets: Bullet[] = [];
   readonly pickups: Pickup[] = [];
   private readonly blocks = new Map<string, Body>();
+  private readonly magnets = new Magnets();
   private events: RobotEvent[] = [];
   /** How often each fight has been lost, by its fence. */
   private readonly fightsLost = new Map<string, number>();
@@ -122,6 +126,8 @@ export class RobotSquad {
     private readonly gravityShare = 1,
     /** The level's fences and packs. With any, the robots play by fighting.ts. */
     private readonly fights: readonly LevelFight[] = [],
+    /** Floors one above another: a robot only fights on its own. */
+    private readonly tower?: LevelTower,
   ) {
     this.robots = placements.map((p) => this.place(p));
   }
@@ -221,7 +227,7 @@ export class RobotSquad {
     for (const robot of this.living()) {
       const prey = this.watch(robot, preys);
       const fences = betweenFences(robot, shut, this.fights);
-      BRAINS[robot.kind](robot, { ...shared, prey, fences });
+      if (!this.magnets.hold(robot, preys, shared)) BRAINS[robot.kind](robot, { ...shared, prey, fences });
       stayBetween(robot, fences);
       boingoRecovers(robot);
     }
@@ -229,6 +235,7 @@ export class RobotSquad {
     this.rams(dt, preys);
     moveRockets(this.rockets, dt, this.world, preys, this.events);
     moveBullets(this.bullets, dt, this.world, preys);
+    this.magnets.pull(this.pickups, preys, dt);
     this.collectPickups(preys);
     return this.events;
   }
@@ -242,15 +249,16 @@ export class RobotSquad {
    * Returns the player it's after.
    */
   private watch(robot: Robot, preys: readonly Prey[]): Prey {
-    const prey = chooseTarget(robot, preys, this.giveUpM);
+    const here = preys.filter((p) => this.sharesFloor(robot, p));
+    const prey = chooseTarget(robot, here.length > 0 ? here : preys, this.giveUpM);
     // The player in its claws has left the level: open them.
     if (robot.holding && prey.id !== robot.target) letGo(robot, { prey: { ...prey, alive: () => false }, events: this.events });
     robot.target = prey.id;
     if (robot.state === 'asleep') {
-      if (notices(robot, prey)) this.wake(robot);
+      if (notices(robot, prey) && this.sharesFloor(robot, prey)) this.wake(robot);
       return prey;
     }
-    if (lost(robot, prey, this.giveUpM) && !midAttack(robot)) {
+    if ((lost(robot, prey, this.giveUpM) || !this.sharesFloor(robot, prey)) && !midAttack(robot)) {
       robot.state = 'asleep';
       robot.timer = 0;
       return prey;
@@ -259,6 +267,11 @@ export class RobotSquad {
     // A Rumbleball keeps its line while it charges.
     if (robot.state !== 'busy' && dx !== 0) robot.facing = dx > 0 ? 1 : -1;
     return prey;
+  }
+
+  /** In a tower, whoever has gone up or down a floor has got away. */
+  private sharesFloor(robot: Robot, prey: Prey): boolean {
+    return sameStorey(this.tower, robot.homeY, prey.y);
   }
 
   /** Hunting robots attack one after another. */
@@ -278,10 +291,10 @@ export class RobotSquad {
 
   /** One of a pack awake wakes them all, and so does a car at their fence: nobody sleeps through a fight. */
   private wakePacks(preys: readonly Prey[]): void {
-    for (const { x, robots } of this.fights) {
+    for (const { x, y, robots } of this.fights) {
       const pack = this.living().filter((r) => robots.includes(r.id));
       if (!pack.some((r) => r.state === 'asleep')) continue;
-      const atFence = preys.some((p) => p.alive() && p.x < x && x - p.x < FIGHTING.wakeAtFence);
+      const atFence = preys.some((p) => p.alive() && p.x < x && x - p.x < FIGHTING.wakeAtFence && sameStorey(this.tower, p.y, y));
       if (atFence || pack.some((r) => r.state !== 'asleep')) for (const robot of pack) this.wake(robot);
     }
   }
@@ -544,6 +557,7 @@ export class RobotSquad {
       wiggles: 0,
       lastSteer: 0,
       heldDamage: 0,
+      gripped: 0,
     };
     robot.homeY = robot.y;
     if (ROBOTS[placement.kind].blocks) this.blocks.set(robot.id, this.addBlock(robot));
@@ -606,7 +620,8 @@ function betweenFences(robot: Robot, shut: readonly number[], fights: readonly L
   const fight = fights.find(({ robots }) => robots.includes(robot.id));
   return {
     left: fight?.back ?? shut.filter((x) => x < robot.homeX).at(-1) ?? -Infinity,
-    right: shut.find((x) => x > robot.homeX) ?? Infinity,
+    // Its own fence is shut while it stands. In a tower, others may be nearer, on other floors.
+    right: fight?.x ?? shut.find((x) => x > robot.homeX) ?? Infinity,
   };
 }
 
