@@ -158,10 +158,10 @@ export function turretAngleFor(relative: number): number {
 }
 
 /** The angle to fire at to land on a target, allowing for the shell's drop. */
-export function aimAngle(from: { x: number; y: number }, target: { x: number; y: number }): number {
+export function aimAngle(from: { x: number; y: number }, target: { x: number; y: number }, gravity = SHELL_GRAVITY): number {
   const dx = target.x - from.x;
   const flightTime = Math.hypot(dx, target.y - from.y) / SHELL_SPEED;
-  const dropAllowance = 0.5 * SHELL_GRAVITY * flightTime * flightTime;
+  const dropAllowance = 0.5 * gravity * flightTime * flightTime;
   return Math.atan2(target.y - from.y + dropAllowance, dx);
 }
 
@@ -171,13 +171,18 @@ export function aimAngle(from: { x: number; y: number }, target: { x: number; y:
  * flight time depends on the aim point and the other way round, so it
  * settles on both in a few rounds.
  */
-export function leadAngle(from: { x: number; y: number }, target: { x: number; y: number }, drift: { x: number; y: number }): number {
+export function leadAngle(
+  from: { x: number; y: number },
+  target: { x: number; y: number },
+  drift: { x: number; y: number },
+  gravity = SHELL_GRAVITY,
+): number {
   let dx = target.x - from.x;
   let dy = target.y - from.y;
   for (let i = 0; i < 4; i++) {
     const time = Math.min(SHELL_LIFE_SECONDS, Math.hypot(dx, dy) / SHELL_SPEED);
     dx = target.x - from.x + drift.x * time;
-    dy = target.y - from.y + drift.y * time + 0.5 * SHELL_GRAVITY * time * time;
+    dy = target.y - from.y + drift.y * time + 0.5 * gravity * time * time;
   }
   return Math.atan2(dy, dx);
 }
@@ -197,10 +202,11 @@ export class Cannons {
   /** Where every target was last step, so a free-aiming turret knows how fast each one moves. */
   private lastSeen = new Map<string, { x: number; y: number }>();
 
-  /** `freeAim`: a helicopter's turret (see the top of this file). */
+  /** `freeAim`: a helicopter's turret (see the top of this file). `gravity`: how fast shells drop here. */
   constructor(
     readonly mounts: readonly Mount[],
     private readonly freeAim = false,
+    private readonly gravity = SHELL_GRAVITY,
   ) {
     // Two cannons take turns, so they fire twice as often rather than in pairs.
     this.cooldowns = mounts.map((_, i) => (i * FIRE_INTERVAL_SECONDS) / Math.max(1, mounts.length));
@@ -233,7 +239,7 @@ export class Cannons {
   /** How far a car's turret has to turn, along its arc over the roof. */
   private turnOnArc(i: number, pivot: Vec2, chassis: Body, targets: readonly Target[]): number {
     const target = pickTarget(pivot, chassis.getAngle(), targets);
-    const want = target ? turretAngleFor(angleBetween(aimAngle(pivot, target), chassis.getAngle())) : 0;
+    const want = target ? turretAngleFor(angleBetween(aimAngle(pivot, target, this.gravity), chassis.getAngle())) : 0;
     return want - this.aims[i]!;
   }
 
@@ -243,7 +249,7 @@ export class Cannons {
     if (!target) return angleBetween(0, this.aims[i]!);
     const own = chassis.getLinearVelocity();
     const moving = this.velocityOf(target, dt);
-    const angle = leadAngle(pivot, target, { x: moving.x - own.x, y: moving.y - own.y });
+    const angle = leadAngle(pivot, target, { x: moving.x - own.x, y: moving.y - own.y }, this.gravity);
     return angleBetween(angle - chassis.getAngle(), this.aims[i]!);
   }
 
@@ -282,9 +288,9 @@ export class Cannons {
  * Moves a shell one step. It stops at the first thing on its path: the
  * ground, a rock, or a target. Shells that fly too long just fade out.
  */
-export function moveShell(shell: Shell, dt: number, world: World, targets: readonly Target[]): ShellOutcome {
+export function moveShell(shell: Shell, dt: number, world: World, targets: readonly Target[], gravity = SHELL_GRAVITY): ShellOutcome {
   const from = { x: shell.x, y: shell.y };
-  shell.vy -= SHELL_GRAVITY * dt;
+  shell.vy -= gravity * dt;
   const to = { x: shell.x + shell.vx * dt, y: shell.y + shell.vy * dt };
   shell.age += dt;
 

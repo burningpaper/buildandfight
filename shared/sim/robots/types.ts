@@ -133,6 +133,8 @@ export interface BrainContext {
   /** Everyone in the level: an attack hits whoever it touches. */
   preys: readonly Prey[];
   dt: number;
+  /** How much longer a leap of the same height takes here: 1, or more where gravity is low. */
+  hangTime: number;
   events: RobotEvent[];
   rockets: Rocket[];
   /** A fresh id for a rocket. */

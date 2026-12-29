@@ -22,6 +22,7 @@ import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
+import { MOON_BASE } from '../../shared/level/moonBase.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { HIGH_M, LOW_M, driver, gunner, heli, pilot } from '../support/pilots.ts';
 
@@ -53,7 +54,7 @@ function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunCo
   return { run, wrecks };
 }
 
-describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS])('$id', (level) => {
+describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE])('$id', (level) => {
   it('a player who just drives past the robots never gets to the gate', () => {
     const { run, wrecks } = play(starterFull, level, driver);
     expect(run.finished).toBe(false);

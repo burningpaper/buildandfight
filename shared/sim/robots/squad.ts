@@ -116,6 +116,8 @@ export class RobotSquad {
   constructor(
     private readonly world: World,
     placements: readonly RobotPlacement[],
+    /** Gravity here, as a share of the usual: robots leap moon-slow on the moon. */
+    private readonly gravityShare = 1,
   ) {
     this.robots = placements.map((p) => this.place(p));
   }
@@ -186,6 +188,7 @@ export class RobotSquad {
     const shared: Omit<BrainContext, 'prey'> = {
       world: this.world,
       preys,
+      hangTime: 1 / Math.sqrt(this.gravityShare),
       dt,
       events: this.events,
       rockets: this.rockets,

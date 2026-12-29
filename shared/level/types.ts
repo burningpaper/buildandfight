@@ -68,6 +68,13 @@ export interface LevelGust {
   puffs?: { blow: number; rest: number };
 }
 
+/** A level's own driving numbers, used in place of the usual ones (shared/tuning.ts). */
+export interface LevelPhysics {
+  gravity: number;
+  /** Long jumps give a car time to tip right over, so it may lean less in the air. */
+  airTiltMaxDegrees: number;
+}
+
 export interface LevelData {
   id: LevelId;
   chains: LevelChain[];
@@ -86,7 +93,7 @@ export interface LevelData {
   gate: { x: number; y: number };
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
-  scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill'; x: number; y: number; scale: number }[];
+  scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket'; x: number; y: number; scale: number }[];
   /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles). */
   hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[] };
   /** Wind to ride from island to island (Cloud Islands). */
@@ -95,6 +102,8 @@ export interface LevelData {
   cloudSeaY?: number;
   /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
   flightCeilingM?: number;
+  /** How things move here, where it isn't as usual: on the moon, low gravity. */
+  physics?: LevelPhysics;
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
   walls: [GroundPoint, GroundPoint][];
   bounds: { left: number; right: number; bottom: number };

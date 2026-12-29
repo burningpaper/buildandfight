@@ -810,7 +810,13 @@ Success Criteria:
 - The same balance tests as the other levels.
 - On the moon, the car lands boosted jumps on its wheels.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- About 1,130 m, nine craters, 60 robots. The usual limit is 25 m, which a car clears from a 16° rim without a booster. The wider ones (36 m and 28 m) start from higher ground.
+- Craters are never traps: the sides are gentle enough to drive out of, and robots wait at the bottom.
+- Moon Base opens after Cloud Islands, the built level before it, not Frozen Peak as first written.
+- Helicopters may fly 4 m up, as on ground levels. Higher ceilings cut the damage they took by up to a quarter.
 
 ## Stage 42: Moon Base on screen
 Goal: It looks like the design's Moon screen (`design/Level moon.html`).
@@ -819,7 +825,7 @@ Goal: It looks like the design's Moon screen (`design/Level moon.html`).
 
 Success Criteria:
 - Screenshots at iPad and iPhone sizes, next to the Moon screen.
-- The e2e suite covers the level card, and Moon Base opens on the map after Frozen Peak.
+- The e2e suite covers the level card, and Moon Base opens on the map after Cloud Islands.
 
 Status: Not Started
 

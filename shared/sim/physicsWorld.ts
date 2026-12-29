@@ -18,9 +18,10 @@ export const GROUND_FRICTION = 1;
 /**
  * What the ground is made of, where it isn't ordinary earth: sand, or the
  * sinking sand of a pit, which is sand that also holds you back and swallows
- * a car that stops in it.
+ * a car that stops in it. Snow and moon dust grip like ordinary earth; they
+ * only fly up behind the wheels.
  */
-export type Surface = 'sand' | 'sinking' | 'ice' | 'snow';
+export type Surface = 'sand' | 'sinking' | 'ice' | 'snow' | 'moondust';
 
 export const isSandy = (surface: Surface | null | undefined): boolean => surface === 'sand' || surface === 'sinking';
 
@@ -33,7 +34,7 @@ export interface FixtureTag {
   owner?: string;
   /** Rock id, chest id, boss part, and so on. */
   id?: string;
-  /** Ground only: sand, ice or snow, or ordinary ground when left out. Snow grips like ordinary ground. */
+  /** Ground only; ordinary ground when left out. */
   surface?: Surface;
   /** Wheel only: a plain, paddle or spiked wheel, or a hover pad. */
   tread?: Tread;

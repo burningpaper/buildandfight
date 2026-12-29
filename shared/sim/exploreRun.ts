@@ -10,7 +10,7 @@ import { Vec2, type World } from 'planck';
 import type { Build } from '../build.ts';
 import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
-import { Cannons, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
+import { Cannons, SHELL_GRAVITY, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
 import { Gusts } from './gusts.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
@@ -18,7 +18,7 @@ import type { Blow } from '../robotMessages.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
 import { ANTI_AIR, FLYING_ABOVE_M, RobotSquad, type Attack, type Box, type Prey, type RobotEvent } from './robots/index.ts';
-import { createPhysicsWorld, stepWorld } from './physicsWorld.ts';
+import { createPhysicsWorld, groundBelow, stepWorld } from './physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 
 /** How firmly a robot's claws hold the car in place (1/s). */
@@ -41,6 +41,8 @@ const CHECKPOINT_STRETCH = 6;
 export const SINK_SECONDS = 4;
 /** Out of the pit, the sand lets go this many times faster than it took hold. */
 const UNSINK_RATE = 2;
+/** How far down to look for the ground under a flying car. */
+const LOOK_DOWN_M = 25;
 /** Cars spawn this far above the ground at a checkpoint. */
 const SPAWN_HEIGHT = 1.2;
 /**
@@ -84,6 +86,8 @@ export type ExploreEvent =
 
 export class ExploreRun {
   readonly world: World;
+  /** The driving numbers here: the usual ones, but for what the level changes. */
+  readonly tuning: Tuning;
   readonly car: Vehicle;
   readonly level: LevelBodies;
   private checkpointIndex = 0;
@@ -111,6 +115,7 @@ export class ExploreRun {
   partners: readonly Prey[] = [];
   /** The other player's shells, flown here only to be seen: their own device decides what they hit. */
   private readonly partnerShells: Shell[] = [];
+  private readonly shellGravity: number;
   private steer: -1 | 0 | 1 = 0;
   private respawns = 0;
   /** Extra things to shoot at, for tests. */
@@ -119,21 +124,26 @@ export class ExploreRun {
   constructor(
     build: Build,
     readonly data: LevelData,
-    readonly tuning: Tuning,
+    usual: Tuning,
     private readonly owner: string,
     startCheckpoint = 0,
     openedChests: readonly string[] = [],
   ) {
     this.openedChests = new Set(openedChests);
+    const tuning = tuningFor(usual, data);
+    this.tuning = tuning;
+    // On the moon, everything falls as slowly as the car does.
+    const gravityShare = tuning.gravity / usual.gravity;
+    this.shellGravity = SHELL_GRAVITY * gravityShare;
     this.world = createPhysicsWorld(tuning);
     this.level = addLevel(this.world, data);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
-    this.robots = new RobotSquad(this.world, data.robots);
+    this.robots = new RobotSquad(this.world, data.robots, gravityShare);
     this.hazards = new Hazards(this.world, data.hazards);
     this.gusts = new Gusts(data.gusts);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
     if (this.car.rotor) this.car.rotor.ceilingM = data.flightCeilingM ?? DEFAULT_FLIGHT_CEILING_M;
-    this.cannons = new Cannons(cannonMounts(build), this.car.rotor !== null);
+    this.cannons = new Cannons(cannonMounts(build), this.car.rotor !== null, this.shellGravity);
     this.resetStuck();
   }
 
@@ -302,6 +312,17 @@ export class ExploreRun {
     return this.car.rotor?.heightAboveGround() ?? 0;
   }
 
+  /**
+   * How far the vehicle is off the ground, for the camera, which looks down
+   * when you're high up. Only the moon's jumps take a car that high.
+   */
+  heightOffGround(): number {
+    if (this.car.rotor || !this.data.physics) return this.height();
+    const { x, y } = this.car.pose();
+    const ground = groundBelow(this.world, x, y, LOOK_DOWN_M);
+    return ground === null ? LOOK_DOWN_M : y - ground;
+  }
+
   // ---------------------------------------------------------------- shared with another device
 
   /** What the device running the robots needs to know about this car. */
@@ -335,7 +356,7 @@ export class ExploreRun {
 
   private movePartnerShells(dt: number, events: ExploreEvent[]): void {
     for (let i = this.partnerShells.length - 1; i >= 0; i--) {
-      const outcome = moveShell(this.partnerShells[i]!, dt, this.world, this.targets());
+      const outcome = moveShell(this.partnerShells[i]!, dt, this.world, this.targets(), this.shellGravity);
       if (outcome.type === 'flying') continue;
       this.partnerShells.splice(i, 1);
       events.push({ type: 'shellLanded', x: outcome.x, y: outcome.y });
@@ -360,7 +381,7 @@ export class ExploreRun {
   private moveShells(dt: number, events: ExploreEvent[]): void {
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const shell = this.shells[i]!;
-      const outcome = moveShell(shell, dt, this.world, this.targets());
+      const outcome = moveShell(shell, dt, this.world, this.targets(), this.shellGravity);
       if (outcome.type === 'flying') continue;
       this.shells.splice(i, 1);
       if (outcome.type === 'hit') {
@@ -462,6 +483,11 @@ export class ExploreRun {
   private resetStuck(): void {
     this.stuckSince = { x: this.car.pose().x, time: this.time };
   }
+}
+
+/** The level's own numbers over the usual ones. It looks the rest up live, so the debug sliders still work. */
+function tuningFor(usual: Tuning, data: LevelData): Tuning {
+  return data.physics ? Object.assign(Object.create(usual) as Tuning, data.physics) : usual;
 }
 
 function clampIndex(level: LevelData, index: number): number {

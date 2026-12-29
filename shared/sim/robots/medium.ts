@@ -46,14 +46,14 @@ export function boingo(robot: Robot, ctx: BrainContext): void {
 }
 
 /** Leaps at where a car is; at a helicopter, higher, to where it will be at the top of the leap. */
-function aimLeap(robot: Robot, { prey }: BrainContext): void {
+function aimLeap(robot: Robot, { prey, hangTime }: BrainContext): void {
   robot.toX = prey.x;
   robot.leapHeight = BOINGO.height;
   if (!prey.flying) return;
   const reach = prey.y - robot.y - ROBOTS.boingo.centreHeight;
   robot.leapHeight = Math.max(BOINGO.height, Math.min(ANTI_AIR.boingoHeight, reach));
   // It passes the helicopter half way along, so it lands twice as far off.
-  const meetX = prey.x + (prey.vx * BOINGO.airSeconds) / 2;
+  const meetX = prey.x + (prey.vx * BOINGO.airSeconds * hangTime) / 2;
   robot.toX = robot.x + (meetX - robot.x) * 2;
 }
 
@@ -87,7 +87,7 @@ function hopAfter(robot: Robot, ctx: BrainContext): void {
 function leap(robot: Robot, ctx: BrainContext): void {
   const { preys, dt } = ctx;
   robot.timer += dt;
-  const seconds = robot.hopping ? BOINGO.hopSeconds : BOINGO.airSeconds;
+  const seconds = (robot.hopping ? BOINGO.hopSeconds : BOINGO.airSeconds) * ctx.hangTime;
   const height = robot.hopping ? BOINGO.hopHeight : robot.leapHeight;
   const t = Math.min(1, robot.timer / seconds);
   robot.x = robot.fromX + (robot.toX - robot.fromX) * t;

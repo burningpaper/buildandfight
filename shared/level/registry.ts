@@ -6,10 +6,11 @@ import { CLOUD_ISLANDS } from './cloudIslands.ts';
 import { DUSTY_DUNES } from './dustyDunes.ts';
 import { FROZEN_PEAK } from './frozenPeak.ts';
 import { GREEN_HILLS } from './greenHills.ts';
+import { MOON_BASE } from './moonBase.ts';
 import type { LevelId } from './levels.ts';
 import type { LevelData } from './types.ts';
 
-const BUILT: readonly LevelData[] = [GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS];
+const BUILT: readonly LevelData[] = [GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE];
 
 export const LEVEL_DATA: ReadonlyMap<LevelId, LevelData> = new Map(BUILT.map((level) => [level.id, level]));
 
