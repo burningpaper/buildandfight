@@ -17,13 +17,13 @@ import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { CLOUD_ISLANDS } from '../../shared/level/cloudIslands.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
-import { FROZEN_PEAK, PEAK } from '../../shared/level/frozenPeak.ts';
-import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
-import { switchBody } from '../../shared/rules/build.ts';
+import { FROZEN_PEAK } from '../../shared/level/frozenPeak.ts';
+import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
+import { HIGH_M, LOW_M, driver, gunner, heli, pilot } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
 const LONGEST_RUN_S = 600;
@@ -42,35 +42,6 @@ const FULL_BUILD = {
   },
   springs: { rearAxle: true, frontAxle: true },
 } as Build;
-
-/** The booster gaps on each level, by where the ramp starts and where its lip is. */
-const GAPS: Record<string, readonly { rampStart: number; lip: number }[]> = {
-  'green-hills': HILLS.gaps,
-  'frozen-peak': PEAK.gaps,
-};
-
-/** Boosts over every gap, and through sinking sand. */
-function boosting(run: ExploreRun): boolean {
-  const { x } = run.car.pose();
-  return run.car.inSinkingSand() || (GAPS[run.data.id] ?? []).some((gap) => x > gap.rampStart + 1 && x < gap.lip);
-}
-
-const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right: true, boost: boosting(run) });
-const gunner = (run: ExploreRun): RunControls => ({ ...driver(run), fire: true });
-
-const heli = switchBody(starterFull, 'helicopter');
-
-/** Flies this high above the ground, and comes down low to fight Snapjaw. */
-function pilot(height: number, fire: boolean) {
-  return (run: ExploreRun): RunControls => {
-    const boss = run.robots.robots.find((r) => r.kind === 'snapjaw')!;
-    const nearBoss = boss.state !== 'destroyed' && boss.x - run.car.pose().x < 22;
-    const wanted = nearBoss ? 1 : height;
-    return { ...NO_CONTROLS, right: true, fire, lift: run.car.rotor!.heightAboveGround() < wanted };
-  };
-}
-const HIGH_M = 20;
-const LOW_M = 2;
 
 function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunControls, untilWrecks = Infinity) {
   const run = new ExploreRun(build, level, defaultTuning(), 'me');

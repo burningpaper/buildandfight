@@ -509,7 +509,8 @@
 }
 
 .health-pill {
-  width: 236px;
+  /* Two of them fit left of the three buttons in the middle, even on a small iPad. */
+  width: min(236px, calc((50vw - 150px) / 2));
   padding: 12px 16px 14px;
   border-radius: var(--radius-m);
   background: rgba(20, 26, 51, 0.92);

@@ -3,34 +3,12 @@ import { DROP_GRACE_MS, Rooms } from '../../server/rooms.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import type { MoveState } from '../../shared/protocol.ts';
 import { ROOM_CODE_ALPHABET, joinUrl, newRoomCode, normaliseRoomCode } from '../../shared/roomCode.ts';
-import { makeServer, type FakeDevice } from '../support/fakeServer.ts';
-
-/** A fake clock for the one-minute grace period. */
-function fakeTimers() {
-  let now = 0;
-  const pending: { at: number; fn: () => void; cancelled: boolean }[] = [];
-  return {
-    schedule(fn: () => void, ms: number) {
-      const job = { at: now + ms, fn, cancelled: false };
-      pending.push(job);
-      return () => {
-        job.cancelled = true;
-      };
-    },
-    advance(ms: number) {
-      now += ms;
-      for (const job of pending.filter((j) => !j.cancelled && j.at <= now)) {
-        job.cancelled = true;
-        job.fn();
-      }
-    },
-  };
-}
+import { fakeTimers, makeServer, type FakeDevice } from '../support/fakeServer.ts';
 
 async function setup() {
   const made = await makeServer();
   const timers = fakeTimers();
-  const rooms = new Rooms({ loadProfile: (id) => made.server['profiles'].load(id), schedule: timers.schedule });
+  const rooms = new Rooms({ loadProfile: (id) => made.server['profiles'].load(id), schedule: timers.schedule, now: timers.now });
   made.server.rooms = rooms;
   const player = async (id: ProfileId, device = `${id}-ipad`): Promise<FakeDevice> => {
     const d = made.device();
@@ -54,6 +32,13 @@ const MOVE: MoveState = {
   level: 'green-hills',
   firing: false,
   health: 100,
+  wrecked: false,
+  steer: 0,
+  height: 0,
+  drillBox: null,
+  respawns: 0,
+  aims: [],
+  shots: [],
   sentAt: 1,
 };
 

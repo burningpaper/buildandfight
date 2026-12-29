@@ -8,7 +8,7 @@
  * long. The other player's shells count too: they can shoot you free.
  */
 import { ROBOTS, SNAPJAW } from './kinds.ts';
-import { CAR_HALF_LENGTH, type BrainContext, type Robot } from './types.ts';
+import { CAR_HALF_LENGTH, type BrainContext, type Prey, type Robot } from './types.ts';
 
 export function snapjaw(robot: Robot, ctx: BrainContext): void {
   const { dt } = ctx;
@@ -51,6 +51,12 @@ function grab(robot: Robot, ctx: BrainContext): void {
   ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'grab', x: ctx.prey.x, y: ctx.prey.y, player: ctx.prey.id });
 }
 
+/** Shakes the car in its claws side to side, a little off the ground. */
+export function shakeCar(robot: Robot, prey: Pick<Prey, 'hold'>): void {
+  const shakeX = Math.sin(robot.timer * Math.PI * 2 * 3) * 0.25;
+  prey.hold(robot.fromX + shakeX, robot.y + SNAPJAW.lift + 0.66);
+}
+
 function shake(robot: Robot, ctx: BrainContext): void {
   const { prey, dt } = ctx;
   robot.timer += dt;
@@ -65,9 +71,7 @@ function shake(robot: Robot, ctx: BrainContext): void {
     robot.timer >= SNAPJAW.maxHoldSeconds;
   if (free) return letGo(robot, ctx);
 
-  // Shake it side to side, a little off the ground.
-  const shakeX = Math.sin(robot.timer * Math.PI * 2 * 3) * 0.25;
-  prey.hold(robot.fromX + shakeX, robot.y + SNAPJAW.lift + 0.66);
+  shakeCar(robot, prey);
   // Damage in small bites, twice a second.
   const before = Math.floor((robot.timer - dt) * 2);
   if (Math.floor(robot.timer * 2) > before) {

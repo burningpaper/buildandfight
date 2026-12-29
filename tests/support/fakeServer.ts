@@ -42,3 +42,31 @@ export async function makeServer(dir?: string): Promise<{ server: GameServer; di
     },
   };
 }
+
+/** A fake clock: jobs run in order, at their own time, and may schedule more. */
+export function fakeTimers() {
+  let now = 0;
+  let pending: { at: number; fn: () => void }[] = [];
+  return {
+    now: () => now,
+    pending: () => pending.length,
+    schedule(fn: () => void, ms: number) {
+      const job = { at: now + ms, fn };
+      pending.push(job);
+      return () => {
+        pending = pending.filter((j) => j !== job);
+      };
+    },
+    advance(ms: number) {
+      const end = now + ms;
+      for (;;) {
+        const next = pending.filter((j) => j.at <= end).sort((a, b) => a.at - b.at)[0];
+        if (!next) break;
+        pending = pending.filter((j) => j !== next);
+        now = next.at;
+        next.fn();
+      }
+      now = end;
+    },
+  };
+}

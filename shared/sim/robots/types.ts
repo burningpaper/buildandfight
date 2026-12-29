@@ -36,6 +36,8 @@ export interface Box {
 export interface Prey {
   /** Whose car it is. */
   id: string;
+  /** Another device's car: that device decides whether bullets and rockets hit it. */
+  remote?: boolean;
   x: number;
   y: number;
   /** Speed along x, m/s. */

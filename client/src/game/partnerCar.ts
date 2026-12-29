@@ -46,7 +46,11 @@ export class PartnerCar {
     const partner = this.room.partner();
     const state = partner?.connected && partner.place === 'level' && partner.level === this.level ? this.track.sample(performance.now()) : null;
     this.root.visible = state !== null && this.view !== null;
-    if (state && this.view) this.view.update(state, dt);
+    if (state?.wrecked) this.root.visible = false;
+    if (state && this.view) {
+      this.view.update(state, dt);
+      this.view.aimTurrets(state.aims);
+    }
     this.arrow.update(state ? camera.toScreen(state.x, state.y + 0.6) : null, width, height);
   }
 

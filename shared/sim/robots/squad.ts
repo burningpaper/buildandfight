@@ -36,7 +36,7 @@ import {
 } from './kinds.ts';
 import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './medium.ts';
 import { buzzbolt, zipbug } from './small.ts';
-import { letGo, snapjaw } from './snapjaw.ts';
+import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
 import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
 import {
   CAR_HALF_LENGTH,
@@ -53,6 +53,43 @@ import {
 
 const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball, blockhead, snapjaw };
 
+/** A robot's fields but for what the level says about it: what one device tells another. */
+type RobotCopy = Omit<Robot, 'kind' | 'homeX' | 'homeY'>;
+
+/** A hit this device's car made, for the device that runs the robots. */
+export interface Claim {
+  id: string;
+  damage: number;
+  shell: { vx: number; vy: number; x: number; y: number } | null;
+}
+
+/** Following: how fast a robot closes on where it was last said to be, per second. */
+const GLIDE_PER_S = 15;
+/** Following: further off than this, it's put there at once (sent home, or news after a gap). */
+const JUMP_M = 6;
+
+/** Back where it started, asleep. Its health stays as it was. */
+function atHome(robot: Robot): Partial<Robot> {
+  return {
+    x: robot.homeX,
+    y: robot.homeY,
+    lift: 0,
+    state: 'asleep',
+    facing: -1,
+    timer: 0,
+    cooldown: 0,
+    recoil: 0,
+    open: 0,
+    holding: false,
+    hopping: false,
+    leapHit: false,
+    shots: 0,
+    wiggles: 0,
+    heldDamage: 0,
+    target: null,
+  };
+}
+
 /** Rockets and bullets this close to a flag vanish when someone comes back there, metres. */
 const FLAG_CLEAR_M = 20;
 
@@ -67,8 +104,14 @@ export class RobotSquad {
   readonly pickups: Pickup[] = [];
   private readonly blocks = new Map<string, Body>();
   private events: RobotEvent[] = [];
-  /** How many players the robots' health is set for. */
-  private players = 1;
+  /** Rockets' ids start with this: different on each device, so no two share an id. */
+  rocketName = 'rocket';
+  /** False when another device runs the robots, and this squad only shows what it says (Stage 18). */
+  private leading = true;
+  /** Following: hits by this device's car, waiting to be sent to the device that runs the robots. */
+  readonly claims: Claim[] = [];
+  /** Following: where each robot was last said to be. */
+  private readonly goals = new Map<string, { x: number; y: number; lift: number }>();
 
   constructor(
     private readonly world: World,
@@ -113,7 +156,9 @@ export class RobotSquad {
    */
   hit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }): RobotEvent[] {
     const rocket = this.rockets.findIndex((r) => r.id === id);
+    if (!this.leading) this.claims.push({ id, damage, shell: shell ?? null });
     if (rocket >= 0) return this.shootDown(rocket);
+    if (!this.leading) return [];
     const robot = this.robots.find((r) => r.id === id);
     if (!robot || robot.state === 'destroyed' || damage <= 0) return [];
     this.events = [];
@@ -136,6 +181,7 @@ export class RobotSquad {
   step(dt: number, preys: readonly Prey[]): RobotEvent[] {
     this.events = [];
     if (preys.length === 0) return this.events;
+    if (!this.leading) return this.followStep(dt, preys);
     this.toughenFor(preys.length);
     const shared: Omit<BrainContext, 'prey'> = {
       world: this.world,
@@ -143,7 +189,7 @@ export class RobotSquad {
       dt,
       events: this.events,
       rockets: this.rockets,
-      rocketId: () => `rocket-${this.rocketCount++}`,
+      rocketId: () => `${this.rocketName}-${this.rocketCount++}`,
       bullets: this.bullets,
       damage: (robot, amount) => this.damage(robot, amount),
     };
@@ -190,11 +236,11 @@ export class RobotSquad {
 
   /** Robots are tougher with two players in the level. Joining or leaving keeps each one's share of health. */
   private toughenFor(players: number): void {
-    if (players === this.players) return;
-    this.players = players;
     for (const robot of this.living()) {
+      const full = ROBOTS[robot.kind].health * (players > 1 ? TOGETHER_HEALTH : 1);
+      if (Math.abs(robot.maxHealth - full) < 0.01) continue;
       const share = robot.health / robot.maxHealth;
-      robot.maxHealth = ROBOTS[robot.kind].health * (players > 1 ? TOGETHER_HEALTH : 1);
+      robot.maxHealth = full;
       robot.health = robot.maxHealth * share;
     }
   }
@@ -221,28 +267,82 @@ export class RobotSquad {
     const stays = (thing: { x: number; y: number }) => fighting && !byFlag(thing, FLAG_CLEAR_M);
     this.rockets.splice(0, this.rockets.length, ...this.rockets.filter(stays));
     this.bullets.splice(0, this.bullets.length, ...this.bullets.filter(stays));
+    // Someone else's device runs the robots, and sends them home there.
+    if (!this.leading) return;
     for (const robot of this.living()) {
       const clear = !byFlag(robot, ROBOTS[robot.kind].wakeRange + CHECKPOINT_MARGIN);
       if (clear && others.some((p) => !lost(robot, p))) continue;
-      Object.assign(robot, {
-        x: robot.homeX,
-        y: robot.homeY,
-        lift: 0,
-        state: 'asleep',
-        facing: -1,
-        timer: 0,
-        cooldown: 0,
-        recoil: 0,
-        open: 0,
-        holding: false,
-        hopping: false,
-        leapHit: false,
-        shots: 0,
-        wiggles: 0,
-        heldDamage: 0,
-        target: null,
-      } satisfies Partial<Robot>);
+      Object.assign(robot, atHome(robot));
     }
+  }
+
+  // ---------------------------------------------------------------- shared with another device
+
+  /** This device runs the robots from now on, from wherever they are. */
+  lead(): void {
+    if (this.leading) return;
+    this.leading = true;
+    this.claims.length = 0;
+    for (const [id, goal] of this.goals) Object.assign(this.robots.find((r) => r.id === id)!, goal);
+    this.goals.clear();
+  }
+
+  /** Another device runs the robots from now on. `copies` is all it has said so far. */
+  follow(copies: readonly RobotCopy[]): void {
+    this.leading = false;
+    this.goals.clear();
+    this.hear(copies, [...this.pickups]);
+  }
+
+  /** News of the robots from the device that runs them (or from the server, before taking over). */
+  hear(copies: readonly RobotCopy[], pickups: readonly Pickup[]): void {
+    for (const copy of copies) {
+      const robot = this.robots.find((r) => r.id === copy.id);
+      if (!robot) continue;
+      if (robot.state === 'destroyed') {
+        // What I destroyed stays that way if I run them. Following, the runner knows better.
+        if (this.leading || copy.state === 'destroyed') continue;
+        if (ROBOTS[robot.kind].blocks) this.blocks.set(robot.id, this.addBlock(robot));
+      }
+      const { x, y, lift, ...rest } = copy;
+      Object.assign(robot, rest);
+      const far = Math.hypot(x - robot.x, y - robot.y) > JUMP_M;
+      if (this.leading || far) Object.assign(robot, { x, y, lift });
+      if (!this.leading) this.goals.set(robot.id, { x, y, lift });
+      if (robot.state === 'destroyed') this.removeBlock(robot.id);
+    }
+    this.pickups.splice(0, this.pickups.length, ...pickups);
+  }
+
+  /** Takes a rocket out of the air without a burst. False if it had already gone. */
+  dropRocket(id: string): boolean {
+    const index = this.rockets.findIndex((r) => r.id === id);
+    if (index < 0) return false;
+    this.rockets.splice(index, 1);
+    return true;
+  }
+
+  /**
+   * A step on the device that only follows: robots glide to where they were
+   * last said to be, and shots fly here, because each device decides whether
+   * its own car is hit.
+   */
+  private followStep(dt: number, preys: readonly Prey[]): RobotEvent[] {
+    const blend = 1 - Math.exp(-dt * GLIDE_PER_S);
+    for (const robot of this.living()) {
+      if (robot.state !== 'asleep') robot.timer += dt;
+      const goal = this.goals.get(robot.id);
+      if (goal) {
+        robot.x += (goal.x - robot.x) * blend;
+        robot.y += (goal.y - robot.y) * blend;
+        robot.lift += (goal.lift - robot.lift) * blend;
+      }
+      const held = robot.holding ? preys.find((p) => p.id === robot.target && !p.remote && p.alive()) : undefined;
+      if (held) shakeCar(robot, held);
+    }
+    moveRockets(this.rockets, dt, this.world, preys, this.events);
+    moveBullets(this.bullets, dt, this.world, preys);
+    return this.events;
   }
 
   // ---------------------------------------------------------------- damage
@@ -383,14 +483,18 @@ export class RobotSquad {
     return body;
   }
 
+  /** Snapjaw is gone: the road is open. */
+  private removeBlock(id: string): void {
+    const block = this.blocks.get(id);
+    if (!block) return;
+    this.world.destroyBody(block);
+    this.blocks.delete(id);
+  }
+
   private destroy(robot: Robot): RobotEvent {
     robot.state = 'destroyed';
     robot.holding = false;
-    const block = this.blocks.get(robot.id);
-    if (block) {
-      this.world.destroyBody(block);
-      this.blocks.delete(robot.id);
-    }
+    this.removeBlock(robot.id);
     const drop = chanceRoll(robot.id) < ROBOTS[robot.kind].dropChance;
     if (drop) this.pickups.push({ id: `${robot.id}-pickup`, x: robot.x, y: robot.y });
     const y = robot.y + robot.lift + ROBOTS[robot.kind].centreHeight;

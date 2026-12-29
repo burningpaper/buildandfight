@@ -8,6 +8,8 @@ import { isLevelId, type LevelId } from './level/levels.ts';
 import type { PartId } from './parts.ts';
 import { isProfileId, type Profile, type ProfileId } from './profile.ts';
 import type { Collection } from './rules/collection.ts';
+import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotHit, type RobotNews, type RobotsUpdate } from './robotMessages.ts';
+import type { Box } from './sim/robots/index.ts';
 import type { VehiclePose } from './sim/vehicle.ts';
 
 /** Where in the game a player is, so others know whether to draw them. */
@@ -19,6 +21,17 @@ export interface MoveState extends VehiclePose {
   level: LevelId;
   firing: boolean;
   health: number;
+  /** For the device running the robots: what they need to know about this car. */
+  wrecked: boolean;
+  steer: -1 | 0 | 1;
+  /** Metres off the ground, for a helicopter; 0 for a car. */
+  height: number;
+  drillBox: Box | null;
+  /** How many times this car has come back at a flag: robots waiting there go home. */
+  respawns: number;
+  /** Where each cannon points, and the shells fired since the last move: the other screen draws them. */
+  aims: number[];
+  shots: { x: number; y: number; vx: number; vy: number }[];
   /** Sender's clock, ms, for smoothing. */
   sentAt: number;
 }
@@ -61,6 +74,8 @@ export interface RoomState {
   host: ProfileId | null;
   members: RoomMember[];
   smashedRocks: string[];
+  /** Whose device runs the robots, in each level someone is in. */
+  runners: Partial<Record<LevelId, ProfileId>>;
   /** The latest level picked on the map; everyone on the map goes there. */
   pick: LevelPick | null;
 }
@@ -80,7 +95,11 @@ export type ClientMessage =
   | { t: 'move'; state: MoveState }
   | { t: 'hitBoss'; target: 'shield' | 'core'; damage: number }
   | { t: 'boss'; state: BossSnapshot }
-  | { t: 'rockSmashed'; rockId: string };
+  | { t: 'rockSmashed'; rockId: string }
+  | { t: 'robots'; update: RobotsUpdate }
+  | { t: 'robotEvents'; news: RobotNews }
+  | { t: 'hitRobot'; hit: RobotHit }
+  | { t: 'restartLevel'; level: LevelId };
 
 export type ServerMessage =
   | { t: 'profile'; profile: Profile }
@@ -94,6 +113,12 @@ export type ServerMessage =
   | { t: 'hitBoss'; from: ProfileId; target: 'shield' | 'core'; damage: number }
   | { t: 'boss'; state: BossSnapshot }
   | { t: 'rockSmashed'; rockId: string }
+  /** `full`: every robot that ever changed, from the server's own copy. */
+  | { t: 'robots'; update: RobotsUpdate; full: boolean }
+  | { t: 'robotEvents'; news: RobotNews }
+  | { t: 'hitRobot'; from: ProfileId; hit: RobotHit }
+  /** Everyone in the level starts it again. Sent to both, the one who asked included. */
+  | { t: 'restartLevel'; level: LevelId; by: ProfileId; name: string }
   | { t: 'error'; message: string };
 
 // ---------------------------------------------------------------- validation
@@ -105,11 +130,19 @@ const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Num
 const isShortString = (v: unknown, max = 64): v is string => typeof v === 'string' && v.length <= max;
 const isPlace = (v: unknown): v is Place => v === 'garage' || v === 'map' || v === 'level' || v === 'arena';
 
+const isBox = (v: unknown): v is Box => isObject(v) && ['minX', 'minY', 'maxX', 'maxY'].every((k) => isFiniteNumber(v[k]));
+
+const isShot = (v: unknown) => isObject(v) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k]));
+
 function isMoveState(v: unknown): v is MoveState {
   if (!isObject(v)) return false;
-  const numbers = ['x', 'y', 'angle', 'vx', 'vy', 'boostCharge', 'health', 'sentAt'];
+  const numbers = ['x', 'y', 'angle', 'vx', 'vy', 'boostCharge', 'health', 'height', 'respawns', 'sentAt'];
   if (!numbers.every((k) => isFiniteNumber(v[k]))) return false;
   if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
+  if (typeof v.wrecked !== 'boolean' || (v.steer !== -1 && v.steer !== 0 && v.steer !== 1)) return false;
+  if (v.drillBox !== null && !isBox(v.drillBox)) return false;
+  if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
+  if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;
   if (v.lifting !== undefined && typeof v.lifting !== 'boolean') return false;
   return v.wheels.every(
@@ -181,6 +214,14 @@ export function parseClient(text: string): ClientMessage | null {
       return isBossSnapshot(m.state) ? { t: 'boss', state: m.state } : null;
     case 'rockSmashed':
       return isShortString(m.rockId, 32) ? { t: 'rockSmashed', rockId: m.rockId } : null;
+    case 'robots':
+      return isRobotsUpdate(m.update) ? { t: 'robots', update: m.update } : null;
+    case 'robotEvents':
+      return isRobotNews(m.news) ? { t: 'robotEvents', news: m.news } : null;
+    case 'hitRobot':
+      return isRobotHit(m.hit) ? { t: 'hitRobot', hit: m.hit } : null;
+    case 'restartLevel':
+      return isLevelId(m.level) ? { t: 'restartLevel', level: m.level } : null;
     default:
       return null;
   }

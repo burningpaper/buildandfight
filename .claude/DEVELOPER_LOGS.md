@@ -4,6 +4,24 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 18b-18d: One robot, two screens
+
+The robots could count to two. Now the two iPads had to agree on where they were.
+
+Only one of them can be in charge, so the server picks one device per level: the runner. Its robots are the real ones. Ten times a second it says what changed, and the other iPad's robots glide along behind. When the follower shoots a Zipbug, it doesn't get to decide what happened; it sends the hit over and waits to be told. What it does decide is whether its own car was hit. Bullets fly on both screens, a blink apart, and nothing feels meaner than being wrecked by a shot you watched yourself dodge.
+
+Then the interesting question: what if the runner vanishes? Children close iPads. The server keeps a full copy of the robots, and after two quiet seconds it hands them, and the job, to the other device. The fight carries on with the same dents.
+
+One trap was nearly invisible. The server sends that copy the instant you enter a level, while the drive screen is still loading its pictures. Nobody was listening yet, so robots your sister had destroyed would have been waiting for you, good as new. The room client now listens from the start and hands over what it heard.
+
+Another was the restart. Old news can arrive just after a level starts again, and it says Snapjaw is dead. So a follower lets the runner bring robots back; a runner never does.
+
+Test pilots now play all four levels in pairs. We tried making the robots tougher than 1.6 times and it barely mattered. The one sore spot: on Dusty Dunes a fast helicopter abandons its friend, who then meets robots built for two, alone.
+
+And a small one, spotted in a screenshot: on an iPad the second health bar slid under the home button. It doesn't any more.
+
+---
+
 ## 2026-12-29 — Stage 18a: Robots learn to count to two
 
 Until now, two children in the same level fought two private wars. Each iPad had its own robots, and a Zipbug you had just flattened was still buzzing happily on the other screen. Sharing them starts here, with the robots themselves: they used to know "the car", and now they know "the players".

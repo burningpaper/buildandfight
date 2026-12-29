@@ -4,7 +4,7 @@
  * A room has a four-letter code, up to two players (one per household
  * profile), a host, and the rocks smashed so far. The server only passes
  * messages along; each device runs its own car, and the host's device runs
- * the boss.
+ * the boss. Robots are shared level by level: see robotLedger.ts.
  *
  * Wi-Fi blinks and Safari sleeps, so a player whose connection drops stays
  * in the room for a minute. Their device rejoins with the same code and
@@ -13,25 +13,23 @@
  */
 import { DROP_GRACE_SECONDS } from '../shared/config.ts';
 import { PROFILE_IDS, type Profile, type ProfileId } from '../shared/profile.ts';
-import type { ClientMessage, LevelPick, Place, RoomMember, RoomState, ServerMessage } from '../shared/protocol.ts';
+import type { ClientMessage, LevelPick, RoomMember, RoomState, ServerMessage } from '../shared/protocol.ts';
 import { openLevels } from '../shared/rules/levels.ts';
 import { newRoomCode, normaliseRoomCode } from '../shared/roomCode.ts';
 import type { Build } from '../shared/build.ts';
 import type { LevelId } from '../shared/level/levels.ts';
+import { LEVEL_DATA } from '../shared/level/registry.ts';
 import { send, type RoomHooks, type Session } from './gameServer.ts';
+import { RobotLedger, type Clock, type LedgerPlayer } from './robotLedger.ts';
 
 export const DROP_GRACE_MS = DROP_GRACE_SECONDS * 1000;
 
-interface Member {
-  profile: ProfileId;
+interface Member extends LedgerPlayer {
   name: string;
   colour: string;
   build: Build;
   ready: boolean;
-  place: Place;
-  level: LevelId | null;
   finishedLevels: LevelId[];
-  session: Session | null;
   cancelDrop: (() => void) | null;
 }
 
@@ -41,12 +39,15 @@ interface Room {
   members: Map<ProfileId, Member>;
   smashedRocks: Set<string>;
   pick: LevelPick | null;
+  robots: RobotLedger;
 }
 
 export interface RoomDeps {
   loadProfile(id: ProfileId): Promise<Profile>;
   /** Runs `fn` after `ms`; returns a cancel function. Injectable for tests. */
   schedule?(fn: () => void, ms: number): () => void;
+  /** The time in ms. Injectable for tests. */
+  now?(): number;
   random?(): number;
 }
 
@@ -58,10 +59,10 @@ const realSchedule = (fn: () => void, ms: number): (() => void) => {
 export class Rooms implements RoomHooks {
   private readonly rooms = new Map<string, Room>();
   private readonly bySession = new Map<Session, Room>();
-  private readonly schedule: (fn: () => void, ms: number) => () => void;
+  private readonly clock: Clock;
 
   constructor(private readonly deps: RoomDeps) {
-    this.schedule = deps.schedule ?? realSchedule;
+    this.clock = { schedule: deps.schedule ?? realSchedule, now: deps.now ?? Date.now };
   }
 
   /** For tests and the server log. */
@@ -95,7 +96,7 @@ export class Rooms implements RoomHooks {
     member.session = null;
     member.ready = false;
     if (room.host === member.profile) room.host = this.connectedOther(room, member.profile) ?? room.host;
-    member.cancelDrop = this.schedule(() => this.drop(room, member.profile), DROP_GRACE_MS);
+    member.cancelDrop = this.clock.schedule(() => this.drop(room, member.profile), DROP_GRACE_MS);
     console.log(`[rooms] ${member.profile} dropped out of ${room.code}; keeping their place for a minute`);
     this.broadcast(room);
   }
@@ -132,7 +133,7 @@ export class Rooms implements RoomHooks {
     if (!id) return;
     this.leave(session, false);
     const code = newRoomCode(new Set(this.rooms.keys()), this.deps.random);
-    const room: Room = { code, host: id, members: new Map(), smashedRocks: new Set(), pick: null };
+    const room = this.newRoom(code, id);
     this.rooms.set(code, room);
     room.members.set(id, await this.newMember(id, session));
     this.bySession.set(session, room);
@@ -208,6 +209,7 @@ export class Rooms implements RoomHooks {
     room.members.delete(id);
     if (room.host === id) room.host = this.connectedOther(room, id) ?? [...room.members.keys()][0] ?? null;
     if (room.members.size === 0) {
+      room.robots.close();
       this.rooms.delete(room.code);
       console.log(`[rooms] room ${room.code} closed`);
       return;
@@ -236,6 +238,9 @@ export class Rooms implements RoomHooks {
       case 'move':
         member.place = message.state.place;
         member.level = message.state.level;
+        member.movedAt = this.clock.now();
+        // Moves come many times a second, so the room only hears when a runner changed.
+        if (room.robots.settle(room.host)) this.broadcast(room);
         this.toOthers(room, id, { t: 'move', from: id, state: message.state });
         return true;
       case 'pickLevel': {
@@ -262,12 +267,44 @@ export class Rooms implements RoomHooks {
         // Only the host runs the boss; anything else would make two bosses.
         if (room.host === id) this.toOthers(room, id, { t: 'boss', state: message.state });
         return true;
+      case 'robots':
+        room.robots.takeRobots(id, message.update);
+        return true;
+      case 'robotEvents':
+        room.robots.passOnNews(id, message.news);
+        return true;
+      case 'hitRobot':
+        room.robots.passOnHit(id, message.hit);
+        return true;
+      case 'restartLevel':
+        this.restartLevel(room, member, message.level);
+        return true;
       default:
         return false;
     }
   }
 
+  /** The level starts again for everyone in it: robots back, rocks whole. */
+  private restartLevel(room: Room, by: Member, level: LevelId): void {
+    const players = room.robots.connectedIn(level);
+    if (!players.some((p) => p.profile === by.profile)) {
+      console.warn(`[rooms] ${by.profile} tried to restart ${level} in ${room.code} without being in it`);
+      return;
+    }
+    room.robots.forgetRobots(level);
+    for (const rock of LEVEL_DATA.get(level)?.rocks ?? []) room.smashedRocks.delete(rock.id);
+    this.broadcast(room);
+    for (const player of players) send(player.session, { t: 'restartLevel', level, by: by.profile, name: by.name });
+  }
+
   // ---------------------------------------------------------------- helpers
+
+  private newRoom(code: string, host: ProfileId): Room {
+    const members = new Map<ProfileId, Member>();
+    const robots = new RobotLedger(code, members, this.clock, () => this.broadcast(room));
+    const room: Room = { code, host, members, smashedRocks: new Set(), pick: null, robots };
+    return room;
+  }
 
   private async newMember(id: ProfileId, session: Session): Promise<Member> {
     const profile = await this.deps.loadProfile(id);
@@ -281,6 +318,7 @@ export class Rooms implements RoomHooks {
       level: null,
       finishedLevels: profile.finishedLevels,
       session,
+      movedAt: -Infinity,
       cancelDrop: null,
     };
   }
@@ -296,7 +334,9 @@ export class Rooms implements RoomHooks {
     }
   }
 
+  /** Tells everyone how the room is, once the robots are in the right hands. */
   private broadcast(room: Room): void {
+    room.robots.settle(room.host);
     const state = roomState(room);
     for (const member of room.members.values()) {
       if (member.session) send(member.session, { t: 'room', room: state, you: member.profile });
@@ -311,5 +351,5 @@ function roomState(room: Room): RoomState {
       ? [{ profile: m.profile, name: m.name, colour: m.colour, ready: m.ready, connected: m.session !== null, place: m.place, level: m.level, finishedLevels: m.finishedLevels, build: m.build }]
       : [];
   });
-  return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks], pick: room.pick };
+  return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks], runners: room.robots.runners(), pick: room.pick };
 }

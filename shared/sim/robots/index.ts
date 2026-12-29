@@ -3,4 +3,4 @@ export * from './bullets.ts';
 export * from './kinds.ts';
 export * from './rockets.ts';
 export * from './types.ts';
-export { RobotSquad, chanceRoll } from './squad.ts';
+export { RobotSquad, chanceRoll, type Claim } from './squad.ts';

@@ -11,6 +11,9 @@ type Handler<T extends ServerMessage['t']> = (message: Extract<ServerMessage, { 
 
 const MAX_QUEUE = 50;
 
+/** Sent many times a second and only true for a moment: no use to anyone after a reconnect. */
+const STALE_IF_LATE: ReadonlySet<ClientMessage['t']> = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot']);
+
 export class Connection {
   private socket: WebSocket | null = null;
   private readonly queue: ClientMessage[] = [];
@@ -81,7 +84,7 @@ export class Connection {
       this.socket.send(JSON.stringify(message));
       return;
     }
-    if (message.t === 'move') return;
+    if (STALE_IF_LATE.has(message.t)) return;
     // Only the newest build matters; drop older queued ones.
     if (message.t === 'build') {
       const index = this.queue.findIndex((m) => m.t === 'build');

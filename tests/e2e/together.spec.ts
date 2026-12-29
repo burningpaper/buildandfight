@@ -157,3 +157,78 @@ test('when the other player drops out: a banner waits, and "Carry on alone" puts
   await banner.getByRole('button', { name: 'Carry on alone' }).click();
   await expect(banner).toBeHidden();
 });
+
+/** Both garages to Green Hills. */
+async function driveTogether(one: Page, two: Page): Promise<void> {
+  await one.getByRole('button', { name: 'Go and explore' }).click();
+  await two.getByRole('button', { name: 'Go and explore' }).click();
+  await bothPick(one, two);
+  for (const page of [one, two]) await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+}
+
+/** Counts what the server tells a page about the robots. Only sees connections opened after this call. */
+function listenToRobots(page: Page) {
+  const heard = { robots: 0, woke: 0, destroyed: new Set<string>(), leftDestroyed: new Set<string>() };
+  page.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => {
+      const message = JSON.parse(String(payload)) as {
+        t: string;
+        full?: boolean;
+        update?: { robots: { id: string; state: string }[] };
+        news?: { events: { type: string; id: string }[] };
+      };
+      if (message.t === 'robots') heard.robots++;
+      if (message.full) for (const r of message.update?.robots ?? []) if (r.state === 'destroyed') heard.leftDestroyed.add(r.id);
+      for (const event of message.news?.events ?? []) {
+        if (event.type === 'robotWoke') heard.woke++;
+        if (event.type === 'robotDestroyed') heard.destroyed.add(event.id);
+      }
+    }),
+  );
+  return heard;
+}
+
+test('both devices show one fight, and a destroyed robot stays gone after a reload', async ({ browser }, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  const { one, two } = await meet(browser);
+  for (const page of [one, two]) page.on('pageerror', (error) => errors.push(error.message));
+  await driveTogether(one, two);
+  const heard = listenToRobots(two);
+  await two.reload();
+  await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+
+  // Player 1 never dropped out, so its device runs the robots.
+  await expect.poll(() => heard.robots).toBeGreaterThan(5);
+  for (const page of [one, two]) {
+    await page.keyboard.down('ArrowRight');
+    await page.getByRole('button', { name: 'Fire' }).dispatchEvent('pointerdown', { pointerId: 9 });
+  }
+  await expect.poll(() => heard.woke, { timeout: 45_000 }).toBeGreaterThan(0);
+  // Long enough for the robot to drive into view.
+  await one.waitForTimeout(700);
+  await info.attach('Player 1', { body: await one.screenshot({ path: info.outputPath('player-1.png') }), contentType: 'image/png' });
+  await info.attach('Player 2', { body: await two.screenshot({ path: info.outputPath('player-2.png') }), contentType: 'image/png' });
+  await expect.poll(() => heard.destroyed.size, { timeout: 45_000 }).toBeGreaterThan(0);
+
+  // The runner reloads: it's told which robots are gone, and Player 2's device takes over.
+  const [gone] = heard.destroyed;
+  const afterReload = listenToRobots(one);
+  await one.reload();
+  await expect(one.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+  await expect.poll(() => afterReload.leftDestroyed.has(gone!)).toBe(true);
+  await expect.poll(() => afterReload.robots).toBeGreaterThan(5);
+  expect(errors).toEqual([]);
+});
+
+test('starting the level again asks first, then starts it for both', async ({ browser }) => {
+  const { one, two } = await meet(browser);
+  await driveTogether(one, two);
+  await one.getByRole('button', { name: 'Start the level again' }).click();
+  await expect(one.getByText('You and Player 2 both go back to the very start.')).toBeVisible();
+  await one.getByRole('alertdialog').getByRole('button', { name: 'Start again' }).click();
+  await expect(two.getByText('Player 1 started the level again')).toBeVisible();
+  await expect(one.getByRole('alertdialog')).toBeHidden();
+  await expect(one.getByText('Player 1 started the level again')).toBeHidden();
+  await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+});

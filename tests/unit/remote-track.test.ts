@@ -4,7 +4,7 @@ import { edgePoint } from '../../client/src/ui/partnerArrow.ts';
 import type { MoveState } from '../../shared/protocol.ts';
 
 function move(x: number, sentAt: number): MoveState {
-  return { x, y: 0, angle: 0, vx: 0, vy: 0, wheels: [], boosting: false, boostCharge: 1, grounded: true, place: 'level', level: 'green-hills', firing: false, health: 100, sentAt };
+  return { x, y: 0, angle: 0, vx: 0, vy: 0, wheels: [], boosting: false, boostCharge: 1, grounded: true, place: 'level', level: 'green-hills', firing: false, health: 100, wrecked: false, steer: 0, height: 0, drillBox: null, respawns: 0, aims: [], shots: [], sentAt };
 }
 
 describe('smoothing the other car', () => {

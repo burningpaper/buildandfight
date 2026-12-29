@@ -77,7 +77,7 @@ export function moveBullets(bullets: Bullet[], dt: number, world: World, preys: 
     bullet.y += bullet.vy * dt;
     bullet.age += dt;
     const hit = preys.find((p) => inBox(bullet, p));
-    if (hit) {
+    if (hit && !hit.remote) {
       // Where it came from, one second back along its path: what a shield faces.
       const from = { x: bullet.x - bullet.vx, y: bullet.y - bullet.vy };
       hit.hurt({ amount: bullet.damage, from, shieldBlocks: true });

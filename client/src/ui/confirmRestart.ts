@@ -9,7 +9,11 @@ export class ConfirmRestart {
   readonly element = document.createElement('div');
   private closed = false;
 
-  constructor(private readonly onChoice: (choice: RestartChoice) => void) {
+  /** `friend`: the other player's name, when it restarts for them too. */
+  constructor(
+    private readonly onChoice: (choice: RestartChoice) => void,
+    friend?: string,
+  ) {
     this.element.className = 'confirm-backdrop';
     this.element.innerHTML = `
       <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-line">
@@ -20,6 +24,8 @@ export class ConfirmRestart {
           <button type="button" class="big-button confirm__restart">Start again</button>
         </div>
       </div>`;
+    // Set as text: a name is whatever a child typed.
+    if (friend) this.element.querySelector('.confirm__line')!.textContent = `You and ${friend} both go back to the very start. You keep every part you've found.`;
     this.element.querySelector('.confirm__keep')!.addEventListener('click', () => this.choose('keepGoing'));
     this.element.querySelector('.confirm__restart')!.addEventListener('click', () => this.choose('restart'));
     this.element.addEventListener('click', (event) => {

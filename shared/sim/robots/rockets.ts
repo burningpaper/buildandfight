@@ -101,6 +101,6 @@ function burst(rocket: Rocket, preys: readonly Prey[], touched: readonly Prey[],
   events.push({ type: 'rocketExploded', id: rocket.id, x: rocket.x, y: rocket.y, shotDown: false });
   for (const prey of preys) {
     const caught = touched.includes(prey) || Math.hypot(prey.x - rocket.x, prey.y - rocket.y) <= ROCKET.blast;
-    if (prey.alive() && caught) prey.hurt({ amount: ROCKET.damage, from: { x: rocket.x, y: rocket.y }, shieldBlocks: false });
+    if (prey.alive() && caught && !prey.remote) prey.hurt({ amount: ROCKET.damage, from: { x: rocket.x, y: rocket.y }, shieldBlocks: false });
   }
 }

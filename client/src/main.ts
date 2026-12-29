@@ -212,7 +212,13 @@ function showMap(app: App, id: ProfileId): void {
   });
 }
 
-function showDrive(app: App): void {
+/** Someone started the level again: a fresh drive from the first flag. */
+function restartDrive(app: App, level: LevelId, notice?: string): void {
+  lastCheckpoint.set(checkpointKey(app.requirePlayer().id, level), 0);
+  showDrive(app, notice);
+}
+
+function showDrive(app: App, notice?: string): void {
   const player = app.requirePlayer();
   const level = currentLevel;
   const key = checkpointKey(player.id, level);
@@ -251,12 +257,11 @@ function showDrive(app: App): void {
       onGarage: () => showGarage(app, player.id),
       onMap: () => showMap(app, player.id),
       onRestart: () => {
-        // A fresh drive from the first flag. Found parts and opened chests are
-        // saved on the server, so they stay; rocks come back unless the other
-        // player smashed them (those are gone for both).
-        lastCheckpoint.set(key, 0);
-        showDrive(app);
+        // Found parts and opened chests are saved on the server, so they stay.
+        // Together, the server tells us both to start again, me included.
+        if (!app.room.restartLevel(level)) restartDrive(app, level);
       },
+      notice,
     }),
   );
 }
@@ -275,6 +280,11 @@ async function boot(): Promise<void> {
   // Once a game together is over, a reload should start afresh.
   app.room.onChange(({ gone }) => {
     if (gone) clearResume();
+  });
+  app.room.onRestart((level, by, name) => {
+    const me = app.room.me();
+    if (me?.place !== 'level' || me.level !== level || level !== currentLevel) return;
+    restartDrive(app, level, by === me.profile ? undefined : `${name} started the level again`);
   });
   const resume = loadResume();
   if (resume) rejoin(app, resume);

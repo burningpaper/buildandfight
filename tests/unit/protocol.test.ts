@@ -4,6 +4,7 @@ import { parseClient } from '../../shared/protocol.ts';
 const move = {
   x: 1, y: 2, angle: 0, vx: 0, vy: 0, boosting: false, boostCharge: 1, grounded: true,
   place: 'level', level: 'green-hills', firing: false, health: 100, sentAt: 1,
+  wrecked: false, steer: 0, height: 0, drillBox: null, respawns: 0, aims: [0.5], shots: [{ x: 1, y: 2, vx: 3, vy: 4 }],
   wheels: [{ mount: 'rearAxle', x: 0, y: 0, angle: 0, compression: 0 }],
 };
 
@@ -30,6 +31,10 @@ describe('parseClient', () => {
     '{"t":"finishLevel","level":"atlantis"}',
     '{"t":"ready","ready":true,"place":"hills","level":null}',
     JSON.stringify({ t: 'move', state: { ...move, level: 'atlantis' } }),
+    JSON.stringify({ t: 'move', state: { ...move, steer: 5 } }),
+    JSON.stringify({ t: 'move', state: { ...move, drillBox: { left: 1 } } }),
+    JSON.stringify({ t: 'move', state: { ...move, shots: [{ x: 1 }] } }),
+    JSON.stringify({ t: 'move', state: { ...move, shots: Array(100).fill(move.shots[0]) } }),
   ])('rejects %s', (text) => {
     expect(parseClient(text)).toBeNull();
   });

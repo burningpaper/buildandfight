@@ -14,9 +14,10 @@ import { Cannons, cannonMounts, moveShell, type Shell, type Target } from './can
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
 import { Gusts } from './gusts.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
+import type { Blow } from '../robotMessages.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
-import { ANTI_AIR, RobotSquad, type Attack, type Prey, type RobotEvent } from './robots/index.ts';
+import { ANTI_AIR, FLYING_ABOVE_M, RobotSquad, type Attack, type Box, type Prey, type RobotEvent } from './robots/index.ts';
 import { createPhysicsWorld, stepWorld } from './physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 
@@ -81,9 +82,6 @@ export type ExploreEvent =
   | { type: 'fell' }
   | { type: 'respawned' };
 
-/** A helicopter's skids higher than this count as flying: a hop off the ground doesn't. */
-const FLYING_ABOVE_M = 0.5;
-
 export class ExploreRun {
   readonly world: World;
   readonly car: Vehicle;
@@ -111,6 +109,10 @@ export class ExploreRun {
    * when playing alone, or when another device runs the robots.
    */
   partners: readonly Prey[] = [];
+  /** The other player's shells, flown here only to be seen: their own device decides what they hit. */
+  private readonly partnerShells: Shell[] = [];
+  private steer: -1 | 0 | 1 = 0;
+  private respawns = 0;
   /** Extra things to shoot at, for tests. */
   practiceTargets: Target[] = [];
 
@@ -170,6 +172,7 @@ export class ExploreRun {
 
   step(controls: RunControls, dt: number): ExploreEvent[] {
     this.time += dt;
+    this.steer = controls.right && !controls.left ? 1 : controls.left && !controls.right ? -1 : 0;
     this.world.setGravity({ x: 0, y: -this.tuning.gravity });
     const events: ExploreEvent[] = [];
     if (this.wrecked) {
@@ -182,15 +185,16 @@ export class ExploreRun {
     if (!this.wrecked) this.blow(dt);
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
+    this.movePartnerShells(dt, events);
     if (this.wrecked) {
       // The robots fight on if someone else is still in the level.
-      if (this.partners.length > 0) events.push(...this.robots.step(dt, [this.prey(controls, events), ...this.partners]));
+      if (this.partners.length > 0) events.push(...this.robots.step(dt, [this.prey(events), ...this.partners]));
       return events;
     }
 
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
-    const prey = this.prey(controls, events);
+    const prey = this.prey(events);
     events.push(...this.robots.step(dt, [prey, ...this.partners]));
     events.push(...this.hazards.step(dt, prey));
     this.touchChests(events);
@@ -248,6 +252,7 @@ export class ExploreRun {
 
   private respawn(): ExploreEvent {
     this.wreckTimeLeft = 0;
+    this.respawns++;
     this.sinkTime = 0;
     this.health.reset();
     this.cannons.reset();
@@ -266,28 +271,75 @@ export class ExploreRun {
   }
 
   /** The car as the robots see it. Its hurts land in `events`. */
-  private prey(controls: Controls, events: ExploreEvent[]): Prey {
+  private prey(events: ExploreEvent[]): Prey {
     const { x, y } = this.car.pose();
     const chassis = this.car.chassis;
-    const height = this.car.rotor?.heightAboveGround() ?? 0;
     return {
       id: this.owner,
       x,
       y,
       vx: chassis.getLinearVelocity().x,
-      steer: controls.right && !controls.left ? 1 : controls.left && !controls.right ? -1 : 0,
-      flying: height > FLYING_ABOVE_M,
-      flyingHigh: height > ANTI_AIR.highM,
+      steer: this.steer,
+      flying: this.height() > FLYING_ABOVE_M,
+      flyingHigh: this.height() > ANTI_AIR.highM,
       alive: () => !this.wrecked,
       drillBox: this.car.drillBox(),
       hurt: (attack) => events.push(...this.hurt(attack)),
       heal: (amount) => this.health.heal(amount),
-      shove: (vx, vy) => {
-        const mass = chassis.getMass();
-        chassis.applyLinearImpulse(new Vec2(vx * mass, vy * mass), chassis.getWorldCenter(), true);
-      },
+      shove: (vx, vy) => this.shove(vx, vy),
       hold: (toX, toY) => this.holdCar(toX, toY),
     };
+  }
+
+  private shove(vx: number, vy: number): void {
+    const { chassis } = this.car;
+    const mass = chassis.getMass();
+    chassis.applyLinearImpulse(new Vec2(vx * mass, vy * mass), chassis.getWorldCenter(), true);
+  }
+
+  /** Metres off the ground, for a helicopter; 0 for a car. */
+  private height(): number {
+    return this.car.rotor?.heightAboveGround() ?? 0;
+  }
+
+  // ---------------------------------------------------------------- shared with another device
+
+  /** What the device running the robots needs to know about this car. */
+  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; respawns: number } {
+    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), respawns: this.respawns };
+  }
+
+  /** The robots, run on another device, did this to this car. */
+  takeBlow(blow: Blow): ExploreEvent[] {
+    if (this.wrecked) return [];
+    if (blow.kind === 'hurt') return this.hurt(blow.attack);
+    if (blow.kind === 'heal') this.health.heal(blow.amount);
+    else this.shove(blow.vx, blow.vy);
+    return [];
+  }
+
+  /** The other player has come back at a flag: robots waiting there go home. */
+  partnerCameBack(flag: { x: number; y: number }): void {
+    this.robots.sendHome(flag, [this.prey([])]);
+  }
+
+  /** The other player fired these. */
+  addPartnerShells(shots: readonly { x: number; y: number; vx: number; vy: number }[]): void {
+    this.partnerShells.push(...shots.map(({ x, y, vx, vy }) => ({ x, y, vx, vy, age: 0 })));
+  }
+
+  /** Every shell to draw: this car's, and the other player's. */
+  shellsInSight(): readonly Shell[] {
+    return this.partnerShells.length > 0 ? [...this.shells, ...this.partnerShells] : this.shells;
+  }
+
+  private movePartnerShells(dt: number, events: ExploreEvent[]): void {
+    for (let i = this.partnerShells.length - 1; i >= 0; i--) {
+      const outcome = moveShell(this.partnerShells[i]!, dt, this.world, this.targets());
+      if (outcome.type === 'flying') continue;
+      this.partnerShells.splice(i, 1);
+      events.push({ type: 'shellLanded', x: outcome.x, y: outcome.y });
+    }
   }
 
   /** Pulls the whole car towards (x, y), firmly, and stops it spinning. */

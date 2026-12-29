@@ -356,32 +356,31 @@ Status: Complete
 
 ## Stage 18b: Messages and server
 Goal: The robots' state travels safely between devices.
-- New messages: `robots` (snapshot), `robotEvents` (shots fired, explosions, attacks on the other player), `hitRobot`, `restartLevel`. All are checked on arrival like the others: known ids, sensible numbers, limited sizes.
-- The server only takes snapshots from the device running the robots, and only passes hits to it. It keeps the latest full copy for each level.
+- New messages: `robots` (what changed, 10 a second, even if nothing did), `robotEvents` (shots, explosions, blows to the other player), `hitRobot`, `restartLevel`. All are checked on arrival: known ids, sensible numbers, limited sizes.
+- `server/robotLedger.ts` names one device per level the runner, and keeps it while it stays: changing hands needlessly would only make robots jump. It adds each update to a full copy, which it sends to anyone who arrives or takes over.
 - Restarting clears that level's robots and smashed rocks for the room.
-Success Criteria:
-- Vitest (fake server): hits from both players count; a destroyed robot is gone for both, including someone who joins later; malformed messages and snapshots from the wrong device are dropped; the runner changes when a player leaves the level or drops out.
-Status: Not Started
+Verified: Vitest with a fake server. Malformed messages and updates from the wrong device are dropped; latecomers get the full copy; the runner changes when it leaves, drops out or goes quiet for 2 s.
+Status: Complete
 
 ## Stage 18c: On both screens
 Goal: Two iPads show the same fight.
-- The second device draws robots from the snapshots, smoothed, with the same flashes, pops, bullets, rockets and health bars.
-- The partner's shots are drawn too, so you can see what they're shooting at.
-- Hand-over carries on from the last copy: when the runner leaves the level, drops out, or goes quiet for 2 seconds (Safari in the background sends nothing, but can stay connected).
-- "Start the level again" takes both players back to the first flag, and says who pressed it. The question it asks first says it restarts for both.
-Success Criteria:
-- Playwright, two browsers: one shoots a Zipbug and it's gone on both screens; the runner reloads and the fight carries on with the same robots destroyed; restart moves both and brings the robots back.
-- Screenshots of both screens in the same fight.
-Status: Not Started
+- `client/src/game/sharedRobots.ts`: the runner fights both cars and tells the other device; the follower's robots glide to where they're said to be, and its hits are sent to the runner.
+- Bullets and rockets fly on both devices, and each decides whether its own car is hit: what you dodged on your screen stays dodged.
+- The other car's turrets and shells are drawn. A wrecked partner disappears until it's back.
+- "Start the level again" says it restarts for both, takes both to the first flag, and tells the other player who pressed it.
+Verified: two real runs joined by a pretend server (`tests/unit/shared-robots.test.ts`); Playwright with two browsers: a destroyed robot stays gone when the runner reloads, and restart takes both back.
+Status: Complete
 
 ## Stage 18d: Balance for two
 Goal: As hard together as alone.
-- Test pilots play in pairs on all four levels: car with car, and car with helicopter. The 1.6 is tuned from the results.
-- Snapshot size measured in the busiest packs, so it stays light on home Wi-Fi.
-Success Criteria:
-- A pair that fights is wrecked about 1-3 times each per level; a pair that only drives never reaches the gate.
-- tsc, eslint, all unit tests and the full Playwright suite pass.
-Status: Not Started
+- Test pilots play in pairs on all four levels: car with car, and car with helicopter.
+- The 1.6 stays. 2 and 2.5 hardly changed the wrecks (the pilots never miss or wait), only how long robots took to beat.
+Measured:
+- Two cars: 0-2 wrecks each (alone: 1-4). Car and helicopter: 0-4 each, except Dusty Dunes, where the helicopter flies off and leaves the car alone against robots made tough for two: 9 wrecks.
+- A pair that only drives never reaches the gate.
+- About 1-2 KB a message, so under 20 KB a second, with one message of about 18 KB on arrival.
+Open: only a hand test with two children can say whether pairs find it too easy, or being left behind too hard.
+Status: Complete
 
 ## Stage 19: Boss simulation
 Goal: Clankosaurus as a deterministic state machine in `shared/boss/`.

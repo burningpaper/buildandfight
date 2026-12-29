@@ -71,6 +71,8 @@ export const ANTI_AIR = {
  * behind: you can outrun the slow ones, but not by just driving past.
  */
 export const GIVE_UP_DISTANCE = 40;
+/** A helicopter's skids higher than this count as flying: a hop off the ground doesn't. */
+export const FLYING_ABOVE_M = 0.5;
 /** With two players in the level, robots have this many times the health: twice the guns, a fight as hard. */
 export const TOGETHER_HEALTH = 1.6;
 /** A robot turns to another player only when they're this much closer, so it doesn't dither between two, metres. */

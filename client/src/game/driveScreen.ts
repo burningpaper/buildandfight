@@ -7,7 +7,8 @@ import { Container, type Application, type Ticker } from 'pixi.js';
 import { isHelicopter, type Build } from '../../../shared/build.ts';
 import type { PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
-import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
+import type { MoveState } from '../../../shared/protocol.ts';
+import type { ExploreEvent, RunControls } from '../../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
@@ -30,6 +31,7 @@ import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.t
 import { DebugPanel, debugEnabled } from '../ui/debugPanel.ts';
 import { DriveNotices } from '../ui/driveNotices.ts';
 import { ConfirmRestart } from '../ui/confirmRestart.ts';
+import { SharedRobots } from './sharedRobots.ts';
 import { DropoutBanner } from '../ui/dropoutBanner.ts';
 import { FoundPart } from '../ui/foundPart.ts';
 import { LevelComplete } from '../ui/levelComplete.ts';
@@ -41,6 +43,8 @@ import { PartnerCar } from './partnerCar.ts';
 
 /** Spec §9: each device sends its car's position 20 times a second. */
 const MOVE_INTERVAL = 1 / 20;
+/** The server turns away a move with more shells than this. */
+const MAX_SHOTS_TOLD = 16;
 
 /** Action buttons appear only for parts that are fitted (spec §6). */
 export function actionsFor(build: Build): ActionButton[] {
@@ -116,6 +120,8 @@ export interface DriveScreenOptions {
   onMap?(): void;
   /** Start the level again from the first flag. Without it, there's no restart button. */
   onRestart?(): void;
+  /** Said as the level starts, such as who started it again. */
+  notice?: string;
   chests?: ChestLink;
   /** Playing together: the other player's car, shared rocks, "found something!". */
   together?: RoomClient;
@@ -169,6 +175,10 @@ export class DriveScreen {
   private readonly stopChests: () => void;
   private readonly controls: TouchControls;
   private readonly partner: PartnerCar | null = null;
+  private sharedRobots: SharedRobots | null = null;
+  /** Shells fired since the last move was sent. */
+  private readonly shotsToTell: MoveState['shots'] = [];
+  private readonly shellsNoted = new WeakSet<object>();
   private dropout: DropoutBanner | null = null;
   private readonly stopTogether: (() => void)[] = [];
   private moveTimer = 0;
@@ -192,7 +202,7 @@ export class DriveScreen {
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
-    this.session = new DriveSession(build, level, tuning, 'me', options.startCheckpoint, opened);
+    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened);
     const theme = themeFor(level.id);
     this.backdrop = new Backdrop(worldArt, theme);
     this.camera = new Camera(theme.viewHeightM);
@@ -235,6 +245,7 @@ export class DriveScreen {
     this.notices = new DriveNotices(() => this.handle([this.session.backToCheckpoint()]));
     ui.appendChild(this.notices.element);
     if (options.together) this.joinPartner(options.together);
+    if (options.notice) this.notices.say(options.notice, 2.4);
     app.canvas.hidden = false;
     this.debug = debugEnabled() ? new DebugPanel(tuning) : null;
     if (this.debug) ui.appendChild(this.debug.element);
@@ -261,7 +272,12 @@ export class DriveScreen {
     this.options.ui.appendChild(this.partner!.arrow.element);
     this.dropout = new DropoutBanner(room, (text, seconds) => this.notices.say(text, seconds));
     this.options.ui.appendChild(this.dropout.element);
+    const { run } = this.session;
+    if (room.you) this.sharedRobots = new SharedRobots(room, run, this.options.level.id, room.you, (events) => this.handle(events));
     this.stopTogether.push(
+      room.onMove((_from, state) => {
+        if (state.place === 'level' && state.level === this.options.level.id) run.addPartnerShells(state.shots);
+      }),
       room.onRockSmashed((id) => this.removeRock(id, true)),
       room.onFoundSomething((name) => this.notices.say(`${name} found something!`, 2.4)),
     );
@@ -278,7 +294,7 @@ export class DriveScreen {
     if (this.moveTimer < MOVE_INTERVAL) return;
     this.moveTimer %= MOVE_INTERVAL;
     const run = this.session.run;
-    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, sentAt: Date.now() });
+    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...run.asSeen(), aims: [...run.cannons.aims], shots: this.shotsToTell.splice(0), sentAt: Date.now() });
   }
 
   private updateHealth(): void {
@@ -302,7 +318,7 @@ export class DriveScreen {
     // While the found-a-part moment is up, the car waits with no buttons held.
     const held = this.found || this.confirm || this.complete ? { ...NO_CONTROLS, fire: false } : this.controls.read();
     this.firing = held.fire;
-    const blend = this.loop.advance(dt, (step) => this.handle(this.session.step(held, step)));
+    const blend = this.loop.advance(dt, (step) => this.step(held, step));
     const pose = this.session.pose(blend);
     const { run } = this.session;
     this.carView.root.visible = !run.wrecked;
@@ -312,7 +328,7 @@ export class DriveScreen {
     this.kickUpDust(dt, pose);
     this.levelView.update(dt);
     this.robotView.update(run.robots, dt);
-    this.shellView.update(run.shells, dt);
+    this.shellView.update(run.shellsInSight(), dt);
     this.updateHealth();
     this.notices.wreckCountdown(run.wreckSecondsLeft);
     this.notices.showRescue(run.stuck);
@@ -338,6 +354,24 @@ export class DriveScreen {
     this.snowfall?.update(dt, this.camera.x, this.camera.pixelsPerMetre);
     this.controls.setCharge('boost', this.session.car.boostCharge());
     this.debug?.tick(dt);
+  }
+
+  private step(held: RunControls, dt: number): void {
+    this.sharedRobots?.beforeStep(dt);
+    const events = this.session.step(held, dt);
+    this.sharedRobots?.afterStep(dt, events);
+    if (this.options.together) this.noteShots();
+    this.handle(events);
+  }
+
+  /** Shells the other screen hasn't been told about go with the next move. */
+  private noteShots(): void {
+    for (const shell of this.session.run.shells) {
+      if (this.shellsNoted.has(shell)) continue;
+      this.shellsNoted.add(shell);
+      if (this.shotsToTell.length >= MAX_SHOTS_TOLD) continue;
+      this.shotsToTell.push({ x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy });
+    }
   }
 
   private handle(events: ExploreEvent[]): void {
@@ -370,7 +404,7 @@ export class DriveScreen {
           if (event.kind === 'snapjaw') this.notices.say('The road is open!', 1.6);
           break;
         case 'robotAttacked':
-          if (event.attack === 'grab') this.notices.say('Wiggle free! ◀ ▶', 1.6);
+          if (event.attack === 'grab' && this.isMe(event.player)) this.notices.say('Wiggle free! ◀ ▶', 1.6);
           break;
         case 'robotHurt':
           this.robotView.hurt(event.id);
@@ -396,7 +430,7 @@ export class DriveScreen {
           this.levelFinished();
           break;
         case 'pickupTaken':
-          this.notices.say('+25 health', 1);
+          if (!this.session.run.wrecked) this.notices.say('+25 health', 1);
           break;
         case 'wrecked': {
           this.notices.wreckCountdown(this.session.run.wreckSecondsLeft);
@@ -467,13 +501,20 @@ export class DriveScreen {
     this.complete.focus();
   }
 
+  /** Alone, robots only ever mean me. */
+  private isMe(player: string | undefined): boolean {
+    return player === undefined || !this.options.together || player === this.options.together.you;
+  }
+
   private askRestart(): void {
     if (this.confirm || this.found || this.complete) return;
     this.controls.releaseAll();
+    const partner = this.options.together?.partner();
+    const friend = partner?.connected && partner.place === 'level' && partner.level === this.options.level.id ? partner.name : undefined;
     this.confirm = new ConfirmRestart((choice) => {
       this.confirm = null;
       if (choice === 'restart') this.options.onRestart?.();
-    });
+    }, friend);
     this.options.ui.appendChild(this.confirm.element);
     this.confirm.focus();
   }
@@ -496,6 +537,7 @@ export class DriveScreen {
     this.stopChests();
     this.explosion.clear();
     for (const stop of this.stopTogether) stop();
+    this.sharedRobots?.destroy();
     this.partner?.destroy();
     this.dropout?.destroy();
     this.found?.close();
