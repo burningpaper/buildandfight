@@ -24,8 +24,8 @@ export type Surface = 'sand' | 'sinking' | 'ice' | 'snow';
 
 export const isSandy = (surface: Surface | null | undefined): boolean => surface === 'sand' || surface === 'sinking';
 
-/** What rolls on an axle. */
-export type Tread = 'wheel' | 'paddle' | 'spikes';
+/** What rolls (or floats) on an axle. */
+export type Tread = 'wheel' | 'paddle' | 'spikes' | 'hover';
 
 export interface FixtureTag {
   kind: 'ground' | 'car' | 'wheel' | 'prop' | 'boss' | 'shot';
@@ -35,7 +35,7 @@ export interface FixtureTag {
   id?: string;
   /** Ground only: sand, ice or snow, or ordinary ground when left out. Snow grips like ordinary ground. */
   surface?: Surface;
-  /** Wheel only: a plain, paddle or spiked wheel. */
+  /** Wheel only: a plain, paddle or spiked wheel, or a hover pad. */
   tread?: Tread;
 }
 
@@ -56,6 +56,8 @@ const tagOf = (fixture: Fixture) => fixture.getUserData() as FixtureTag | null;
 function wheelGrip(a: Fixture, b: Fixture, tuning: Tuning): number | null {
   const [wheel, ground] = tagOf(a)?.kind === 'wheel' ? [tagOf(a), tagOf(b)] : [tagOf(b), tagOf(a)];
   if (wheel?.kind !== 'wheel') return null;
+  // A hover pad never really touches the ground, so nothing on it can make it slip.
+  if (wheel.tread === 'hover') return null;
   if (isSandy(ground?.surface)) return wheel.tread === 'paddle' ? tuning.tyreGrip : tuning.sandGrip;
   if (ground?.surface === 'ice') return wheel.tread === 'spikes' ? tuning.tyreGrip : tuning.iceGrip;
   return null;

@@ -49,6 +49,10 @@ export interface Tuning {
   iceGrip: number;
   /** A spiked wheel's radius: the tyre plus the part of each spike that doesn't dig in. */
   spikesRadiusM: number;
+  /** How high a hover pad's middle floats over the ground: it rides on a cushion of air this big. */
+  hoverRadiusM: number;
+  /** Hover pads carry a car this far past an edge before it starts to fall, metres. */
+  hoverGlideM: number;
   /** Top speed in a sinking pit (m/s). Faster than this, the sand holds you back. */
   sinkSpeed: number;
   /** ...while boosting, or on paddle wheels. */
@@ -88,6 +92,9 @@ export function defaultTuning(): Tuning {
     iceGrip: 0.25,
     // The spike tips reach 86 art units out against the tyre's 57; they dig in, so the car rides on about 72.
     spikesRadiusM: 72 / 160,
+    hoverRadiusM: 60 / 160,
+    // A 3 m gap (LEVELS.md §3), and a little over so the pad is safely across.
+    hoverGlideM: 3.4,
     sinkSpeed: 3,
     sinkFastSpeed: 6,
     sinkHold: 6,

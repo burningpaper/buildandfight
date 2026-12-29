@@ -4,7 +4,7 @@
  * goes up means the car really did get faster or tougher.
  */
 import { countPart, isHelicopter, type Build } from '../build.ts';
-import { CHASSIS_MASS_KG, PARTS, PART_IDS, ROTOR_MASS_KG } from '../parts.ts';
+import { CHASSIS_MASS_KG, PARTS, PART_IDS, ROLLING_PARTS, ROTOR_MASS_KG } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
 import { damageMultiplier } from './damage.ts';
 
@@ -34,7 +34,7 @@ export function buildStats(build: Build, tuning: Tuning): BuildStats {
 }
 
 function carStats(build: Build, tuning: Tuning, wheelsOverride?: number): BuildStats {
-  const wheels = wheelsOverride ?? countPart(build, 'wheel') + countPart(build, 'paddle') + countPart(build, 'spikes');
+  const wheels = wheelsOverride ?? ROLLING_PARTS.reduce((sum, part) => sum + countPart(build, part), 0);
   const torque = wheels * (tuning.baseTorquePerWheel + countPart(build, 'engine') * tuning.engineTorquePerWheel);
   const pull = torque / totalMassKg(build); // N·m per kg: how hard the car pulls itself along
   const speed = wheels === 0 ? 0 : 10 + pull * 12 + countPart(build, 'booster') * 15 + countPart(build, 'wing') * 4;

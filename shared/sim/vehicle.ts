@@ -21,6 +21,7 @@ import { CHASSIS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, typ
 import type { Tuning } from '../tuning.ts';
 import { GUST, type Wind } from './gusts.ts';
 import { Rotor } from './flight.ts';
+import { HoverPad } from './hover.ts';
 import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
@@ -118,11 +119,13 @@ interface WheelRig {
    * speed and pull as a wheel on ordinary ground.
    */
   gearing: number;
+  /** Set for a hover pad: what carries it over a gap. */
+  hover: HoverPad | null;
 }
 
 /** What an axle's part rolls on. */
 function treadOf(part: PartId | undefined): Tread {
-  return part === 'paddle' || part === 'spikes' ? part : 'wheel';
+  return part === 'paddle' || part === 'spikes' || part === 'hover' ? part : 'wheel';
 }
 
 export class Vehicle {
@@ -241,7 +244,7 @@ export class Vehicle {
     const position = this.chassis.getWorldPoint(local);
     const body = this.world.createBody({ type: 'dynamic', position });
     const tread = treadOf(this.build.parts[mount]);
-    const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM }[tread];
+    const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM }[tread];
     const springMass = this.build.springs[mount] ? PARTS.spring.massKg : 0;
     body.createFixture(new Circle(r), {
       ...filter,
@@ -265,7 +268,8 @@ export class Vehicle {
         new Vec2(0, 1),
       ),
     ) as WheelJoint;
-    return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r };
+    const hover = tread === 'hover' ? new HoverPad(body, this.world, tuning) : null;
+    return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r, hover };
   }
 
   /** Motor torque per wheel: more engines, more climbing power. */
@@ -302,7 +306,8 @@ export class Vehicle {
       this.updateSelfRighting(dt);
       return;
     }
-    const onGround = this.wheelsOnGround();
+    const gliding = this.updateHover();
+    const onGround = this.wheelsOnGround() || gliding;
     this.updateMotors(dt, onGround);
     this.updateSand();
     this.updateSinking();
@@ -368,11 +373,20 @@ export class Vehicle {
     }
   }
 
-  /** Sand drags at plain wheels (force = slowdown × speed, shared between the wheels). Paddle wheels push through. */
+  /** Hover pads over a small gap hold the car up and push it on. True while any of them does. */
+  private updateHover(): boolean {
+    const push = Number(this.controls.right) - Number(this.controls.left);
+    const share = this.totalMass() / Math.max(1, this.wheels.length);
+    let gliding = false;
+    for (const { body, hover } of this.wheels) if (hover?.carry(touchesWorld(body), share, push)) gliding = true;
+    return gliding;
+  }
+
+  /** Sand drags at plain wheels (force = slowdown × speed, shared between the wheels). Paddle wheels push through, and hover pads float over it. */
   private updateSand(): void {
     const share = this.tuning.sandSlowdown / Math.max(1, this.wheels.length);
     for (const { body, tread } of this.wheels) {
-      if (tread === 'paddle' || !isSandy(touchingSurface(body))) continue;
+      if (tread === 'paddle' || tread === 'hover' || !isSandy(touchingSurface(body))) continue;
       body.applyForceToCenter(body.getLinearVelocity().clone().mul(-share), true);
     }
   }
@@ -393,9 +407,9 @@ export class Vehicle {
     this.chassis.applyForceToCenter(velocity.clone().mul(-pull), true);
   }
 
-  /** True while any wheel (or the car's body) is in a sinking pit. */
+  /** True while any wheel (or the car's body) is in a sinking pit. Hover pads float over it. */
   inSinkingSand(): boolean {
-    return [this.chassis, ...this.wheels.map((w) => w.body)].some((body) => touchingSurface(body) === 'sinking');
+    return [this.chassis, ...this.wheels.filter((w) => w.tread !== 'hover').map((w) => w.body)].some((body) => touchingSurface(body) === 'sinking');
   }
 
   /** The axles whose wheels are in sand right now: the renderer kicks up dust there. */
@@ -489,6 +503,7 @@ export class Vehicle {
     }
     this.upsideDownTime = 0;
     this.motorSpeed = 0;
+    for (const wheel of this.wheels) wheel.hover?.reset();
     this.rotor?.reset();
   }
 

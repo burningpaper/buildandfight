@@ -18,6 +18,9 @@ import { ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 
 const ART_TO_METRES = 1 / UNITS_PER_METRE;
+const HOVER_GLOW = 0x7df3ff;
+/** How far under a hover pad's middle its light sits: just over the ground. */
+const HOVER_GLOW_BELOW_M = 0.3;
 
 function artSprite(texture: Texture, x: number, y: number): Sprite {
   const sprite = new Sprite(texture);
@@ -32,6 +35,9 @@ export class VehicleView {
   private readonly flame = new Graphics();
   private readonly wheels = new Map<AxleMountId, Sprite>();
   private readonly springs = new Map<AxleMountId, Sprite>();
+  /** Axles with a hover pad: it stays level with the car instead of turning, over a pulsing glow. */
+  private readonly hovering = new Map<AxleMountId, Graphics>();
+  private hoverClock = 0;
   /** One per cannon, in the order the sim's Cannons lists them. */
   private readonly turrets: Sprite[] = [];
   private flicker = 0;
@@ -100,7 +106,8 @@ export class VehicleView {
     for (const mount of ['rearAxle', 'frontAxle'] as const) {
       const rolling = build.parts[mount];
       if (!rolling || !isRolling(rolling)) continue;
-      // A plain wheel or a paddle wheel: both turn with the physics wheel.
+      if (rolling === 'hover') this.addHoverGlow(mount);
+      // Wheels of every kind turn with the physics wheel; a hover pad stays level.
       const wheel = new Sprite(requireTexture(textures, rolling));
       wheel.anchor.set(0.5);
       wheel.scale.set(ART_TO_METRES / TEXTURE_SCALE);
@@ -108,6 +115,21 @@ export class VehicleView {
       this.root.addChild(wheel);
     }
     this.flame.visible = false;
+  }
+
+  /** The soft light a hover pad floats on, in the art's own blue. Drawn in centimetres so it stays round. */
+  private addHoverGlow(mount: AxleMountId): void {
+    const glow = new Graphics();
+    for (const [w, h, alpha] of [[62, 20, 0.16], [48, 14, 0.22], [32, 8, 0.35]] as const) glow.ellipse(0, 0, w, h).fill({ color: HOVER_GLOW, alpha });
+    glow.scale.set(0.01);
+    this.hovering.set(mount, glow);
+    this.root.addChild(glow);
+  }
+
+  private updateHoverGlow(glow: Graphics, wheel: VehiclePose['wheels'][number], angle: number): void {
+    glow.position.set(wheel.x + Math.sin(angle) * HOVER_GLOW_BELOW_M, -wheel.y + Math.cos(angle) * HOVER_GLOW_BELOW_M);
+    glow.rotation = -angle;
+    glow.alpha = this.calm ? 0.85 : 0.8 + 0.2 * Math.sin(this.hoverClock * 7 + wheel.x);
   }
 
   /** The mast and rotor, at the back of the body so roof parts sit in front of the mast. */
@@ -145,14 +167,17 @@ export class VehicleView {
   }
 
   update(pose: VehiclePose, dt: number): void {
+    this.hoverClock += dt;
     this.body.position.set(pose.x, -pose.y);
     this.body.rotation = -pose.angle;
     for (const wheel of pose.wheels) {
       const sprite = this.wheels.get(wheel.mount);
       if (sprite) {
         sprite.position.set(wheel.x, -wheel.y);
-        sprite.rotation = -wheel.angle;
+        sprite.rotation = this.hovering.has(wheel.mount) ? -pose.angle : -wheel.angle;
       }
+      const glow = this.hovering.get(wheel.mount);
+      if (glow) this.updateHoverGlow(glow, wheel, pose.angle);
       const spring = this.springs.get(wheel.mount);
       if (spring) spring.scale.y = (1 - wheel.compression * 1.6) / TEXTURE_SCALE;
     }

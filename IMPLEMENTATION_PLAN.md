@@ -793,7 +793,9 @@ Success Criteria:
 - Unit: build rules and saving. On sand and ice, hover pads are as fast as wheels on ordinary ground. A hover car crosses a 3 m gap at walking pace, and a wheeled car falls in.
 - A garage screenshot with hover pads fitted.
 
-Status: Not Started
+Status: Complete
+Notes:
+- On the ground a hover pad is a wheel that nothing can make slip, slow or sink. Over a gap (nothing within 1.6 m below) it holds the height it left at for 3.4 m, pushing the way you steer (`shared/sim/hover.ts`). Downhill it stays on the ground.
 
 ## Stage 41: Moon Base (simulation)
 Goal: Level 10 is playable from start to gate.
