@@ -330,7 +330,7 @@ export class Rooms implements RoomHooks {
     room.robots.settle(room.host);
     const state = roomState(room);
     for (const member of room.members.values()) {
-      if (member.session) send(member.session, { t: 'room', room: state, you: member.profile });
+      if (member.session) send(member.session, { t: 'room', room: state, you: member.profile, now: this.clock.now() });
     }
   }
 }

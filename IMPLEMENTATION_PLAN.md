@@ -1315,6 +1315,47 @@ Goal: Checked end to end, alone and together.
 - Success Criteria: Full unit and browser suites pass, with a new one for winning and fitting the wheels. Difficulty measured with the players' own builds.
 - Status: Complete (2026-12-29). The browser test also caught the bouncy wheel’s name spilling out of its garage tile, now fixed. Not yet tried on a real iPad.
 
+# Milestone 17: The last three levels (agreed 2026-12-29)
+
+Train Yard (5), Deep Sea (6) and Skyscraper Site (8), from the design canvas (`LevelTrains`, `LevelSea`, `LevelCity`) and `LEVELS.md`. After this every stop on the map is built.
+
+Agreed for all three: energy fences on the usual settings, Snapjaw at the gate, starter parts enough, car, helicopter and walker, alone and together. The design's own bosses (Iron Express, Octobolt, Wreckmaster) come later, as Jack Springer does. Moving things are worked out from a clock both devices share, so nothing new is sent. Whatever moves never crushes a vehicle through the floor (the Clankosaurus lesson): that is a test from the start.
+
+- **Train Yard:** stations with fights, and between them rides on moving trains, wagon to wagon and train to train. Low signals and tunnels flash well before they arrive. Falling between trains puts you back at the last flag. The magnet's chest is on a goods wagon on the high bridge.
+- **Deep Sea:** slow and floaty, gentle falls (gravity 4, slowdown 60). Bubble jets lift you, currents push back, jellyfish zap. About half the usual length, because everyone is half as fast. The propeller's chest is in the sunken ship.
+- **Skyscraper Site:** goes up, not along: floor by floor, left then right, by lifts, swinging girders and cranes. Wrecking balls swing at a steady beat. Falling lands you a floor or two down, or back at the last flag. The grabber's chest is on the top right girder.
+- **Magnet (nose):** pulls in health and small robots, holds bigger ones still for a moment, and grips trains so you don't slide off.
+- **Propeller (top):** hold to float down slowly; under water, hold to swim up.
+- **Grabber (nose):** picks up rocks and small robots and throws them. Towing the other player is left out for now.
+- **Map:** Frozen Peak opens Train Yard, Train Yard opens Deep Sea, Giant's Playroom opens Skyscraper Site. Nothing already open is locked.
+
+## Stage 78: Shared shapes
+Goal: Moving platforms and the shared clock, water, the three parts' names, mounts and buttons, level data. No levels yet.
+- Success Criteria: A car, walker and helicopter ride a moving platform without sliding, falling through or being crushed, on two devices too. All existing tests pass; older saves load.
+- Status: Complete
+
+## Stage 79: Train Yard and the magnet
+Goal: Playable from start to gate, and looks like the design.
+- Success Criteria: Fair-fence and balance tests pass; no wagon ever traps a vehicle; every signal is announced in time to act; screenshots match the design.
+- Status: In Progress
+
+## Stage 80: Deep Sea and the propeller
+Goal: As above.
+- Success Criteria: As above; every body can cross with starter parts; takes 3 to 6 minutes.
+- Status: In Progress
+
+## Stage 81: Skyscraper Site and the grabber
+Goal: As above.
+- Success Criteria: As above; a fall never leaves anyone stuck; robots and fences work on stacked floors.
+- Status: In Progress
+
+## Stage 82: Put together
+Goal: Checked end to end, alone and together.
+- Success Criteria: Full unit and browser suites; frame cost no higher than Cloud Islands'; the kids' own builds measured on each level.
+- Status: Not Started
+
+How it is shared out: Stage 78 first. Then 79, 80 and 81 side by side, one agent each. Stage 82 joins them.
+
 ---
 
 ## Decisions (agreed 2026-12-27)

@@ -287,6 +287,7 @@ export class SharedRobots {
       alive: () => !state.wrecked,
       drillBox: state.drillBox,
       saw: state.saw === true,
+      magnet: state.magnet === true,
       hurt: (attack) => blow({ kind: 'hurt', attack }),
       heal: (amount) => blow({ kind: 'heal', amount }),
       shove: (vx, vy) => blow({ kind: 'shove', vx, vy }),

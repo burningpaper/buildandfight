@@ -6,7 +6,8 @@
  * Finishing Moon Base opens Clankosaurus as well as Dino Volcano: he was the
  * next stop before the volcano was built, and nobody should lose him. Green
  * Hills still opens Dusty Dunes, as it did before Whispering Woods was built,
- * and Frozen Peak still opens Cloud Islands as well as Giant's Playroom.
+ * Frozen Peak still opens Giant's Playroom and Cloud Islands as well as Train
+ * Yard, and Giant's Playroom still opens Cloud Islands as well as Skyscraper Site.
  *
  * Playing together, a level is open if either player has opened it, so
  * nobody is left behind.
@@ -20,7 +21,8 @@ export type BuiltCheck = (id: LevelId) => boolean;
 /** Levels that open more than the next stop. */
 const ALSO_OPENS: Partial<Record<LevelId, readonly LevelId[]>> = {
   'green-hills': ['dusty-dunes'],
-  'frozen-peak': ['cloud-islands'],
+  'frozen-peak': ['giants-playroom', 'cloud-islands'],
+  'giants-playroom': ['cloud-islands'],
   'moon-base': ['clankosaurus'],
 };
 

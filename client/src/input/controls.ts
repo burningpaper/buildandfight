@@ -9,8 +9,8 @@ import { NO_CONTROLS, type Controls } from '../../../shared/sim/vehicle.ts';
 import type { PartId } from '../../../shared/parts.ts';
 import { partIconUrl } from '../ui/partIcons.ts';
 
-export type ControlName = keyof Controls | 'fire';
-export type HeldControls = Controls & { fire: boolean };
+export type ControlName = keyof Controls | 'fire' | 'grab';
+export type HeldControls = Controls & { fire: boolean; grab: boolean };
 
 const KEYS: Record<string, ControlName> = {
   ArrowLeft: 'left',
@@ -23,32 +23,34 @@ const KEYS: Record<string, ControlName> = {
   KeyW: 'hop',
   KeyF: 'fire',
   Enter: 'fire',
+  KeyE: 'lift',
+  KeyG: 'grab',
 };
 
 const ARROW = (d: string) =>
   `<svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export interface ActionButton {
-  control: 'boost' | 'fire' | 'hop' | 'lift';
+  control: 'boost' | 'fire' | 'hop' | 'lift' | 'grab';
   label: string;
   /** The picture on the button: a part, or the helicopter's rotor. */
-  part: PartId | 'propeller';
+  part: PartId;
 }
 
 export class TouchControls {
   readonly element: HTMLElement;
-  private readonly held: HeldControls = { ...NO_CONTROLS, fire: false };
+  private readonly held: HeldControls = { ...NO_CONTROLS, fire: false, grab: false };
   private readonly keyHeld = new Set<ControlName>();
   private readonly buttons = new Map<ControlName, HTMLButtonElement>();
   private readonly onKeyDown = (e: KeyboardEvent) => this.key(e, true);
   private readonly onKeyUp = (e: KeyboardEvent) => this.key(e, false);
   private readonly onBlur = () => this.releaseAll();
 
-  /** Up and W mean Hop for a car; a helicopter has no hop, so for it they mean Lift. */
+  /** Up and W mean Hop; with nothing to hop with, they mean Lift. */
   private readonly upMeansLift: boolean;
 
   constructor(actions: ActionButton[], colour: string) {
-    this.upMeansLift = actions.some((a) => a.control === 'lift');
+    this.upMeansLift = actions.some((a) => a.control === 'lift') && !actions.some((a) => a.control === 'hop');
     this.element = document.createElement('div');
     this.element.className = 'controls';
     this.element.innerHTML = `

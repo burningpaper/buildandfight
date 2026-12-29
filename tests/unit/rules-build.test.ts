@@ -8,6 +8,7 @@ import {
   mountsFor,
   remove,
   sanitiseBuild,
+  switchBody,
   tapMount,
 } from '../../shared/rules/build.ts';
 import { damageTaken } from '../../shared/rules/damage.ts';
@@ -21,11 +22,11 @@ const buggy = (): Build => ({
 
 /** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels, written out independently of shared/parts.ts. */
 const SPEC_TABLE: Record<MountId, PartId[]> = {
-  rearDeck: ['cabin', 'engine', 'cannon', 'wing'],
-  middle: ['cabin', 'engine', 'cannon', 'wing'],
-  bonnet: ['cabin', 'engine', 'cannon', 'wing'],
-  cabinRoof: ['engine', 'cannon', 'wing'],
-  nose: ['armour', 'drill', 'saw', 'shield'],
+  rearDeck: ['cabin', 'engine', 'cannon', 'wing', 'propeller'],
+  middle: ['cabin', 'engine', 'cannon', 'wing', 'propeller'],
+  bonnet: ['cabin', 'engine', 'cannon', 'wing', 'propeller'],
+  cabinRoof: ['engine', 'cannon', 'wing', 'propeller'],
+  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab'],
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
@@ -37,6 +38,13 @@ describe('which parts go where', () => {
   it.each(PART_IDS)('%s fits only on the mounts in the spec', (part) => {
     const expected = MOUNT_IDS.filter((m) => SPEC_TABLE[m].includes(part));
     expect(mountsFor(part, buggy()).sort()).toEqual(expected.sort());
+  });
+
+  it('has no propeller on a helicopter, which has a rotor; a walker may have one', () => {
+    const propelled = fit(buggy(), 'propeller', 'bonnet');
+    expect(mountsFor('propeller', switchBody(buggy(), 'helicopter'))).toEqual([]);
+    expect(switchBody(propelled, 'helicopter').parts.bonnet).toBeUndefined();
+    expect(switchBody(propelled, 'walker').parts.bonnet).toBe('propeller');
   });
 
   it('has no cabin roof without a cabin', () => {

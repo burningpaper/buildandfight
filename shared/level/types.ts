@@ -170,11 +170,99 @@ export interface LevelGust {
   puffs?: { blow: number; rest: number };
 }
 
+/** How a platform, or something hanging over the road, moves. Where it is depends only on the time (movers.ts). */
+export type LevelMotion =
+  /** Along a straight line at a steady speed (m/s), and round to the start again: a train, from tunnel to tunnel. `start` is how far along it is at the beginning, metres. */
+  | { kind: 'loop'; from: GroundPoint; to: GroundPoint; speed: number; start?: number }
+  /** From stop to stop and back again, waiting `wait` seconds at each and taking `travel` seconds between them: a lift, a crane. */
+  | { kind: 'shuttle'; stops: readonly GroundPoint[]; travel: number; wait: number; start?: number }
+  /** Hanging from `pivot`, swinging this far to either side. `period` is there and back again, seconds. */
+  | { kind: 'swing'; pivot: GroundPoint; length: number; degrees: number; period: number; start?: number };
+
+/** A platform that moves, and carries whatever stands on it. */
+export interface LevelMover {
+  id: string;
+  look: 'engine' | 'wagon' | 'goodsWagon' | 'lift' | 'crane' | 'girder';
+  /** Its top, left to right, measured from the point that moves. */
+  top: GroundPoint[];
+  motion: LevelMotion;
+}
+
+/** Somewhere to fall: between trains, or off a tower. Below `y` here, you're back at the last flag, unharmed. */
+export interface LevelDrop {
+  id: string;
+  from: number;
+  to: number;
+  y: number;
+}
+
+/**
+ * A signal arm over the railway line (Train Yard). It flashes, then drops
+ * across the tops of the wagons, then lifts again, over and over.
+ */
+export interface LevelSignal {
+  id: string;
+  x: number;
+  /** The height of the wagon tops under it. */
+  y: number;
+  /** Seconds it's up (the flashing is the end of that) and down, and where in that it starts. */
+  up: number;
+  down: number;
+  start?: number;
+}
+
+/** A tunnel or a low bridge over the line, for drawing and for warning about. */
+export interface LevelTunnel {
+  id: string;
+  from: number;
+  to: number;
+  /** The height of the wagon tops through it. */
+  y: number;
+}
+
+/** Bubbles that carry you up, from the vent at (x, y) to `top` (Deep Sea). */
+export interface LevelJet {
+  id: string;
+  x: number;
+  y: number;
+  top: number;
+  width: number;
+  /** Blows for `blow` seconds, then rests for `rest`. A jet without this never stops. */
+  puffs?: { blow: number; rest: number };
+}
+
+/** Water that pushes along at `push` m/s: against you when negative (Deep Sea). */
+export interface LevelCurrent {
+  id: string;
+  from: number;
+  to: number;
+  low: number;
+  high: number;
+  push: number;
+}
+
+/** A jellyfish that drifts about, glows, then zaps whoever is near (Deep Sea). */
+export interface LevelJelly {
+  id: string;
+  motion: LevelMotion;
+  colour: 'purple' | 'pink';
+}
+
+/** A wrecking ball, swinging at a steady beat (Skyscraper Site). */
+export interface LevelWreckingBall {
+  id: string;
+  radius: number;
+  motion: Extract<LevelMotion, { kind: 'swing' }>;
+}
+
 /** A level's own driving numbers, used in place of the usual ones (shared/tuning.ts). */
 export interface LevelPhysics {
   gravity: number;
   /** Long jumps give a car time to tip right over, so it may lean less in the air. */
   airTiltMaxDegrees: number;
+  /** Under water: less grip, and the water holds you back. */
+  tyreGrip?: number;
+  drag?: number;
 }
 
 /** The boss of an arena: where its feet are, and where its charge ends, at the far wall. */
@@ -227,6 +315,15 @@ export interface LevelData {
   gusts?: LevelGust[];
   /** The top of the sea of cloud. Fall this low and you're back at the last flag. */
   cloudSeaY?: number;
+  /** Platforms that move, and the drops beside them (Train Yard, Skyscraper Site). */
+  movers?: LevelMover[];
+  drops?: LevelDrop[];
+  /** What to duck on the trains. */
+  signals?: LevelSignal[];
+  tunnels?: LevelTunnel[];
+  /** The whole level is under water, up to `surfaceY` (Deep Sea). */
+  sea?: { surfaceY: number; jets: LevelJet[]; currents: LevelCurrent[]; jellies: LevelJelly[] };
+  wreckingBalls?: LevelWreckingBall[];
   /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
   flightCeilingM?: number;
   boss?: LevelBoss;

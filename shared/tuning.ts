@@ -5,6 +5,8 @@
  */
 export interface Tuning {
   gravity: number;
+  /** Water's pull against a whole vehicle: force = this × speed. None out of the water (LEVELS.md §4). */
+  drag: number;
   /** Fixed physics step, seconds. */
   step: number;
   wheelRadiusM: number;
@@ -83,6 +85,7 @@ export interface Tuning {
 export function defaultTuning(): Tuning {
   return {
     gravity: 10,
+    drag: 0,
     step: 1 / 60,
     wheelRadiusM: 57 / 160,
     wheelTopSpin: 40,

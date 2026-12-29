@@ -22,7 +22,7 @@
 import { Vec2, type Body, type World } from 'planck';
 import { ORIGIN_ART_Y, UNITS_PER_METRE, WALKER_ART } from '../mounts.ts';
 import type { Tuning } from '../tuning.ts';
-import { groundBelow } from './physicsWorld.ts';
+import { footingBelow } from './physicsWorld.ts';
 
 /** Where one sole is, in the world. */
 export interface FootPose {
@@ -100,6 +100,8 @@ export class Legs {
   private groundY: number | null = null;
   /** How much the ground rises for every metre along, when it last had both feet over some. */
   private steepness = 0;
+  /** How fast what it stands on is moving. Its speed is measured from that. */
+  private floor = { vx: 0, vy: 0 };
   private readonly footing: [Foot, Foot];
 
   constructor(
@@ -127,6 +129,7 @@ export class Legs {
     this.standing = false;
     this.groundY = null;
     this.steepness = 0;
+    this.floor = { vx: 0, vy: 0 };
     for (const foot of this.footing) Object.assign(foot, this.dangling(foot.side));
   }
 
@@ -141,7 +144,16 @@ export class Legs {
   /** The ground at `x`, no higher than it can step, or null if it's out of reach. */
   private look(x: number, from: number): number | null {
     const top = from + LEGS.stepUp + STEP_SLACK_M;
-    return groundBelow(this.world, x, top, top - from + STANDING_M + LEGS.stretch);
+    return footingBelow(this.world, x, top, top - from + STANDING_M + LEGS.stretch)?.y ?? null;
+  }
+
+  /** How fast the platform under its feet is moving: whichever foot finds one, if its middle is over a gap. */
+  private floorAt(x: number, groundY: number): { vx: number; vy: number } {
+    for (const offset of [0, -LEGS.footReach, LEGS.footReach]) {
+      const footing = footingBelow(this.world, x + offset, groundY + STEP_SLACK_M, STANDING_M + LEGS.stretch);
+      if (footing) return { vx: footing.vx, vy: footing.vy };
+    }
+    return { vx: 0, vy: 0 };
   }
 
   /** Holds the hull up over the ground. Returns how steep it is, as an angle. */
@@ -167,15 +179,17 @@ export class Legs {
       this.standing = false;
       this.groundY = null;
       this.steepness = 0;
+      this.floor = { vx: 0, vy: 0 };
       if (walk !== 0) this.catchLedge(x, y, v, walk);
       return 0;
     }
     this.standing = true;
     this.groundY = highest;
+    this.floor = this.floorAt(x, highest);
     const overAll = Math.max(highest, this.highestAhead(x, from, walk, v.x)) + this.reach.below + LEGS.clearance;
     const target = Math.max(under + STANDING_M, overAll);
     // On a slope it should be rising as fast as the ground is, so it leaves a ramp like a car does.
-    const rising = v.x * this.steepness;
+    const rising = (v.x - this.floor.vx) * this.steepness + this.floor.vy;
     const accel = Math.min(LEGS.maxPush, LEGS.hold * (target - y) - LEGS.holdDamping * (v.y - rising));
     // Legs push; they never pull it down.
     const force = Math.max(0, this.chassis.getMass() * (this.tuning.gravity + accel));
@@ -205,7 +219,7 @@ export class Legs {
   }
 
   private pushAlong(walk: number, boosting: boolean): void {
-    const vx = this.chassis.getLinearVelocity().x;
+    const vx = this.chassis.getLinearVelocity().x - this.floor.vx;
     // Without an engine to work them, the legs only hold it up.
     const target = this.engines > 0 ? walk * this.topSpeed() : 0;
     const tooFast = walk !== 0 && vx * walk > Math.abs(target);
@@ -235,7 +249,15 @@ export class Legs {
 
   private moveFoot(foot: Foot, dt: number): void {
     const { x, y } = this.chassis.getPosition();
-    const vx = this.chassis.getLinearVelocity().x;
+    const vx = this.chassis.getLinearVelocity().x - this.floor.vx;
+    if (foot.down) {
+      foot.x += this.floor.vx * dt;
+      foot.y += this.floor.vy * dt;
+      if (foot.swing) {
+        foot.swing.fromX += this.floor.vx * dt;
+        foot.swing.fromY += this.floor.vy * dt;
+      }
+    }
     const home = x + foot.side * STANCE_M;
     const next = this.standing ? this.foothold(home + STRIDE.half * Math.max(-1, Math.min(1, vx / 3)), home) : null;
     if (!next) {

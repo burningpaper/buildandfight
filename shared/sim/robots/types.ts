@@ -55,6 +55,8 @@ export interface Prey {
   drillBox: Box | null;
   /** It's a saw blade: it bites robots harder than a drill. */
   saw?: boolean;
+  /** It has a magnet, which pulls at metal things in front of it. */
+  magnet?: boolean;
   hurt(attack: Attack): void;
   heal(amount: number): void;
   shove(vx: number, vy: number): void;

@@ -5,7 +5,7 @@
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball', 'magnet', 'propeller', 'grab',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -42,6 +42,9 @@ export const PARTS: Record<PartId, PartDef> = {
   turbo: { id: 'turbo', name: 'Turbo rotor', massKg: 10, source: 'chest', does: 'Helicopters climb faster and fly higher' },
   hover: { id: 'hover', name: 'Hover pad', massKg: 9, source: 'chest', does: 'Floats over sand, ice and small gaps' },
   ball: { id: 'ball', name: 'Bouncy wheel', massKg: 8, source: 'chest', does: 'A wheel that bounces higher the further you fall' },
+  magnet: { id: 'magnet', name: 'Magnet', massKg: 18, source: 'chest', does: 'Pulls in health and small robots, and grips trains' },
+  propeller: { id: 'propeller', name: 'Propeller', massKg: 10, source: 'chest', does: 'Hold Float to come down slowly, or to swim up' },
+  grab: { id: 'grab', name: 'Grabber', massKg: 22, source: 'chest', does: 'Grabs rocks and small robots, and throws them' },
 };
 
 /**
@@ -68,15 +71,15 @@ export const ROTOR_MASS_KG = 20;
 /** The walking robot's two legs, which come with its body. */
 export const LEGS_MASS_KG = 30;
 
-const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', 'cannon', 'wing'];
+const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', 'cannon', 'wing', 'propeller'];
 
 /** Which parts each mount accepts. Springs ride on axles in their own slot. */
 export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   rearDeck: TOP_PARTS,
   middle: TOP_PARTS,
   bonnet: TOP_PARTS,
-  cabinRoof: ['engine', 'cannon', 'wing'],
-  nose: ['armour', 'drill', 'saw', 'shield'],
+  cabinRoof: ['engine', 'cannon', 'wing', 'propeller'],
+  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab'],
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],

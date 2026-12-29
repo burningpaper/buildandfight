@@ -30,11 +30,14 @@ export interface MoveState extends VehiclePose {
   drillBox: Box | null;
   /** The drill is a saw blade. */
   saw?: boolean;
+  magnet?: boolean;
+  /** Its grabber's claw is full. */
+  carrying?: boolean;
   /** How many times this car has come back at a flag: robots waiting there go home. */
   respawns: number;
   /** Where each cannon points, and the shells fired since the last move: the other screen draws them. */
   aims: number[];
-  shots: { x: number; y: number; vx: number; vy: number }[];
+  shots: { x: number; y: number; vx: number; vy: number; /** Thrown by a grabber. */ rock?: boolean }[];
   /** Sender's clock, ms, for smoothing. */
   sentAt: number;
 }
@@ -97,7 +100,8 @@ export type ServerMessage =
   | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null }
   /** The page knows a chest this server doesn't: the server needs starting again. */
   | { t: 'unknownChest'; chestId: string }
-  | { t: 'room'; room: RoomState; you: ProfileId }
+  /** `now` is the server's clock, ms: what both players' trains and lifts keep to. */
+  | { t: 'room'; room: RoomState; you: ProfileId; now: number }
   | { t: 'roomGone'; reason: 'left' | 'notFound' | 'full' | 'sameProfile' }
   | { t: 'foundSomething'; by: ProfileId; name: string }
   | { t: 'move'; from: ProfileId; state: MoveState }
@@ -122,7 +126,9 @@ const isPlace = (v: unknown): v is Place => v === 'garage' || v === 'map' || v =
 
 const isBox = (v: unknown): v is Box => isObject(v) && ['minX', 'minY', 'maxX', 'maxY'].every((k) => isFiniteNumber(v[k]));
 
-const isShot = (v: unknown) => isObject(v) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k]));
+const isMaybe = (v: unknown) => v === undefined || typeof v === 'boolean';
+
+const isShot = (v: unknown) => isObject(v) && isMaybe(v.rock) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k]));
 
 const isFoot = (v: unknown) => isObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
 
@@ -133,12 +139,11 @@ function isMoveState(v: unknown): v is MoveState {
   if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
   if (typeof v.wrecked !== 'boolean' || (v.steer !== -1 && v.steer !== 0 && v.steer !== 1)) return false;
   if (v.drillBox !== null && !isBox(v.drillBox)) return false;
-  if (v.saw !== undefined && typeof v.saw !== 'boolean') return false;
+  if (![v.saw, v.magnet, v.carrying, v.lifting].every(isMaybe)) return false;
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;
   if (v.feet !== undefined && !(Array.isArray(v.feet) && v.feet.length <= 2 && v.feet.every(isFoot))) return false;
-  if (v.lifting !== undefined && typeof v.lifting !== 'boolean') return false;
   return v.wheels.every(
     (w) =>
       isObject(w) &&

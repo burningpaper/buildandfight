@@ -41,7 +41,9 @@ export function canFit(part: PartId, mount: MountId, build: Build): boolean {
   if (isAxle(mount) && (isHelicopter(build) || isWalker(build))) return false;
   // Only a helicopter has a mast.
   if (mount === 'rotor') return isHelicopter(build);
-  if (mount === 'cabinRoof') return cabinMount(build) !== null && part !== 'cabin';
+  if (mount === 'cabinRoof' && (cabinMount(build) === null || part === 'cabin')) return false;
+  // A helicopter has a rotor of its own to hold it up.
+  if (part === 'propeller' && isHelicopter(build)) return false;
   if (part === 'cabin') return CABIN_MOUNTS.includes(mount);
   if (part === 'spring') return isAxle(mount) && isRolling(build.parts[mount]);
   if (isRolling(part)) return isAxle(mount);
@@ -102,7 +104,7 @@ export function tapMount(build: Build, part: PartId, mount: MountId): Build {
 /**
  * Swaps the body. Everything that fits the new body stays put. Only a car has
  * axles, so wheels and springs come off for the others, and only a helicopter
- * has a mast, so a turbo rotor does.
+ * has a mast, so a turbo rotor does. A helicopter has no use for a propeller.
  */
 export function switchBody(build: Build, body: Body): Build {
   const next = cloneBuild(build);
@@ -113,6 +115,7 @@ export function switchBody(build: Build, body: Body): Build {
   }
   next.body = body;
   for (const axle of AXLES) delete next.parts[axle];
+  if (body === 'helicopter') for (const mount of MOUNT_IDS) if (next.parts[mount] === 'propeller') delete next.parts[mount];
   next.springs = {};
   return next;
 }

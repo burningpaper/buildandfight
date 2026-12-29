@@ -1,4 +1,5 @@
 import { Chain, Vec2, World, type Body, type Contact, type Fixture } from 'planck';
+import type { GroundPoint } from '../level/features.ts';
 import type { Tuning } from '../tuning.ts';
 
 /**
@@ -11,6 +12,8 @@ export const CATEGORY = {
   prop: 0x0004,
   boss: 0x0008,
   shot: 0x0010,
+  /** Platforms that move (movers.ts). Only vehicles feel them. */
+  mover: 0x0020,
 } as const;
 
 export const GROUND_FRICTION = 1;
@@ -38,6 +41,8 @@ export interface FixtureTag {
   surface?: Surface;
   /** Wheel only: a plain, paddle or spiked or bouncy wheel, or a hover pad. */
   tread?: Tread;
+  /** A moving platform's top, from its own middle: it only holds up what's above it. */
+  deck?: readonly GroundPoint[];
 }
 
 export function createPhysicsWorld(tuning: Tuning): World {
@@ -100,6 +105,26 @@ export function groundBelow(world: World, x: number, fromY: number, depth: numbe
     return fraction;
   });
   return hitY;
+}
+
+/** Somewhere a vehicle can stand, and how fast it is moving. */
+export interface Footing {
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+/** The same for a vehicle, which can stand on moving platforms as well. */
+export function footingBelow(world: World, x: number, fromY: number, depth: number): Footing | null {
+  let found: Footing | null = null;
+  world.rayCast(new Vec2(x, fromY), new Vec2(x, fromY - depth), (fixture, point, _normal, fraction) => {
+    const category = fixture.getFilterCategoryBits();
+    if ((category & (CATEGORY.ground | CATEGORY.prop | CATEGORY.mover)) === 0) return -1;
+    const { x: vx, y: vy } = category & CATEGORY.mover ? fixture.getBody().getLinearVelocity() : { x: 0, y: 0 };
+    found = { y: point.y, vx, vy };
+    return fraction;
+  });
+  return found;
 }
 
 export function stepWorld(world: World, tuning: Tuning): void {

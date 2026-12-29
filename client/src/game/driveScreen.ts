@@ -10,7 +10,7 @@ import { FenceView } from '../render/fenceView.ts';
 import { PlayroomView } from '../render/playroomView.ts';
 import { loadBlockLetters } from '../render/playroomToys.ts';
 import { Container, type Application, type Ticker } from 'pixi.js';
-import { isHelicopter, type Build } from '../../../shared/build.ts';
+import { countPart, isHelicopter, type Build } from '../../../shared/build.ts';
 import type { BossAttack, BossEvent } from '../../../shared/sim/boss/index.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
@@ -30,6 +30,9 @@ import { DustView } from '../render/dustView.ts';
 import { ExplosionView } from '../render/explosionView.ts';
 import { HazardView } from '../render/hazardView.ts';
 import { WoodsView } from '../render/woodsView.ts';
+import { CityView } from '../render/cityView.ts';
+import { SeaView } from '../render/seaView.ts';
+import { TrainView } from '../render/trainView.ts';
 import { VINE } from '../../../shared/sim/vines.ts';
 import { VolcanoView } from '../render/volcanoView.ts';
 import { themeFor } from '../render/themes.ts';
@@ -67,8 +70,10 @@ export function actionsFor(build: Build): ActionButton[] {
   if (build.parts.back === 'booster') actions.push({ control: 'boost', label: 'Boost', part: 'booster' });
   if (Object.values(build.parts).includes('cannon')) actions.push({ control: 'fire', label: 'Fire', part: 'cannon' });
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
+  if (build.parts.nose === 'grab') actions.push({ control: 'grab', label: 'Grab', part: 'grab' });
   // Last, so it sits under the right thumb.
   if (isHelicopter(build)) actions.push({ control: 'lift', label: 'Lift', part: 'propeller' });
+  else if (countPart(build, 'propeller') > 0) actions.push({ control: 'lift', label: 'Float', part: 'propeller' });
   return actions;
 }
 
@@ -170,6 +175,12 @@ export interface FinishLink {
   onContinue(): void;
 }
 
+function placeViewFor(level: LevelData, calm: boolean): TrainView | SeaView | CityView | null {
+  if (level.id === 'train-yard') return new TrainView(level, calm);
+  if (level.id === 'deep-sea') return new SeaView(level, calm);
+  return level.id === 'skyscraper-site' ? new CityView(level, calm) : null;
+}
+
 export class DriveScreen {
   private readonly session: DriveSession;
   private readonly backdrop: LivingBackdrop;
@@ -192,6 +203,8 @@ export class DriveScreen {
   private readonly woodsView: WoodsView | null;
   /** The toys, marble runs and marbles, in Giant's Playroom. */
   private readonly playroomView: PlayroomView | null;
+  /** What's special to Train Yard, Deep Sea or Skyscraper Site, whichever this is. */
+  private readonly placeView: TrainView | SeaView | CityView | null;
   /** The energy fences, in a level with fights. */
   private readonly fenceView: FenceView | null;
   private readonly hitFlash = new HitFlash();
@@ -269,6 +282,7 @@ export class DriveScreen {
     this.woodsView = level.bridges ? new WoodsView(level, prefersReducedMotion()) : null;
     this.playroomView = level.toys || level.marbleRuns ? new PlayroomView(level, prefersReducedMotion()) : null;
     if (this.playroomView) this.levelView.dress(this.playroomView.under, this.playroomView.over);
+    this.placeView = placeViewFor(level, prefersReducedMotion());
     this.fenceView = level.fights ? new FenceView(prefersReducedMotion()) : null;
     this.fightNotes = new FightNotes(level.id, () => this.friendHere() !== null, (record) => options.onFight?.(record));
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
@@ -276,6 +290,7 @@ export class DriveScreen {
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
     if (this.volcanoView) this.world.addChild(this.volcanoView.behind);
     if (this.woodsView) this.world.addChild(this.woodsView.behind);
+    if (this.placeView) this.world.addChild(this.placeView.behind);
     this.bossView = bossArt ? new BossView(bossArt, prefersReducedMotion()) : null;
     this.bossFall = this.bossView ? new BossFall(this.bossView, this.explosion, prefersReducedMotion()) : null;
     this.world.addChild(this.levelView.root);
@@ -294,6 +309,7 @@ export class DriveScreen {
     if (this.cloudsView) this.world.addChild(this.cloudsView.front);
     if (this.woodsView) this.world.addChild(this.woodsView.front);
     if (this.playroomView) this.world.addChild(this.playroomView.front);
+    if (this.placeView) this.world.addChild(this.placeView.front);
     this.world.addChild(this.shellView.root);
     if (this.fenceView) this.world.addChild(this.fenceView.front);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
@@ -390,7 +406,7 @@ export class DriveScreen {
   private frame(dt: number): void {
     this.time += dt;
     // While the found-a-part moment is up, the car waits with no buttons held.
-    const held = this.found || this.confirm || this.complete ? { ...NO_CONTROLS, fire: false } : this.controls.read();
+    const held = this.found || this.confirm || this.complete ? { ...NO_CONTROLS, fire: false, grab: false } : this.controls.read();
     this.firing = held.fire;
     const blend = this.loop.advance(dt, (step) => this.step(held, step));
     const pose = this.session.pose(blend);
@@ -423,6 +439,7 @@ export class DriveScreen {
     this.askForWeapon();
     this.woodsView?.update(run.bridges.bridges, run.vines.vines, dt, view);
     this.playroomView?.update(run.marbles.runs, dt, view);
+    this.placeView?.update(run, dt, view);
     this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, view);
     this.volcanoView?.update(run.lava, run.pillars, dt, view);
     this.bossFall?.update(dt);
@@ -441,11 +458,18 @@ export class DriveScreen {
 
   private step(held: RunControls, dt: number): void {
     this.sharedRobots?.beforeStep(dt);
+    this.keepTime();
     const events = this.session.step(held, dt);
     this.sharedRobots?.afterStep(dt, events);
     this.fightNotes.step(dt);
     if (this.options.together) this.noteShots();
     this.handle(events);
+  }
+
+  /** Playing together, the trains and lifts keep to the server's clock. Alone, to their own. */
+  private keepTime(): void {
+    const now = this.options.together?.sharedSeconds() ?? null;
+    if (now !== null) this.handle(this.session.keepTime(now));
   }
 
   /** Shells the other screen hasn't been told about go with the next move. */
@@ -462,6 +486,7 @@ export class DriveScreen {
     const { level } = this.options;
     for (const event of events) {
       this.showBossEvent(event);
+      this.placeView?.show(event);
       this.fightNotes.note(event);
       switch (event.type) {
         case 'fightStarted':
@@ -588,6 +613,10 @@ export class DriveScreen {
           this.justSwallowed = true;
           this.hazardView.splash(event.x, event.y);
           this.notices.say('Splash! Back to the flag.', 2);
+          break;
+        case 'dropped':
+          this.justSwallowed = true;
+          this.notices.say('Mind the gap! Back to the flag.', 2);
           break;
         case 'lavaRising':
           if (!this.lavaTold.has(event.id)) this.notices.say('The lava is rising! Keep moving!', 1.8);
@@ -813,6 +842,7 @@ export class DriveScreen {
     this.volcanoView?.destroy();
     this.woodsView?.destroy();
     this.playroomView?.destroy();
+    this.placeView?.destroy();
     this.levelView.destroy();
     this.world.destroy({ children: true });
   }

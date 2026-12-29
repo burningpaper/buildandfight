@@ -35,6 +35,13 @@ export class DriveSession {
     return events;
   }
 
+  /** What the shared clock says now (ExploreRun.keepTime). */
+  keepTime(sharedSeconds: number): ExploreEvent[] {
+    const events = this.run.keepTime(sharedSeconds);
+    if (events.length > 0) this.previous = this.current = this.run.car.pose();
+    return events;
+  }
+
   /** Back to the last checkpoint now (the "stuck" button). */
   backToCheckpoint(): ExploreEvent {
     const event = this.run.backToCheckpoint();

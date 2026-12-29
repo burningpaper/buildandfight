@@ -88,6 +88,18 @@ describe('which levels are open', () => {
     expect(openLevels([['frozen-peak']], builtOnly('green-hills')).has('frozen-peak')).toBe(false);
   });
 
+  it('will keep everything open once the last three levels are built', () => {
+    const everything = () => true;
+    const before = (id: LevelId) => !['train-yard', 'deep-sea', 'skyscraper-site'].includes(id);
+    for (const id of LEVEL_IDS.filter(before)) {
+      const now = openLevels([[id]], everything);
+      for (const open of openLevels([[id]], before)) expect(now.has(open), `${id} opened ${open}`).toBe(true);
+    }
+    expect(openedBy('train-yard', everything)).toBe('frozen-peak');
+    expect(openedBy('deep-sea', everything)).toBe('train-yard');
+    expect(openedBy('skyscraper-site', everything)).toBe('giants-playroom');
+  });
+
   it('together, opens a level if either player has opened it', () => {
     const built = builtOnly('green-hills', 'dusty-dunes', 'frozen-peak');
     const mine: LevelId[] = [];

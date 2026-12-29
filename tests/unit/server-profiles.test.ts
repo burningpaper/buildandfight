@@ -48,7 +48,7 @@ describe('ProfileStore', () => {
 
   it('cleans saves that were edited by hand', async () => {
     const dir = await tempDir();
-    const hacked = { name: '<b>Sam</b>', foundParts: ['drill', 'magnet', 'cabin'], openedChests: ['hilltop', 'nope'] };
+    const hacked = { name: '<b>Sam</b>', foundParts: ['drill', 'laser', 'cabin'], openedChests: ['hilltop', 'nope'] };
     await writeFile(path.join(dir, 'p1.json'), JSON.stringify(hacked));
     const profile = await new ProfileStore(dir).load('p1');
     expect(profile.name).toBe('bSam/b');

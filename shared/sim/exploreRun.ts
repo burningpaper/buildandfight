@@ -21,11 +21,15 @@ import { Hazards, type HazardEvent } from './hazards.ts';
 import { LAVA, Lava, type LavaEvent } from './lava.ts';
 import { Marbles, type MarbleEvent } from './marbles.ts';
 import { Pillars, type PillarEvent } from './pillars.ts';
+import { Movers } from './movers.ts';
+import { Sea, type SeaEvent } from './sea.ts';
+import { Signals, type SignalEvent } from './signals.ts';
+import { WreckingBalls, type WreckingBallEvent } from './wreckingBalls.ts';
 import type { Blow } from '../robotMessages.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
 import { ANTI_AIR, FLYING_ABOVE_M, RobotSquad, type Attack, type Box, type Prey, type RobotEvent } from './robots/index.ts';
-import { createPhysicsWorld, groundBelow, stepWorld } from './physicsWorld.ts';
+import { createPhysicsWorld, footingBelow, groundBelow, stepWorld } from './physicsWorld.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 
 /** How firmly a robot's claws hold the car in place (1/s). */
@@ -75,7 +79,7 @@ const SKY_CHEST_REACH_Y = 2.2;
 const CHEST_MIDDLE = 0.65;
 
 /** The car's controls plus the Fire button, which belongs to the run, not the car. */
-export type RunControls = Controls & { fire?: boolean };
+export type RunControls = Controls & { fire?: boolean; grab?: boolean };
 
 export type { Attack };
 
@@ -100,6 +104,10 @@ export type ExploreEvent =
   | { type: 'sunk' }
   | { type: 'fell' }
   | { type: 'splashed'; x: number; y: number }
+  | { type: 'dropped'; x: number; y: number }
+  | SignalEvent
+  | SeaEvent
+  | WreckingBallEvent
   | { type: 'respawned' };
 
 export class ExploreRun {
@@ -136,6 +144,11 @@ export class ExploreRun {
   /** The rope bridges. */
   readonly bridges: Bridges;
   readonly vines: Vines;
+  /** Trains, lifts, cranes: what moves under you, and the clock they keep. */
+  readonly movers: Movers;
+  readonly signals: Signals;
+  readonly sea: Sea;
+  readonly wreckingBalls: WreckingBalls;
   /** The level's wind. */
   readonly gusts: Gusts;
   /**
@@ -170,6 +183,10 @@ export class ExploreRun {
     this.pillars = new Pillars(this.world, data.pillars);
     this.bridges = new Bridges(this.world, data.bridges);
     this.vines = new Vines(data.vines);
+    this.movers = new Movers(this.world, data.movers);
+    this.signals = new Signals(data.signals);
+    this.sea = new Sea(data.sea);
+    this.wreckingBalls = new WreckingBalls(data.wreckingBalls);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights);
     this.fences = new Fences(this.world, data.fights);
@@ -231,6 +248,7 @@ export class ExploreRun {
     this.car.update(dt);
     if (!this.wrecked) this.blow(dt);
     this.bridges.step(dt, this.weights());
+    this.movers.step(dt);
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
     this.movePartnerShells(dt, events);
@@ -248,6 +266,7 @@ export class ExploreRun {
     this.fight(dt, events);
     this.checkBoss(events);
     events.push(...this.hazards.step(dt, this.prey(events)));
+    this.meetDangers(dt, events);
     this.rollMarbles(dt, events);
     this.crumble(dt, events);
     this.touchChests(events);
@@ -257,6 +276,7 @@ export class ExploreRun {
     this.sink(dt, events);
     this.fallIntoClouds(events);
     this.fallIntoWater(events);
+    this.dropOff(events);
     this.riseLava(dt, events);
     this.liftOntoArena();
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
@@ -362,6 +382,7 @@ export class ExploreRun {
       alive: () => !this.wrecked,
       drillBox: this.car.drillBox(),
       saw: this.car.hasSaw,
+      magnet: this.car.hasMagnet,
       hurt: (attack) => events.push(...this.hurt(attack)),
       heal: (amount) => this.health.heal(amount),
       shove: (vx, vy) => this.shove(vx, vy),
@@ -399,15 +420,15 @@ export class ExploreRun {
   heightOffGround(): number {
     if (this.car.rotor || !this.data.physics) return this.height();
     const { x, y } = this.car.pose();
-    const ground = groundBelow(this.world, x, y, LOOK_DOWN_M);
-    return ground === null ? LOOK_DOWN_M : y - ground;
+    const footing = footingBelow(this.world, x, y, LOOK_DOWN_M);
+    return footing === null ? LOOK_DOWN_M : y - footing.y;
   }
 
   // ---------------------------------------------------------------- shared with another device
 
   /** What the device running the robots needs to know about this car. */
-  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; respawns: number } {
-    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, respawns: this.respawns };
+  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; magnet: boolean; respawns: number } {
+    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, magnet: this.car.hasMagnet, respawns: this.respawns };
   }
 
   /** The robots, run on another device, did this to this car. */
@@ -585,6 +606,32 @@ export class ExploreRun {
     const pool = this.data.water?.find(({ from, to }) => x > from && x < to);
     if (!pool || y > pool.y) return;
     events.push({ type: 'splashed', x, y: pool.y }, this.respawn());
+  }
+
+  /** Between two trains, or off a tower: the same again. */
+  private dropOff(events: ExploreEvent[]): void {
+    const { x, y } = this.car.pose();
+    const drop = this.data.drops?.find((d) => x > d.from && x < d.to && y < d.y);
+    if (drop) events.push({ type: 'dropped', x, y }, this.respawn());
+  }
+
+  /** The dangers that keep to the shared clock. One of them may wreck the car, and then the rest leave it be. */
+  private meetDangers(dt: number, events: ExploreEvent[]): void {
+    const { time } = this.movers;
+    for (const danger of [this.signals, this.sea, this.wreckingBalls]) {
+      if (!this.wrecked) events.push(...danger.step(dt, time, this.prey(events)));
+    }
+  }
+
+  /**
+   * What the shared clock says, seconds: the trains and lifts keep to it, so
+   * they're in the same place on both screens. After a long sleep they're
+   * somewhere else altogether, and whoever was riding one is put back at the flag.
+   */
+  keepTime(sharedSeconds: number): ExploreEvent[] {
+    const { x, y } = this.car.pose();
+    const riding = !this.wrecked && this.movers.under(x, y) !== null;
+    return this.movers.follow(sharedSeconds) && riding ? [this.backToCheckpoint()] : [];
   }
 
   /** Everyone whose weight a bridge might feel. Another player's own weight isn't known, so an ordinary car's does. */

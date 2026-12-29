@@ -27,7 +27,7 @@ import { Rotor } from './flight.ts';
 import { Legs, type FootPose } from './legs.ts';
 import { HoverPad } from './hover.ts';
 import { Bounce } from './bounce.ts';
-import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
+import { CATEGORY, GROUND_FRICTION, footingBelow, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
 export const ORIGIN_ART = { x: 320, y: ORIGIN_ART_Y };
@@ -62,6 +62,12 @@ const WALKER_HULL_ART: [number, number][] = [
 /** Slippery, so its hull slides up the face of a step instead of catching on it. */
 const WALKER_FRICTION = 0.1;
 
+/** On its roof, a car's middle is no higher than this above what it lies on, metres. */
+const ROOF_REACH_M = 3;
+
+/** Parked on something that moves, a car can keep up with it speeding up this much, m/s². */
+const RIDING_BRAKE = 9;
+
 /** Parts' collision boxes are a little smaller than their art, so they don't snag. */
 const PART_BOX_SCALE = 0.85;
 
@@ -70,7 +76,7 @@ export interface Controls {
   right: boolean;
   boost: boolean;
   hop: boolean;
-  /** Helicopters only: climb. Optional, so car code and tests can leave it out. */
+  /** Helicopters: climb. With a propeller: float down, or swim up. Optional, so car code and tests can leave it out. */
   lift?: boolean;
 }
 
@@ -180,7 +186,7 @@ export class Vehicle {
     const filter = {
       filterGroupIndex: groupIndex,
       filterCategoryBits: CATEGORY.car,
-      filterMaskBits: CATEGORY.ground | CATEGORY.prop | CATEGORY.boss,
+      filterMaskBits: CATEGORY.ground | CATEGORY.prop | CATEGORY.boss | CATEGORY.mover,
     };
 
     this.chassis = world.createBody({ type: 'dynamic', position: new Vec2(spawn.x, spawn.y) });
@@ -336,6 +342,7 @@ export class Vehicle {
   /** Call once per physics step, before world.step(). */
   update(dt: number): void {
     this.updateBooster(dt);
+    this.updateDrag();
     if (this.rotor) {
       this.rotor.update({ left: this.controls.left, right: this.controls.right, lift: this.controls.lift ?? false }, dt);
       this.updateSelfRighting(dt);
@@ -393,6 +400,7 @@ export class Vehicle {
     const maxChange = (tuning.wheelTopSpin / tuning.wheelSpinUpSeconds) * dt;
     this.motorSpeed += Math.max(-maxChange, Math.min(maxChange, target - this.motorSpeed));
 
+    const brake = this.brakeTorque();
     for (const { joint, gearing } of this.wheels) {
       joint.setSpringFrequencyHz(tuning.suspensionHz);
       joint.setSpringDampingRatio(tuning.suspensionDamping);
@@ -407,12 +415,27 @@ export class Vehicle {
         // Hold still on hills instead of rolling back down.
         this.motorSpeed = 0;
         joint.setMotorSpeed(0);
-        joint.setMaxMotorTorque((this.driveTorque() * tuning.holdTorqueFraction) / gearing);
+        joint.setMaxMotorTorque(brake / gearing);
       } else {
         joint.setMotorSpeed(this.motorSpeed * gearing);
         joint.setMaxMotorTorque(this.driveTorque() / gearing);
       }
     }
+  }
+
+  /** Torque per wheel that holds a parked car still. On a train or a crane it takes more, or the car would roll off as that speeds up. */
+  private brakeTorque(): number {
+    const usual = this.driveTorque() * this.tuning.holdTorqueFraction;
+    if (!this.wheels.some(({ body }) => onMover(body))) return usual;
+    return Math.max(usual, (this.totalMass() * RIDING_BRAKE * this.tuning.wheelRadiusM) / this.wheels.length);
+  }
+
+  /** Water holds everything back, the more the faster it goes (Deep Sea). */
+  private updateDrag(): void {
+    const { drag } = this.tuning;
+    if (drag === 0) return;
+    const share = drag / this.totalMass();
+    for (const body of this.bodies()) body.applyForceToCenter(body.getLinearVelocity().clone().mul(-share * body.getMass()), true);
   }
 
   /** Hover pads over a small gap hold the car up and push it on. True while any of them does. */
@@ -547,10 +570,17 @@ export class Vehicle {
   /** Upside down and nearly still for a while? Turn back over (spec §5). */
   private updateSelfRighting(dt: number): void {
     const angle = Math.abs(normaliseAngle(this.chassis.getAngle()));
-    const speed = this.chassis.getLinearVelocity().length();
     const upsideDown = angle > (100 * Math.PI) / 180;
+    if (!upsideDown) {
+      this.upsideDownTime = 0;
+      return;
+    }
+    // Lying on its roof on a moving train, it's still as far as the train is concerned.
+    const { x, y } = this.chassis.getPosition();
+    const floor = footingBelow(this.world, x, y, ROOF_REACH_M);
+    const speed = this.chassis.getLinearVelocity().clone().sub(new Vec2(floor?.vx ?? 0, floor?.vy ?? 0)).length();
     const still = speed < this.tuning.flipMaxSpeed && Math.abs(this.chassis.getAngularVelocity()) < 1.5;
-    this.upsideDownTime = upsideDown && still ? this.upsideDownTime + dt : 0;
+    this.upsideDownTime = still ? this.upsideDownTime + dt : 0;
     if (this.upsideDownTime >= this.tuning.flipAfterSeconds) this.flipUpright();
   }
 
@@ -613,6 +643,10 @@ export class Vehicle {
     return [this.chassis, ...this.wheels.map((w) => w.body)];
   }
 
+  get hasMagnet(): boolean {
+    return this.build.parts.nose === 'magnet';
+  }
+
   /** True with a saw blade on the nose. */
   get hasSaw(): boolean {
     return this.build.parts.nose === 'saw';
@@ -668,11 +702,19 @@ const DRILL_SENSOR_REACH = 0.35;
 function* worldTouches(body: Body): Generator<Contact> {
   for (let edge = body.getContactList(); edge; edge = edge.next) {
     const contact = edge.contact;
-    if (!contact.isTouching()) continue;
+    // A platform being passed through from below isn't touched.
+    if (!contact.isTouching() || !contact.isEnabled()) continue;
     const other = contact.getFixtureA().getBody() === body ? contact.getFixtureB() : contact.getFixtureA();
     const tag = other.getUserData() as FixtureTag | undefined;
     if (tag?.kind === 'ground' || tag?.kind === 'prop') yield contact;
   }
+}
+
+function onMover(body: Body): boolean {
+  for (const contact of worldTouches(body)) {
+    if ([contact.getFixtureA(), contact.getFixtureB()].some((f) => (f.getUserData() as FixtureTag | null)?.deck)) return true;
+  }
+  return false;
 }
 
 function touchesWorld(body: Body): boolean {

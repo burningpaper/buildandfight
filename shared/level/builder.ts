@@ -24,7 +24,7 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelToy, LevelWater } from './types.ts';
+import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelToy, LevelWater } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -74,6 +74,8 @@ export class LevelBuilder {
   private readonly vineList: LevelMarker[] = [];
   private readonly toyList: LevelToy[] = [];
   private readonly marbleRunList: LevelMarbleRun[] = [];
+  private readonly moverList: LevelMover[] = [];
+  private readonly dropList: LevelDrop[] = [];
   /** Steep segments that aren't vertical walls but are meant to be, like a bevelled step. */
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
@@ -319,6 +321,17 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A platform that moves. */
+  mover(mover: LevelMover): this {
+    this.moverList.push(mover);
+    return this;
+  }
+
+  drop(drop: LevelDrop): this {
+    this.dropList.push(drop);
+    return this;
+  }
+
   gust(gust: LevelGust): this {
     this.gustList.push(gust);
     return this;
@@ -406,6 +419,8 @@ export class LevelBuilder {
       ...(this.vineList.length ? { vines: this.vineList } : {}),
       ...(this.toyList.length ? { toys: this.toyList } : {}),
       ...(this.marbleRunList.length ? { marbleRuns: this.marbleRunList } : {}),
+      ...(this.moverList.length ? { movers: this.moverList } : {}),
+      ...(this.dropList.length ? { drops: this.dropList } : {}),
       ...(this.gustList.length ? { gusts: this.gustList } : {}),
       ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
       walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],

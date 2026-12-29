@@ -36,8 +36,14 @@ export class RoomClient {
   private readonly heardRobots = new Map<string, RobotCopy>();
   private heardBoss: BossState | null = null;
 
+  /** How far the server's clock is ahead of this device's, ms. */
+  private clockAhead: number | null = null;
+
   constructor(private readonly connection: Connection) {
-    connection.on('room', ({ room, you }) => {
+    connection.on('room', ({ room, you, now }) => {
+      // A message can only ever be late, so the one that puts the server furthest ahead is the truest.
+      // A server started before it learned to say the time says nothing.
+      if (Number.isFinite(now)) this.clockAhead = Math.max(this.clockAhead ?? -Infinity, now - Date.now());
       this.room = room;
       this.you = you;
       this.emit({ room });
@@ -58,7 +64,9 @@ export class RoomClient {
       if (level === this.lastLevel) this.forgetRobots();
     });
     connection.onStatus((status) => {
-      if (status === 'closed' && this.room) this.rejoinCode = this.room.code;
+      if (status !== 'closed') return;
+      if (this.room) this.rejoinCode = this.room.code;
+      this.clockAhead = null;
     });
     connection.on('profile', () => {
       if (!this.rejoinCode) return;
@@ -66,6 +74,11 @@ export class RoomClient {
       this.rejoinCode = null;
       if (this.lastReady || this.lastPlace !== 'garage') this.setReady(this.lastReady, this.lastPlace, this.lastLevel);
     });
+  }
+
+  /** The time by the server's clock, seconds: the same on both devices. Null until the server has said. */
+  sharedSeconds(): number | null {
+    return this.clockAhead === null ? null : (Date.now() + this.clockAhead) / 1000;
   }
 
   get code(): string | null {

@@ -14,6 +14,8 @@ describe('parseClient', () => {
     expect(parseClient(JSON.stringify({ t: 'move', state: move }))?.t).toBe('move');
     const walking = { ...move, wheels: [], feet: [{ x: 1, y: 0 }, { x: 2, y: 0.3 }] };
     expect(parseClient(JSON.stringify({ t: 'move', state: walking }))).toEqual({ t: 'move', state: walking });
+    const throwing = { ...move, magnet: true, carrying: false, shots: [{ x: 1, y: 2, vx: 3, vy: 4, rock: true }] };
+    expect(parseClient(JSON.stringify({ t: 'move', state: throwing }))).toEqual({ t: 'move', state: throwing });
     expect(parseClient(JSON.stringify({ t: 'hitRobot', hit: { level: 'clankosaurus', id: 'boss-core', damage: 10, shell: null } }))?.t).toBe('hitRobot');
     expect(parseClient(JSON.stringify({ t: 'finishLevel', level: 'green-hills' }))).toEqual({ t: 'finishLevel', level: 'green-hills' });
     expect(parseClient(JSON.stringify({ t: 'ready', ready: true, place: 'level', level: 'green-hills' }))?.t).toBe('ready');
@@ -36,6 +38,8 @@ describe('parseClient', () => {
     '{"t":"ready","ready":true,"place":"hills","level":null}',
     JSON.stringify({ t: 'move', state: { ...move, level: 'atlantis' } }),
     JSON.stringify({ t: 'move', state: { ...move, steer: 5 } }),
+    JSON.stringify({ t: 'move', state: { ...move, magnet: 'yes' } }),
+    JSON.stringify({ t: 'move', state: { ...move, shots: [{ x: 1, y: 2, vx: 3, vy: 4, rock: 1 }] } }),
     JSON.stringify({ t: 'move', state: { ...move, drillBox: { left: 1 } } }),
     JSON.stringify({ t: 'move', state: { ...move, shots: [{ x: 1 }] } }),
     JSON.stringify({ t: 'move', state: { ...move, shots: Array(100).fill(move.shots[0]) } }),

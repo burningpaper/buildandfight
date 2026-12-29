@@ -20,7 +20,7 @@
  */
 import { Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
-import { groundBelow, type FixtureTag } from './physicsWorld.ts';
+import { footingBelow, type FixtureTag } from './physicsWorld.ts';
 
 export interface FlightControls {
   left: boolean;
@@ -82,6 +82,8 @@ export const FLIGHT = {
 } as const;
 
 const REFERENCE_MASS_KG = 250;
+/** Skids this close to a moving platform are on it: it carries the helicopter along. */
+const LANDED_M = 0.3;
 /** How far below the ceiling the climb starts to ease off, metres. */
 const CEILING_EASE_M = 1.5;
 
@@ -95,6 +97,8 @@ export class Rotor {
   private groundUnderY: number | null = null;
   /** The ground the ceiling is measured from: the real ground, eased over gaps and cliffs. */
   private ceilingGroundY: number | null = null;
+  /** The speed of the platform it has landed on; none in the air, or on the ground. */
+  private carriedAt = { vx: 0, vy: 0 };
 
   constructor(
     private readonly chassis: Body,
@@ -158,7 +162,10 @@ export class Rotor {
    */
   private sense(dt: number): void {
     const skids = this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY));
-    const ground = groundBelow(this.world, skids.x, skids.y + 0.05, FLIGHT.groundSearchM);
+    const footing = footingBelow(this.world, skids.x, skids.y + 0.05, FLIGHT.groundSearchM);
+    const ground = footing?.y ?? null;
+    const landed = footing !== null && skids.y - footing.y < LANDED_M;
+    this.carriedAt = landed ? { vx: footing.vx, vy: footing.vy } : { vx: 0, vy: 0 };
     this.groundUnderY = ground;
     const previous = this.ceilingGroundY;
     if (previous === null) this.ceilingGroundY = ground;
@@ -181,9 +188,9 @@ export class Rotor {
     const mass = this.chassis.getMass();
     const velocity = this.chassis.getLinearVelocity();
     this.easeCeiling(controls, velocity.x, dt);
-    this.pushUpAndDown(controls, mass, velocity.y);
-    this.pushAlong(controls, mass, velocity.x);
-    this.level(velocity.x);
+    this.pushUpAndDown(controls, mass, velocity.y - this.carriedAt.vy);
+    this.pushAlong(controls, mass, velocity.x - this.carriedAt.vx);
+    this.level(velocity.x - this.carriedAt.vx);
   }
 
   /** Holding Lift and pushing against a wall at the ceiling: let it rise until it clears the top. */

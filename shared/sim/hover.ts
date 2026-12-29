@@ -13,7 +13,7 @@
  */
 import { Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
-import { groundBelow } from './physicsWorld.ts';
+import { footingBelow } from './physicsWorld.ts';
 
 /** The ground has to be further down than this for it to count as a gap, metres. */
 const GAP_DEPTH_M = 1.6;
@@ -43,7 +43,7 @@ export class HoverPad {
       return false;
     }
     if (!this.edge || Math.abs(x - this.edge.x) > this.tuning.hoverGlideM || y > this.edge.y) return false;
-    if (groundBelow(this.world, x, y, GAP_DEPTH_M) !== null) return false;
+    if (footingBelow(this.world, x, y, GAP_DEPTH_M) !== null) return false;
     const v = this.body.getLinearVelocity();
     const lift = Math.max(0, this.tuning.gravity + HOLD * (this.edge.y - y) - HOLD_DAMPING * v.y);
     const along = Math.abs(v.x) < PUSH_TOP_SPEED || Math.sign(v.x) !== push ? push * PUSH : 0;
