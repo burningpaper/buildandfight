@@ -12,8 +12,9 @@
  * The screen only shows things and reports taps. What is open, and what
  * happens on a tap (alone or together), is decided by whoever made it.
  */
-import { LEVELS, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
+import { LEVELS, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
 import { isBuilt } from '../../../shared/level/registry.ts';
+import { openedBy } from '../../../shared/rules/levels.ts';
 import { escapeHtml } from '../ui/html.ts';
 import { prizeUrl } from '../ui/prizeArt.ts';
 
@@ -38,13 +39,10 @@ const PADLOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 
 const STAR = '★';
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-/**
- * The level whose finish opens this one: the built level before it. Levels
- * in between that aren't built yet are skipped (shared/rules/levels.ts).
- */
+/** The level whose finish opens this one. */
 function opener(level: LevelInfo): string {
-  const before = LEVELS.slice(0, level.number - 1).filter((l) => isBuilt(l.id));
-  return before[before.length - 1]?.name ?? `level ${level.number - 1}`;
+  const before = openedBy(level.id);
+  return before ? levelInfo(before).name : `level ${level.number - 1}`;
 }
 
 /** Where a stop sits on the 6-column, 2-row board. */

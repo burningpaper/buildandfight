@@ -1012,6 +1012,98 @@ Status: Complete
 
 ---
 
+# Milestone 12: Dino Volcano and the walking robot
+
+Level 11, from the design's Volcano screen (`reference/levels/11-volcano.png`) and `LEVELS.md`. Agreed 2026-12-29:
+- **Walking robot:** a third body, won from this level's chest. Until a player finds it, their build screen offers Car and Helicopter as now. Parts bolt on as they do on the others. It steps over anything up to 1 m high.
+- **Lava:** touching it puts you straight back at the last flag, with no wreck and no wait, and the lava drops back too. It slows down when it gets close to you.
+- **The end:** Snapjaw guards the gate, as in the other long levels. Clankosaurus is the next stop on the map.
+- **Map:** finishing Moon Base opens both Dino Volcano and Clankosaurus, so nothing the players can reach now gets locked.
+- **As the other long levels:** about 1,100 m, a flag at least every 140 m, about 55 robots in packs, and it can be finished with starter parts, in a car or a helicopter, alone or together.
+
+## Stage 50: Dino Volcano (simulation)
+Goal: Level 11 is playable from start to gate.
+- Rock plateaus and hills with lava valleys between them. Stone pillars cross the valleys.
+- Some pillars crumble: they crack when you land, fall about 1.5 seconds later, and grow back a few seconds after that, so nobody is stranded.
+- Lava rises in the valleys once you enter one. It is quick when far below you and slow when near. It never covers a flag.
+- The chest is on the tallest pillar, reachable by a starter car.
+- Together, a pillar crumbles for both players whoever lands on it. Each device decides whether its own vehicle touched the lava.
+
+Success Criteria:
+- Unit: the level rules pass. The starter car and helicopter both finish. The chest can be reached with starter parts. Lava never reaches a flag, slows near a player, and drops back after a catch. Pillars crack for at least a second before falling, and come back.
+- Balance: the same tests as the other levels, plus the players' own two saved helicopters, since those found the holes in the boss fight.
+- Unit: finishing Moon Base opens both next stops.
+
+Status: Complete
+
+Notes:
+- Two kinds of lava place: valleys crossed on stones (`stoneCrossing`), and hollows with solid ground that the lava comes up through (`hollow`), so the lava also presses on a fight.
+- The tallest pillar has a flag on it as well as the chest: it is the one place in a valley the lava can never reach.
+- Stones above the lava's reach stand wider apart than a car is long. With narrower gaps a car that fell short wedged between two stones, where no lava could fetch it.
+- Until Stage 53 the chest holds a spare cannon.
+- The players' own two helicopters, flown low, are wrecked 8 to 11 times here, the same as on Cloud Islands; flown high, 3 or 4.
+
+## Stage 51: Dino Volcano on screen
+Goal: It looks like the design's Volcano screen, not another level in new colours.
+- The dark red sky, the smoking volcano spouting lava, purple rock with rounded tops, glowing lava with moving streaks, pillars with orange cracks, and drifting embers.
+- The level card says "11 Dino Volcano: The lava is rising. Keep moving!", and the prize card shows the walking robot.
+- A warning when the lava starts to rise. Embers and streaks hold still under Reduce Motion.
+
+Success Criteria:
+- Screenshots at iPad and iPhone sizes, next to the design screen.
+- E2e: the level opens on the map after Moon Base, and Clankosaurus stays open.
+
+Status: Not Started
+
+## Stage 52: Lava bombs
+Goal: The volcano's own danger.
+- Bombs arc out of the volcano. A glowing mark shows where each will land for more than a second first. They reuse the meteors' rules, with their own look.
+
+Success Criteria:
+- Unit: every bomb is marked for at least a second, and none lands near a flag.
+- Screenshots of a mark and a landing.
+
+Status: Not Started
+
+## Stage 53: The walking robot (rules, saves and build screen)
+Goal: A player who has found it can choose it and build on it.
+- `walker` joins car and helicopter as a body. It has no axles or mast, so wheels, springs and the turbo rotor come off and go back on, as when switching today. Its legs come with it.
+- The prize is the body itself: the server refuses the walking robot from a player who hasn't found it.
+- The Car / Helicopter switch gains a third choice, drawn from the design's art, without overlapping mount spots on a phone.
+- Until Stage 54 it can't leave the garage, as with the helicopter.
+
+Success Criteria:
+- Unit: old saves are unchanged; wheels are refused; the server refuses a walker that hasn't been found.
+- E2e: find it, choose it, bolt on a cannon, switch back, and the wheels return.
+- Screenshots on iPad and iPhone.
+
+Status: Not Started
+
+## Stage 54: Walking
+Goal: It walks, fights and explodes in every level, on both screens.
+- Two legs that step with the ground. It climbs steps up to 1 m that stop a car, and isn't slowed by sand or ice. In return it is slower than a car on the flat.
+- Cannon, booster, armour and drill work as on the car. Robots, Snapjaw and Clankosaurus all treat it fairly.
+- The other player sees its legs move.
+
+Success Criteria:
+- Unit: it climbs a 1 m step and not a taller one; it finishes every long level and can beat Clankosaurus.
+- Balance: on every level, no easier than the car.
+- Playwright: both screens show it. Screenshots of it walking and climbing.
+
+Status: Not Started
+
+## Stage 55: Feel and balance
+Goal: Fair and fun with all three bodies.
+- Tune the lava, pillars, bombs and packs against all three bodies, alone and in pairs.
+- Update `.claude/DEVELOPER_LOGS.md`.
+
+Success Criteria:
+- Balance tests pass on every level for all three bodies. The full unit and browser suites pass.
+
+Status: Not Started
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.

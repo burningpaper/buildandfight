@@ -3,6 +3,7 @@
  * here says "Coming soon". Adding a level is adding it to this list.
  */
 import { CLOUD_ISLANDS } from './cloudIslands.ts';
+import { DINO_VOLCANO } from './dinoVolcano.ts';
 import { DUSTY_DUNES } from './dustyDunes.ts';
 import { FROZEN_PEAK } from './frozenPeak.ts';
 import { GREEN_HILLS } from './greenHills.ts';
@@ -11,7 +12,7 @@ import { MOON_BASE } from './moonBase.ts';
 import type { LevelId } from './levels.ts';
 import type { LevelData } from './types.ts';
 
-const BUILT: readonly LevelData[] = [GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE, CLANKOSAURUS_ARENA];
+const BUILT: readonly LevelData[] = [GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO, CLANKOSAURUS_ARENA];
 
 export const LEVEL_DATA: ReadonlyMap<LevelId, LevelData> = new Map(BUILT.map((level) => [level.id, level]));
 

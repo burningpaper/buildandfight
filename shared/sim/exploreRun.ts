@@ -15,6 +15,8 @@ import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
 import { Gusts } from './gusts.ts';
 import { Boss, CORE_ID, SHIELD_ID, type BossEvent } from './boss/index.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
+import { Lava, type LavaEvent } from './lava.ts';
+import { Pillars, type PillarEvent } from './pillars.ts';
 import type { Blow } from '../robotMessages.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
@@ -77,6 +79,8 @@ export type ExploreEvent =
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
   | HazardEvent
+  | PillarEvent
+  | LavaEvent
   | BossEvent
   | { type: 'rockSmashed'; id: string }
   | { type: 'chestTouched'; id: string }
@@ -110,6 +114,9 @@ export class ExploreRun {
   readonly boss: Boss | null;
   /** The level's other dangers: snowballs and icicles. */
   readonly hazards: Hazards;
+  /** The stones across the lava valleys, and the lava. */
+  readonly pillars: Pillars;
+  readonly lava: Lava;
   /** The level's wind. */
   readonly gusts: Gusts;
   /**
@@ -141,6 +148,8 @@ export class ExploreRun {
     this.shellGravity = SHELL_GRAVITY * gravityShare;
     this.world = createPhysicsWorld(tuning);
     this.level = addLevel(this.world, data);
+    this.pillars = new Pillars(this.world, data.pillars);
+    this.lava = new Lava(data.lava);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots, gravityShare);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
@@ -214,12 +223,14 @@ export class ExploreRun {
     this.fight(dt, events);
     this.checkBoss(events);
     events.push(...this.hazards.step(dt, this.prey(events)));
+    this.crumble(dt, events);
     this.touchChests(events);
     this.passCheckpoints(events);
     this.reachGate(events);
     this.watchForStuck(controls);
     this.sink(dt, events);
     this.fallIntoClouds(events);
+    this.riseLava(dt, events);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
   }
@@ -289,6 +300,8 @@ export class ExploreRun {
     this.robots.sendHome(this.spawnPoint(), this.partners);
     this.boss?.playerReturns(this.partners.some((p) => p.alive()));
     this.hazards.reset();
+    this.pillars.reset();
+    this.lava.reset();
     this.gusts.letGo();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
@@ -500,6 +513,18 @@ export class ExploreRun {
     const { cloudSeaY } = this.data;
     if (cloudSeaY === undefined || this.car.pose().y > cloudSeaY) return;
     events.push({ type: 'fell' }, this.respawn());
+  }
+
+  /** Pillars crack under either player's car. */
+  private crumble(dt: number, events: ExploreEvent[]): void {
+    events.push(...this.pillars.step(dt, [this.car.pose(), ...this.partners.filter((p) => p.alive())]));
+  }
+
+  /** Touching the lava: straight back at the last flag, as with the clouds. */
+  private riseLava(dt: number, events: ExploreEvent[]): void {
+    const flows = this.lava.step(dt, this.car.pose());
+    events.push(...flows);
+    if (flows.some((e) => e.type === 'lavaTouched')) events.push(this.respawn());
   }
 
   private watchForStuck(controls: Controls): void {

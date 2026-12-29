@@ -77,8 +77,8 @@ test('a closed level says why, and starts nothing', async ({ browser }) => {
   const page = await device(browser);
   await toMap(page);
   // Marked aria-disabled, so Playwright won't tap it unless told; a finger can.
-  await page.getByRole('button', { name: /^Level 11, Dino Volcano\./ }).click({ force: true });
-  await expect(page.getByRole('status')).toHaveText('Dino Volcano is coming soon.');
+  await page.getByRole('button', { name: /^Level 6, Deep Sea\./ }).click({ force: true });
+  await expect(page.getByRole('status')).toHaveText('Deep Sea is coming soon.');
   await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
 });
 

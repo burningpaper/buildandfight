@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, LEVEL_IDS, isLevelId, levelInfo, type LevelId } from '../../shared/level/levels.ts';
 import { LEVEL_DATA, isBuilt } from '../../shared/level/registry.ts';
-import { finishLevel, nextLevel, openLevels, sanitiseFinished } from '../../shared/rules/levels.ts';
+import { finishLevel, nextLevel, openLevels, openedBy, sanitiseFinished } from '../../shared/rules/levels.ts';
 
 /** Pretend these levels are built, to try the rules ahead of the levels themselves. */
 const builtOnly = (...ids: LevelId[]) => (id: LevelId) => ids.includes(id);
@@ -13,10 +13,21 @@ describe('the level list', () => {
     expect(levelInfo('dusty-dunes')).toMatchObject({ number: 3, name: 'Dusty Dunes', prize: 'Paddle wheels' });
   });
 
-  it('opens the boss after Moon Base, until Dino Volcano is built', () => {
-    expect(nextLevel('moon-base')).toBe('clankosaurus');
-    expect(nextLevel('moon-base', builtOnly('dino-volcano', 'clankosaurus'))).toBe('dino-volcano');
+  it('goes from Moon Base to Dino Volcano, and from there to the boss', () => {
+    expect(nextLevel('moon-base')).toBe('dino-volcano');
+    expect(nextLevel('dino-volcano')).toBe('clankosaurus');
     expect(nextLevel('clankosaurus')).toBeNull();
+  });
+
+  it('opens both Dino Volcano and the boss after Moon Base, so nobody loses him', () => {
+    const open = openLevels([['moon-base']]);
+    expect(open.has('dino-volcano')).toBe(true);
+    expect(open.has('clankosaurus')).toBe(true);
+    expect(openLevels([['cloud-islands']]).has('clankosaurus')).toBe(false);
+    expect(openedBy('clankosaurus')).toBe('moon-base');
+    expect(openedBy('dino-volcano')).toBe('moon-base');
+    expect(openedBy('dusty-dunes')).toBe('green-hills');
+    expect(openedBy('green-hills')).toBeNull();
   });
 
   it('knows a level id when it sees one', () => {

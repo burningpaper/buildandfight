@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { CLOUD_ISLANDS } from '../../shared/level/cloudIslands.ts';
+import { DINO_VOLCANO } from '../../shared/level/dinoVolcano.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
 import { FROZEN_PEAK } from '../../shared/level/frozenPeak.ts';
 import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
@@ -24,7 +25,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { MOON_BASE } from '../../shared/level/moonBase.ts';
 import { starterFull } from '../support/physicsHarness.ts';
-import { HIGH_M, LOW_M, driver, gunner, heli, pilot } from '../support/pilots.ts';
+import { HIGH_M, LOW_M, SHIELD_FLYER, TWO_CANNON_FLYER, driver, gunner, heli, pilot } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
 const LONGEST_RUN_S = 600;
@@ -54,7 +55,7 @@ function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunCo
   return { run, wrecks };
 }
 
-describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE])('$id', (level) => {
+describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO])('$id', (level) => {
   it('a player who just drives past the robots never gets to the gate', () => {
     const { run, wrecks } = play(starterFull, level, driver);
     expect(run.finished).toBe(false);
@@ -94,6 +95,16 @@ describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE])
     }
   }, 120_000);
 });
+
+it.each([['a shield', SHIELD_FLYER], ['two cannons', TWO_CANNON_FLYER]])("the players' own helicopter with %s gets across Dino Volcano, but not for free", (_name, build) => {
+  for (const height of [HIGH_M, LOW_M]) {
+    const { run, wrecks } = play(build, DINO_VOLCANO, pilot(height, true));
+    expect(run.finished).toBe(true);
+    expect(wrecks, `flying at ${height} m`).toBeGreaterThanOrEqual(1);
+    // Flown low they have it harder, as on Cloud Islands (11 and 9 there): bigger targets than the simple one.
+    expect(wrecks).toBeLessThanOrEqual(height === LOW_M ? 12 : 6);
+  }
+}, 120_000);
 
 // The full build can't climb out of Green Hills' cave on its paddles (it
 // never could), so the full-build check runs on the desert, its home.

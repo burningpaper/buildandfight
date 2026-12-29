@@ -13,7 +13,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { dodger, driller, fight, stander } from '../support/bossPilots.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
-import { driver, heli } from '../support/pilots.ts';
+import { SHIELD_FLYER, TWO_CANNON_FLYER, driver, heli } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
 const withNose = (nose: 'drill' | 'shield'): Build => ({ ...starterFull, parts: { ...starterFull.parts, nose } });
@@ -40,10 +40,6 @@ function attacked(run: ExploreRun, attack: BossAttack, play: (run: ExploreRun) =
   const hurt = events.reduce((sum, e) => sum + (e.type === 'hurt' ? e.amount : 0), 0);
   return { hurt, events };
 }
-
-const flyer = (parts: Build['parts']): Build => ({ parts: { middle: 'cabin', back: 'booster', ...parts }, springs: {}, body: 'helicopter' });
-const SHIELD_FLYER = flyer({ rearDeck: 'engine', bonnet: 'cannon', cabinRoof: 'wing', nose: 'shield', rotor: 'turbo' });
-const TWO_CANNON_FLYER = flyer({ rearDeck: 'cannon', cabinRoof: 'cannon', bonnet: 'engine', nose: 'drill' });
 
 const DIP = (ARENA_DIP.floor + ARENA_DIP.floorEnd) / 2;
 const has = (events: ExploreEvent[], type: ExploreEvent['type']) => events.some((e) => e.type === type);

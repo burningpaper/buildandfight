@@ -67,6 +67,30 @@ export interface LevelMeteor {
 }
 
 /**
+ * A stone pillar standing in a lava valley (Dino Volcano). `top` is its cap,
+ * left to right; its sides go straight down from both ends. One that crumbles
+ * cracks when a car lands on it, falls, and grows back.
+ */
+export interface LevelPillar {
+  id: string;
+  top: GroundPoint[];
+  crumbles: boolean;
+}
+
+/**
+ * Lava lying in a valley from `from` to `to` (Dino Volcano). It waits at
+ * `low` until a car comes in, then rises, never past `high`, which is below
+ * every flag.
+ */
+export interface LevelLava {
+  id: string;
+  from: number;
+  to: number;
+  low: number;
+  high: number;
+}
+
+/**
  * A gust of wind (Cloud Islands) that carries a car along its path, left to
  * right. Each point is where the middle of the car goes.
  */
@@ -113,6 +137,9 @@ export interface LevelData {
   scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket'; x: number; y: number; scale: number }[];
   /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles, Moon Base's meteors). */
   hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[]; meteors?: LevelMeteor[] };
+  /** Stones to cross the lava valleys on, and the lava in them (Dino Volcano). */
+  pillars?: LevelPillar[];
+  lava?: LevelLava[];
   /** Wind to ride from island to island (Cloud Islands). */
   gusts?: LevelGust[];
   /** The top of the sea of cloud. Fall this low and you're back at the last flag. */

@@ -1,4 +1,5 @@
 /** Simple players for checking how hard the levels are. */
+import type { Build } from '../../shared/build.ts';
 import { PEAK } from '../../shared/level/frozenPeak.ts';
 import { HILLS } from '../../shared/level/greenHills.ts';
 import { switchBody } from '../../shared/rules/build.ts';
@@ -22,6 +23,14 @@ export const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right
 export const gunner = (run: ExploreRun): RunControls => ({ ...driver(run), fire: true });
 
 export const heli = switchBody(starterFull, 'helicopter');
+
+/**
+ * The players' own helicopters, as saved on 2026-12-29. They found holes the
+ * simple builds never did, so every new fight is tried with them too.
+ */
+const flyer = (parts: Build['parts']): Build => ({ parts: { middle: 'cabin', back: 'booster', ...parts }, springs: {}, body: 'helicopter' });
+export const SHIELD_FLYER = flyer({ rearDeck: 'engine', bonnet: 'cannon', cabinRoof: 'wing', nose: 'shield', rotor: 'turbo' });
+export const TWO_CANNON_FLYER = flyer({ rearDeck: 'cannon', cabinRoof: 'cannon', bonnet: 'engine', nose: 'drill' });
 
 /** Flies this high above the ground, and comes down low to fight Snapjaw. */
 export function pilot(height: number, fire: boolean) {
