@@ -38,6 +38,8 @@ function standing(kind: RobotKind, x: number): Robot {
     y: 0,
     lift: 0,
     health: ROBOTS[kind].health,
+    maxHealth: ROBOTS[kind].health,
+    target: null,
     state: 'awake',
     facing: -1,
     homeX: x,

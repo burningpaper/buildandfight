@@ -63,24 +63,29 @@ export function leadTarget(from: { x: number; y: number }, prey: Pick<Prey, 'x' 
   return { x: prey.x + prey.vx * flight, y: prey.y };
 }
 
+/** Whether a bullet is inside a car's box. */
+function inBox(bullet: Bullet, prey: Prey): boolean {
+  const above = bullet.y - prey.y;
+  return prey.alive() && Math.abs(prey.x - bullet.x) < CAR_HALF_LENGTH && above < CAR_TOP && above > CAR_BOTTOM;
+}
+
 /** Moves every bullet one step: hits the car, stops at the ground, or fizzles out. */
-export function moveBullets(bullets: Bullet[], dt: number, world: World, prey: Prey): void {
+export function moveBullets(bullets: Bullet[], dt: number, world: World, preys: readonly Prey[]): void {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const bullet = bullets[i]!;
     bullet.x += bullet.vx * dt;
     bullet.y += bullet.vy * dt;
     bullet.age += dt;
-    const above = bullet.y - prey.y;
-    const hits = prey.alive() && Math.abs(prey.x - bullet.x) < CAR_HALF_LENGTH && above < CAR_TOP && above > CAR_BOTTOM;
-    if (hits) {
+    const hit = preys.find((p) => inBox(bullet, p));
+    if (hit) {
       // Where it came from, one second back along its path: what a shield faces.
       const from = { x: bullet.x - bullet.vx, y: bullet.y - bullet.vy };
-      prey.hurt({ amount: bullet.damage, from, shieldBlocks: true });
+      hit.hurt({ amount: bullet.damage, from, shieldBlocks: true });
     }
     // Ground anywhere between here and a little above: wide enough that a
     // fast bullet can't step right through it.
     const reach = 0.3 + Math.abs(bullet.vy * dt);
     const landed = groundBelow(world, bullet.x, bullet.y + reach, reach) !== null;
-    if (hits || landed || bullet.age >= BULLET_LIFE_SECONDS) bullets.splice(i, 1);
+    if (hit || landed || bullet.age >= BULLET_LIFE_SECONDS) bullets.splice(i, 1);
   }
 }

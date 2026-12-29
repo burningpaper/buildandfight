@@ -5,7 +5,7 @@
  *
  * Getting free never depends on anyone else: swap left and right a few
  * times, or hurt it enough, or simply wait, because it never holds on for
- * long. In Stage 18 the other player's shells count too.
+ * long. The other player's shells count too: they can shoot you free.
  */
 import { ROBOTS, SNAPJAW } from './kinds.ts';
 import { CAR_HALF_LENGTH, type BrainContext, type Robot } from './types.ts';
@@ -48,7 +48,7 @@ function grab(robot: Robot, ctx: BrainContext): void {
   robot.lastSteer = 0;
   robot.heldDamage = 0;
   robot.fromX = ctx.prey.x;
-  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'grab', x: ctx.prey.x, y: ctx.prey.y });
+  ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'grab', x: ctx.prey.x, y: ctx.prey.y, player: ctx.prey.id });
 }
 
 function shake(robot: Robot, ctx: BrainContext): void {
@@ -75,7 +75,8 @@ function shake(robot: Robot, ctx: BrainContext): void {
   }
 }
 
-function letGo(robot: Robot, ctx: BrainContext): void {
+/** Opens its claws and rests before it grabs again. */
+export function letGo(robot: Robot, ctx: Pick<BrainContext, 'prey' | 'events'>): void {
   robot.holding = false;
   robot.state = 'awake';
   robot.cooldown = SNAPJAW.cooldown;

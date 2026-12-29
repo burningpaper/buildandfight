@@ -4,8 +4,9 @@
  * file. This is the part they share: waking and giving up, taking damage,
  * being destroyed, the drill, bullets, rockets and pickups.
  *
- * The squad never touches the car directly. It's handed a `Prey` each step,
- * so the host can later run it for two players (Stage 18).
+ * The squad never touches a car directly. It's handed a `Prey` for each player
+ * in the level each step, one or two of them (Stage 18a). With two, robots
+ * have more health, and each goes for the nearest player (targeting.ts).
  *
  * Everything here is deterministic, drops included, so tests can rely on it.
  */
@@ -19,24 +20,24 @@ import { ROCKET, moveRockets, type Rocket } from './rockets.ts';
 const ROCKET_CLIMB_SECONDS = 0.3;
 import { groundNear } from './ground.ts';
 import {
-  ANTI_AIR,
   BOINGO,
   DRILL_DPS_ON_ROBOTS,
   RAM,
   RAMMING_KINDS,
   PICKUP_HEAL,
   PICKUP_REACH,
-  ROBOT_SIGHT_UP_DOWN,
   ROBOTS,
   SHELL_DAMAGE_ON_ROBOTS,
   SNAPJAW,
-  GIVE_UP_DISTANCE,
+  CHECKPOINT_MARGIN,
+  TOGETHER_HEALTH,
   timerOnWaking,
   type RobotKind,
 } from './kinds.ts';
 import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './medium.ts';
 import { buzzbolt, zipbug } from './small.ts';
-import { snapjaw } from './snapjaw.ts';
+import { letGo, snapjaw } from './snapjaw.ts';
+import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
 import {
   CAR_HALF_LENGTH,
   CAR_RIDE_HEIGHT,
@@ -52,6 +53,9 @@ import {
 
 const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball, blockhead, snapjaw };
 
+/** Rockets and bullets this close to a flag vanish when someone comes back there, metres. */
+const FLAG_CLEAR_M = 20;
+
 /** How high above the ground Snapjaw's snapping reaches: above any level's flight ceiling. */
 const SNAP_REACH_M = 16;
 
@@ -63,6 +67,8 @@ export class RobotSquad {
   readonly pickups: Pickup[] = [];
   private readonly blocks = new Map<string, Body>();
   private events: RobotEvent[] = [];
+  /** How many players the robots' health is set for. */
+  private players = 1;
 
   constructor(
     private readonly world: World,
@@ -96,9 +102,9 @@ export class RobotSquad {
     return [...rockets, ...robots];
   }
 
-  /** True while a robot is holding the car (Snapjaw), so it can't drive. */
-  holding(): boolean {
-    return this.robots.some((r) => r.holding);
+  /** True while a robot (Snapjaw) is holding this player's car, so it can't drive. */
+  holding(player: string): boolean {
+    return this.robots.some((r) => r.holding && r.target === player);
   }
 
   /**
@@ -126,11 +132,14 @@ export class RobotSquad {
     return [{ type: 'rocketExploded', id: rocket!.id, x: rocket!.x, y: rocket!.y, shotDown: true }];
   }
 
-  step(dt: number, prey: Prey): RobotEvent[] {
+  /** One step for everyone in the level: `preys` holds every player there, wrecked or not. */
+  step(dt: number, preys: readonly Prey[]): RobotEvent[] {
     this.events = [];
-    const ctx: BrainContext = {
+    if (preys.length === 0) return this.events;
+    this.toughenFor(preys.length);
+    const shared: Omit<BrainContext, 'prey'> = {
       world: this.world,
-      prey,
+      preys,
       dt,
       events: this.events,
       rockets: this.rockets,
@@ -139,43 +148,55 @@ export class RobotSquad {
       damage: (robot, amount) => this.damage(robot, amount),
     };
     for (const robot of this.living()) {
-      this.watch(robot, prey);
-      BRAINS[robot.kind](robot, ctx);
+      const prey = this.watch(robot, preys);
+      BRAINS[robot.kind](robot, { ...shared, prey });
       boingoRecovers(robot);
     }
-    this.drill(dt, prey);
-    this.rams(dt, prey);
-    moveRockets(this.rockets, dt, this.world, prey, this.events);
-    moveBullets(this.bullets, dt, this.world, prey);
-    this.collectPickups(prey);
+    for (const prey of preys) this.drill(dt, prey);
+    this.rams(dt, preys);
+    moveRockets(this.rockets, dt, this.world, preys, this.events);
+    moveBullets(this.bullets, dt, this.world, preys);
+    this.collectPickups(preys);
     return this.events;
   }
 
   // ---------------------------------------------------------------- waking
 
   /**
-   * Wakes when the car comes close on its own level. Once awake it chases,
-   * ahead or behind, and only dozes off when the car is wrecked or far away.
+   * Wakes when a car comes close on its own level. Once awake it chases,
+   * ahead or behind, and only dozes off when every car is wrecked or far away.
    * The cannon turns round to fight back. A robot mid-attack finishes it.
+   * Returns the player it's after.
    */
-  private watch(robot: Robot, prey: Prey): void {
-    const stats = ROBOTS[robot.kind];
-    const dx = prey.x - robot.x;
-    const above = prey.y - (robot.y + stats.centreHeight);
-    const sameLayer = above > -ROBOT_SIGHT_UP_DOWN && above < (prey.flying ? ANTI_AIR.sightUp : ROBOT_SIGHT_UP_DOWN);
+  private watch(robot: Robot, preys: readonly Prey[]): Prey {
+    const prey = chooseTarget(robot, preys);
+    // The player in its claws has left the level: open them.
+    if (robot.holding && prey.id !== robot.target) letGo(robot, { prey: { ...prey, alive: () => false }, events: this.events });
+    robot.target = prey.id;
     if (robot.state === 'asleep') {
-      if (prey.alive() && sameLayer && Math.abs(dx) < stats.wakeRange) this.wake(robot);
-      return;
+      if (notices(robot, prey)) this.wake(robot);
+      return prey;
     }
-    const midAttack = robot.state === 'busy' || robot.state === 'stunned' || robot.holding;
-    const gone = !prey.alive() || Math.hypot(dx, prey.y - robot.y) > GIVE_UP_DISTANCE;
-    if (gone && !midAttack) {
+    if (lost(robot, prey) && !midAttack(robot)) {
       robot.state = 'asleep';
       robot.timer = 0;
-      return;
+      return prey;
     }
+    const dx = prey.x - robot.x;
     // A Rumbleball keeps its line while it charges.
     if (robot.state !== 'busy' && dx !== 0) robot.facing = dx > 0 ? 1 : -1;
+    return prey;
+  }
+
+  /** Robots are tougher with two players in the level. Joining or leaving keeps each one's share of health. */
+  private toughenFor(players: number): void {
+    if (players === this.players) return;
+    this.players = players;
+    for (const robot of this.living()) {
+      const share = robot.health / robot.maxHealth;
+      robot.maxHealth = ROBOTS[robot.kind].health * (players > 1 ? TOGETHER_HEALTH : 1);
+      robot.health = robot.maxHealth * share;
+    }
   }
 
   private wake(robot: Robot): void {
@@ -186,15 +207,23 @@ export class RobotSquad {
   }
 
   /**
-   * After a wreck, every robot still standing goes back to where it started
-   * and falls asleep, and anything in flight vanishes: nobody respawns into
-   * a pack that chased them there. Damage stays, so a fight half won stays
-   * half won.
+   * A player is coming back at `flag`. Every robot still standing goes back
+   * to where it started and falls asleep, and anything in flight vanishes:
+   * nobody respawns into a pack that chased them there. Damage stays, so a
+   * fight half won stays half won.
+   *
+   * If someone else is still driving (`others`), the robots after them carry
+   * on fighting, unless they're too close to the flag.
    */
-  sendHome(): void {
-    this.rockets.length = 0;
-    this.bullets.length = 0;
+  sendHome(flag: { x: number; y: number }, others: readonly Prey[] = []): void {
+    const fighting = others.some((p) => p.alive());
+    const byFlag = (thing: { x: number; y: number }, reach: number) => Math.hypot(thing.x - flag.x, thing.y - flag.y) < reach;
+    const stays = (thing: { x: number; y: number }) => fighting && !byFlag(thing, FLAG_CLEAR_M);
+    this.rockets.splice(0, this.rockets.length, ...this.rockets.filter(stays));
+    this.bullets.splice(0, this.bullets.length, ...this.bullets.filter(stays));
     for (const robot of this.living()) {
+      const clear = !byFlag(robot, ROBOTS[robot.kind].wakeRange + CHECKPOINT_MARGIN);
+      if (clear && others.some((p) => !lost(robot, p))) continue;
       Object.assign(robot, {
         x: robot.homeX,
         y: robot.homeY,
@@ -211,6 +240,7 @@ export class RobotSquad {
         shots: 0,
         wiggles: 0,
         heldDamage: 0,
+        target: null,
       } satisfies Partial<Robot>);
     }
   }
@@ -253,14 +283,14 @@ export class RobotSquad {
   }
 
   /** Touching an awake robot's body hurts the car and shoves it back (RAM). */
-  private rams(dt: number, prey: Prey): void {
-    const car = carBox(prey);
+  private rams(dt: number, preys: readonly Prey[]): void {
     for (const robot of this.living()) {
       if (!RAMMING_KINDS.includes(robot.kind)) continue;
       robot.touchRearm = Math.max(0, robot.touchRearm - dt);
       // A Boingo in the air isn't rammed: its landing is the attack.
-      if (!prey.alive() || robot.state === 'asleep' || robot.touchRearm > 0 || robot.lift > 0.05) continue;
-      if (!overlaps(car, this.shape(robot))) continue;
+      if (robot.state === 'asleep' || robot.touchRearm > 0 || robot.lift > 0.05) continue;
+      const prey = preys.find((p) => p.alive() && overlaps(carBox(p), this.shape(robot)));
+      if (!prey) continue;
       robot.touchRearm = RAM.rearm;
       const from = { x: robot.x, y: robot.y + robot.lift + ROBOTS[robot.kind].centreHeight };
       prey.hurt({ amount: RAM.damage, from, shieldBlocks: false });
@@ -280,13 +310,15 @@ export class RobotSquad {
     return { minX: robot.x - radius, maxX: robot.x + radius, minY: cy - radius, maxY: cy + radius };
   }
 
-  private collectPickups(prey: Prey): void {
-    if (!prey.alive()) return;
+  /** Whoever drives over a pickup, it heals everyone still driving. */
+  private collectPickups(preys: readonly Prey[]): void {
+    const driving = preys.filter((p) => p.alive());
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pickup = this.pickups[i]!;
-      if (Math.abs(prey.x - pickup.x) > PICKUP_REACH || Math.abs(prey.y - CAR_RIDE_HEIGHT - pickup.y) > 1.5) continue;
+      const over = (p: Prey) => Math.abs(p.x - pickup.x) <= PICKUP_REACH && Math.abs(p.y - CAR_RIDE_HEIGHT - pickup.y) <= 1.5;
+      if (!driving.some(over)) continue;
       this.pickups.splice(i, 1);
-      prey.heal(PICKUP_HEAL);
+      for (const prey of driving) prey.heal(PICKUP_HEAL);
       this.events.push({ type: 'pickupTaken', id: pickup.id, x: pickup.x, y: pickup.y });
     }
   }
@@ -301,6 +333,8 @@ export class RobotSquad {
       y: groundNear(this.world, placement.x, placement.y),
       lift: 0,
       health: ROBOTS[placement.kind].health,
+      maxHealth: ROBOTS[placement.kind].health,
+      target: null,
       state: 'asleep',
       facing: -1,
       homeX: placement.x,

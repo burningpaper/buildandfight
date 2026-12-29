@@ -106,6 +106,11 @@ export class ExploreRun {
   readonly hazards: Hazards;
   /** The level's wind. */
   readonly gusts: Gusts;
+  /**
+   * The other players in the level, as the robots see them (Stage 18). Empty
+   * when playing alone, or when another device runs the robots.
+   */
+  partners: readonly Prey[] = [];
   /** Extra things to shoot at, for tests. */
   practiceTargets: Target[] = [];
 
@@ -113,7 +118,7 @@ export class ExploreRun {
     build: Build,
     readonly data: LevelData,
     readonly tuning: Tuning,
-    owner: string,
+    private readonly owner: string,
     startCheckpoint = 0,
     openedChests: readonly string[] = [],
   ) {
@@ -172,17 +177,21 @@ export class ExploreRun {
       if (this.wreckTimeLeft <= 0) events.push(this.respawn());
     }
     // Held in a robot's claws, the car can't drive (it can still fire).
-    this.car.setControls(this.wrecked || this.robots.holding() ? NO_CONTROLS : controls);
+    this.car.setControls(this.wrecked || this.robots.holding(this.owner) ? NO_CONTROLS : controls);
     this.car.update(dt);
     if (!this.wrecked) this.blow(dt);
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
-    if (this.wrecked) return events;
+    if (this.wrecked) {
+      // The robots fight on if someone else is still in the level.
+      if (this.partners.length > 0) events.push(...this.robots.step(dt, [this.prey(controls, events), ...this.partners]));
+      return events;
+    }
 
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
     const prey = this.prey(controls, events);
-    events.push(...this.robots.step(dt, prey));
+    events.push(...this.robots.step(dt, [prey, ...this.partners]));
     events.push(...this.hazards.step(dt, prey));
     this.touchChests(events);
     this.passCheckpoints(events);
@@ -242,7 +251,7 @@ export class ExploreRun {
     this.sinkTime = 0;
     this.health.reset();
     this.cannons.reset();
-    this.robots.sendHome();
+    this.robots.sendHome(this.spawnPoint(), this.partners);
     this.hazards.reset();
     this.gusts.letGo();
     for (const body of this.car.bodies()) body.setActive(true);
@@ -262,6 +271,7 @@ export class ExploreRun {
     const chassis = this.car.chassis;
     const height = this.car.rotor?.heightAboveGround() ?? 0;
     return {
+      id: this.owner,
       x,
       y,
       vx: chassis.getLinearVelocity().x,

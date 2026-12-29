@@ -87,7 +87,7 @@ describe('robots and helicopters', () => {
 
   it('a rocket turns tighter after a helicopter', () => {
     const turned = (rate: number) => {
-      const rocket = launchRocket('r', { x: 0, y: 0 }, 0, 'blockhead');
+      const rocket = launchRocket('r', { x: 0, y: 0 }, 0, 'blockhead', 'me');
       steerRocket(rocket, { x: 0, y: 10 }, 0.1, rate);
       return Math.atan2(rocket.vy, rocket.vx);
     };

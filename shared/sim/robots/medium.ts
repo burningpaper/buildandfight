@@ -16,7 +16,7 @@ import { ANTI_AIR, BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
 import { groundBelow } from '../physicsWorld.ts';
 import { faceToward, rollAlong } from './ground.ts';
 import { launchRocket } from './rockets.ts';
-import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
+import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Prey, type Robot } from './types.ts';
 
 export function boingo(robot: Robot, ctx: BrainContext): void {
   const { prey, dt } = ctx;
@@ -58,11 +58,14 @@ function aimLeap(robot: Robot, { prey }: BrainContext): void {
 }
 
 /** A leaping Boingo that touches a helicopter on the way knocks it down a little, once a leap. */
-function swat(robot: Robot, { prey }: BrainContext): void {
-  if (!prey.flying || robot.leapHit || !prey.alive()) return;
+function swat(robot: Robot, { preys }: BrainContext): void {
+  if (robot.leapHit) return;
   const { centreHeight, radius } = ROBOTS.boingo;
   const y = robot.y + robot.lift + centreHeight;
-  if (Math.abs(prey.x - robot.x) > CAR_HALF_LENGTH + radius || Math.abs(prey.y - y) > CAR_RIDE_HEIGHT + radius) return;
+  const inTheWay = (p: Prey) =>
+    p.flying && p.alive() && Math.abs(p.x - robot.x) <= CAR_HALF_LENGTH + radius && Math.abs(p.y - y) <= CAR_RIDE_HEIGHT + radius;
+  const prey = preys.find(inTheWay);
+  if (!prey) return;
   robot.leapHit = true;
   prey.hurt({ amount: BOINGO.damage, from: { x: robot.x, y }, shieldBlocks: false });
   prey.shove(0, -2);
@@ -82,7 +85,7 @@ function hopAfter(robot: Robot, ctx: BrainContext): void {
 }
 
 function leap(robot: Robot, ctx: BrainContext): void {
-  const { prey, dt } = ctx;
+  const { preys, dt } = ctx;
   robot.timer += dt;
   const seconds = robot.hopping ? BOINGO.hopSeconds : BOINGO.airSeconds;
   const height = robot.hopping ? BOINGO.hopHeight : robot.leapHeight;
@@ -108,8 +111,9 @@ function leap(robot: Robot, ctx: BrainContext): void {
   robot.open = BOINGO.dizzySeconds;
   robot.cooldown = BOINGO.dizzySeconds + BOINGO.cooldown;
   ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'squash', x: robot.x, y: robot.y });
-  const under = Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH + ROBOTS.boingo.radius && Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 1.5;
-  if (prey.alive() && under && !robot.leapHit) {
+  for (const prey of preys) {
+    const under = Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH + ROBOTS.boingo.radius && Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 1.5;
+    if (!prey.alive() || !under || robot.leapHit) continue;
     prey.hurt({ amount: BOINGO.damage, from: { x: robot.x, y: robot.y + 2 }, shieldBlocks: false });
     prey.shove(0, -2);
   }
@@ -160,8 +164,7 @@ export function rumbleball(robot: Robot, ctx: BrainContext): void {
  * Whether the car touches the ball. It's round: a car hopping over it clears
  * it once its underside is outside the circle, not just above a box around it.
  */
-function touches(robot: Robot, ctx: BrainContext): boolean {
-  const { prey } = ctx;
+function touches(robot: Robot, prey: Prey): boolean {
   const { radius } = ROBOTS.rumbleball;
   const sideways = Math.max(0, Math.abs(prey.x - robot.x) - CAR_HALF_LENGTH);
   const above = Math.max(0, prey.y - CAR_RIDE_HEIGHT - (robot.y + radius));
@@ -170,21 +173,22 @@ function touches(robot: Robot, ctx: BrainContext): boolean {
 
 /** Driving into it while it sits or spins: its spikes push you back. */
 function spikes(robot: Robot, ctx: BrainContext): void {
-  if (robot.recoil > 0 || !touches(robot, ctx)) return;
-  const away = ctx.prey.x > robot.x ? 1 : -1;
-  ctx.prey.hurt({ amount: RUMBLEBALL.spikes, from: { x: robot.x, y: robot.y + ROBOTS.rumbleball.radius }, shieldBlocks: false });
-  ctx.prey.shove(away * RUMBLEBALL.spikeShove, 2);
+  if (robot.recoil > 0) return;
+  const prey = ctx.preys.find((p) => touches(robot, p));
+  if (!prey) return;
+  const away = prey.x > robot.x ? 1 : -1;
+  prey.hurt({ amount: RUMBLEBALL.spikes, from: { x: robot.x, y: robot.y + ROBOTS.rumbleball.radius }, shieldBlocks: false });
+  prey.shove(away * RUMBLEBALL.spikeShove, 2);
   robot.recoil = RUMBLEBALL.spikeCooldown;
 }
 
 function charge(robot: Robot, ctx: BrainContext): void {
-  const { prey, dt } = ctx;
+  const { preys, dt } = ctx;
   const { radius } = ROBOTS.rumbleball;
   // Only while it's still coming at the car: once it has rolled past
   // underneath, it's heading away.
-  const coming = (prey.x - robot.x) * robot.facing > 0;
-  const hitsCar = coming && touches(robot, ctx);
-  if (hitsCar) {
+  const prey = preys.find((p) => (p.x - robot.x) * robot.facing > 0 && touches(robot, p));
+  if (prey) {
     prey.hurt({ amount: RUMBLEBALL.damage, from: { x: robot.x, y: robot.y + radius }, shieldBlocks: false });
     prey.shove(robot.facing * RUMBLEBALL.shove, 3);
     return stopRolling(robot, RUMBLEBALL.rest);
@@ -195,7 +199,7 @@ function charge(robot: Robot, ctx: BrainContext): void {
     robot.open = RUMBLEBALL.stunSeconds;
     robot.cooldown = RUMBLEBALL.stunSeconds + RUMBLEBALL.rest;
     ctx.events.push({ type: 'robotStunned', id: robot.id });
-    ctx.damage(robot, RUMBLEBALL.wallDamage);
+    ctx.damage(robot, (RUMBLEBALL.wallDamage * robot.maxHealth) / ROBOTS.rumbleball.health);
     return;
   }
   if (Math.abs(robot.x - robot.fromX) >= RUMBLEBALL.range) stopRolling(robot, RUMBLEBALL.rest);
@@ -243,7 +247,7 @@ function salvo(robot: Robot, ctx: BrainContext): void {
     const degrees = BLOCKHEAD.launchDegrees[robot.shots % BLOCKHEAD.launchDegrees.length]!;
     const up = (degrees * Math.PI) / 180;
     const angle = robot.facing > 0 ? up : Math.PI - up;
-    ctx.rockets.push(launchRocket(ctx.rocketId(), launcherOf(robot), angle, robot.id));
+    ctx.rockets.push(launchRocket(ctx.rocketId(), launcherOf(robot), angle, robot.id, ctx.prey.id));
     robot.shots++;
   }
   if (robot.shots < BLOCKHEAD.rockets) return;

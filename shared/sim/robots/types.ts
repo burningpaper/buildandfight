@@ -34,6 +34,8 @@ export interface Box {
 
 /** The car, as the robots see it. */
 export interface Prey {
+  /** Whose car it is. */
+  id: string;
   x: number;
   y: number;
   /** Speed along x, m/s. */
@@ -64,6 +66,10 @@ export interface Robot {
   /** How far its body is lifted off the ground: a Boingo mid-leap, or a Buzzbolt climbing after a helicopter. */
   lift: number;
   health: number;
+  /** Health when whole: more with two players in the level. */
+  maxHealth: number;
+  /** The player it is after, by id. */
+  target: string | null;
   state: RobotState;
   facing: 1 | -1;
   /** Where it was placed, and goes back to when a car is wrecked. */
@@ -107,7 +113,7 @@ export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'salvo' | 'grab'
 export type RobotEvent =
   | { type: 'robotWoke'; id: string }
   | { type: 'robotWarning'; id: string; attack: RobotAttack }
-  | { type: 'robotAttacked'; id: string; attack: RobotAttack; x: number; y: number }
+  | { type: 'robotAttacked'; id: string; attack: RobotAttack; x: number; y: number; /** Who was grabbed. */ player?: string }
   | { type: 'robotHurt'; id: string; health: number }
   | { type: 'robotBlocked'; id: string; x: number; y: number }
   | { type: 'robotStunned'; id: string }
@@ -120,7 +126,10 @@ export type RobotEvent =
 /** What a robot's behaviour gets to work with each step. */
 export interface BrainContext {
   world: World;
+  /** The player this robot is after. */
   prey: Prey;
+  /** Everyone in the level: an attack hits whoever it touches. */
+  preys: readonly Prey[];
   dt: number;
   events: RobotEvent[];
   rockets: Rocket[];

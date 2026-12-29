@@ -333,13 +333,54 @@ Status: In Progress (60 s grace, banner, host hand-over, reload-and-rejoin done;
 ## Milestone 6: Boss
 
 ## Stage 18: Shared robots
-Goal: One set of robots for both players (decision 7).
-- The host's device runs the robots, as it will the boss. The other device sends `hitRobot`; the host broadcasts robot snapshots about 10 times a second and `robotDestroyed`.
-- Each device still decides when its own car is hit.
-- Host hand-over carries on from the last snapshot; a rejoining player gets the robots' current state.
+Goal: One set of robots for both players (decisions 7 and 13), built in four steps.
+
+How it works:
+- **One device runs the robots.** It is the host's device while the host is in the level, otherwise the other player's. The server picks it, and says so in the room state. (Today the host may be in the garage or on another level, so "the host" alone isn't enough.)
+- **It sends the robots 10 times a second.** Only robots that are awake or changed are sent, plus a full copy now and then. The server keeps the latest full copy for hand-overs and late joiners.
+- **The other device draws them** about 100 ms behind, as it does the partner's car. It sends its hits (`hitRobot`); it never runs the robots itself.
+- **Your own device decides when bullets and rockets hit you.** Each device flies them itself from the moment they're fired, so what you dodge on your screen stays dodged. Touch attacks (bites, squashes, rams, grabs) are decided by the device running the robots. Your own device takes off the damage, so armour, shields and wrecks work as now.
+
+## Stage 18a: Robots that can fight two players (simulation)
+Goal: `RobotSquad` takes a list of players instead of one. Nothing changes for someone playing alone.
+- Each robot goes for the nearest living player, and doesn't swap back and forth between two at about the same distance. Attacks can hit anyone they touch. Snapjaw holds one player at a time, and the other can shoot them free.
+- With two players in the level, robots have 1.6 times the health. The share of health left is kept when a player joins or leaves.
+- A wreck: robots turn on the other player. They go home when nobody living is near them. Any robot waiting at the wrecked player's flag goes home too, so nobody comes back into a fight.
+- A health pickup heals both players.
 Success Criteria:
-- Vitest (fake server): hits from both players count; a destroyed robot is gone for both, including someone joining later.
-- Playwright: two browsers; one shoots a Zipbug, and it's gone on both screens.
+- Every existing robot and balance test passes unchanged for one player.
+- Vitest: the nearest player is chosen; both can be hurt; health scales and keeps its share; one wreck doesn't stop the other's fight; a flag is safe to come back to; a pickup heals both.
+Status: Complete
+- Who a robot goes for lives in `shared/sim/robots/targeting.ts`. It switches only when the other player is 4 m closer, and never mid-attack.
+- `ExploreRun.partners` is how a second player gets in; it stays empty until Stage 18c, so nothing changes in the game yet.
+
+## Stage 18b: Messages and server
+Goal: The robots' state travels safely between devices.
+- New messages: `robots` (snapshot), `robotEvents` (shots fired, explosions, attacks on the other player), `hitRobot`, `restartLevel`. All are checked on arrival like the others: known ids, sensible numbers, limited sizes.
+- The server only takes snapshots from the device running the robots, and only passes hits to it. It keeps the latest full copy for each level.
+- Restarting clears that level's robots and smashed rocks for the room.
+Success Criteria:
+- Vitest (fake server): hits from both players count; a destroyed robot is gone for both, including someone who joins later; malformed messages and snapshots from the wrong device are dropped; the runner changes when a player leaves the level or drops out.
+Status: Not Started
+
+## Stage 18c: On both screens
+Goal: Two iPads show the same fight.
+- The second device draws robots from the snapshots, smoothed, with the same flashes, pops, bullets, rockets and health bars.
+- The partner's shots are drawn too, so you can see what they're shooting at.
+- Hand-over carries on from the last copy: when the runner leaves the level, drops out, or goes quiet for 2 seconds (Safari in the background sends nothing, but can stay connected).
+- "Start the level again" takes both players back to the first flag, and says who pressed it. The question it asks first says it restarts for both.
+Success Criteria:
+- Playwright, two browsers: one shoots a Zipbug and it's gone on both screens; the runner reloads and the fight carries on with the same robots destroyed; restart moves both and brings the robots back.
+- Screenshots of both screens in the same fight.
+Status: Not Started
+
+## Stage 18d: Balance for two
+Goal: As hard together as alone.
+- Test pilots play in pairs on all four levels: car with car, and car with helicopter. The 1.6 is tuned from the results.
+- Snapshot size measured in the busiest packs, so it stays light on home Wi-Fi.
+Success Criteria:
+- A pair that fights is wrecked about 1-3 times each per level; a pair that only drives never reaches the gate.
+- tsc, eslint, all unit tests and the full Playwright suite pass.
 Status: Not Started
 
 ## Stage 19: Boss simulation
@@ -919,3 +960,4 @@ Status: Complete
 10. **Dangerous robots (2026-12-28).** Robots chase you after you pass and the cannon aims all round. About 8–10 hits wreck a car, with no self-heal; health comes back from pickups and new flags. Weapons: rapid-fire blasters, homing rockets, lasers. Destroyed robots stay destroyed after a wreck.
 11. **New levels (2026-12-28).** A break from the robot stages to build Frozen Peak and Moon Base next. Robots as hard as the existing levels (about 55 in packs), real working prize parts (spiked wheels, hover pads), about 1,100 m each.
 12. **Cloud Islands first (2026-12-28).** A helicopter body you can swap in on the build screen from the start; a Lift button; Cloud Islands is built before Moon Base.
+13. **Shared robots (2026-12-29).** With two players, robots are tougher (about 1.6 times the health) rather than more numerous. One player's wreck doesn't stop the other's fight. "Start the level again" restarts for both. A health pickup heals both.

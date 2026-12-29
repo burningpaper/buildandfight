@@ -4,6 +4,20 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stage 18a: Robots learn to count to two
+
+Until now, two children in the same level fought two private wars. Each iPad had its own robots, and a Zipbug you had just flattened was still buzzing happily on the other screen. Sharing them starts here, with the robots themselves: they used to know "the car", and now they know "the players".
+
+A robot goes for the nearest one, and there lies an old trap: stand two cars at about the same distance and it dithers between them for ever. So it only changes its mind when the other player is 4 m closer, and never halfway through an attack. If Snapjaw grabs your brother, his car hangs in its claws while yours is free to shoot him loose.
+
+With two players, every robot has 1.6 times the health. Join halfway through a fight and a half-beaten Blockhead stays half beaten; leave, and it shrinks back.
+
+Wrecks needed the most care. Alone, a wreck sends every robot home, so you never come back into the pack that beat you. Do that with two, and one child's wreck would switch off the other's fight. So now only two kinds go home: robots nobody is near, and robots too close to your flag.
+
+Someone playing alone should notice nothing at all, and that was the test: every robot and balance test from before passes with its expectations unchanged.
+
+---
+
 ## 2026-12-28 — The helicopter learns to shoot down
 
 "The cannons don't seem to aim at the enemies on the helicopter the way they do on the cars." Quite right. The turret was a car's turret, bolted to something that flies.

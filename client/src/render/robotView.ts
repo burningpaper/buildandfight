@@ -10,7 +10,7 @@
  * thing it remembers, as it lingers after a rocket has gone).
  */
 import { Container, Graphics } from 'pixi.js';
-import { BLOCKHEAD, ROBOTS, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
+import { BLOCKHEAD, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
 import { RobotRig } from './robotRig.ts';
 import type { TextureSet } from './textures.ts';
 
@@ -222,7 +222,7 @@ export class RobotView {
   }
 
   private drawHealthBar(g: Graphics, robot: Robot, height: number): void {
-    const full = ROBOTS[robot.kind].health;
+    const full = robot.maxHealth;
     if (robot.health >= full) return;
     const width = robot.kind === 'snapjaw' ? 2.6 : 1.1;
     const x = robot.x - width / 2;

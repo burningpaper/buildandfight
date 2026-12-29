@@ -71,6 +71,10 @@ export const ANTI_AIR = {
  * behind: you can outrun the slow ones, but not by just driving past.
  */
 export const GIVE_UP_DISTANCE = 40;
+/** With two players in the level, robots have this many times the health: twice the guns, a fight as hard. */
+export const TOGETHER_HEALTH = 1.6;
+/** A robot turns to another player only when they're this much closer, so it doesn't dither between two, metres. */
+export const SWITCH_TARGET_M = 4;
 /** Extra room, beyond its danger range, between a robot and any checkpoint. */
 export const CHECKPOINT_MARGIN = 3;
 

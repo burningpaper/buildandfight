@@ -47,7 +47,7 @@ export function zipbug(robot: Robot, ctx: BrainContext): void {
 }
 
 export function buzzbolt(robot: Robot, ctx: BrainContext): void {
-  const { prey, dt } = ctx;
+  const { prey, preys, dt } = ctx;
   if (robot.state === 'asleep') return;
 
   // Hover a little ahead of the car, wherever it goes.
@@ -64,10 +64,10 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
   // hops bring it down.
   const centreY = robot.y + robot.lift + ROBOTS.buzzbolt.centreHeight;
   robot.touchRearm = Math.max(0, robot.touchRearm - dt);
-  const bumped = prey.alive() && Math.abs(prey.x - robot.x) < CAR_HALF_LENGTH && Math.abs(prey.y + 0.4 - centreY) < 0.9;
+  const bumped = preys.some((p) => p.alive() && Math.abs(p.x - robot.x) < CAR_HALF_LENGTH && Math.abs(p.y + 0.4 - centreY) < 0.9);
   if (bumped && robot.touchRearm === 0) {
     robot.touchRearm = BUZZBOLT.bumpRearm;
-    ctx.damage(robot, ROBOTS.buzzbolt.health / 2);
+    ctx.damage(robot, robot.maxHealth / 2);
     if (robot.state === 'destroyed') return;
   }
 

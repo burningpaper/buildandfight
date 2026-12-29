@@ -28,6 +28,8 @@ export interface Rocket {
   vy: number;
   age: number;
   from: string;
+  /** The player it was fired at. */
+  target: string;
 }
 
 export const ROCKET = {
@@ -45,8 +47,8 @@ export const ROCKET = {
   damage: 26,
 };
 
-export function launchRocket(id: string, from: { x: number; y: number }, angle: number, robotId: string): Rocket {
-  return { id, x: from.x, y: from.y, vx: Math.cos(angle) * ROCKET.speed, vy: Math.sin(angle) * ROCKET.speed, age: 0, from: robotId };
+export function launchRocket(id: string, from: { x: number; y: number }, angle: number, robotId: string, target: string): Rocket {
+  return { id, x: from.x, y: from.y, vx: Math.cos(angle) * ROCKET.speed, vy: Math.sin(angle) * ROCKET.speed, age: 0, from: robotId, target };
 }
 
 /**
@@ -69,27 +71,36 @@ function touchesCar(rocket: Rocket, prey: Prey): boolean {
   return prey.alive() && Math.abs(prey.x - rocket.x) < CAR_HALF_LENGTH && above < 0.9 && above > -0.6;
 }
 
+/** Who a rocket chases: whoever it was fired at, or if they're wrecked, the nearest player left. */
+function chased(rocket: Rocket, preys: readonly Prey[]): Prey | null {
+  const alive = preys.filter((p) => p.alive());
+  const away = (p: Prey) => Math.hypot(p.x - rocket.x, p.y - rocket.y);
+  return alive.find((p) => p.id === rocket.target) ?? alive.sort((a, b) => away(a) - away(b))[0] ?? null;
+}
+
 /** Moves every rocket one step, bursting the ones that reach something. */
-export function moveRockets(rockets: Rocket[], dt: number, world: World, prey: Prey, events: RobotEvent[]): void {
+export function moveRockets(rockets: Rocket[], dt: number, world: World, preys: readonly Prey[], events: RobotEvent[]): void {
   for (let i = rockets.length - 1; i >= 0; i--) {
     const rocket = rockets[i]!;
     rocket.age += dt;
-    if (rocket.age > ROCKET.launchSeconds && prey.alive()) steerRocket(rocket, prey, dt, prey.flying ? ANTI_AIR.rocketTurnRate : ROCKET.turnRate);
+    const prey = chased(rocket, preys);
+    if (rocket.age > ROCKET.launchSeconds && prey) steerRocket(rocket, prey, dt, prey.flying ? ANTI_AIR.rocketTurnRate : ROCKET.turnRate);
     rocket.x += rocket.vx * dt;
     rocket.y += rocket.vy * dt;
     const reach = 0.2 + Math.abs(rocket.vy * dt);
     const landed = groundBelow(world, rocket.x, rocket.y + reach, reach) !== null;
-    const touched = touchesCar(rocket, prey);
-    if (!touched && !landed && rocket.age < ROCKET.lifeSeconds) continue;
+    const touched = preys.filter((p) => touchesCar(rocket, p));
+    if (touched.length === 0 && !landed && rocket.age < ROCKET.lifeSeconds) continue;
     rockets.splice(i, 1);
-    burst(rocket, prey, touched, events);
+    burst(rocket, preys, touched, events);
   }
 }
 
 /** A direct hit always hurts; a burst nearby hurts a car caught in the blast. */
-function burst(rocket: Rocket, prey: Prey, touched: boolean, events: RobotEvent[]): void {
+function burst(rocket: Rocket, preys: readonly Prey[], touched: readonly Prey[], events: RobotEvent[]): void {
   events.push({ type: 'rocketExploded', id: rocket.id, x: rocket.x, y: rocket.y, shotDown: false });
-  const caught = touched || Math.hypot(prey.x - rocket.x, prey.y - rocket.y) <= ROCKET.blast;
-  if (!prey.alive() || !caught) return;
-  prey.hurt({ amount: ROCKET.damage, from: { x: rocket.x, y: rocket.y }, shieldBlocks: false });
+  for (const prey of preys) {
+    const caught = touched.includes(prey) || Math.hypot(prey.x - rocket.x, prey.y - rocket.y) <= ROCKET.blast;
+    if (prey.alive() && caught) prey.hurt({ amount: ROCKET.damage, from: { x: rocket.x, y: rocket.y }, shieldBlocks: false });
+  }
 }

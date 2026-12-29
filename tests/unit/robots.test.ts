@@ -365,13 +365,13 @@ describe('homing rockets', () => {
   /** A rocket heading right, `behind` metres behind the car and a little above it. */
   function rocketBehind(r: ExploreRun, behind: number): void {
     const { x, y } = r.car.pose();
-    r.robots.rockets.push(launchRocket('test-rocket', { x: x - behind, y: y + 1 }, 0, 'test'));
+    r.robots.rockets.push(launchRocket('test-rocket', { x: x - behind, y: y + 1 }, 0, 'test', 'me'));
   }
 
   const rocketHurts = (events: ExploreEvent[]) => hurts(events).filter((e) => e.type === 'hurt' && e.amount > 0);
 
   it('turns towards its target, no faster than its turn rate', () => {
-    const rocket = launchRocket('r', { x: 0, y: 0 }, 0, 'test');
+    const rocket = launchRocket('r', { x: 0, y: 0 }, 0, 'test', 'me');
     steerRocket(rocket, { x: 0, y: 10 }, 0.1);
     const heading = Math.atan2(rocket.vy, rocket.vx);
     expect(heading).toBeCloseTo(ROCKET.turnRate * 0.1, 5);
@@ -432,7 +432,7 @@ describe('Snapjaw', () => {
     let heldAt: number | null = null;
     for (let t = 0; t < 6 && heldAt === null; t += STEP) {
       r.step(right, STEP);
-      if (r.robots.holding()) heldAt = r.car.pose().x;
+      if (r.robots.holding('me')) heldAt = r.car.pose().x;
     }
     expect(heldAt).not.toBeNull();
     play(r, 0.8, { ...NO_CONTROLS, left: true });
@@ -442,7 +442,7 @@ describe('Snapjaw', () => {
   it('wiggling left and right sets you free in about half a second', () => {
     const r = runOn(flatLevel(one('snapjaw', 6)));
     const wiggle = (run: ExploreRun, t: number): RunControls =>
-      !run.robots.holding() ? right : Math.floor(t * 10) % 2 === 0 ? { ...NO_CONTROLS, left: true } : right;
+      !run.robots.holding('me') ? right : Math.floor(t * 10) % 2 === 0 ? { ...NO_CONTROLS, left: true } : right;
     const events = timeline(r, 4, wiggle);
     const grab = events.find(({ e }) => e.type === 'robotAttacked' && e.attack === 'grab')!;
     const letGo = events.find(({ e }) => e.type === 'robotLetGo')!;
