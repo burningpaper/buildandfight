@@ -50,6 +50,35 @@ export interface LevelSnowball {
   to: number;
 }
 
+/**
+ * A log that rolls downhill at you (Whispering Woods). When a car passes
+ * `trigger` it rumbles at `from`, then rolls to `to`, whichever way that is,
+ * and falls to bits there.
+ */
+export interface LevelLog {
+  id: string;
+  trigger: number;
+  from: number;
+  to: number;
+  /** Seconds it waits after the trigger, so that several can come one after another. */
+  wait?: number;
+}
+
+/** A rope bridge from bank to bank (Whispering Woods). */
+export interface LevelBridge {
+  id: string;
+  from: GroundPoint;
+  to: GroundPoint;
+}
+
+/** Deep water from `from` to `to`, its surface at `y`. Fall in and you're back at the last flag. */
+export interface LevelWater {
+  id: string;
+  from: number;
+  to: number;
+  y: number;
+}
+
 /** An icicle hanging with its root at (x, y), under an overhang. */
 export interface LevelIcicle {
   id: string;
@@ -142,10 +171,13 @@ export interface LevelData {
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
   scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket'; x: number; y: number; scale: number }[];
   /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles, Moon Base's meteors). */
-  hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[]; meteors?: LevelMeteor[] };
+  hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[]; meteors?: LevelMeteor[]; logs?: LevelLog[] };
   /** Stones to cross the lava valleys on, and the lava in them (Dino Volcano). */
   pillars?: LevelPillar[];
   lava?: LevelLava[];
+  /** Rope bridges, and the water under them (Whispering Woods). */
+  bridges?: LevelBridge[];
+  water?: LevelWater[];
   /** Wind to ride from island to island (Cloud Islands). */
   gusts?: LevelGust[];
   /** The top of the sea of cloud. Fall this low and you're back at the last flag. */

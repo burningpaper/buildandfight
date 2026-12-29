@@ -24,7 +24,7 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelChain, LevelChest, LevelData, LevelGust, LevelIcicle, LevelLava, LevelMarker, LevelMeteor, LevelPillar, LevelRock, LevelSnowball, LevelStroke } from './types.ts';
+import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarker, LevelMeteor, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelWater } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -67,6 +67,9 @@ export class LevelBuilder {
   private readonly icicleList: LevelIcicle[] = [];
   private readonly pillarList: LevelPillar[] = [];
   private readonly lavaList: LevelLava[] = [];
+  private readonly logList: LevelLog[] = [];
+  private readonly bridgeList: LevelBridge[] = [];
+  private readonly waterList: LevelWater[] = [];
   /** Steep segments that aren't vertical walls but are meant to be, like a bevelled step. */
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
@@ -279,6 +282,22 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A log waiting at `from`, that rolls to `to` once a car passes `trigger`. */
+  log(log: Omit<LevelLog, 'id'>): this {
+    this.logList.push({ id: `log-${this.logList.length + 1}`, ...log });
+    return this;
+  }
+
+  bridge(bridge: LevelBridge): this {
+    this.bridgeList.push(bridge);
+    return this;
+  }
+
+  water(water: LevelWater): this {
+    this.waterList.push(water);
+    return this;
+  }
+
   gust(gust: LevelGust): this {
     this.gustList.push(gust);
     return this;
@@ -342,11 +361,13 @@ export class LevelBuilder {
       gate: this.gateAt,
       trees: this.treeList,
       ...(this.sceneryList.length ? { scenery: this.sceneryList } : {}),
-      ...(this.snowballList.length || this.icicleList.length || this.meteorList.length
-        ? { hazards: { snowballs: this.snowballList, icicles: this.icicleList, meteors: this.meteorList } }
+      ...(this.snowballList.length || this.icicleList.length || this.meteorList.length || this.logList.length
+        ? { hazards: { snowballs: this.snowballList, icicles: this.icicleList, meteors: this.meteorList, logs: this.logList } }
         : {}),
       ...(this.pillarList.length ? { pillars: this.pillarList } : {}),
       ...(this.lavaList.length ? { lava: this.lavaList } : {}),
+      ...(this.bridgeList.length ? { bridges: this.bridgeList } : {}),
+      ...(this.waterList.length ? { water: this.waterList } : {}),
       ...(this.gustList.length ? { gusts: this.gustList } : {}),
       ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
       walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],

@@ -11,6 +11,7 @@ import type { Build } from '../build.ts';
 import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, SHELL_GRAVITY, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
+import { Bridges, type Load } from './bridges.ts';
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
 import { Gusts } from './gusts.ts';
 import { Boss, CORE_ID, SHIELD_ID, type BossEvent } from './boss/index.ts';
@@ -46,6 +47,8 @@ export const SINK_SECONDS = 4;
 const UNSINK_RATE = 2;
 /** How far down to look for the ground under a flying car. */
 const LOOK_DOWN_M = 25;
+/** About what a car with a few parts on it weighs. */
+const ORDINARY_CAR_KG = 220;
 /** Cars spawn this far above the ground at a checkpoint. */
 const SPAWN_HEIGHT = 1.2;
 /**
@@ -88,6 +91,7 @@ export type ExploreEvent =
   | { type: 'wrecked' }
   | { type: 'sunk' }
   | { type: 'fell' }
+  | { type: 'splashed'; x: number; y: number }
   | { type: 'respawned' };
 
 export class ExploreRun {
@@ -117,6 +121,8 @@ export class ExploreRun {
   /** The stones across the lava valleys, and the lava. */
   readonly pillars: Pillars;
   readonly lava: Lava;
+  /** The rope bridges. */
+  readonly bridges: Bridges;
   /** The level's wind. */
   readonly gusts: Gusts;
   /**
@@ -149,6 +155,7 @@ export class ExploreRun {
     this.world = createPhysicsWorld(tuning);
     this.level = addLevel(this.world, data);
     this.pillars = new Pillars(this.world, data.pillars);
+    this.bridges = new Bridges(this.world, data.bridges);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots, gravityShare);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
@@ -207,6 +214,7 @@ export class ExploreRun {
     this.car.setControls(this.wrecked || this.robots.holding(this.owner) ? NO_CONTROLS : controls);
     this.car.update(dt);
     if (!this.wrecked) this.blow(dt);
+    this.bridges.step(dt, this.weights());
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
     this.movePartnerShells(dt, events);
@@ -230,6 +238,7 @@ export class ExploreRun {
     this.watchForStuck(controls);
     this.sink(dt, events);
     this.fallIntoClouds(events);
+    this.fallIntoWater(events);
     this.riseLava(dt, events);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
@@ -302,6 +311,7 @@ export class ExploreRun {
     this.hazards.reset();
     this.pillars.reset();
     this.lava.reset();
+    this.bridges.reset();
     this.gusts.letGo();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
@@ -311,7 +321,7 @@ export class ExploreRun {
 
   /** Everything the cannon can aim at right now. */
   targets(): Target[] {
-    return [...this.practiceTargets, ...this.robots.targets(this.car.pose()), ...(this.boss?.targets() ?? [])];
+    return [...this.practiceTargets, ...this.robots.targets(this.car.pose()), ...(this.boss?.targets() ?? []), ...this.hazards.targets()];
   }
 
   /** The car as the robots see it. Its hurts land in `events`. */
@@ -433,7 +443,7 @@ export class ExploreRun {
   /** A hit on a robot or the boss, from this car or the other player's. A shell says which way it was going. */
   takeHit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }): ExploreEvent[] {
     if (this.boss && (id === SHIELD_ID || id === CORE_ID)) return this.boss.hit(id, damage);
-    return this.robots.hit(id, damage, shell);
+    return this.hazards.hitLog(id) ?? this.robots.hit(id, damage, shell);
   }
 
   private drill(dt: number, events: ExploreEvent[]): void {
@@ -513,6 +523,22 @@ export class ExploreRun {
     const { cloudSeaY } = this.data;
     if (cloudSeaY === undefined || this.car.pose().y > cloudSeaY) return;
     events.push({ type: 'fell' }, this.respawn());
+  }
+
+  /** Whispering Woods' rivers do the same. */
+  private fallIntoWater(events: ExploreEvent[]): void {
+    const { x, y } = this.car.pose();
+    const pool = this.data.water?.find(({ from, to }) => x > from && x < to);
+    if (!pool || y > pool.y) return;
+    events.push({ type: 'splashed', x, y: pool.y }, this.respawn());
+  }
+
+  /** Everyone whose weight a bridge might feel. Another player's own weight isn't known, so an ordinary car's does. */
+  private weights(): Load[] {
+    const others = this.partners.filter((p) => p.alive()).map(({ x, y }) => ({ x, y, massKg: ORDINARY_CAR_KG }));
+    if (this.wrecked) return others;
+    const { x, y } = this.car.pose();
+    return [{ x, y, massKg: this.car.totalMass() }, ...others];
   }
 
   /** Pillars crack under either player's car. */

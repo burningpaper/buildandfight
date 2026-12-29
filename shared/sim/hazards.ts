@@ -1,5 +1,6 @@
 /**
- * A level's own dangers, besides its robots: Moon Base's meteors, and Frozen
+ * A level's own dangers, besides its robots: Whispering Woods' rolling logs,
+ * Moon Base's meteors, and Frozen
  * Peak's giant snowball and its icicles (LEVELS.md: "a giant snowball chasing you down the long
  * slide, and icicles that wobble before they drop").
  *
@@ -19,15 +20,20 @@
  *   as long as you hang about in front of it. Dino Volcano's lava bombs keep
  *   the same rules, with a glowing mark for a shadow.
  *
+ * - A log rumbles on its slope, then rolls down at you. Hop it, shoot it (one
+ *   shell is enough) or saw it. Take it on the nose and it hurts a little and
+ *   pushes you back.
+ *
  * Everything comes back after a respawn (`reset`), so the slide and the
  * overhang are as dangerous the second time.
  *
  * Metres, x right, y up.
  */
 import type { World } from 'planck';
-import type { LevelData, LevelIcicle, LevelMeteor, LevelSnowball } from '../level/types.ts';
+import type { LevelData, LevelIcicle, LevelLog, LevelMeteor, LevelSnowball } from '../level/types.ts';
 import { groundBelow } from './physicsWorld.ts';
-import type { Prey } from './robots/index.ts';
+import type { Target } from './cannon.ts';
+import type { Box, Prey } from './robots/index.ts';
 
 export const SNOWBALL = {
   radius: 1.6,
@@ -74,6 +80,25 @@ export const METEOR = {
   restSeconds: 3.5,
 } as const;
 
+export const LOG = {
+  /** Low enough to hop with room to spare. */
+  radius: 0.45,
+  /** Wheels this far off the ground pass over it: a little less than its height, to be kind. */
+  hopHeight: 0.5,
+  /** The rumble before it rolls, seconds. */
+  rumbleSeconds: 1.2,
+  startSpeed: 2.5,
+  /** m/s². */
+  acceleration: 3,
+  topSpeed: 7.5,
+  damage: 14,
+  /** The shove the way it was rolling, and up, m/s. */
+  shove: 5,
+  shoveUp: 2,
+  /** What a shell does to it: more than enough. */
+  shellDamage: 34,
+} as const;
+
 /** How far the car's box reaches from its centre (matches the robots' idea of the car). */
 const CAR_HALF_LENGTH = 1.9;
 const CAR_TOP = 0.9;
@@ -82,6 +107,8 @@ const CAR_BOTTOM = 0.7;
 export type HazardEvent =
   | { type: 'snowballRumble'; id: string; x: number; y: number }
   | { type: 'snowballBurst'; id: string; x: number; y: number; hit: boolean }
+  | { type: 'logRumble'; id: string; x: number; y: number }
+  | { type: 'logBroken'; id: string; x: number; y: number; hit: boolean }
   | { type: 'icicleWobble'; id: string; x: number; y: number }
   | { type: 'icicleShatter'; id: string; x: number; y: number; hit: boolean }
   | { type: 'meteorWarning'; id: string; x: number; y: number }
@@ -93,6 +120,20 @@ export interface Snowball {
   /** Its centre. */
   x: number;
   y: number;
+  speed: number;
+  /** How far it has rolled, for drawing it turning. */
+  rolled: number;
+  timer: number;
+}
+
+export interface Log {
+  id: string;
+  state: 'waiting' | 'rumbling' | 'rolling' | 'gone';
+  /** Its centre. */
+  x: number;
+  y: number;
+  /** 1 rolling right, -1 rolling left. */
+  way: 1 | -1;
   speed: number;
   /** How far it has rolled, for drawing it turning. */
   rolled: number;
@@ -134,6 +175,7 @@ export class Hazards {
   readonly snowballs: Snowball[];
   readonly icicles: Icicle[];
   readonly meteors: Meteor[];
+  readonly logs: Log[];
 
   constructor(
     private readonly world: World,
@@ -142,6 +184,7 @@ export class Hazards {
     this.snowballs = (data?.snowballs ?? []).map((def) => this.freshSnowball(def));
     this.icicles = (data?.icicles ?? []).map(freshIcicle);
     this.meteors = (data?.meteors ?? []).map((def) => this.freshMeteor(def));
+    this.logs = (data?.logs ?? []).map((def) => this.freshLog(def));
   }
 
   /** Everything back where it started: after a respawn. */
@@ -149,6 +192,7 @@ export class Hazards {
     (this.data?.snowballs ?? []).forEach((def, i) => (this.snowballs[i] = this.freshSnowball(def)));
     (this.data?.icicles ?? []).forEach((def, i) => (this.icicles[i] = freshIcicle(def)));
     for (const meteor of this.meteors) enter(meteor, 'waiting');
+    (this.data?.logs ?? []).forEach((def, i) => (this.logs[i] = this.freshLog(def)));
   }
 
   step(dt: number, prey: Prey): HazardEvent[] {
@@ -157,18 +201,19 @@ export class Hazards {
     this.snowballs.forEach((ball, i) => this.stepSnowball(ball, defs[i]!, dt, prey, events));
     for (const icicle of this.icicles) this.stepIcicle(icicle, dt, prey, events);
     for (const meteor of this.meteors) this.stepMeteor(meteor, dt, prey, events);
+    this.logs.forEach((log, i) => this.stepLog(log, this.data!.logs![i]!, dt, prey, events));
     return events;
   }
 
   private freshSnowball(def: LevelSnowball): Snowball {
-    return { id: def.id, state: 'waiting', x: def.from, y: this.centreAt(def.from, Infinity), speed: 0, rolled: 0, timer: 0 };
+    return { id: def.id, state: 'waiting', x: def.from, y: this.centreAt(def.from, Infinity, SNOWBALL.radius), speed: 0, rolled: 0, timer: 0 };
   }
 
-  /** The height of the snowball's centre over the ground at `x`. */
-  private centreAt(x: number, near: number): number {
+  /** The height of a rolling thing's centre over the ground at `x`. */
+  private centreAt(x: number, near: number, radius: number): number {
     const from = Number.isFinite(near) ? near + 6 : 200;
     const ground = groundBelow(this.world, x, from, Number.isFinite(near) ? 20 : 400);
-    return (ground ?? near) + SNOWBALL.radius;
+    return (ground ?? near) + radius;
   }
 
   private stepSnowball(ball: Snowball, def: LevelSnowball, dt: number, prey: Prey, events: HazardEvent[]): void {
@@ -193,7 +238,7 @@ export class Hazards {
     const step = ball.speed * dt;
     ball.x += step;
     ball.rolled += step;
-    ball.y = this.centreAt(ball.x, ball.y - SNOWBALL.radius);
+    ball.y = this.centreAt(ball.x, ball.y - SNOWBALL.radius, SNOWBALL.radius);
     if (prey.alive() && this.touches(ball, prey)) {
       prey.hurt({ amount: SNOWBALL.damage, from: { x: ball.x, y: ball.y }, shieldBlocks: false });
       prey.shove(SNOWBALL.shove, 4);
@@ -210,6 +255,87 @@ export class Hazards {
   private burst(ball: Snowball, hit: boolean, events: HazardEvent[]): void {
     ball.state = 'gone';
     events.push({ type: 'snowballBurst', id: ball.id, x: ball.x, y: ball.y, hit });
+  }
+
+  /** The logs a cannon can aim at: the ones on the move. */
+  targets(): Target[] {
+    return this.logs
+      .filter(({ state }) => state === 'rumbling' || state === 'rolling')
+      .map(({ id, x, y }) => ({ id, x, y, radius: LOG.radius, shellDamage: LOG.shellDamage, urgent: true }));
+  }
+
+  /** A shell hit a log: it's matchwood. Null if this isn't a log. */
+  hitLog(id: string): HazardEvent[] | null {
+    const log = this.logs.find((l) => l.id === id);
+    if (!log) return null;
+    const events: HazardEvent[] = [];
+    if (log.state !== 'gone') this.breakLog(log, false, events);
+    return events;
+  }
+
+  /** Cuts through any log a saw is touching. */
+  saw(box: Box): HazardEvent[] {
+    const events: HazardEvent[] = [];
+    for (const log of this.logs) {
+      if (log.state === 'gone') continue;
+      const nearX = Math.max(box.minX, Math.min(log.x, box.maxX));
+      const nearY = Math.max(box.minY, Math.min(log.y, box.maxY));
+      if (Math.hypot(log.x - nearX, log.y - nearY) < LOG.radius) this.breakLog(log, false, events);
+    }
+    return events;
+  }
+
+  private freshLog({ id, from, to }: LevelLog): Log {
+    return { id, state: 'waiting', x: from, y: this.centreAt(from, Infinity, LOG.radius), way: to > from ? 1 : -1, speed: 0, rolled: 0, timer: 0 };
+  }
+
+  private stepLog(log: Log, def: LevelLog, dt: number, prey: Prey, events: HazardEvent[]): void {
+    if (log.state === 'waiting') {
+      // A car already past it has nothing to fear, and nothing to see.
+      if (!prey.alive() || prey.x < def.trigger || prey.x > Math.max(def.from, def.to)) return;
+      log.timer += dt;
+      if (log.timer < (def.wait ?? 0)) return;
+      log.state = 'rumbling';
+      log.timer = LOG.rumbleSeconds;
+      events.push({ type: 'logRumble', id: log.id, x: log.x, y: log.y });
+      return;
+    }
+    if (log.state === 'gone') return;
+    if (log.state === 'rumbling') {
+      log.timer -= dt;
+      if (log.timer <= 0) {
+        log.state = 'rolling';
+        log.speed = LOG.startSpeed;
+      }
+    } else {
+      log.speed = Math.min(LOG.topSpeed, log.speed + LOG.acceleration * dt);
+      log.x += log.way * log.speed * dt;
+      log.rolled += log.way * log.speed * dt;
+      log.y = this.centreAt(log.x, log.y - LOG.radius, LOG.radius);
+    }
+    if (prey.alive() && this.logReaches(log, prey)) {
+      prey.hurt({ amount: LOG.damage, from: { x: log.x, y: log.y }, shieldBlocks: false });
+      prey.shove(log.way * LOG.shove, LOG.shoveUp);
+      this.breakLog(log, true, events);
+    } else if ((log.x - def.to) * log.way >= 0) {
+      this.breakLog(log, false, events);
+    }
+  }
+
+  /**
+   * Logs meet cars on slopes, where a car's front is higher than its middle.
+   * So what counts is how far the car is off its own ground, not whether two
+   * boxes overlap.
+   */
+  private logReaches(log: Log, prey: Prey): boolean {
+    if (Math.abs(log.x - prey.x) > CAR_HALF_LENGTH + LOG.radius) return false;
+    const ground = groundBelow(this.world, prey.x, prey.y, 60);
+    return ground !== null && prey.y - CAR_BOTTOM - ground < LOG.hopHeight;
+  }
+
+  private breakLog(log: Log, hit: boolean, events: HazardEvent[]): void {
+    log.state = 'gone';
+    events.push({ type: 'logBroken', id: log.id, x: log.x, y: log.y, hit });
   }
 
   private stepIcicle(icicle: Icicle, dt: number, prey: Prey, events: HazardEvent[]): void {

@@ -1173,6 +1173,53 @@ Status: Complete, in client/src/render/ground. The volcano's pillars are made of
 
 ---
 
+# Milestone 14: Whispering Woods and the saw blade
+
+Level 2, from the design's animated Woods screen (`LevelForest`, fetched again 2026-12-29: an earlier saved copy was the old flat one) and `LEVELS.md`. Agreed 2026-12-29.
+- **Driving:** log bridges sag and sway under weight. Heavier vehicles make them dip more.
+- **Danger:** logs roll downhill. Shoot them to bits, hop them, or saw them.
+- **Water:** falling in puts you back at the last flag, with no wreck.
+- **Prize:** the saw blade, past the second bridge, beside the treehouse. It goes on the nose, cuts logs and vines, and hurts what it touches.
+- **As the other long levels:** about 1,100 m, a flag at least every 140 m, about 55 robots in packs, Snapjaw at the gate. Can be finished with starter parts, alone or together, in a car, helicopter or walking robot. Chompbeetle is not part of this milestone.
+- **Map:** opens after Green Hills. Everything already open stays open.
+- **How hard:** a bit harder than Green Hills, easier than Dusty Dunes.
+- **The saw and robots:** grinds them for as long as you push into them, hurting them more than the drill does. Only the drill breaks rocks.
+- **Bridges** sag and sway. They never break.
+
+## Stage 61: Bridges
+Goal: Rope-and-log bridges that hold, sag and sway.
+- Success Criteria: Unit: a heavy build dips a bridge more than a light one; every body crosses, from a standstill too; two vehicles at once never fall through; a bridge settles again afterwards. Each device moves its own bridges, from where it sees both players.
+- Status: Complete (shared/sim/bridges.ts, tests/unit/bridges.test.ts)
+
+## Stage 62: Rolling logs
+Goal: Logs that rumble, then roll down the slopes.
+- Success Criteria: Unit: there is a warning first; a shell breaks one; a hop clears one; one hit hurts but doesn't wreck. The starter car has an answer to every log.
+- Status: Complete (in shared/sim/hazards.ts, tests/unit/logs.test.ts)
+
+## Stage 63: The level (simulation)
+Goal: Whispering Woods can be played from start to gate, with the water, the packs, the flags and the chest.
+- Success Criteria: Unit: the level rules pass; starter car and helicopter finish; the chest can be reached with starter parts; water returns you to the last flag. Balance: the same tests as the other levels, plus the players' own two saved builds.
+- Status: In Progress
+
+## Stage 64: The Woods on screen
+Goal: It looks and moves like the design's Woods screen.
+- Three depths of trunks and leaves, sunbeams, birds, falling leaves, fireflies, ferns in front, the waterfall and flowing water, the treehouse with its rope ladder, mushrooms, and grass with white, purple and yellow flowers.
+- Success Criteria: Screenshots at iPad and iPhone sizes next to the design; still under Reduce Motion; frame cost no higher than Dino Volcano's.
+- Status: Not Started
+
+## Stage 65: The saw blade
+Goal: A new nose part, won from the chest: rules, saves, build screen, a spinning blade on the car, cutting logs and hanging vines.
+- Vines curtain off small extras only. Nobody needs the saw to finish.
+- Success Criteria: Unit: won once per player and kept; cuts logs and vines; works on every body with a nose. E2e: win it, fit it, see it.
+- Status: Not Started
+
+## Stage 66: Feel and balance
+Goal: Checked end to end, alone and together.
+- Success Criteria: Full unit and browser suites pass. The difficulty matches what was agreed, measured with the players' own builds.
+- Status: Not Started
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
