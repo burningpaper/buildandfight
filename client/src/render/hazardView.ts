@@ -1,5 +1,6 @@
 /**
- * Frozen Peak's dangers on screen: the giant snowball and the icicles. The
+ * The levels' own dangers on screen: Frozen Peak's giant snowball and icicles,
+ * and Moon Base's meteors. The
  * snowball is the Ice artboard's: a big white ball, shaded underneath, with
  * white speed lines streaming behind it and puffs of snow kicked up where it
  * rolls. While it rumbles it shudders at the top of the slide. Icicles hang
@@ -10,6 +11,10 @@
  * left of the screen. While it is, a pulsing snowball badge with an arrow sits
  * on the left edge, so you know it is coming.
  *
+ * A meteor is the Moon artboard's: a round purple rock with a dimple, trailing
+ * two orange streaks. Its shadow grows on the ground first, inside a ring that
+ * marks how far the blast reaches.
+ *
  * With Reduce Motion on, nothing shudders or shivers: a warning glow shows
  * instead.
  *
@@ -17,7 +22,7 @@
  * stay round (see DustView).
  */
 import { Graphics } from 'pixi.js';
-import { ICICLE, SNOWBALL, type Hazards } from '../../../shared/sim/hazards.ts';
+import { ICICLE, METEOR, SNOWBALL, meteorAt, type Hazards, type Meteor } from '../../../shared/sim/hazards.ts';
 
 interface Shard {
   x: number;
@@ -35,6 +40,11 @@ const SNOW_SHADE = 0xc9e3f5;
 const ICE = 0xcfeafb;
 const ICE_SHADE = 0x9dcbe8;
 const WARNING = 0xff5a5a;
+const METEOR_ROCK = 0x7d6f86;
+const METEOR_DIMPLE = 0x5f5368;
+const METEOR_STREAK = 0xffb45c;
+const METEOR_SHADOW = 0x1a1d38;
+const MOONDUST = 0xd5daea;
 const SHARD_LIFE = 0.7;
 
 export class HazardView {
@@ -56,6 +66,13 @@ export class HazardView {
     this.spray(x, -y, 8, 0.12, ICE, 5, random);
   }
 
+  /** A meteor landing: rock and dust thrown up. */
+  meteorLanded(x: number, y: number, random: () => number = Math.random): void {
+    this.spray(x, -y, 10, 0.3, MOONDUST, 7, random);
+    this.spray(x, -y, 8, 0.16, METEOR_ROCK, 9, random);
+    this.spray(x, -y, 6, 0.12, METEOR_STREAK, 8, random);
+  }
+
   /** `leftEdge`: the world x at the left of the screen, for the chase badge. */
   update(hazards: Hazards, dt: number, leftEdge: number): void {
     this.clock += dt;
@@ -69,7 +86,36 @@ export class HazardView {
       if (icicle.state === 'shattered') continue;
       this.drawIcicle(g, icicle.x, -icicle.rootY + icicle.drop, icicle.state === 'wobbling');
     }
+    for (const meteor of hazards.meteors) {
+      if (meteor.state === 'shadow' || meteor.state === 'falling') this.drawMeteor(g, meteor);
+    }
     this.drawShards(g, dt);
+  }
+
+  private drawMeteor(g: Graphics, meteor: Meteor): void {
+    const falling = meteor.state === 'falling';
+    const grown = falling ? 1 : Math.min(1, meteor.timer / METEOR.shadowSeconds);
+    const x = meteor.x * CM;
+    const ground = -meteor.groundY * CM;
+    const reach = METEOR.blastRadius * CM;
+    const pulse = this.calm ? 0.8 : 0.65 + 0.35 * Math.sin(this.clock * 14);
+    g.ellipse(x, ground, reach, reach * 0.24).stroke({ color: METEOR_STREAK, width: 0.09 * CM, alpha: pulse });
+    const dark = (0.25 + 0.75 * grown) * reach * 0.85;
+    g.ellipse(x, ground, dark, dark * 0.24).fill({ color: METEOR_SHADOW, alpha: 0.35 + 0.35 * grown });
+    if (!falling) return;
+
+    const at = meteorAt(meteor);
+    const r = METEOR.radius * CM;
+    const cx = at.x * CM;
+    const cy = -at.y * CM;
+    // The artboard's rock is 22 px across its radius; the streaks are measured from its middle.
+    const k = r / 22;
+    g.moveTo(cx + 22 * k, cy - 22 * k).lineTo(cx + 92 * k, cy - 82 * k);
+    g.moveTo(cx + 28 * k, cy).lineTo(cx + 80 * k, cy - 44 * k);
+    g.stroke({ color: METEOR_STREAK, width: 6 * k, cap: 'round' });
+    g.circle(cx, cy, r).fill(METEOR_ROCK);
+    g.ellipse(cx, cy + r * 0.45, r * 0.85, r * 0.5).fill({ color: 0x000000, alpha: 0.18 });
+    g.circle(cx - 6 * k, cy - 4 * k, 5.5 * k).fill(METEOR_DIMPLE);
   }
 
   private drawSnowball(g: Graphics, x: number, y: number, rolled: number, rumbling: boolean, speed: number): void {

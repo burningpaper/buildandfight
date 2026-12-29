@@ -25,3 +25,25 @@ describe('the camera', () => {
     expect(camera.toScreen(0, ceiling).y).toBeGreaterThan(834 * 0.25);
   });
 });
+
+describe('the camera on the moon', () => {
+  function jumpTo(height: number, pullsBack: boolean) {
+    const camera = new Camera(13, pullsBack);
+    camera.resize(1194, 834);
+    camera.snapTo(0, height);
+    for (let t = 0; t < 4; t += 1 / 60) camera.follow(0, height, 0, 1 / 60, height);
+    return camera;
+  }
+
+  it('pulls back so the ground under a high jump stays in view', () => {
+    expect(jumpTo(12, false).bottomEdge()).toBeGreaterThan(0);
+    const camera = jumpTo(12, true);
+    expect(camera.bottomEdge()).toBeLessThan(0);
+    expect(camera.toScreen(0, 12).y).toBeGreaterThan(80);
+  });
+
+  it('is at its usual distance on the ground, and never pulls back too far', () => {
+    expect(jumpTo(0.7, true).pixelsPerMetre).toBeCloseTo(834 / 13, 1);
+    expect(jumpTo(60, true).pixelsPerMetre).toBeGreaterThan(834 / 13 / 1.61);
+  });
+});

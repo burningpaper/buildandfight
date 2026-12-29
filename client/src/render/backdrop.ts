@@ -5,6 +5,8 @@
  */
 import { Container, FillGradient, Graphics, Sprite } from 'pixi.js';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
+import { drawEarth } from './earth.ts';
+import { Stars } from './stars.ts';
 import type { BackdropRow, HillRow, LevelTheme, ShapeRow } from './themes.ts';
 
 /** The design's artboards are this tall; their shapes scale with the screen. */
@@ -21,6 +23,7 @@ export class Backdrop {
   readonly root = new Container();
   private readonly sky = new Graphics();
   private readonly sun: Sprite | Graphics;
+  private readonly stars: Stars | null;
   private readonly clouds: Sprite[] = [];
   private readonly rows: Row[];
   private width = 0;
@@ -29,8 +32,11 @@ export class Backdrop {
   constructor(
     textures: TextureSet,
     private readonly theme: LevelTheme,
+    calm = false,
   ) {
     this.root.addChild(this.sky);
+    this.stars = theme.stars ? new Stars(calm) : null;
+    if (this.stars) this.root.addChild(this.stars.root);
     this.sun = theme.sun.kind === 'sprite' ? new Sprite(requireTexture(textures, 'sun')) : new Graphics();
     this.root.addChild(this.sun);
     for (let i = 0; theme.clouds && i < 4; i++) {
@@ -56,7 +62,12 @@ export class Backdrop {
       this.sun.position.set(width * sunAt.x, height * sunAt.y);
     } else if (sun.kind === 'disc') {
       this.sun.clear().circle(width * sunAt.x, height * sunAt.y, sun.radius * unit).fill(sun.colour);
+    } else if (sun.kind === 'earth') {
+      drawEarth(this.sun.clear());
+      this.sun.scale.set(unit);
+      this.sun.position.set(width * sunAt.x, height * sunAt.y);
     }
+    this.stars?.resize(width, height, unit);
     for (const row of this.rows) {
       row.period = row.style.kind === 'hills' ? Math.round(width * 1.2) : Math.round(row.style.repeat * unit);
       if (row.style.kind === 'hills') drawHills(row.graphics, row.period, width, height, unit, row.style);
@@ -71,6 +82,7 @@ export class Backdrop {
   /** `cameraX` in metres; `pixelsPerMetre` from the camera. */
   update(cameraX: number, pixelsPerMetre: number, time: number): void {
     const px = cameraX * pixelsPerMetre;
+    this.stars?.update(px, time);
     for (const { graphics, period, style } of this.rows) {
       graphics.x = -((((px * style.parallax) % period) + period) % period);
     }

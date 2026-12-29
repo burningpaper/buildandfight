@@ -1,9 +1,9 @@
 /**
- * A level's own dangers, besides its robots: Frozen Peak's giant snowball
- * and its icicles (LEVELS.md: "a giant snowball chasing you down the long
+ * A level's own dangers, besides its robots: Moon Base's meteors, and Frozen
+ * Peak's giant snowball and its icicles (LEVELS.md: "a giant snowball chasing you down the long
  * slide, and icicles that wobble before they drop").
  *
- * Both play fair, like the robots: they always warn first.
+ * All play fair, like the robots: they always warn first.
  *
  * - The snowball waits at the top of the slide. When a car rolls past its
  *   trigger it rumbles for a moment (the warning), then rolls down after
@@ -13,6 +13,10 @@
  *   also bursts at the bottom of the slide, before the flag there.
  * - An icicle wobbles for a second when a car comes close underneath, then
  *   drops. A car going at speed is long past; a slow one gets hit.
+ * - A meteor's shadow grows on the ground as a car comes near, for more than
+ *   a second, and then the meteor streaks down onto it. At full speed you
+ *   arrive just as it does: brake, or boost past. It keeps falling there for
+ *   as long as you hang about in front of it.
  *
  * Everything comes back after a respawn (`reset`), so the slide and the
  * overhang are as dangerous the second time.
@@ -20,7 +24,7 @@
  * Metres, x right, y up.
  */
 import type { World } from 'planck';
-import type { LevelData, LevelIcicle, LevelSnowball } from '../level/types.ts';
+import type { LevelData, LevelIcicle, LevelMeteor, LevelSnowball } from '../level/types.ts';
 import { groundBelow } from './physicsWorld.ts';
 import type { Prey } from './robots/index.ts';
 
@@ -47,6 +51,28 @@ export const ICICLE = {
   damage: 18,
 } as const;
 
+export const METEOR = {
+  radius: 0.55,
+  /** How near a car comes before the shadow appears, metres: about two seconds' drive. */
+  triggerRange: 22,
+  /** A car this far past it is left alone. */
+  pastRange: 3,
+  /** The shadow grows for this long before anything falls, seconds. */
+  shadowSeconds: 1.2,
+  fallSeconds: 0.6,
+  /** Where it comes from, next to where it lands, metres. */
+  fromX: 9,
+  fromY: 11,
+  /** It hurts a car this close to where it lands. */
+  blastRadius: 1.8,
+  damage: 16,
+  /** The knock away from it and up, m/s. */
+  shove: 4,
+  shoveUp: 3,
+  /** The rest before the next one falls on the same spot, seconds. */
+  restSeconds: 3.5,
+} as const;
+
 /** How far the car's box reaches from its centre (matches the robots' idea of the car). */
 const CAR_HALF_LENGTH = 1.9;
 const CAR_TOP = 0.9;
@@ -56,7 +82,9 @@ export type HazardEvent =
   | { type: 'snowballRumble'; id: string; x: number; y: number }
   | { type: 'snowballBurst'; id: string; x: number; y: number; hit: boolean }
   | { type: 'icicleWobble'; id: string; x: number; y: number }
-  | { type: 'icicleShatter'; id: string; x: number; y: number; hit: boolean };
+  | { type: 'icicleShatter'; id: string; x: number; y: number; hit: boolean }
+  | { type: 'meteorWarning'; id: string; x: number; y: number }
+  | { type: 'meteorLanded'; id: string; x: number; y: number; hit: boolean };
 
 export interface Snowball {
   id: string;
@@ -82,9 +110,26 @@ export interface Icicle {
   timer: number;
 }
 
+export interface Meteor {
+  id: string;
+  /** Where it lands. */
+  x: number;
+  groundY: number;
+  state: 'waiting' | 'shadow' | 'falling' | 'resting';
+  /** Seconds since this state began. */
+  timer: number;
+}
+
+/** Where a falling meteor's middle is now. */
+export function meteorAt(meteor: Meteor): { x: number; y: number } {
+  const left = Math.max(0, 1 - meteor.timer / METEOR.fallSeconds);
+  return { x: meteor.x + METEOR.fromX * left, y: meteor.groundY + METEOR.fromY * left };
+}
+
 export class Hazards {
   readonly snowballs: Snowball[];
   readonly icicles: Icicle[];
+  readonly meteors: Meteor[];
 
   constructor(
     private readonly world: World,
@@ -92,12 +137,14 @@ export class Hazards {
   ) {
     this.snowballs = (data?.snowballs ?? []).map((def) => this.freshSnowball(def));
     this.icicles = (data?.icicles ?? []).map(freshIcicle);
+    this.meteors = (data?.meteors ?? []).map((def) => this.freshMeteor(def));
   }
 
   /** Everything back where it started: after a respawn. */
   reset(): void {
     (this.data?.snowballs ?? []).forEach((def, i) => (this.snowballs[i] = this.freshSnowball(def)));
     (this.data?.icicles ?? []).forEach((def, i) => (this.icicles[i] = freshIcicle(def)));
+    for (const meteor of this.meteors) enter(meteor, 'waiting');
   }
 
   step(dt: number, prey: Prey): HazardEvent[] {
@@ -105,6 +152,7 @@ export class Hazards {
     const defs = this.data?.snowballs ?? [];
     this.snowballs.forEach((ball, i) => this.stepSnowball(ball, defs[i]!, dt, prey, events));
     for (const icicle of this.icicles) this.stepIcicle(icicle, dt, prey, events);
+    for (const meteor of this.meteors) this.stepMeteor(meteor, dt, prey, events);
     return events;
   }
 
@@ -152,9 +200,7 @@ export class Hazards {
   }
 
   private touches(ball: Snowball, prey: Prey): boolean {
-    const nearestX = Math.max(prey.x - CAR_HALF_LENGTH, Math.min(ball.x, prey.x + CAR_HALF_LENGTH));
-    const nearestY = Math.max(prey.y - CAR_BOTTOM, Math.min(ball.y, prey.y + CAR_TOP));
-    return Math.hypot(ball.x - nearestX, ball.y - nearestY) < SNOWBALL.radius;
+    return distanceToCar(ball.x, ball.y, prey) < SNOWBALL.radius;
   }
 
   private burst(ball: Snowball, hit: boolean, events: HazardEvent[]): void {
@@ -196,6 +242,50 @@ export class Hazards {
     icicle.state = 'shattered';
     events.push({ type: 'icicleShatter', id: icicle.id, x: icicle.x, y, hit });
   }
+
+  private freshMeteor(def: LevelMeteor): Meteor {
+    const groundY = groundBelow(this.world, def.x, 200, 400);
+    if (groundY === null) throw new Error(`${def.id} has no ground to land on`);
+    return { id: def.id, x: def.x, groundY, state: 'waiting', timer: 0 };
+  }
+
+  private stepMeteor(meteor: Meteor, dt: number, prey: Prey, events: HazardEvent[]): void {
+    meteor.timer += dt;
+    const { x, groundY: y } = meteor;
+    if (meteor.state === 'waiting') {
+      if (!prey.alive() || prey.x < x - METEOR.triggerRange || prey.x > x + METEOR.pastRange) return;
+      enter(meteor, 'shadow');
+      events.push({ type: 'meteorWarning', id: meteor.id, x, y });
+    } else if (meteor.state === 'shadow') {
+      if (meteor.timer >= METEOR.shadowSeconds) enter(meteor, 'falling');
+    } else if (meteor.state === 'falling') {
+      const at = meteorAt(meteor);
+      const landed = meteor.timer >= METEOR.fallSeconds;
+      const reach = landed ? METEOR.blastRadius : METEOR.radius;
+      const hit = prey.alive() && distanceToCar(at.x, at.y, prey) < reach;
+      if (!hit && !landed) return;
+      if (hit) {
+        prey.hurt({ amount: METEOR.damage, from: at, shieldBlocks: false });
+        prey.shove(prey.x < x ? -METEOR.shove : METEOR.shove, METEOR.shoveUp);
+      }
+      enter(meteor, 'resting');
+      events.push({ type: 'meteorLanded', id: meteor.id, x: at.x, y: at.y, hit });
+    } else if (meteor.timer >= METEOR.restSeconds) {
+      enter(meteor, 'waiting');
+    }
+  }
+}
+
+function enter(meteor: Meteor, state: Meteor['state']): void {
+  meteor.state = state;
+  meteor.timer = 0;
+}
+
+/** How far a point is from the car's box; 0 inside it. */
+function distanceToCar(x: number, y: number, prey: Prey): number {
+  const nearestX = Math.max(prey.x - CAR_HALF_LENGTH, Math.min(x, prey.x + CAR_HALF_LENGTH));
+  const nearestY = Math.max(prey.y - CAR_BOTTOM, Math.min(y, prey.y + CAR_TOP));
+  return Math.hypot(x - nearestX, y - nearestY);
 }
 
 function freshIcicle(def: LevelIcicle): Icicle {

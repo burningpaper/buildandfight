@@ -61,6 +61,7 @@ export class LevelView {
     if (level.scenery?.length) this.behind.addChild(drawScenery(level.scenery));
     this.behind.addChild(this.standing('boss-gate', level.gate.x, level.gate.y, ART_HEIGHT_M.gate));
     this.root.addChild(drawGround(level, theme));
+    if (theme.ground.craters) this.root.addChild(drawCraterMarks(level, theme.ground.craters));
     drawPits(this.front, level);
 
     level.checkpoints.forEach((checkpoint, index) => {
@@ -235,8 +236,38 @@ function drawGround(level: LevelData, theme: LevelTheme): Graphics {
       cap: 'round',
     });
   }
-  for (const shape of level.earth) drawPebbles(g, shape, level.caves, colours.pebble);
+  if (!colours.craters) for (const shape of level.earth) drawPebbles(g, shape, level.caves, colours.pebble);
   return g;
+}
+
+/** The road's height at x, between the two corners either side of it. */
+function roadHeight(road: readonly (readonly [number, number])[], x: number): number {
+  const next = road.findIndex(([px]) => px >= x);
+  if (next <= 0) return road.at(next)![1];
+  const [x0, y0] = road[next - 1]!;
+  const [x1, y1] = road[next]!;
+  return x1 === x0 ? y1 : y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+}
+
+/** Sizes of the little craters on the Moon artboard: half widths, metres. */
+const CRATER_MARKS_M = [0.75, 1.05, 0.9, 0.7] as const;
+
+/** Little round craters dotted over the moon's rock, as on its artboard: a flat oval with a darker one inside. */
+function drawCraterMarks(level: LevelData, colours: { rim: string; hollow: string }): Graphics {
+  // In centimetres, so small ovals stay round.
+  const marks = new Graphics();
+  marks.scale.set(0.01);
+  const road = level.chains.filter((c) => !c.loop).flatMap((c) => c.points);
+  let i = 0;
+  for (let x = level.bounds.left + 3; x < level.bounds.right - 3; x += 3.7 + ((i * 7) % 5) * 0.6, i++) {
+    const half = CRATER_MARKS_M[i % CRATER_MARKS_M.length]!;
+    // Below the lowest ground anywhere over it, so none pokes out of a slope.
+    const under = [x - half, x, x + half].map((at) => roadHeight(road, at));
+    const y = Math.min(...under) - 1.3 - ((i * 3) % 4) * 0.75;
+    marks.ellipse(x * 100, -y * 100, half * 100, half * 30).fill(colours.rim);
+    marks.ellipse(x * 100, (-y + 0.045) * 100, half * 80, half * 20).fill(colours.hollow);
+  }
+  return marks;
 }
 
 /**

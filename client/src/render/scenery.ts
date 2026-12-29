@@ -1,11 +1,12 @@
 /**
  * Things to look at that nothing touches: Dusty Dunes' cacti and the
- * dinosaur skeleton the paddle-wheel chest sits in, and Frozen Peak's pines.
+ * dinosaur skeleton the paddle-wheel chest sits in, Frozen Peak's pines, and
+ * Moon Base's glass domes and rocket.
  * (Cloud Islands' windmills turn, so they're in cloudsView.ts.)
- * Traced from the design's LevelDesert and LevelIce artboards, where a car
+ * Traced from the design's LevelDesert, LevelIce and LevelMoon artboards, where a car
  * is about 67 px to the metre.
  */
-import { Graphics } from 'pixi.js';
+import { FillGradient, Graphics } from 'pixi.js';
 import type { LevelData } from '../../../shared/level/types.ts';
 
 type SceneryItem = NonNullable<LevelData['scenery']>[number];
@@ -26,6 +27,8 @@ export function drawScenery(items: readonly SceneryItem[]): Graphics {
     if (item.kind === 'cactus') drawCactus(g, item);
     else if (item.kind === 'pine') drawPine(g, item);
     else if (item.kind === 'skeleton') drawSkeleton(g, item);
+    else if (item.kind === 'dome') drawDome(g, item);
+    else if (item.kind === 'rocket') drawRocket(g, item);
   }
   return g;
 }
@@ -92,4 +95,40 @@ function drawSkeleton(g: Graphics, item: SceneryItem): void {
   g.closePath();
   g.fill(BONE);
   g.circle(...at(1132, 512), 14 * k).fill(BONE_SHADE);
+}
+
+/** Top to bottom shading, as the artboards' gradients do it. */
+function shading(...stops: [number, string][]): FillGradient {
+  const gradient = new FillGradient({ type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, textureSpace: 'local' });
+  for (const [at, colour] of stops) gradient.addColorStop(at, colour);
+  return gradient;
+}
+const glass = () => shading([0, '#e6f8ff'], [0.5, '#8fcdea'], [1, '#3d7c9e']);
+const steel = () => shading([0, '#f4f7fc'], [0.4, '#aeb8ca'], [0.55, '#7d879c'], [1, '#4c556a']);
+
+/** A glass dome on a steel ring (artboard: middle at x 98, standing on y 616). */
+function drawDome(g: Graphics, item: SceneryItem): void {
+  const at = placer(item, 98, 616);
+  const k = (item.scale / PX_PER_M) * CM;
+  const [cx, cy] = at(98, 608);
+  g.moveTo(cx - 78 * k, cy).arc(cx, cy, 78 * k, Math.PI, 0).closePath().fill(glass());
+  g.moveTo(...at(98, 530)).lineTo(...at(98, 604));
+  g.moveTo(...at(44, 560)).quadraticCurveTo(...at(98, 580), ...at(152, 560));
+  g.stroke({ color: '#ffffff', width: 4 * k, cap: 'round', alpha: 0.6 });
+  g.roundRect(...at(10, 602), 176 * k, 14 * k, 6 * k).fill(steel());
+}
+
+/** The rocket, on its two legs (artboard: its own coordinates, feet at y 0). */
+function drawRocket(g: Graphics, item: SceneryItem): void {
+  const at = placer(item, 0, 0);
+  const k = (item.scale / PX_PER_M) * CM;
+  const hull = () => g.moveTo(...at(-34, -40)).quadraticCurveTo(...at(-44, -150), ...at(0, -214)).quadraticCurveTo(...at(44, -150), ...at(34, -40)).closePath();
+  g.moveTo(...at(-40, 0)).lineTo(...at(-22, -44));
+  g.moveTo(...at(40, 0)).lineTo(...at(22, -44));
+  g.stroke({ color: '#aeb8ca', width: 9 * k, cap: 'round' });
+  hull().fill('#f4f6fb');
+  hull().fill(shading([0, 'rgba(255,255,255,0.42)'], [0.35, 'rgba(255,255,255,0.05)'], [0.6, 'rgba(0,0,0,0.06)'], [1, 'rgba(0,0,0,0.48)']));
+  g.moveTo(...at(-19, -172)).quadraticCurveTo(...at(-8, -200), ...at(0, -214)).quadraticCurveTo(...at(8, -200), ...at(19, -172)).closePath().fill('#e23645');
+  g.circle(...at(0, -124), 15 * k).fill(glass());
+  for (const side of [-1, 1]) g.poly([at(34 * side, -80), at(58 * side, -36), at(32 * side, -44)].flat()).fill('#e23645');
 }

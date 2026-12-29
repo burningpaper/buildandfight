@@ -2,7 +2,8 @@
  * Follows the car. The world is scaled to the screen height so an iPad and an
  * iPhone see a similar slice of the level (spec §4), and the camera looks a
  * little ahead in the direction the car is going. When a helicopter flies high
- * it slides up the screen, so its pilot can still see the ground.
+ * it slides up the screen, so its pilot can still see the ground. On the moon,
+ * where a boosted jump goes higher than that can show, the camera pulls back.
  */
 import type { Container } from 'pixi.js';
 
@@ -17,22 +18,33 @@ const LOOK_DOWN_ABOVE_M = 2;
 const LOOK_DOWN = 0.7;
 /** ...up to this share of the screen, so the helicopter stays clear of the top. */
 const MOST_LOOK_DOWN = 0.32;
+/** Pulling back keeps this much ground in view under a jumping car, metres... */
+const GROUND_IN_VIEW_M = 1.5;
+/** ...but never shows more than this many times the usual height, or the car gets too small. */
+const MOST_PULL_BACK = 1.6;
 
 export class Camera {
   x = 0;
   y = 0;
   pixelsPerMetre = 80;
+  /** The scale without any pulling back, so far-off scenery holds still. */
+  usualPixelsPerMetre = 80;
+  private pullBack = 1;
   private lookAhead = 0;
   private width = 1;
   private height = 1;
 
   /** `visibleHeight`: how many metres fit from top to bottom. A level with a lot of sky shows more. */
-  constructor(private readonly visibleHeight: number = VISIBLE_HEIGHT_M) {}
+  constructor(
+    private readonly visibleHeight: number = VISIBLE_HEIGHT_M,
+    private readonly pullsBack = false,
+  ) {}
 
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    this.pixelsPerMetre = height / this.visibleHeight;
+    this.usualPixelsPerMetre = height / this.visibleHeight;
+    this.pixelsPerMetre = this.usualPixelsPerMetre / this.pullBack;
   }
 
   /** Jump straight to a point (used when spawning). */
@@ -40,6 +52,8 @@ export class Camera {
     this.x = x;
     this.y = y;
     this.lookAhead = 0;
+    this.pullBack = 1;
+    this.pixelsPerMetre = this.usualPixelsPerMetre;
   }
 
   /** `height`: metres above the ground, for something flying. */
@@ -48,8 +62,17 @@ export class Camera {
     this.lookAhead += (targetAhead - this.lookAhead) * Math.min(1, dt * 1.5);
     const ease = Math.min(1, dt * 6);
     this.x += (x + this.lookAhead - this.x) * ease;
-    const down = Math.min(this.visibleHeight * MOST_LOOK_DOWN, Math.max(0, height - LOOK_DOWN_ABOVE_M) * LOOK_DOWN);
+    if (this.pullsBack) this.followHeight(height, dt);
+    const down = Math.min(this.visibleHeight * this.pullBack * MOST_LOOK_DOWN, Math.max(0, height - LOOK_DOWN_ABOVE_M) * LOOK_DOWN);
     this.y += (y - down - this.y) * Math.min(1, dt * 3);
+  }
+
+  /** Pulls back until the ground under a high jump is on screen, and comes in again on the way down. */
+  private followHeight(height: number, dt: number): void {
+    const mostBelow = this.visibleHeight * (1 - CAR_SCREEN_Y + MOST_LOOK_DOWN);
+    const target = Math.max(1, Math.min(MOST_PULL_BACK, (height + GROUND_IN_VIEW_M) / mostBelow));
+    this.pullBack += (target - this.pullBack) * Math.min(1, dt * 2.5);
+    this.pixelsPerMetre = this.usualPixelsPerMetre / this.pullBack;
   }
 
   /** Where a world point (metres, y up) lands on screen, in CSS pixels. */
@@ -67,7 +90,7 @@ export class Camera {
 
   /** The world y (metres, y up) at the bottom of the screen. */
   bottomEdge(): number {
-    return this.y - this.visibleHeight * (1 - CAR_SCREEN_Y);
+    return this.y - this.visibleHeight * this.pullBack * (1 - CAR_SCREEN_Y);
   }
 
   /** How many metres of world fit across the screen. */

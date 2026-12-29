@@ -59,6 +59,13 @@ test('Cloud Islands is built, and Frozen Peak opens it', async ({ browser }) => 
   await expect(islands).toHaveAttribute('aria-disabled', 'true');
 });
 
+test('Moon Base is built, and Cloud Islands opens it', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page, 'Player 2');
+  const moon = page.getByRole('button', { name: /^Level 10, Moon Base\. Low gravity makes jumps huge\..*Finish Cloud Islands to open it\./ });
+  await expect(moon).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('a closed level says why, and starts nothing', async ({ browser }) => {
   const page = await device(browser);
   await toMap(page);

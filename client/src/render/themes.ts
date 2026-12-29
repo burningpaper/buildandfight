@@ -3,7 +3,7 @@
  * colours of its ground. The shapes come from the design's artboards
  * (Explore for Green Hills, LevelDesert for Dusty Dunes), in the artboard's
  * own pixels: 834 tall, scaled to the screen by the backdrop. Frozen Peak's
- * come from LevelIce, and Cloud Islands' from LevelClouds.
+ * come from LevelIce, Cloud Islands' from LevelClouds and Moon Base's from LevelMoon.
  *
  * A level without a theme of its own wears Green Hills', so a new level is
  * playable before its scenery is drawn.
@@ -44,8 +44,10 @@ export interface StrokeStyle {
 
 export interface LevelTheme {
   sky: { top: string; bottom: string };
-  /** The design's sun sprite, or a plain disc in this colour. */
-  sun: { kind: 'sprite' } | { kind: 'disc'; colour: string; radius: number };
+  /** The design's sun sprite, a plain disc in this colour, or the Earth seen from the moon. */
+  sun: { kind: 'sprite' } | { kind: 'disc'; colour: string; radius: number } | { kind: 'earth' };
+  /** A sky full of stars, some of them twinkling. */
+  stars?: boolean;
   /** Where the sun sits, as a share of the screen's width and height. */
   sunAt: { x: number; y: number };
   clouds: boolean;
@@ -58,10 +60,16 @@ export interface LevelTheme {
     earthShade?: string;
     cave: string;
     pebble: string;
+    /** Drawn instead of pebbles: small craters, a rim colour and a darker hollow (Moon Base). */
+    craters?: { rim: string; hollow: string };
     strokes: Record<LevelStroke['style'], StrokeStyle>;
   };
   /** The colour dust puffs are, kicked up from this level's sand (or snow). */
+  /** Huge jumps: the camera pulls back so you can see where you'll land. */
+  cameraPullsBack?: boolean;
   dust: string;
+  /** Dust hangs about and settles slowly, in low gravity. */
+  dustDrifts?: boolean;
   /** Snow falling over everything, as on the Ice artboard. */
   snowfall?: boolean;
 }
@@ -220,11 +228,44 @@ export const CLOUD_ISLANDS_THEME: LevelTheme = {
   dust: '#ffffff',
 };
 
+/**
+ * LevelMoon: a black starry sky with the Earth in it, dark purple hills, and
+ * pale dust over grey rock dotted with craters.
+ */
+export const MOON_BASE_THEME: LevelTheme = {
+  sky: { top: '#070a1c', bottom: '#1d2552' },
+  sun: { kind: 'earth' },
+  sunAt: { x: 0.637, y: 0.36 },
+  stars: true,
+  clouds: false,
+  // Room above for the jumps.
+  viewHeightM: 13,
+  cameraPullsBack: true,
+  rows: [{ kind: 'hills', base: 485, wobble: 40, colour: '#59608a', phase: 0.4, parallax: 0.2 }],
+  ground: {
+    earth: '#9aa1bd',
+    cave: '#59608a',
+    pebble: '#7a81a3',
+    craters: { rim: '#7a81a3', hollow: '#646b8f' },
+    strokes: {
+      grass: { colour: '#d5daea', width: 0.42, light: '#eef1fa' },
+      rock: { colour: '#7a81a3', width: 0.22 },
+      sand: { colour: '#d5daea', width: 0.42, light: '#eef1fa' },
+      sinking: { colour: '#7a81a3', width: 0.3 },
+      snow: SNOW,
+      ice: ICE,
+    },
+  },
+  dust: '#d5daea',
+  dustDrifts: true,
+};
+
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'green-hills': GREEN_HILLS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
   'frozen-peak': FROZEN_PEAK_THEME,
   'cloud-islands': CLOUD_ISLANDS_THEME,
+  'moon-base': MOON_BASE_THEME,
 };
 
 export function themeFor(level: LevelId): LevelTheme {

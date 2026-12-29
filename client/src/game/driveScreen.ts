@@ -153,7 +153,9 @@ export class DriveScreen {
   private readonly dust: DustView;
   /** The car blowing apart when robots wreck it. */
   private readonly explosion = new ExplosionView(prefersReducedMotion());
-  /** The level's snowballs and icicles. */
+  /** So the first meteor's advice is only given once. */
+  private toldAboutMeteors = false;
+  /** The level's snowballs, icicles and meteors. */
   private readonly hazardView = new HazardView(prefersReducedMotion());
   /** Windmills, wind and the sea of cloud, on Cloud Islands. */
   private readonly cloudsView: CloudsView | null;
@@ -204,11 +206,11 @@ export class DriveScreen {
     const opened = options.chests?.opened ?? [];
     this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened);
     const theme = themeFor(level.id);
-    this.backdrop = new Backdrop(worldArt, theme);
-    this.camera = new Camera(theme.viewHeightM);
+    this.backdrop = new Backdrop(worldArt, theme, prefersReducedMotion());
+    this.camera = new Camera(theme.viewHeightM, theme.cameraPullsBack);
     this.levelView = new LevelView(level, worldArt, theme, prefersReducedMotion());
     this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
-    this.dust = new DustView(theme.dust, prefersReducedMotion());
+    this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
     this.world.addChild(this.levelView.root, this.robotView.root);
@@ -334,7 +336,7 @@ export class DriveScreen {
     this.notices.showRescue(run.stuck);
     this.notices.update(dt);
     this.cards.update(dt);
-    this.camera.follow(pose.x, pose.y, pose.vx, dt, this.session.car.rotor?.heightAboveGround() ?? 0);
+    this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround());
     this.camera.apply(this.world);
     this.hazardView.update(run.hazards, dt, this.camera.leftEdge());
     this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, {
@@ -350,7 +352,7 @@ export class DriveScreen {
     this.partner?.update(dt, this.camera, width, height);
     this.dropout?.update(dt);
     this.sendMove(dt);
-    this.backdrop.update(this.camera.x, this.camera.pixelsPerMetre, this.time);
+    this.backdrop.update(this.camera.x, this.camera.usualPixelsPerMetre, this.time);
     this.snowfall?.update(dt, this.camera.x, this.camera.pixelsPerMetre);
     this.controls.setCharge('boost', this.session.car.boostCharge());
     this.debug?.tick(dt);
@@ -422,6 +424,14 @@ export class DriveScreen {
           break;
         case 'icicleShatter':
           this.hazardView.icicleShatter(event.x, event.y);
+          break;
+        case 'meteorWarning':
+          if (!this.toldAboutMeteors) this.notices.say('Meteors! Watch for the shadows!', 2);
+          this.toldAboutMeteors = true;
+          break;
+        case 'meteorLanded':
+          this.hazardView.meteorLanded(event.x, event.y);
+          this.explosion.shakeScreen(event.hit ? 0.25 : 0.1);
           break;
         case 'rocketExploded':
           this.robotView.rocketBurst(event.x, event.y, event.shotDown);

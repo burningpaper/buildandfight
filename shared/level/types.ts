@@ -58,6 +58,15 @@ export interface LevelIcicle {
 }
 
 /**
+ * A spot where meteors land (Moon Base). Each time a car comes near, a shadow
+ * grows on the ground at `x`, and then the meteor falls on it.
+ */
+export interface LevelMeteor {
+  id: string;
+  x: number;
+}
+
+/**
  * A gust of wind (Cloud Islands) that carries a car along its path, left to
  * right. Each point is where the middle of the car goes.
  */
@@ -94,8 +103,8 @@ export interface LevelData {
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
   scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket'; x: number; y: number; scale: number }[];
-  /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles). */
-  hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[] };
+  /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles, Moon Base's meteors). */
+  hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[]; meteors?: LevelMeteor[] };
   /** Wind to ride from island to island (Cloud Islands). */
   gusts?: LevelGust[];
   /** The top of the sea of cloud. Fall this low and you're back at the last flag. */

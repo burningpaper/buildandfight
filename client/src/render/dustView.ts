@@ -20,8 +20,9 @@ interface Puff {
   size: number;
 }
 
-/** How long a puff lasts, seconds. */
+/** How long a puff lasts, seconds; and on the moon, where dust hangs about. */
 const LIFE = 0.8;
+const DRIFTING_LIFE = 2.2;
 /** Puffs per second from each wheel at full speed. */
 const RATE = 14;
 /** Slower than this (m/s), wheels don't throw up dust. */
@@ -42,6 +43,8 @@ export class DustView {
   constructor(
     private readonly colour: string,
     private readonly calm: boolean,
+    /** Low gravity: puffs last longer and drift. */
+    private readonly drifts = false,
   ) {
     this.root.scale.set(1 / CM);
   }
@@ -94,17 +97,18 @@ export class DustView {
   }
 
   private draw(dt: number): void {
+    const life = this.drifts ? DRIFTING_LIFE : LIFE;
     const g = this.root.clear();
     for (let i = this.puffs.length - 1; i >= 0; i--) {
       const puff = this.puffs[i]!;
       puff.age += dt;
-      if (puff.age >= LIFE) {
+      if (puff.age >= life) {
         this.puffs.splice(i, 1);
         continue;
       }
       puff.x += puff.vx * dt;
       puff.y += puff.vy * dt;
-      const t = puff.age / LIFE;
+      const t = puff.age / life;
       const radius = this.calm ? puff.size : puff.size * (1 + t * 1.6);
       g.circle(puff.x * CM, -puff.y * CM, radius * CM).fill({ color: this.colour, alpha: 0.75 * (1 - t) });
     }

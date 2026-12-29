@@ -827,7 +827,11 @@ Success Criteria:
 - Screenshots at iPad and iPhone sizes, next to the Moon screen.
 - The e2e suite covers the level card, and Moon Base opens on the map after Cloud Islands.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- The scenery is drawn in code from the Moon screen's own shapes: stars, Earth, hills, crater marks, domes and rocket.
+- A boosted jump goes higher than the screen could show, so on this level the camera pulls back (at most 1.6 times) until the ground is in view again.
 
 ## Stage 43: Meteors
 Goal: Moon Base's own danger, from LEVELS.md.
@@ -837,7 +841,11 @@ Success Criteria:
 - Unit: every meteor shows its shadow for at least a second; none falls near a flag.
 - A screenshot of a shadow and a landing.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- 11 landing spots: two on the long slope, six on the meteor plain, three on the last plain. The shadow grows for 1.2 s, the fall takes 0.6 s, and a hit does 16 damage (`METEOR` in `shared/sim/hazards.ts`).
+- Each device drops its own meteors, as with Frozen Peak's snowball.
 
 ---
 

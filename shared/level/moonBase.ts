@@ -12,7 +12,7 @@
  *   · a long slope up to the high ground
  *   · the giant crater, 36 m across, off the edge of the high ground
  *   · the rocket, with the hover pads beside it
- *   · twin craters · the meteor plain · a second base on a hill
+ *   · twin craters · the meteor plain, where shadows on the ground mean look out · a second base on a hill
  *   · three craters in a row · one more hill, with a wide crater off its end
  *   · the last plain · Snapjaw and the gate
  */
@@ -65,13 +65,14 @@ function buildMoonBase() {
   const wide = dig({ width: 25, depth: 2.6 });
   b.robot('rumbleball', wide.floorStart + 1.5).robot('buzzbolt', wide.floorEnd);
 
-  // ------------------------------------------------ up to the high ground
+  // ------------------------------------------------ up to the high ground, past the first meteors
   const foot = meadow(b, { length: 30, humps: 1, humpWidth: 16, humpHeight: 0.5 });
   b.flag('foot-of-the-slope', foot.start + 6);
   dome(b, foot.start + 14, 0.8);
   const up = longSlope(b, { rise: 7, length: 64 });
   b.robot('buzzbolt', up.start + 8).robot('boingo', up.start + 20, 0.5);
   swarm(b, up.start + 30);
+  b.meteor(up.start + 14).meteor(up.start + 38);
   b.robot('blockhead', up.start + 44).robot('buzzbolt', up.start + 54);
   const high = meadow(b, { length: 46, humps: 1, humpWidth: 20, humpHeight: 0.4 });
   b.flag('high-ground', high.start + 14);
@@ -104,6 +105,8 @@ function buildMoonBase() {
   b.robot('blockhead', plain.start + 52).robot('buzzbolt', plain.start + 58);
   b.robot('rumbleball', plain.start + 72).robot('boingo', plain.start + 82, 0.5);
   b.robot('buzzbolt', plain.start + 88);
+
+  for (const at of [14, 34, 50, 66, 80, 96]) b.meteor(plain.start + at);
 
   // ------------------------------------------------ a second base, on a hill
   const hill = climb(b, { height: 4, top: 26 });
@@ -142,6 +145,8 @@ function buildMoonBase() {
   swarm(b, lastPlain.start + 38);
   b.robot('blockhead', lastPlain.start + 50).robot('buzzbolt', lastPlain.start + 58);
   b.robot('rumbleball', lastPlain.start + 66);
+
+  for (const at of [18, 44, 62]) b.meteor(lastPlain.start + at);
 
   // ------------------------------------------------ Snapjaw and the gate
   const last = gateRun(b, { length: 60, flag: 'before-the-boss' });

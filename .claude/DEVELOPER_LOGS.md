@@ -4,6 +4,24 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 40-43: Moon Base
+
+On the moon, everything falls slowly. That one sentence turned out to be most of a level.
+
+Gravity used to be one number for the whole game. Now a level can bring its own, and Moon Base brings 3.5 instead of 10. The first test drive was glorious and hopeless: cars soared, tipped over and landed on their noses, because a long jump gives you plenty of time to lean too far. So on the moon a car may only lean 12 degrees, and it comes down on its wheels.
+
+Then we measured before we dug. Flat out, off a 16 degree rim, a car flies about 31 m without a booster. Steeper rims made it worse, since the kink robs you of your run-up. So most craters are 25 m or less. The giant one is 36 m, and it only works because you jump off high ground. Miss any of them and you're not stuck: you land among the robots at the bottom, and the sides are gentle enough to climb out.
+
+The prize across the giant crater is hover pads. They fit where wheels go, glide over sand and ice, and hold their height across a gap for a few seconds before giving up.
+
+The scenery comes from the design's own shapes, down to the dimple in the meteor. One thing the design couldn't warn us about: a boosted jump goes so high that the ground left the screen, and you were flying blind. The camera now pulls back until you can see where you'll land.
+
+Last came the meteors. Like every danger here, they play fair. A shadow grows on the ground for more than a second, inside a ring that shows how far the blast reaches, and only then does the rock streak in. At full speed you arrive just as it does. Brake, or boost.
+
+A surprise from the test pilots: a helicopter allowed 6 m up on this level barely got scratched, so the ceiling is 4 m, the same as on the ground levels.
+
+---
+
 ## 2026-12-29 — Stages 18b-18d: One robot, two screens
 
 The robots could count to two. Now the two iPads had to agree on where they were.
