@@ -4,6 +4,22 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 58-60: The backgrounds come alive
+
+The new designs arrived moving. Lightning over the volcano, northern lights, the Earth turning behind the moon. Each one was a single screen that redrew itself, whole, over and over. We needed a kilometre of each, at sixty frames a second, with a fight going on in front.
+
+So we split every scene in two. What stands still (mountains, dunes, the nebula) is painted once, as the level opens, with the design's own recipe, and the graphics chip slides it along. What moves (lava streams, snow, windmill sails, butterflies) is drawn fresh each frame. Painting takes about fifty thousandths of a second on the Mac.
+
+The catch was the join. A painted mountain range is 1,680 pixels wide, and then it starts again. The design's mountains come from random bumps that never repeat, so the far end met the near end at a cliff. We bent the randomness into a circle: it now arrives back exactly where it began, and there's a test that walks across the join.
+
+With that behind it, the old ground looked like a brown wall. So the ground got the same care: soil that darkens as it goes down, stones, and a thick edge of grass, sand, snow or moon dust. The edge is one long strip following the road. Our worry was grass on a thin arch dangling into the cave below, so each strip first asks how deep the earth is under it, and stops there.
+
+One trap we stepped round without being able to see it. A tablet's chip rounds off big numbers, and a texture that counts all the way up a long level can turn to mush at the far end while looking perfect on a Mac. So the strips count from near zero over and over, and the shaders ask for full precision. We haven't yet watched it run on a real iPad.
+
+Ice still doesn't get a thick edge. It stays a thin shiny line, because a player has to know, at a glance, that this bit is slippery. The old backdrop, snowfall, eruption, pterodactyls and stars are gone; so is this afternoon's volcano, which lasted about four hours.
+
+---
+
 ## 2026-12-29 — Clankosaurus, third round, and the empty chest
 
 The kids found the safe spot. Park at the far end of the arena, hold down Fire, and wait. The dinosaur stood there and took it.

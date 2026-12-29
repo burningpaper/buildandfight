@@ -24,8 +24,6 @@ const WHITE = 0xffffff;
 const SAIL = '#f4f6fb';
 const HUB = '#ffc928';
 const GLOW = 0xfff3b0;
-/** Solid, not see-through: overlapping see-through puffs show as rings. */
-const FAR_CLOUD = 0xf6e4f5;
 
 const DASH_M = 1.1;
 const DASH_EVERY_M = 1.9;
@@ -48,18 +46,13 @@ const SAIL_SPEED = 0.9;
 interface View {
   left: number;
   width: number;
-  bottom: number;
 }
 
-/** The far cloud bank fills this much of the bottom of the screen, metres, however high you are. */
-const FAR_BANK_M = 1.7;
-
 export class CloudsView {
-  /** Behind the cars: a far bank of cloud, windmills, streaks and chest glows. */
+  /** Behind the cars: windmills, streaks and chest glows. */
   readonly behind = new Container();
   /** In front of everything on the ground: the sea of cloud. */
   readonly front = new Graphics();
-  private readonly farBank = new Graphics();
   private readonly streaks = new Graphics();
   private readonly glows = new Graphics();
   private readonly sails: Graphics[] = [];
@@ -69,8 +62,7 @@ export class CloudsView {
     private readonly level: LevelData,
     private readonly calm: boolean,
   ) {
-    for (const g of [this.farBank, this.streaks, this.glows, this.front]) g.scale.set(1 / CM);
-    this.behind.addChild(this.farBank);
+    for (const g of [this.streaks, this.glows, this.front]) g.scale.set(1 / CM);
     for (const item of level.scenery ?? []) if (item.kind === 'windmill') this.addWindmill(item.x, item.y, item.scale);
     this.behind.addChild(this.glows, this.streaks);
   }
@@ -83,8 +75,7 @@ export class CloudsView {
     this.streaks.clear();
     for (const gust of gusts.gusts) this.drawGust(gust, gusts.strength(gust), left, right);
     this.drawGlows(isOpen);
-    if (this.level.cloudSeaY !== undefined) this.drawPuffs(this.front, -this.level.cloudSeaY, left, right, WHITE);
-    this.drawPuffs(this.farBank, -view.bottom - FAR_BANK_M, left, right, FAR_CLOUD);
+    if (this.level.cloudSeaY !== undefined) this.drawPuffs(this.front, -this.level.cloudSeaY, left, right);
   }
 
   /** The artboard's windmill: a tapering white tower and three sails round a yellow hub. */
@@ -145,7 +136,7 @@ export class CloudsView {
   }
 
   /** Fat round puffs along the top, and solid cloud below. Each puff's size comes from where it is, so they don't flicker. */
-  private drawPuffs(g: Graphics, top: number, left: number, right: number, colour: number): void {
+  private drawPuffs(g: Graphics, top: number, left: number, right: number): void {
     g.clear();
     const drift = this.calm ? 0 : this.clock * 0.35;
     const first = Math.floor((left - 4 - drift) / PUFF_EVERY_M);
@@ -155,6 +146,6 @@ export class CloudsView {
       const x = (i * PUFF_EVERY_M + drift + wobble) * CM;
       g.circle(x, (top + 0.9 - wobble * 0.5) * CM, (1.5 + wobble * 0.8) * CM);
     }
-    g.rect((left - 6) * CM, (top + 0.8) * CM, (right - left + 12) * CM, 30 * CM).fill(colour);
+    g.rect((left - 6) * CM, (top + 0.8) * CM, (right - left + 12) * CM, 30 * CM).fill(WHITE);
   }
 }

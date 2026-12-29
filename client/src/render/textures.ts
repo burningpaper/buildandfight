@@ -13,7 +13,8 @@ const PART_SVGS = import.meta.glob('../../../art/parts/*.svg', {
   eager: true,
 }) as Record<string, string>;
 
-const WORLD_SVGS = import.meta.glob('../../../art/world/*.svg', {
+// The design's first, flat scenery isn't loaded: render/living paints its place.
+const WORLD_SVGS = import.meta.glob(['../../../art/world/*.svg', '!**/{arena-sky,cloud,hills-far,hills-near,sun,tree}.svg'], {
   query: '?raw',
   import: 'default',
   eager: true,

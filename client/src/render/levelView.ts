@@ -9,6 +9,8 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { GroundPoint } from '../../../shared/level/features.ts';
 import type { LevelData, LevelRock } from '../../../shared/level/types.ts';
+import { GroundView } from './ground/groundView.ts';
+import { leafyTree } from './living/paint.ts';
 import { drawScenery } from './scenery.ts';
 import { requireTexture, type TextureSet } from './textures.ts';
 import { GREEN_HILLS_THEME, type LevelTheme } from './themes.ts';
@@ -16,8 +18,11 @@ import { GREEN_HILLS_THEME, type LevelTheme } from './themes.ts';
 /** How deep a sinking pit's dark sand is drawn, in metres: deep enough to hide a car that has sunk. */
 const PIT_DEPTH_DRAWN = 1.6;
 
+/** How far trees lean in the breeze, radians. */
+const SWAY = 0.035;
+
 /** Sizes of the world art, in metres. */
-const ART_HEIGHT_M = { tree: 4.2, checkpoint: 2.6, chest: 1.3, chestLight: 2.2, gate: 7.2 } as const;
+const ART_HEIGHT_M = { tree: 4.6, checkpoint: 2.6, chest: 1.3, chestLight: 2.2, gate: 7.2 } as const;
 
 interface Flag {
   sprite: Sprite;
@@ -48,6 +53,10 @@ export class LevelView {
   private readonly rocks = new Map<string, Sprite[]>();
   private readonly debris: Debris[] = [];
   private readonly glows: ChestGlow[] = [];
+  readonly ground: GroundView;
+  private readonly trees: Sprite[] = [];
+  /** The two kinds of tree, painted. */
+  private leaves: Texture[] = [];
   private clock = 0;
 
   constructor(
@@ -57,11 +66,12 @@ export class LevelView {
     private readonly calm = false,
   ) {
     this.root.addChild(this.behind);
-    for (const tree of level.trees) this.behind.addChild(this.standing('tree', tree.x, tree.y, ART_HEIGHT_M.tree * tree.scale));
+    if (level.trees.length) this.leaves = [4, 5].map((seed) => leafyTree(seed, '#1c6b4a', '#2f9d63', '#7fd98c', '#7a4a2c'));
+    level.trees.forEach((tree, i) => this.addTree(tree, i));
     if (level.scenery?.length) this.behind.addChild(drawScenery(level.scenery));
     if (level.gate) this.behind.addChild(this.standing('boss-gate', level.gate.x, level.gate.y, ART_HEIGHT_M.gate));
-    this.root.addChild(drawGround(level, theme));
-    if (theme.ground.craters) this.root.addChild(drawCraterMarks(level, theme.ground.craters));
+    this.ground = new GroundView(level, theme.ground);
+    this.root.addChild(this.ground.root);
     drawPits(this.front, level);
 
     level.checkpoints.forEach((checkpoint, index) => {
@@ -148,7 +158,10 @@ export class LevelView {
 
   update(dt: number): void {
     this.clock += dt;
-    if (!this.calm) this.bobSkyChests();
+    if (!this.calm) {
+      this.bobSkyChests();
+      for (const tree of this.trees) tree.skew.x = -Math.sin(this.clock * 1.1 + tree.x) * SWAY;
+    }
     for (let i = this.glows.length - 1; i >= 0; i--) {
       const glow = this.glows[i]!;
       glow.age += dt;
@@ -179,6 +192,24 @@ export class LevelView {
         this.debris.splice(i, 1);
       }
     }
+  }
+
+  /** Gives back the pictures painted for this level. The view can't be used after. */
+  destroy(): void {
+    this.ground.destroy();
+    for (const tree of this.trees) tree.destroy();
+    for (const texture of this.leaves) texture.destroy(true);
+  }
+
+  private addTree({ x, y, scale }: LevelData['trees'][number], i: number): void {
+    const texture = this.leaves[i % this.leaves.length]!;
+    const tree = new Sprite(texture);
+    tree.anchor.set(0.5, 1);
+    tree.scale.set((ART_HEIGHT_M.tree * scale) / texture.height);
+    // Its foot goes a little into the grass.
+    tree.position.set(x, -y + 0.15);
+    this.trees.push(tree);
+    this.behind.addChild(tree);
   }
 
   /** Chests in the sky float gently up and down. */
@@ -223,62 +254,6 @@ function flip(points: readonly GroundPoint[]): number[] {
   return points.flatMap(([x, y]) => [x, -y]);
 }
 
-function drawGround(level: LevelData, theme: LevelTheme): Graphics {
-  const g = new Graphics();
-  const colours = theme.ground;
-  for (const shape of level.earth) g.poly(flip(shape)).fill(colours.earth);
-  if (colours.earthShade) for (const shape of level.earthShade ?? []) g.poly(flip(shape)).fill(colours.earthShade);
-  for (const shape of level.caves) g.poly(flip(shape)).fill(colours.cave);
-  for (const stroke of level.strokes) {
-    if (stroke.points.length < 2) continue;
-    const style = colours.strokes[stroke.style];
-    if (style.slab) {
-      const under = [...stroke.points].reverse().map(([x, y]) => [x, y - style.slab!] as GroundPoint);
-      g.poly(flip([...stroke.points, ...under])).fill(style.colour);
-    }
-    g.poly(flip(stroke.points), false).stroke({ color: style.colour, width: style.width, join: 'round', cap: 'round' });
-    if (!style.light) continue;
-    g.poly(flip(stroke.points.map(([x, y]) => [x, y + 0.08] as GroundPoint)), false).stroke({
-      color: style.light,
-      width: 0.08,
-      join: 'round',
-      cap: 'round',
-    });
-  }
-  if (!colours.craters) for (const shape of level.earth) drawPebbles(g, shape, level.caves, colours.pebble);
-  return g;
-}
-
-/** The road's height at x, between the two corners either side of it. */
-function roadHeight(road: readonly (readonly [number, number])[], x: number): number {
-  const next = road.findIndex(([px]) => px >= x);
-  if (next <= 0) return road.at(next)![1];
-  const [x0, y0] = road[next - 1]!;
-  const [x1, y1] = road[next]!;
-  return x1 === x0 ? y1 : y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
-}
-
-/** Sizes of the little craters on the Moon artboard: half widths, metres. */
-const CRATER_MARKS_M = [0.75, 1.05, 0.9, 0.7] as const;
-
-/** Little round craters dotted over the moon's rock, as on its artboard: a flat oval with a darker one inside. */
-function drawCraterMarks(level: LevelData, colours: { rim: string; hollow: string }): Graphics {
-  // In centimetres, so small ovals stay round.
-  const marks = new Graphics();
-  marks.scale.set(0.01);
-  const road = level.chains.filter((c) => !c.loop).flatMap((c) => c.points);
-  let i = 0;
-  for (let x = level.bounds.left + 3; x < level.bounds.right - 3; x += 3.7 + ((i * 7) % 5) * 0.6, i++) {
-    const half = CRATER_MARKS_M[i % CRATER_MARKS_M.length]!;
-    // Below the lowest ground anywhere over it, so none pokes out of a slope.
-    const under = [x - half, x, x + half].map((at) => roadHeight(road, at));
-    const y = Math.min(...under) - 1.3 - ((i * 3) % 4) * 0.75;
-    marks.ellipse(x * 100, -y * 100, half * 100, half * 30).fill(colours.rim);
-    marks.ellipse(x * 100, (-y + 0.045) * 100, half * 80, half * 20).fill(colours.hollow);
-  }
-  return marks;
-}
-
 /**
  * Each sinking pit as bands of darker and darker sand under its surface, like
  * the design's pit. It's drawn in front of the cars, so a car sinking into
@@ -302,34 +277,4 @@ function drawPits(g: Graphics, level: LevelData): void {
     // The pit's lip: a sandy line along the surface, so it reads as sand a car rests on.
     g.poly(flip(surface), false).stroke({ color: '#d98f3a', width: 0.12, join: 'round', cap: 'round' });
   }
-}
-
-/** Pebbles at steady spacing, a little below the top of the earth. */
-function drawPebbles(g: Graphics, outline: readonly GroundPoint[], caves: readonly GroundPoint[][], colour: string): void {
-  for (let i = 0; i < outline.length - 1; i++) {
-    const [ax, ay] = outline[i]!;
-    const [bx, by] = outline[i + 1]!;
-    if (Math.abs(bx - ax) < 0.5) continue;
-    const length = Math.hypot(bx - ax, by - ay);
-    for (let d = 2.5; d < length; d += 5.5) {
-      const t = d / length;
-      const x = ax + (bx - ax) * t;
-      const y = ay + (by - ay) * t;
-      const below = 1 + ((x * 7.3) % 2.2);
-      if (!inside(outline, x, y - below - 0.3)) continue;
-      if (caves.some((cave) => inside(cave, x, y - below))) continue;
-      g.roundRect(x - 0.35, -y + below, 0.7, 0.26, 0.13).fill(colour);
-    }
-  }
-}
-
-/** Even-odd point-in-polygon test. */
-function inside(polygon: readonly GroundPoint[], x: number, y: number): boolean {
-  let result = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, yi] = polygon[i]!;
-    const [xj, yj] = polygon[j]!;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) result = !result;
-  }
-  return result;
 }

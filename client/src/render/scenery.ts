@@ -17,6 +17,9 @@ const BONE = '#fff5df';
 const BONE_SHADE = '#a8733c';
 const CACTUS = '#2f8f5b';
 const CACTUS_LIGHT = '#7fd09a';
+/** A full-size pine's height on the artboard, and how many tiers of branches it has. */
+const PINE_PX = 145;
+const PINE_TIERS = 6;
 /** Drawn in centimetres, then scaled down, so small round things stay round. */
 const CM = 100;
 
@@ -39,18 +42,22 @@ function placer(item: SceneryItem, ax: number, ay: number): (px: number, py: num
   return (px, py) => [(item.x + (px - ax) * k) * CM, -(item.y + (ay - py) * k) * CM];
 }
 
-/**
- * A snowy pine, from the Ice artboard: a brown trunk under two green tiers,
- * each with snow on top. Anchored at the foot of the trunk.
- */
+/** A snowy pine, as the design paints it, standing with its foot in the snow. Anchored at the foot of the trunk. */
 function drawPine(g: Graphics, item: SceneryItem): void {
   const at = placer(item, 0, 0);
   const poly = (points: [number, number][], colour: string) => g.poly(points.flatMap(([x, y]) => at(x, y))).fill(colour);
-  poly([[-6, 2], [6, 2], [6, -20], [-6, -20]], '#6b4529');
-  poly([[0, -96], [50, -18], [-50, -18]], '#2f7f77');
-  poly([[0, -130], [40, -66], [-40, -66]], '#2f7f77');
-  poly([[0, -130], [20, -98], [4, -104], [-18, -98]], '#ffffff');
-  poly([[0, -76], [30, -48], [4, -56], [-28, -48]], '#ffffff');
+  const h = PINE_PX;
+  poly([[-h * 0.025, 2], [h * 0.025, 2], [h * 0.025, -h * 0.14], [-h * 0.025, -h * 0.14]], '#4b3022');
+  for (let i = 0; i < PINE_TIERS; i++) {
+    const v = i / PINE_TIERS;
+    const y = -h * (0.1 + v * 0.7);
+    const w = h * 0.26 * (1 - v * 0.78);
+    const top = y - h * 0.3 * (1 - v * 0.3);
+    const tall = y - top;
+    poly([[0, top], [w, y], [w * 0.5, y - 3], [w * 0.2, y + 5], [-w * 0.25, y - 2], [-w * 0.6, y + 4], [-w, y]], '#2f8a86');
+    poly([[0, top], [-w * 0.1, y], [-w * 0.6, y + 4], [-w, y]], '#1d5f69');
+    poly([[0, top], [w * 0.5, y - tall * 0.42], [w * 0.22, y - tall * 0.36], [0, y - tall * 0.5], [-w * 0.3, y - tall * 0.34], [-w * 0.56, y - tall * 0.38]], '#ffffff');
+  }
 }
 
 /** A saguaro: a trunk with two arms, and a light stripe down it. */

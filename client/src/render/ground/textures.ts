@@ -1,0 +1,120 @@
+/**
+ * What the ground is made of, painted once as a level opens with the design's
+ * own recipe: soil that darkens with depth, stones and specks and wavy layers
+ * in it, and a thick uneven cap of grass, sand, snow or dust on top.
+ *
+ * Artboard px, as in the design. Everything repeats, so it runs on for ever.
+ */
+import type { Texture } from 'pixi.js';
+import { TAU, rng, rolling } from '../living/noise.ts';
+import { dot, everywhere, fade, line, oval, paint, poly, type Ctx } from '../living/paint.ts';
+import type { CapLook, GroundLook } from '../themes.ts';
+
+/** The artboard's pixels per metre (its car is 4 m long and 269 px). */
+export const PX_PER_M = 67;
+/** How wide (and, for the soil, tall) a piece is before it repeats. */
+export const PIECE_PX = 840;
+/** Room for grass above the surface. */
+export const ABOVE_PX = 34;
+/** The soil is at its darkest this far down. */
+export const SOIL_DEPTH_PX = 414;
+
+/** The bottom of the lowest band, at its thickest. */
+export const capBelowPx = ({ depth }: CapLook): number => Math.ceil(depth * 2) + 2;
+
+/** Just the soil's colour, from the surface down. */
+export const soilShade = ({ soil }: GroundLook): Texture =>
+  paint(4, SOIL_DEPTH_PX, (g) => {
+    g.fillStyle = fade(g, 0, SOIL_DEPTH_PX, ...soil);
+    g.fillRect(0, 0, 4, SOIL_DEPTH_PX);
+  });
+
+const LAYERS = 20;
+const STONES = 118;
+const SPECKS = 560;
+
+/** Everything in the soil, see-through, to lie over its colour. Repeats both ways. */
+export function soilDetail({ stone, detail }: GroundLook): Texture {
+  const all = (g: Ctx, draw: () => void) => {
+    for (const dy of [-PIECE_PX, 0, PIECE_PX]) {
+      g.save();
+      g.translate(0, dy);
+      everywhere(g, draw, PIECE_PX);
+      g.restore();
+    }
+  };
+  return paint(PIECE_PX, PIECE_PX, (g) => {
+    all(g, () => {
+      const r = rng(5);
+      for (let i = 0; i < LAYERS; i++) {
+        const points: [number, number][] = [];
+        for (let x = 0; x <= PIECE_PX; x += 14) points.push([x, i * (PIECE_PX / LAYERS) + (rolling(x, 190, i + 20, PIECE_PX) - 0.5) * 60]);
+        // Butt ends, or the round ones show twice at the join.
+        g.lineCap = 'butt';
+        line(g, points, i % 2 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,20,.10)', 8 + r() * 18);
+        g.lineCap = 'round';
+      }
+      if (detail) DETAIL[detail](g, r);
+      for (let i = 0; i < STONES; i++) {
+        const [x, y, q] = [r() * PIECE_PX, r() * PIECE_PX, 3 + r() * r() * 17];
+        oval(g, x, y + q * 0.22, q * 1.25, q * 0.8, 'rgba(0,0,20,.22)');
+        oval(g, x, y, q * 1.2, q * 0.74, stone);
+        oval(g, x - q * 0.3, y - q * 0.25, q * 0.6, q * 0.24, 'rgba(255,255,255,.16)');
+      }
+      for (let i = 0; i < SPECKS; i++) dot(g, r() * PIECE_PX, r() * PIECE_PX, 0.8 + r() * 1.7, r() < 0.5 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,20,.16)');
+    });
+  }, { repeat: true });
+}
+
+const DETAIL: Record<NonNullable<GroundLook['detail']>, (g: Ctx, r: () => number) => void> = {
+  /** Pale facets and forked cracks, deep in the ice. */
+  ice(g, r) {
+    for (let i = 0; i < 50; i++) {
+      const [x, y, l] = [r() * PIECE_PX, r() * PIECE_PX, 40 + r() * 90];
+      poly(g, [[x, y], [x + l, y - l * 0.3], [x + l * 0.7, y + l * 0.2]], 'rgba(255,255,255,.10)');
+      line(g, [[x, y], [x + l * 0.5, y + l * 0.3], [x + l * 0.4, y + l * 0.7]], 'rgba(225,248,255,.4)', 2);
+    }
+  },
+  /** Short curved marks where the wind has been. */
+  ripples(g, r) {
+    for (let i = 0; i < 60; i++) {
+      const [x, y] = [r() * PIECE_PX, r() * PIECE_PX];
+      line(g, [[x, y], [x + 40, y - 5], [x + 90, y + 2]], 'rgba(255,225,160,.24)', 3);
+    }
+  },
+};
+
+/** The thick edge along the top: three uneven bands, then grass and flowers. The surface is ABOVE_PX down. */
+export function capTexture(look: CapLook): Texture {
+  const { depth, edge, grass, flowers } = look;
+  return paint(PIECE_PX, ABOVE_PX + capBelowPx(look), (g) => {
+    g.translate(0, ABOVE_PX);
+    // Lowest band first: [how deep, its own noise].
+    ([[1.35, 41], [0.95, 42], [0.34, 43]] as const).forEach(([share, seed], i) => {
+      const bottom: [number, number][] = [];
+      for (let x = PIECE_PX; x >= 0; x -= 3) bottom.push([x, depth * share + (rolling(x, 21, seed, PIECE_PX) - 0.4) * depth * 0.9]);
+      poly(g, [[0, 0], [PIECE_PX, 0], ...bottom], edge[2 - i]!);
+    });
+    if (grass) everywhere(g, () => drawGrass(g, grass, flowers ?? []), PIECE_PX);
+  }, { repeat: true });
+}
+
+function drawGrass(g: Ctx, blades: readonly string[], flowers: readonly string[]): void {
+  const r = rng(5);
+  for (let x = 0; x < PIECE_PX; x += 1.5) {
+    const height = 6 + r() * 13;
+    const lean = (r() - 0.5) * 9;
+    g.strokeStyle = blades[Math.floor(r() * blades.length)]!;
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(x, 5);
+    g.quadraticCurveTo(x, -height * 0.5, x + lean, -height);
+    g.stroke();
+    if (!flowers.length || r() > 0.022) continue;
+    const stem = 12 + r() * 10;
+    line(g, [[x, 3], [x + 2, -stem]], '#2f8f4a', 2.4);
+    const petal = flowers[Math.floor(r() * flowers.length)]!;
+    for (let i = 0; i < 5; i++) dot(g, x + 2 + Math.cos((i / 5) * TAU) * 3.8, -stem + Math.sin((i / 5) * TAU) * 3.8, 3, petal);
+    dot(g, x + 2, -stem, 2.3, '#ffd84d');
+  }
+}

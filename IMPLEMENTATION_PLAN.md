@@ -1161,15 +1161,15 @@ How: still layers are painted once with the design's own code, made to repeat wi
 ## Stage 58: The paint box, and Dino Volcano
 Goal: The volcano screen as designed: painted mountains, smoke, lightning, lava streams, rocks, lava with crust and bubbles, embers.
 Success Criteria: Matches the design side by side on iPad and iPhone; no seams along the level; still under Reduce Motion; no slower than before.
-Status: In Progress
+Status: Complete. Code in client/src/render/living.
 
 ## Stage 59: The other six
 Goal: Green Hills, Dusty Dunes, Frozen Peak, Cloud Islands, Moon Base and the arena.
-Status: Not Started
+Status: Complete. One file each in client/src/render/living/scenes.
 
 ## Stage 60: The ground
 Goal: Layered soil with stones, and thick grass, sand, snow, moon dust or rock along the top, as designed, in every level.
-Status: Not Started
+Status: Complete, in client/src/render/ground. The volcano's pillars are made of the same ground, its lava follows the design, and the trees on the road are the painted ones, leaning in the breeze. Still to check by hand: frame rate on a real iPad.
 
 ---
 

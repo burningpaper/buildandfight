@@ -18,12 +18,11 @@ import { bossTextures, type BossTextures } from '../render/bossRig.ts';
 import { BossFall } from '../render/bossFall.ts';
 import { BossView } from '../render/bossView.ts';
 import type { ChestOpened } from '../net/profileClient.ts';
-import { Backdrop } from '../render/backdrop.ts';
+import { LivingBackdrop } from '../render/living/livingBackdrop.ts';
 import { CloudsView } from '../render/cloudsView.ts';
 import { DustView } from '../render/dustView.ts';
 import { ExplosionView } from '../render/explosionView.ts';
 import { HazardView } from '../render/hazardView.ts';
-import { EMBERS, SNOWFLAKES, Snowfall } from '../render/snowfall.ts';
 import { VolcanoView } from '../render/volcanoView.ts';
 import { themeFor } from '../render/themes.ts';
 import { LevelCards } from '../ui/levelCards.ts';
@@ -163,7 +162,7 @@ export interface FinishLink {
 
 export class DriveScreen {
   private readonly session: DriveSession;
-  private readonly backdrop: Backdrop;
+  private readonly backdrop: LivingBackdrop;
   private readonly world = new Container();
   private readonly camera: Camera;
   private readonly carView: VehicleView;
@@ -181,8 +180,6 @@ export class DriveScreen {
   private readonly volcanoView: VolcanoView | null;
   /** Valleys whose lava has been warned about. */
   private readonly lavaTold = new Set<string>();
-  /** Falling snow (or embers floating up), on levels whose theme has it. */
-  private readonly snowfall: Snowfall | null;
   private readonly cards: LevelCards | null;
   /** The boss and its panel, in the arena. */
   private readonly bossView: BossView | null;
@@ -240,11 +237,11 @@ export class DriveScreen {
     const opened = options.chests?.opened ?? [];
     this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened);
     const theme = themeFor(level.id);
-    this.backdrop = new Backdrop(worldArt, theme, prefersReducedMotion(), () => this.explosion.shakeScreen(0.14));
+    this.backdrop = new LivingBackdrop(level.id, prefersReducedMotion());
     this.camera = new Camera(theme.viewHeightM, theme.cameraPullsBack);
     this.levelView = new LevelView(level, worldArt, theme, prefersReducedMotion());
     this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
-    this.volcanoView = level.lava ? new VolcanoView(prefersReducedMotion()) : null;
+    this.volcanoView = level.lava ? new VolcanoView(prefersReducedMotion(), this.levelView.ground.paint) : null;
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
@@ -268,10 +265,7 @@ export class DriveScreen {
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
     this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result)) ?? (() => {});
-    const flakes = theme.snowfall ? SNOWFLAKES : theme.embers ? EMBERS : null;
-    this.snowfall = flakes ? new Snowfall(prefersReducedMotion(), Math.random, flakes) : null;
-    app.stage.addChild(this.backdrop.root, this.world);
-    if (this.snowfall) app.stage.addChild(this.snowfall.root);
+    app.stage.addChild(this.backdrop.back, this.world, this.backdrop.front);
 
     this.controls = new TouchControls(actionsFor(build), colour);
     ui.appendChild(this.controls.element);
@@ -356,7 +350,6 @@ export class DriveScreen {
     const { width, height } = this.options.app.screen;
     this.backdrop.resize(width, height);
     this.camera.resize(width, height);
-    this.snowfall?.resize(width, height);
   }
 
   private frame(dt: number): void {
@@ -392,7 +385,6 @@ export class DriveScreen {
     this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, {
       left: this.camera.leftEdge(),
       width: this.camera.visibleWidth(),
-      bottom: this.camera.bottomEdge(),
     });
     this.volcanoView?.update(run.lava, run.pillars, dt, { left: this.camera.leftEdge(), width: this.camera.visibleWidth() });
     this.bossFall?.update(dt);
@@ -405,7 +397,6 @@ export class DriveScreen {
     this.dropout?.update(dt);
     this.sendMove(dt);
     this.backdrop.update(this.camera.x, this.camera.usualPixelsPerMetre, this.time);
-    this.snowfall?.update(dt, this.camera.x, this.camera.pixelsPerMetre);
     this.controls.setCharge('boost', this.session.car.boostCharge());
     this.debug?.tick(dt);
   }
@@ -702,12 +693,10 @@ export class DriveScreen {
     this.cards?.element.remove();
     this.bossBar?.element.remove();
     this.healthPanel.element.remove();
-    app.stage.removeChild(this.backdrop.root, this.world);
-    if (this.snowfall) {
-      app.stage.removeChild(this.snowfall.root);
-      this.snowfall.root.destroy();
-    }
-    this.backdrop.root.destroy({ children: true });
+    app.stage.removeChild(this.backdrop.back, this.world, this.backdrop.front);
+    this.backdrop.destroy();
+    this.volcanoView?.destroy();
+    this.levelView.destroy();
     this.world.destroy({ children: true });
   }
 }
