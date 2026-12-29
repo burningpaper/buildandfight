@@ -1358,6 +1358,33 @@ How it is shared out: Stage 78 first. Then 79, 80 and 81 side by side, one agent
 
 ---
 
+# Milestone 18: The paint shop (asked for 2026-12-29)
+
+Pick colours from a palette in the garage and repaint your vehicle. Built overnight on sensible defaults, for the family to check in the morning.
+
+- **Where:** a Paint button by "Start again" turns the parts tray into a paint tray, and back.
+- **What:** twelve colours, and two places to put them: the body (car, helicopter or walker, with its cabin) and the parts (wheels, cannon, engine, wing and so on). One paint job goes with you to every body.
+- **Unpainted** means your own colour, so every save made so far looks exactly as it did.
+- **Orange and blue stay the players' colours** for names, health and the arrow (decision 1). Paint is only for vehicles.
+- Paint is part of the build, so saving, Undo and the other player's screen come with it. "Start again" takes the parts off but keeps the paint.
+
+## Stage 83: Paint in the rules and the save
+Goal: `shared/paint.ts`, carried by the build, cleaned by the server.
+Success Criteria: Old saves load unchanged; only palette colours get through; paint survives fitting, swapping body and Start again.
+Status: Complete
+
+## Stage 84: The paint tray, and painted vehicles everywhere
+Goal: The garage's Paint button and tray; paint in the level, on the win screen, and on the other player's device.
+Success Criteria: Works by touch, keyboard and screen reader on iPad and the smallest phone; no stutter for a player whose friend is painting; picture memory stays bounded.
+Status: Complete
+
+## Stage 85: Checked end to end
+Goal: Full unit and browser suites, and pictures looked at.
+Success Criteria: All pass; paint is still there after closing Safari.
+Status: Complete
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
@@ -1376,3 +1403,4 @@ How it is shared out: Stage 78 first. Then 79, 80 and 81 side by side, one agent
 14. **Dino Volcano (2026-12-29).** The walking robot is a third body, won from the chest; it steps over anything up to 1 m. Touching lava puts you back at the last flag, with no wreck. The level ends with Snapjaw. Finishing Moon Base opens both Dino Volcano and Clankosaurus.
 15. **Whispering Woods (2026-12-29).** A bit harder than Green Hills, easier than Dusty Dunes. Bridges sag and sway but never break; falling in the water puts you back at the last flag. The saw blade grinds robots harder than the drill, and only the drill breaks rocks. Green Hills opens both the Woods and Dusty Dunes. Snapjaw guards the gate; Chompbeetle comes later.
 16. **Drive, stop, fight, go on (2026-12-29).** A pack holds the road with a glowing energy fence, which dies when its last robot falls. After a wreck, beaten robots stay beaten and the survivors of that fight are whole again. Robots hit about 1.5 times as hard. 6 to 8 fights a level, then Snapjaw. Green Hills first; the other six levels wait for the players' verdict. Clankosaurus is unchanged.
+17. **Paint (2026-12-29).** Twelve colours, on two coats: the body and the parts. Paint belongs to the build and follows the player to every body. Orange and blue stay the players' own colours for names, health and the arrow, even on a repainted car. Two players may pick the same paint.

@@ -40,6 +40,7 @@ import { themeFor } from '../render/themes.ts';
 import { LevelCards } from '../ui/levelCards.ts';
 import { Camera } from '../render/camera.ts';
 import { LevelView } from '../render/levelView.ts';
+import { paintColours } from '../../../shared/paint.ts';
 import { partTextures, robotTextures, worldTextures } from '../render/textures.ts';
 import { RobotView } from '../render/robotView.ts';
 import { ShellView } from '../render/shellView.ts';
@@ -263,7 +264,7 @@ export class DriveScreen {
 
   static async create(options: DriveScreenOptions): Promise<DriveScreen> {
     const [parts, world, robots, boss] = await Promise.all([
-      partTextures(options.colour),
+      partTextures(paintColours(options.build, options.colour)),
       worldTextures(),
       robotTextures(),
       options.level.boss ? bossTextures() : null,
@@ -328,7 +329,7 @@ export class DriveScreen {
     app.stage.addChild(this.backdrop.back, this.world, this.backdrop.front);
 
     ui.appendChild(this.hitFlash.element);
-    this.controls = new TouchControls(actionsFor(build), colour);
+    this.controls = new TouchControls(actionsFor(build), paintColours(build, colour));
     ui.appendChild(this.controls.element);
     const top = document.createElement('div');
     top.className = 'drive-top';

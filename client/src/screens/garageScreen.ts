@@ -9,19 +9,22 @@
  * A Car / Helicopter / Walker switch picks the body. Only the car has axles, so
  * its wheels and springs come off for the others, and come back if you switch
  * to the car again. The walker is locked until its chest has been found.
+ *
+ * Paint swaps the parts tray for the paint tray (ui/paintTray.ts), and back.
  */
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
 import { PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
 import { mountPoint } from '../../../shared/placements.ts';
-import { AXLES, canFit, canLeaveGarage, fit, mountsFor, occupant, switchBody, tapMount } from '../../../shared/rules/build.ts';
+import { AXLES, canFit, canLeaveGarage, fit, mountsFor, occupant, stripParts, switchBody, tapMount } from '../../../shared/rules/build.ts';
 import { buildStats } from '../../../shared/rules/stats.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import type { Profile } from '../../../shared/profile.ts';
-import { emptyBuild } from '../../../shared/build.ts';
+import { paintColours, repaint, type Coat, type PaintColours, type PaintId } from '../../../shared/paint.ts';
 import type { Screen } from '../app.ts';
 import type { ProfileClient } from '../net/profileClient.ts';
 import { escapeHtml } from '../ui/html.ts';
-import { partIconUrl } from '../ui/partIcons.ts';
+import { PaintTray, paintSplash } from '../ui/paintTray.ts';
+import { paintedIconUrl } from '../ui/partIcons.ts';
 import { previewPercent, vehicleSvg } from '../ui/vehiclePreview.ts';
 
 const DRAG_THRESHOLD_PX = 8;
@@ -61,6 +64,9 @@ export class GarageScreen implements Screen {
   /** Set while this player is ready and waiting for the other one. */
   private waitingLabel: string | null = null;
   private readonly stopListening: () => void;
+  private readonly paintTray = new PaintTray((coat, paint) => this.paint(coat, paint));
+  /** The paint tray is out instead of the parts. */
+  private painting = false;
   /** The helicopter's turbo rotor, kept while you try another body. */
   private parkedRotor: PartId | null = null;
   /** The car's wheels and springs, kept while you try another body. */
@@ -108,13 +114,19 @@ export class GarageScreen implements Screen {
         <section class="panel garage__vehicle" aria-labelledby="garage-vehicle-title">
           <div class="panel__head">
             <div class="panel__titles"><h2 id="garage-vehicle-title">Your vehicle</h2><span class="garage__hint" aria-live="polite"></span></div>
-            <button type="button" class="soft-button garage__clear">Start again</button>
+            <div class="garage__tools">
+              <button type="button" class="soft-button garage__paint" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4H17V10H4ZM17 7H21V13H12V16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 16H14V22H10Z" fill="currentColor"/></svg>
+                <span>Paint</span>
+              </button>
+              <button type="button" class="soft-button garage__clear">Start again</button>
+            </div>
           </div>
           <div class="garage__stage">
             <div class="garage__beam garage__beam--left"></div>
             <div class="garage__beam garage__beam--right"></div>
             <div class="garage__car"></div>
-            ${this.bodySwitch(profile.colour)}
+            ${this.bodySwitch()}
           </div>
           <div class="garage__stats"></div>
         </section>
@@ -128,11 +140,11 @@ export class GarageScreen implements Screen {
       <div class="toast" role="status" hidden><span>Started again.</span><button type="button" class="toast__action">Undo</button></div>`;
   }
 
-  private bodySwitch(colour: string): string {
+  private bodySwitch(): string {
     const options = BODIES.map((body) => {
-      const { name, art } = BODY_LABELS[body];
+      const { name } = BODY_LABELS[body];
       return `<button type="button" role="radio" class="body-switch__option" data-body="${body}" aria-checked="false">
-        <img src="${partIconUrl(art, colour)}" alt="" draggable="false" /><span>${name}</span>
+        <img alt="" draggable="false" /><span>${name}</span>
       </button>`;
     }).join('');
     return `<div class="body-switch" role="radiogroup" aria-label="Vehicle body">${options}</div>`;
@@ -147,7 +159,7 @@ export class GarageScreen implements Screen {
     tray.innerHTML = PART_IDS.map(
       (id) => `
       <button type="button" class="part-tile" data-part="${id}">
-        <img src="${partIconUrl(id, this.options.player.profile.colour)}" alt="" draggable="false" />
+        <img alt="" draggable="false" />
         <span class="part-tile__name"></span>
       </button>`,
     ).join('');
@@ -159,10 +171,12 @@ export class GarageScreen implements Screen {
       });
       tile.addEventListener('pointerdown', (event) => this.startDrag(event, part));
     }
+    tray.after(this.paintTray.element);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerCancel);
 
+    this.root.querySelector('.garage__paint')!.addEventListener('click', () => this.setPainting(!this.painting));
     this.root.querySelector('.garage__clear')!.addEventListener('click', () => this.startAgain());
     this.root.querySelector('.toast__action')!.addEventListener('click', () => this.undo());
     this.root.querySelector('.garage__go')!.addEventListener('click', () => this.go());
@@ -188,6 +202,19 @@ export class GarageScreen implements Screen {
     this.justFitted = before === part ? null : mount;
     this.render();
     this.justFitted = null;
+  }
+
+  private setPainting(painting: boolean): void {
+    this.painting = painting;
+    this.render();
+  }
+
+  private paint(coat: Coat, paint: PaintId): void {
+    this.change(repaint(this.build, coat, paint));
+    this.render();
+    const car = this.root.querySelector<HTMLElement>('.garage__car')!;
+    car.querySelector('.garage__svg')!.classList.add('is-painted');
+    car.append(paintSplash(paint));
   }
 
   private switchTo(body: Body): void {
@@ -272,8 +299,9 @@ export class GarageScreen implements Screen {
 
   private startAgain(): void {
     this.undoBuild = this.build;
-    this.change(switchBody(emptyBuild(), bodyOf(this.build)));
+    this.change(stripParts(this.build));
     this.selected = this.firstMissingPart() ?? 'cabin';
+    this.painting = false;
     this.render();
     const toast = this.root.querySelector<HTMLElement>('.toast')!;
     toast.hidden = false;
@@ -283,7 +311,8 @@ export class GarageScreen implements Screen {
 
   private undo(): void {
     if (!this.undoBuild) return;
-    this.change(this.undoBuild);
+    // Only the parts come back: a coat of paint put on since stays.
+    this.change({ ...this.undoBuild, paint: this.build.paint });
     this.undoBuild = null;
     this.root.querySelector<HTMLElement>('.toast')!.hidden = true;
     this.selected = null;
@@ -297,6 +326,7 @@ export class GarageScreen implements Screen {
       return;
     }
     this.selected = check.missing[0]!.part;
+    this.painting = false;
     this.render();
     this.shake(this.root.querySelector('.garage__go'));
   }
@@ -327,7 +357,7 @@ export class GarageScreen implements Screen {
       if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_THRESHOLD_PX) return;
       drag.ghost = document.createElement('img');
       drag.ghost.className = 'drag-ghost';
-      drag.ghost.src = partIconUrl(drag.part, this.options.player.profile.colour);
+      drag.ghost.src = paintedIconUrl(drag.part, this.colours());
       drag.ghost.alt = '';
       document.body.appendChild(drag.ghost);
       this.selected = drag.part;
@@ -365,13 +395,37 @@ export class GarageScreen implements Screen {
 
   // ------------------------------------------------------------ drawing
 
+  private colours(): PaintColours {
+    return paintColours(this.build, this.options.player.profile.colour);
+  }
+
+  /** The tray's pictures and the body switch wear the vehicle's paint too. */
+  private renderPaint(): void {
+    const colours = this.colours();
+    const dress = (selector: string, art: Parameters<typeof paintedIconUrl>[0]) => {
+      const img = this.root.querySelector<HTMLImageElement>(`${selector} img`)!;
+      const url = paintedIconUrl(art, colours);
+      if (img.src !== url) img.src = url;
+    };
+    for (const id of PART_IDS) dress(`.part-tile[data-part="${id}"]`, id);
+    for (const body of BODIES) dress(`.body-switch__option[data-body="${body}"]`, BODY_LABELS[body].art);
+    this.paintTray.show(colours);
+
+    this.root.querySelector<HTMLElement>('.garage__tray')!.hidden = this.painting;
+    this.paintTray.element.hidden = !this.painting;
+    this.root.querySelector('#garage-parts-title')!.textContent = this.painting ? 'Paint shop' : 'Your parts';
+    this.root.querySelector<HTMLElement>('.garage__found')!.hidden = this.painting;
+    const button = this.root.querySelector<HTMLButtonElement>('.garage__paint')!;
+    button.setAttribute('aria-pressed', String(this.painting));
+  }
+
   private render(): void {
     const { profile } = this.options.player;
     const owned = this.options.player.owned();
     const check = canLeaveGarage(this.build);
 
     const car = this.root.querySelector<HTMLElement>('.garage__car')!;
-    car.innerHTML = vehicleSvg(this.build, profile.colour, 'garage__svg') + this.mountButtons(check);
+    car.innerHTML = vehicleSvg(this.build, profile.colour, 'garage__svg') + (this.painting ? '' : this.mountButtons(check));
     for (const button of car.querySelectorAll<HTMLButtonElement>('.mount')) {
       button.addEventListener('click', () => this.tap(button.dataset.mount as MountId));
     }
@@ -403,6 +457,7 @@ export class GarageScreen implements Screen {
     this.root.querySelector('.garage__found')!.textContent = `${PART_IDS.filter((id) => owned.has(id)).length} of ${PART_IDS.length} found`;
     this.root.querySelector('.garage__hint')!.textContent = this.hint();
     this.renderStats();
+    this.renderPaint();
 
     const go = this.root.querySelector<HTMLButtonElement>('.garage__go')!;
     const waiting = check.ok && this.waitingLabel !== null;
@@ -443,6 +498,7 @@ export class GarageScreen implements Screen {
   }
 
   private hint(): string {
+    if (this.painting) return 'Pick a colour';
     const part = this.selected;
     if (!part) return 'Pick a part, then tap a mount';
     if (bodyOf(this.build) === 'helicopter' && (isRolling(part) || part === 'spring')) return 'Helicopters have skids, not wheels';

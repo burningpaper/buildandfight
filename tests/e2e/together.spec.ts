@@ -26,6 +26,34 @@ test('two browsers meet with a code and each sees the other building', async ({ 
   await two.waitForTimeout(800); // the garage batches saves for a moment
 });
 
+test('a new coat of paint shows on the other device, in the garage and out driving', async ({ browser }) => {
+  const { one, two } = await meet(browser);
+  const errors: string[] = [];
+  for (const page of [one, two]) page.on('pageerror', (error) => errors.push(error.message));
+  const cabin = one.locator('.partner-strip__car .part--cabin');
+  const paint = async (name: string, hex: string) => {
+    await two.getByRole('button', { name: 'Paint' }).click();
+    await two.getByRole('radio', { name }).click();
+    await expect.poll(() => cabin.getAttribute('href')).toContain(encodeURIComponent(hex));
+    await two.getByRole('button', { name: 'Paint' }).click();
+  };
+  await paint('Pink', '#ff6fbd');
+  await one.getByRole('button', { name: 'Go and explore' }).click();
+  await two.getByRole('button', { name: 'Go and explore' }).click();
+  await bothPick(one, two);
+  await expect(one.getByRole('button', { name: 'Drive right' })).toBeVisible();
+
+  // Back for another colour while Player 1 is out: their car is drawn again when they return.
+  await two.getByRole('button', { name: 'Back to the garage' }).click();
+  await two.getByRole('button', { name: 'Paint' }).click();
+  await two.getByRole('radio', { name: 'Blue' }).click();
+  await two.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(two);
+  await expect(two.getByRole('button', { name: 'Drive right' })).toBeVisible();
+  await one.waitForTimeout(800);
+  expect(errors).toEqual([]);
+});
+
 test('the game starts when both are ready', async ({ browser }) => {
   const { one, two } = await meet(browser);
   await one.getByRole('button', { name: 'Go and explore' }).click();

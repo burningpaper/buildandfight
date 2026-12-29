@@ -1,11 +1,12 @@
 /**
- * Turns the part SVGs into textures, painted in a player's colour.
+ * Turns the part SVGs into textures, painted in a vehicle's colours.
  *
  * Each part file paints with `currentColor`; we swap that word for the
- * player's colour as the file loads, then rasterise it at 3x so it stays
+ * colour that part is painted as the file loads, then rasterise it at 3x so it stays
  * crisp when the camera zooms (spec §5 "Artwork").
  */
 import { Texture } from 'pixi.js';
+import { colourOfArt, type PaintColours } from '../../../shared/paint.ts';
 
 const PART_SVGS = import.meta.glob('../../../art/parts/*.svg', {
   query: '?raw',
@@ -60,12 +61,50 @@ export type TextureSet = Map<string, Texture>;
 
 const cache = new Map<string, Promise<TextureSet>>();
 
-/** All part textures in one colour. Cached, so asking twice is free. */
-export function partTextures(colour: string): Promise<TextureSet> {
-  let pending = cache.get(colour);
+const isPainted = (svg: string) => svg.includes('currentColor');
+const PAINTED_SVGS = Object.fromEntries(Object.entries(PART_SVGS).filter(([, svg]) => isPainted(svg)));
+const PLAIN_SVGS = Object.fromEntries(Object.entries(PART_SVGS).filter(([, svg]) => !isPainted(svg)));
+
+/**
+ * How many paint jobs are kept ready. An iPad has little room for pictures,
+ * and there are far more ways to paint a car than fit. One that's let go of is
+ * freed once nothing on screen uses it.
+ */
+const KEPT_PAINT_JOBS = 3;
+const paintJobs = new Map<string, Promise<TextureSet>>();
+
+/** All part textures for a vehicle painted like this. The last few are cached, so asking twice is free. */
+export function partTextures(colours: PaintColours): Promise<TextureSet> {
+  const key = `${colours.body}|${colours.parts}`;
+  const pending = paintJobs.get(key) ?? loadPaintJob(colours);
+  // Last in the map is the newest used.
+  paintJobs.delete(key);
+  paintJobs.set(key, pending);
+  // One that failed isn't kept, so the next try can work.
+  pending.catch(() => {
+    if (paintJobs.get(key) === pending) paintJobs.delete(key);
+  });
+  for (const oldest of paintJobs.keys()) {
+    if (paintJobs.size <= KEPT_PAINT_JOBS) break;
+    paintJobs.delete(oldest);
+  }
+  return pending;
+}
+
+async function loadPaintJob(colours: PaintColours): Promise<TextureSet> {
+  const [plain, painted] = await Promise.all([
+    plainTextures(),
+    loadSet(PAINTED_SVGS, (svg, name) => svg.replaceAll('currentColor', colourOfArt(name, colours))),
+  ]);
+  return new Map([...plain, ...painted]);
+}
+
+/** The parts that look the same whatever colour the vehicle is. */
+function plainTextures(): Promise<TextureSet> {
+  let pending = cache.get('plain-parts');
   if (!pending) {
-    pending = loadSet(PART_SVGS, (svg) => svg.replaceAll('currentColor', colour));
-    cache.set(colour, pending);
+    pending = loadSet(PLAIN_SVGS, (svg) => svg);
+    cache.set('plain-parts', pending);
   }
   return pending;
 }
@@ -109,11 +148,11 @@ export function readViewBox(svg: string, name: string): ArtBox {
   return { x, y, w, h };
 }
 
-async function loadSet(files: Record<string, string>, prepare: (svg: string) => string, scale = TEXTURE_SCALE): Promise<TextureSet> {
+async function loadSet(files: Record<string, string>, prepare: (svg: string, name: string) => string, scale = TEXTURE_SCALE): Promise<TextureSet> {
   const entries = await Promise.all(
     Object.entries(files).map(async ([path, svg]) => {
       try {
-        return [fileName(path), await rasterise(prepare(svg), scale)] as const;
+        return [fileName(path), await rasterise(prepare(svg, fileName(path)), scale)] as const;
       } catch (error) {
         throw new Error(`could not load art ${fileName(path)}`, { cause: error });
       }

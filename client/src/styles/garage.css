@@ -59,6 +59,8 @@
   min-height: 0;
   border-radius: 18px;
   overflow: hidden;
+  /* The floor runs on far below. Clipped, not just hidden, or a stray nudge could scroll the vehicle out of place. */
+  overflow: clip;
   background: #1a2348;
   display: flex;
   align-items: flex-end;
@@ -796,5 +798,287 @@
   .garage__car.is-swapping .garage__svg,
   .garage__svg .vehicle__rotor {
     animation: none;
+  }
+}
+
+/* ---------------------------------------------------------- paint shop */
+
+.garage__tools {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.garage__paint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.garage__paint[aria-pressed='true'],
+.garage__paint[aria-pressed='true']:hover {
+  background: var(--yellow);
+  color: var(--navy-900);
+}
+
+.paint-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  animation: paint-tray-in 260ms var(--ease-out) both;
+}
+
+@keyframes paint-tray-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+.paint-tray__coats {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-s);
+  background: var(--navy-900);
+}
+
+.paint-tray__swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.paint-coat,
+.paint-swatch {
+  position: relative;
+  display: flex;
+}
+
+.paint-coat {
+  flex: 1;
+}
+
+/* The real radio button lies over its picture, unseen, and takes the taps. */
+.paint-tray input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: inherit;
+}
+
+.paint-coat__face,
+.paint-swatch__face {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    transform 120ms var(--ease-out);
+}
+
+.paint-coat__face {
+  min-height: 44px;
+  gap: 10px;
+  border-radius: calc(var(--radius-s) - 4px);
+  color: var(--text-soft);
+  font-size: 18px;
+}
+
+.paint-coat__dot {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--paint);
+  transition: background-color 200ms;
+}
+
+.paint-coat input:checked + .paint-coat__face {
+  background: var(--navy-500);
+  color: var(--text);
+}
+
+.paint-swatch__face {
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  border: 4px solid transparent;
+  border-radius: 18px;
+  background: var(--navy-600);
+  font-size: 15px;
+  line-height: 1.05;
+}
+
+/* A dollop of paint, with a wet shine. The pale edge keeps navy and black off the dark tile. */
+.paint-swatch__blob {
+  width: 52px;
+  height: 48px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 54% 46% 48% 52% / 56% 50% 50% 44%;
+  background: var(--paint);
+  position: relative;
+  transition: transform 220ms var(--ease-spring);
+}
+
+.paint-swatch__blob::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  top: 16%;
+  width: 30%;
+  height: 20%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.65);
+  transform: rotate(-28deg);
+}
+
+.paint-swatch:hover .paint-swatch__face {
+  background: #3e4d8c;
+}
+
+.paint-swatch:active .paint-swatch__face {
+  transform: scale(0.95);
+}
+
+.paint-swatch input:checked + .paint-swatch__face {
+  border-color: var(--yellow);
+  background: var(--navy-500);
+}
+
+.paint-swatch input:checked + .paint-swatch__face .paint-swatch__blob {
+  transform: scale(1.14) rotate(-8deg);
+}
+
+.paint-tray input:focus-visible + span {
+  outline: 4px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Fresh paint: the vehicle flashes bright and drops fly off it. */
+.garage__svg.is-painted {
+  animation: fresh-paint 420ms var(--ease-out);
+}
+
+@keyframes fresh-paint {
+  0% {
+    filter: brightness(1.7) saturate(1.3);
+    transform: scale(1.03);
+  }
+}
+
+.paint-splash {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.paint-splash i {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border-radius: 50%;
+  background: var(--paint);
+  animation: paint-drop 560ms var(--ease-out) both;
+}
+
+@keyframes paint-drop {
+  from {
+    transform: rotate(var(--turn)) translateX(60px) scale(1.2);
+  }
+  to {
+    transform: rotate(var(--turn)) translateX(calc(230px * var(--far))) scale(0);
+  }
+}
+
+@media (max-height: 500px) {
+  .garage__tools {
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .garage__paint {
+    padding: 0 12px;
+    background: rgba(70, 86, 154, 0.85);
+  }
+  .paint-tray {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .paint-tray__coats {
+    flex: none;
+    align-items: center;
+  }
+  .paint-coat__face {
+    min-height: 56px;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .paint-coat__dot {
+    width: 16px;
+    height: 16px;
+  }
+  .paint-tray__swatches {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+  }
+  .paint-swatch {
+    flex: 1 0 60px;
+    height: 64px;
+  }
+  .paint-swatch__face {
+    gap: 4px;
+    border-width: 3px;
+    border-radius: 14px;
+    font-size: 12px;
+  }
+  .paint-swatch__blob {
+    width: 32px;
+    height: 29px;
+  }
+}
+
+/* The smallest phones: just the roller, under "Start again", clear of the vehicle. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .garage__tools {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  .garage__paint span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paint-tray,
+  .garage__svg.is-painted {
+    animation: none;
+  }
+  .paint-splash {
+    display: none;
   }
 }

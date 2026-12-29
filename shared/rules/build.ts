@@ -4,6 +4,7 @@
  * is exactly one answer to "can this part go there?".
  */
 import { cloneBuild, emptyBuild, isHelicopter, isWalker, type Body, type Build } from '../build.ts';
+import { sanitisePaint } from '../paint.ts';
 import {
   MOUNT_ACCEPTS,
   MOUNT_IDS,
@@ -120,6 +121,11 @@ export function switchBody(build: Build, body: Body): Build {
   return next;
 }
 
+/** "Start again": every part comes off. The body and its paint stay. */
+export function stripParts(build: Build): Build {
+  return { ...cloneBuild(build), parts: {}, springs: {} };
+}
+
 export type LeaveCheck =
   | { ok: true }
   | { ok: false; missing: { part: PartId; mounts: MountId[] }[]; message: string };
@@ -161,12 +167,14 @@ function needsEngine(build: Build, message: string): LeaveCheck {
 /**
  * Makes a build safe to use from untrusted input (a saved file, a message):
  * keeps only known parts on mounts that accept them, and only parts the
- * player owns, the walking robot's body included. Applies the fitting rules, so the result is always legal.
+ * player owns, the walking robot's body included, and only paint from the palette. Applies the fitting rules, so the result is always legal.
  */
 export function sanitiseBuild(input: unknown, owned: ReadonlySet<PrizeId>): Build {
   let build = emptyBuild();
   if (!input || typeof input !== 'object') return build;
-  const raw = input as { body?: unknown; parts?: unknown; springs?: unknown };
+  const raw = input as { body?: unknown; parts?: unknown; springs?: unknown; paint?: unknown };
+  const paint = sanitisePaint(raw.paint);
+  if (paint) build.paint = paint;
   if (raw.body === 'helicopter') build = switchBody(build, 'helicopter');
   if (raw.body === 'walker' && owned.has('walker')) build = switchBody(build, 'walker');
   const parts = raw.parts && typeof raw.parts === 'object' ? (raw.parts as Record<string, unknown>) : {};

@@ -247,3 +247,95 @@ test('a helicopter flies in a level: it has a Lift button and no Hop, and comes 
   expect(errors).toEqual([]);
   await backToCar(page);
 });
+
+/** The colour a picture in the garage's vehicle is painted: its file is a data URL, so the colour is in it. */
+const paintedIn = (page: Page, picture: string, hex: string) =>
+  expect.poll(() => page.locator(picture).first().getAttribute('href')).toContain(encodeURIComponent(hex));
+
+test('paint goes on the body and the parts, drives into a level, and is still there after a reload', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openGarage(page);
+  await page.getByRole('button', { name: 'Paint' }).click();
+  await expect(page.getByRole('heading', { name: 'Paint shop' })).toBeVisible();
+  await expect(page.locator('.mount')).toHaveCount(0);
+  // The vehicle stays put on its stage, whatever tries to scroll it.
+  expect(await page.locator('.garage__stage').evaluate((stage) => ((stage.scrollTop = 200), stage.scrollTop))).toBe(0);
+  // Nothing painted yet: the player's own orange is the one ticked.
+  await expect(page.getByRole('radio', { name: 'Orange' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Purple' }).click();
+  await page.getByRole('radio', { name: 'Parts' }).click();
+  await page.getByRole('radio', { name: 'Lime' }).click();
+  await paintedIn(page, '.garage__svg .part--cabin', '#9149f5');
+  await paintedIn(page, '.garage__svg .part--cannon', '#93db2e');
+
+  // Paint is taken off again with the player's own colour, and arrow keys work.
+  await page.getByRole('radio', { name: 'Body' }).click();
+  await page.getByRole('radio', { name: 'Purple' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Pink' })).toBeChecked();
+  await paintedIn(page, '.garage__svg .part--cabin', '#ff6fbd');
+
+  await page.getByRole('button', { name: 'Paint' }).click();
+  await expect(page.getByRole('button', { name: /^Wing:/ })).toBeVisible();
+  await expectSaved(page, () => paintedIn(page, '.garage__svg .part--cabin', '#ff6fbd'));
+  await paintedIn(page, '.garage__svg .part--cannon', '#93db2e');
+
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
+  await expect(page.getByRole('button', { name: 'Drive right' })).toBeVisible();
+  expect(errors).toEqual([]);
+  await page.getByRole('button', { name: 'Back to the garage' }).click();
+  await page.getByRole('button', { name: 'Paint' }).click();
+  await page.getByRole('radio', { name: 'Orange' }).click();
+  await page.getByRole('radio', { name: 'Parts' }).click();
+  await page.getByRole('radio', { name: 'Orange' }).click();
+  await paintedIn(page, '.garage__svg .part--cannon', '#ff7a1a');
+  await page.waitForTimeout(800); // the garage batches saves for a moment
+});
+
+test('"Start again" takes the parts off but keeps the paint, and goes back to the parts', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('button', { name: 'Paint' }).click();
+  await page.getByRole('radio', { name: 'Teal' }).click();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.getByRole('heading', { name: 'Your parts' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fit the cabin to the middle' }).click();
+  await paintedIn(page, '.garage__svg .part--cabin', '#19c9bb');
+  await page.getByRole('button', { name: 'Paint' }).click();
+  await page.getByRole('radio', { name: 'Orange' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.part--booster')).toHaveCount(1);
+  await paintedIn(page, '.garage__svg .part--cabin', '#ff7a1a');
+  await page.waitForTimeout(800);
+});
+
+for (const [width, height] of [[838, 319], [637, 220]] as const) {
+  test(`at ${width} x ${height} every colour can be reached and tapped`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
+    const page = await context.newPage();
+    await openGarage(page, 'Player 2');
+    // The Paint button shares the stage with the vehicle: it mustn't cover a spot for a part.
+    await page.getByRole('button', { name: /^Cannon:/ }).tap();
+    const covered = await page.locator('.mount').evaluateAll((mounts) =>
+      mounts.filter((mount) => {
+        const { left, top, width: w, height: h } = mount.getBoundingClientRect();
+        return document.elementFromPoint(left + w / 2, top + h / 2)?.closest('.garage__tools') !== null;
+      }).length,
+    );
+    expect(covered).toBe(0);
+    await page.getByRole('button', { name: 'Paint' }).tap();
+    for (const name of ['Black', 'Red', 'Blue']) {
+      const swatch = page.getByRole('radio', { name });
+      await swatch.tap();
+      await expect(swatch).toBeChecked();
+      const box = (await swatch.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
+    await page.getByRole('button', { name: 'Paint' }).tap();
+    await expect(page.getByRole('button', { name: 'Go and explore' })).toBeVisible();
+    await page.waitForTimeout(800);
+    await context.close();
+  });
+}

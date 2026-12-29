@@ -3,12 +3,14 @@
  * simulated: their own device runs its physics (spec §9), and we show where
  * it says the car is, smoothed by RemoteTrack. It doesn't bump into my car.
  *
- * It looks like their build in their colour, and is redrawn when they come
- * back from the garage with something new fitted.
+ * It looks like their build in their paint, and is redrawn once, when they
+ * come back from the garage. Drawing every change as they build would make
+ * this player's game stutter.
  */
 import { prefersReducedMotion } from '../shell/deviceShell.ts';
 import { Container } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
+import { paintColours } from '../../../shared/paint.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import type { Camera } from '../render/camera.ts';
@@ -68,6 +70,8 @@ export class PartnerCar {
     const partner = this.room.partner();
     if (!partner) return;
     this.arrow.setPartner(partner.name, partner.colour);
+    // Out of sight in the garage: whatever they end up with is drawn when they leave.
+    if (partner.place === 'garage') return;
     const look = JSON.stringify(partner.build) + partner.colour;
     if (look === this.drawnLook) return;
     this.drawnLook = look;
@@ -76,7 +80,7 @@ export class PartnerCar {
 
   private async redraw(build: Build, colour: string, look: string): Promise<void> {
     try {
-      const textures = await partTextures(colour);
+      const textures = await partTextures(paintColours(build, colour));
       // Another change may have arrived while the art loaded; only the newest counts.
       if (this.destroyed || look !== this.drawnLook) return;
       this.view?.destroy();

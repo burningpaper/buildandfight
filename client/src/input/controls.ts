@@ -5,9 +5,10 @@
  * (drive + boost, spec §6). Pointer capture keeps a button held even if the
  * finger slides a little off it; lifting the finger always lets go.
  */
+import type { PaintColours } from '../../../shared/paint.ts';
 import { NO_CONTROLS, type Controls } from '../../../shared/sim/vehicle.ts';
 import type { PartId } from '../../../shared/parts.ts';
-import { partIconUrl } from '../ui/partIcons.ts';
+import { paintedIconUrl } from '../ui/partIcons.ts';
 
 export type ControlName = keyof Controls | 'fire' | 'grab';
 export type HeldControls = Controls & { fire: boolean; grab: boolean };
@@ -49,7 +50,7 @@ export class TouchControls {
   /** Up and W mean Hop; with nothing to hop with, they mean Lift. */
   private readonly upMeansLift: boolean;
 
-  constructor(actions: ActionButton[], colour: string) {
+  constructor(actions: ActionButton[], colours: PaintColours) {
     this.upMeansLift = actions.some((a) => a.control === 'lift') && !actions.some((a) => a.control === 'hop');
     this.element = document.createElement('div');
     this.element.className = 'controls';
@@ -62,7 +63,7 @@ export class TouchControls {
         ${actions
           .map(
             (a) => `<button type="button" class="action-button action-button--${a.control}" data-control="${a.control}">
-              <img src="${partIconUrl(a.part, colour)}" alt="" draggable="false" />
+              <img src="${paintedIconUrl(a.part, colours)}" alt="" draggable="false" />
               <span>${a.label}</span>
             </button>`,
           )

@@ -5,6 +5,7 @@
  * The body is a car unless it says otherwise. It is left out for a car, so
  * every save made before helicopters existed is still a car, unchanged.
  */
+import type { Paint } from './paint.ts';
 import type { AxleMountId, MountId, PartId } from './parts.ts';
 
 export const BODIES = ['car', 'helicopter', 'walker'] as const;
@@ -15,6 +16,8 @@ export interface Build {
   body?: Body;
   parts: Partial<Record<MountId, PartId>>;
   springs: Partial<Record<AxleMountId, boolean>>;
+  /** Absent means unpainted: the player's own colour. */
+  paint?: Paint;
 }
 
 export function bodyOf(build: Build): Body {
@@ -58,5 +61,6 @@ export function countPart(build: Build, part: PartId): number {
 export function cloneBuild(build: Build): Build {
   const copy: Build = { parts: { ...build.parts }, springs: { ...build.springs } };
   if (build.body && build.body !== 'car') copy.body = build.body;
+  if (build.paint) copy.paint = { ...build.paint };
   return copy;
 }

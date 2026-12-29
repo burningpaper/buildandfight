@@ -4,6 +4,22 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 83-85: The paint shop
+
+Every car in this game has been orange or blue since the first day, because that's what the players are. Then came the request any garage gets in the end: can we paint it?
+
+The artwork had been ready all along. Each picture says "the player's colour goes here", so painting is only a matter of answering differently. The question was where to keep the answer. We put it in the build, next to the parts. The server already saves a build, checks it, and sends it to the other iPad, so paint got all of that for nothing. A vehicle nobody has painted says nothing about paint and wears its player's colour, so no old save changed.
+
+There are two coats, body and parts, because a purple car with lime wheels is a great deal more fun than a purple car. Paint is saved by name, never as a colour code. Only a name on the palette gets through, so nothing odd can find its way into a picture.
+
+Two traps. The first was memory: twelve colours on two coats is 144 paint jobs, and each is a set of large pictures. We keep the last three and let the browser clear up the rest. The second was the other player. Their car was redrawn in your game at every change they made, which was fine when a change was a wheel now and then. A child trying out every colour in the box would have made their brother or sister's drive stutter. Now your game waits until they drive back out, and draws the car once.
+
+On the way we found that the garage's stage could scroll. Its floor runs on for nearly a thousand hidden pixels, and in one test picture something had nudged the vehicle halfway out of sight. It is properly clipped now.
+
+Names, health bars and the arrow stay orange and blue. Two white cars are still two different people.
+
+---
+
 ## 2026-12-29 — Stages 78-82: The map is full
 
 Three stops on the map still said "Coming soon": a train yard, the bottom of the sea, and a skyscraper with no walls. They had one thing in common. In each of them, the ground is not where you left it.
