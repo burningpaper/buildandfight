@@ -41,6 +41,8 @@ export interface Clock {
 interface StoredRobots {
   robots: Map<string, RobotCopy>;
   pickups: RobotsUpdate['pickups'];
+  /** The arena's boss, once anything has been said of it. */
+  boss: RobotsUpdate['boss'];
   sentAt: number;
 }
 
@@ -224,10 +226,13 @@ export class RobotLedger {
   }
 
   private onlyKnownRobots(from: ProfileId, update: RobotsUpdate): RobotsUpdate {
-    const known = new Set(LEVEL_DATA.get(update.level)?.robots.map((r) => r.id));
+    const level = LEVEL_DATA.get(update.level);
+    const known = new Set(level?.robots.map((r) => r.id));
     const robots = update.robots.filter((r) => known.has(r.id));
     if (robots.length < update.robots.length) this.warnOnce(update.level, `dropped robots from ${from} that aren't in the level`);
-    return { ...update, robots };
+    if (!update.boss || level?.boss) return { ...update, robots };
+    this.warnOnce(update.level, `dropped a boss from ${from}: the level has none`);
+    return { level: update.level, robots, pickups: update.pickups, sentAt: update.sentAt };
   }
 
   private toOthersIn(id: LevelId, from: ProfileId, message: ServerMessage): void {
@@ -254,9 +259,10 @@ function chooseRunner(current: ProfileId | null, host: ProfileId | null, present
 function addUp(stored: StoredRobots | null, update: RobotsUpdate): StoredRobots {
   const robots = new Map(stored?.robots);
   for (const robot of update.robots) robots.set(robot.id, robot);
-  return { robots, pickups: update.pickups, sentAt: update.sentAt };
+  return { robots, pickups: update.pickups, boss: update.boss ?? stored?.boss, sentAt: update.sentAt };
 }
 
 function fullCopy(level: LevelId, stored: StoredRobots): RobotsUpdate {
-  return { level, robots: [...stored.robots.values()], pickups: stored.pickups, sentAt: stored.sentAt };
+  const { pickups, boss, sentAt } = stored;
+  return { level, robots: [...stored.robots.values()], pickups, ...(boss && { boss }), sentAt };
 }

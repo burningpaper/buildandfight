@@ -13,7 +13,7 @@ import type { Box } from './sim/robots/index.ts';
 import type { VehiclePose } from './sim/vehicle.ts';
 
 /** Where in the game a player is, so others know whether to draw them. */
-export type Place = 'garage' | 'map' | 'level' | 'arena';
+export type Place = 'garage' | 'map' | 'level';
 
 export interface MoveState extends VehiclePose {
   place: Place;
@@ -34,18 +34,6 @@ export interface MoveState extends VehiclePose {
   shots: { x: number; y: number; vx: number; vy: number }[];
   /** Sender's clock, ms, for smoothing. */
   sentAt: number;
-}
-
-export interface BossSnapshot {
-  phase: string;
-  attack: string | null;
-  timer: number;
-  shieldHealth: number;
-  coreHealth: number;
-  coreMax: number;
-  attackTargetX: number | null;
-  enraged: boolean;
-  defeated: boolean;
 }
 
 export interface RoomMember {
@@ -93,8 +81,6 @@ export type ClientMessage =
   | { t: 'leaveRoom' }
   | { t: 'ready'; ready: boolean; place: Place; level: LevelId | null }
   | { t: 'move'; state: MoveState }
-  | { t: 'hitBoss'; target: 'shield' | 'core'; damage: number }
-  | { t: 'boss'; state: BossSnapshot }
   | { t: 'rockSmashed'; rockId: string }
   | { t: 'robots'; update: RobotsUpdate }
   | { t: 'robotEvents'; news: RobotNews }
@@ -110,8 +96,6 @@ export type ServerMessage =
   | { t: 'foundSomething'; by: ProfileId; name: string }
   | { t: 'move'; from: ProfileId; state: MoveState }
   | { t: 'build'; from: ProfileId; build: Build }
-  | { t: 'hitBoss'; from: ProfileId; target: 'shield' | 'core'; damage: number }
-  | { t: 'boss'; state: BossSnapshot }
   | { t: 'rockSmashed'; rockId: string }
   /** `full`: every robot that ever changed, from the server's own copy. */
   | { t: 'robots'; update: RobotsUpdate; full: boolean }
@@ -128,7 +112,7 @@ type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isShortString = (v: unknown, max = 64): v is string => typeof v === 'string' && v.length <= max;
-const isPlace = (v: unknown): v is Place => v === 'garage' || v === 'map' || v === 'level' || v === 'arena';
+const isPlace = (v: unknown): v is Place => v === 'garage' || v === 'map' || v === 'level';
 
 const isBox = (v: unknown): v is Box => isObject(v) && ['minX', 'minY', 'maxX', 'maxY'].every((k) => isFiniteNumber(v[k]));
 
@@ -150,18 +134,6 @@ function isMoveState(v: unknown): v is MoveState {
       isObject(w) &&
       (w.mount === 'rearAxle' || w.mount === 'frontAxle') &&
       ['x', 'y', 'angle', 'compression'].every((k) => isFiniteNumber(w[k])),
-  );
-}
-
-function isBossSnapshot(v: unknown): v is BossSnapshot {
-  if (!isObject(v)) return false;
-  return (
-    isShortString(v.phase, 32) &&
-    (v.attack === null || isShortString(v.attack, 32)) &&
-    ['timer', 'shieldHealth', 'coreHealth', 'coreMax'].every((k) => isFiniteNumber(v[k])) &&
-    (v.attackTargetX === null || isFiniteNumber(v.attackTargetX)) &&
-    typeof v.enraged === 'boolean' &&
-    typeof v.defeated === 'boolean'
   );
 }
 
@@ -206,12 +178,6 @@ export function parseClient(text: string): ClientMessage | null {
         : null;
     case 'move':
       return isMoveState(m.state) ? { t: 'move', state: m.state } : null;
-    case 'hitBoss':
-      return (m.target === 'shield' || m.target === 'core') && isFiniteNumber(m.damage) && m.damage >= 0 && m.damage <= 100
-        ? { t: 'hitBoss', target: m.target, damage: m.damage }
-        : null;
-    case 'boss':
-      return isBossSnapshot(m.state) ? { t: 'boss', state: m.state } : null;
     case 'rockSmashed':
       return isShortString(m.rockId, 32) ? { t: 'rockSmashed', rockId: m.rockId } : null;
     case 'robots':

@@ -156,27 +156,6 @@ describe('rooms', () => {
     expect(two.last('collection')).toBeUndefined();
   });
 
-  it('only the host runs the boss', async () => {
-    const { one, two } = await roomOfTwo();
-    const snapshot = {
-      phase: 'shield',
-      attack: null,
-      timer: 0,
-      shieldHealth: 10,
-      coreHealth: 100,
-      coreMax: 100,
-      attackTargetX: null,
-      enraged: false,
-      defeated: false,
-    };
-    await two.say({ t: 'boss', state: snapshot });
-    expect(one.last('boss')).toBeUndefined();
-    await one.say({ t: 'boss', state: snapshot });
-    expect(two.last('boss')).toEqual({ t: 'boss', state: snapshot });
-    await two.say({ t: 'hitBoss', target: 'core', damage: 5 });
-    expect(one.last('hitBoss')).toEqual({ t: 'hitBoss', from: 'p2', target: 'core', damage: 5 });
-  });
-
   it('leaving on purpose hands the room to the other player', async () => {
     const { one, two } = await roomOfTwo();
     await one.say({ t: 'leaveRoom' });

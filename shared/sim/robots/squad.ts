@@ -40,6 +40,7 @@ import { buzzbolt, zipbug } from './small.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
 import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
 import {
+  type Claim,
   CAR_RIDE_HEIGHT,
   type Box,
   type Brain,
@@ -55,13 +56,6 @@ const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball,
 
 /** A robot's fields but for what the level says about it: what one device tells another. */
 type RobotCopy = Omit<Robot, 'kind' | 'homeX' | 'homeY'>;
-
-/** A hit this device's car made, for the device that runs the robots. */
-export interface Claim {
-  id: string;
-  damage: number;
-  shell: { vx: number; vy: number; x: number; y: number } | null;
-}
 
 /** Following: how fast a robot closes on where it was last said to be, per second. */
 const GLIDE_PER_S = 15;

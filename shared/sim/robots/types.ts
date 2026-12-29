@@ -148,3 +148,10 @@ export interface BrainContext {
 }
 
 export type Brain = (robot: Robot, ctx: BrainContext) => void;
+
+/** A hit this device's car made, for the device that runs the robots. */
+export interface Claim {
+  id: string;
+  damage: number;
+  shell: { vx: number; vy: number; x: number; y: number } | null;
+}

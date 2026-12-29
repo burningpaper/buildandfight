@@ -10,11 +10,15 @@
  *   what the robots did to the other player's car.
  * The other device sends `hitRobot` for its own hits, and nothing else.
  *
+ * In the arena, the boss (Stage 20b) travels the same way: its state in
+ * `robots`, what it does in `robotEvents`, hits on it in `hitRobot`.
+ *
  * Bullets and rockets are sent once, when fired; each device flies them
  * itself and decides whether its own car is hit.
  */
 import { isLevelId, type LevelId } from './level/levels.ts';
 import { isProfileId, type ProfileId } from './profile.ts';
+import type { BossAttack, BossEvent, BossPhase, BossState } from './sim/boss/index.ts';
 import type { Attack, Bullet, Pickup, Robot, RobotEvent, RobotState, Rocket } from './sim/robots/index.ts';
 
 /** A robot as sent: everything but what the level already says about it. */
@@ -26,6 +30,8 @@ export interface RobotsUpdate {
   robots: RobotCopy[];
   /** Every health pickup lying about. */
   pickups: Pickup[];
+  /** The arena's boss, when it has changed. */
+  boss?: BossState;
   /** Sender's clock, ms, for smoothing. */
   sentAt: number;
 }
@@ -38,7 +44,7 @@ export type Blow =
 
 export interface RobotNews {
   level: LevelId;
-  events: RobotEvent[];
+  events: (RobotEvent | BossEvent)[];
   bullets: Bullet[];
   rockets: Rocket[];
   blows: { to: ProfileId; blow: Blow }[];
@@ -46,7 +52,7 @@ export interface RobotNews {
 
 export interface RobotHit {
   level: LevelId;
-  /** A robot, or a rocket in flight. */
+  /** A robot, a rocket in flight, or the boss's shield or core. */
   id: string;
   damage: number;
   /** A shell's flight, or null for the drill: a Blockhead's shield stops shells from the front. */
@@ -109,6 +115,42 @@ function isRobotEvent(v: unknown): boolean {
   return v.player === undefined || isId(v.player);
 }
 
+const PHASES: Record<BossPhase, true> = { resting: true, warning: true, attacking: true, stunned: true, walkingHome: true, defeated: true };
+const ATTACKS: Record<BossAttack, true> = { stomp: true, spit: true, sweep: true, charge: true, roar: true };
+const BOSS_NUMBERS = ['timer', 'x', 'speed', 'health', 'maxHealth', 'shield', 'openFor', 'attacks'] as const satisfies readonly (keyof BossState)[];
+
+const isOneOf = (v: unknown, all: object) => typeof v === 'string' && Object.hasOwn(all, v);
+
+function isBossState(v: unknown): boolean {
+  if (!isObject(v) || !isOneOf(v.phase, PHASES) || !numbers(v, BOSS_NUMBERS) || typeof v.roared !== 'boolean') return false;
+  // It can't be warning of nothing, or doing it.
+  const needsAttack = v.phase === 'warning' || v.phase === 'attacking';
+  if (needsAttack ? !isOneOf(v.attack, ATTACKS) : v.attack !== null) return false;
+  if (v.facing !== 1 && v.facing !== -1) return false;
+  if (v.aim !== null && !(isObject(v.aim) && numbers(v.aim, ['x', 'y']))) return false;
+  // Taking over in the middle of a spit, a device needs somewhere to throw it.
+  if (v.attack === 'spit' && v.aim === null) return false;
+  return v.wave === null || (isObject(v.wave) && numbers(v.wave, ['x', 'from']) && (v.wave.direction === 1 || v.wave.direction === -1));
+}
+
+/** What each of the boss's events must carry. Lumps land on each device by themselves, so that's never sent. */
+const BOSS_EVENTS: Record<Exclude<BossEvent['type'], 'lumpLanded'>, (v: Raw) => boolean> = {
+  bossWarning: (v) => isOneOf(v.attack, ATTACKS),
+  bossStomped: (v) => numbers(v, ['x']),
+  bossSpat: (v) => listOf(v.lumps, (lump) => isObject(lump) && numbers(lump, FLIGHT)),
+  bossSwept: (v) => numbers(v, ['x']),
+  bossCrashed: (v) => numbers(v, ['x']),
+  bossRoared: () => true,
+  bossHurt: (v) => (v.part === 'shield' || v.part === 'core') && numbers(v, ['x', 'y']),
+  shieldBroke: (v) => numbers(v, ['x', 'y']),
+  shieldClosed: () => true,
+  bossDefeated: (v) => numbers(v, ['x']),
+};
+
+function isBossEvent(v: unknown): boolean {
+  return isObject(v) && isOneOf(v.type, BOSS_EVENTS) && BOSS_EVENTS[v.type as keyof typeof BOSS_EVENTS](v);
+}
+
 function isBlow(v: unknown): boolean {
   if (!isObject(v)) return false;
   switch (v.kind) {
@@ -130,14 +172,21 @@ function isBlow(v: unknown): boolean {
 }
 
 export function isRobotsUpdate(v: unknown): v is RobotsUpdate {
-  return isObject(v) && isLevelId(v.level) && listOf(v.robots, isRobotCopy) && listOf(v.pickups, isPickup) && numbers(v, ['sentAt']);
+  return (
+    isObject(v) &&
+    isLevelId(v.level) &&
+    listOf(v.robots, isRobotCopy) &&
+    listOf(v.pickups, isPickup) &&
+    (v.boss === undefined || isBossState(v.boss)) &&
+    numbers(v, ['sentAt'])
+  );
 }
 
 export function isRobotNews(v: unknown): v is RobotNews {
   return (
     isObject(v) &&
     isLevelId(v.level) &&
-    listOf(v.events, isRobotEvent) &&
+    listOf(v.events, (e) => isRobotEvent(e) || isBossEvent(e)) &&
     listOf(v.bullets, isBullet) &&
     listOf(v.rockets, isRocket) &&
     listOf(v.blows, (b) => isObject(b) && isProfileId(b.to) && isBlow(b.blow))

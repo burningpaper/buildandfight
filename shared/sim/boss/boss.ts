@@ -13,14 +13,18 @@
  *
  * Which attack comes next depends only on what it has done so far and how far
  * off the player is, so every fight can be replayed in a test.
+ *
+ * With two players, one device runs it, the one that runs the robots. On the
+ * other it only follows: it does as it's told, and its hits are sent off as
+ * claims. Whoever runs it, each device decides whether its own car is hit, so
+ * what you dodged on your screen stays dodged.
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { LevelBoss } from '../../level/types.ts';
 import type { Target } from '../cannon.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { carBox, overlaps } from '../robots/boxes.ts';
-import { TOGETHER_HEALTH } from '../robots/kinds.ts';
-import type { Box, Prey } from '../robots/types.ts';
+import type { Box, Claim, Prey } from '../robots/types.ts';
 import { moveLumps, throwLumps, type Lump, type LumpLanding } from './lumps.ts';
 import { BOSS, CHARGE, STOMP, SWEEP, WARNING, type BossAttack } from './numbers.ts';
 
@@ -66,12 +70,22 @@ export type BossEvent =
 export const SHIELD_ID = 'boss-shield';
 export const CORE_ID = 'boss-core';
 
+/** Following: how fast it glides to where it was last said to be (1/s), and the most it will glide before it just jumps, metres. */
+const GLIDE_PER_S = 14;
+const JUMP_M = 4;
+
 const NEAR_ATTACKS: readonly BossAttack[] = ['stomp', 'sweep', 'spit'];
 const FAR_ATTACKS: readonly BossAttack[] = ['spit', 'charge', 'spit', 'charge', 'spit'];
 
 export class Boss {
-  state: BossState;
+  readonly state: BossState;
   readonly lumps: Lump[] = [];
+  /** Following: hits by this device's car, waiting to be sent to the device that runs the boss. */
+  readonly claims: Claim[] = [];
+  /** False when another device runs the boss, and this one only shows what it says. */
+  private leading = true;
+  /** Following: where it was last said to be, moving on as it would. */
+  private goalX: number;
   private readonly solid: Body;
   /** Players this attack has already hit: once each is enough. */
   private readonly struck = new Set<string>();
@@ -88,6 +102,7 @@ export class Boss {
       health: BOSS.health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0,
       aim: null, wave: null, attacks: 0, roared: false,
     };
+    this.goalX = place.x;
     this.solid = this.addSolid();
   }
 
@@ -120,6 +135,10 @@ export class Boss {
   /** A shell hit, here or on another device. A late hit on a core that has closed does nothing. */
   hit(id: string, damage: number): BossEvent[] {
     this.events = [];
+    if (!this.leading) {
+      this.claims.push({ id, damage, shell: null });
+      return [];
+    }
     if (id === CORE_ID) this.hurtCore(damage);
     else if (id === SHIELD_ID) this.hurtShield(damage);
     return this.events;
@@ -130,11 +149,15 @@ export class Boss {
     this.events = [];
     this.events.push(...moveLumps(this.lumps, dt, this.world, preys));
     if (this.defeated) return this.events;
+    if (!this.leading) {
+      this.followStep(dt, preys);
+      return this.events;
+    }
     this.toughenFor(preys.length);
     this.tickShield(dt);
     this.act(dt, preys);
     this.moveWave(dt, preys);
-    for (const prey of preys) this.drill(dt, prey);
+    this.drill(dt, preys);
     this.settleSolid(preys);
     return this.events;
   }
@@ -144,9 +167,69 @@ export class Boss {
    * takes a breath first. Its damage stays: trying again always helps.
    */
   playerReturns(someoneFighting: boolean): void {
-    if (this.defeated || someoneFighting) return;
+    if (this.defeated || someoneFighting || !this.leading) return;
     this.lumps.length = 0;
     Object.assign(this.state, { phase: 'resting', attack: null, timer: BOSS.firstRest, x: this.place.x, facing: -1, speed: 0, aim: null, wave: null });
+  }
+
+  // ---------------------------------------------------------------- shared with another device
+
+  /** This device runs the boss from now on, from wherever it is. */
+  lead(): void {
+    if (this.leading) return;
+    this.leading = true;
+    this.claims.length = 0;
+    this.state.x = this.goalX;
+  }
+
+  /** Another device runs the boss from now on. `latest` is the last it said, if anything. */
+  follow(latest: BossState | null): void {
+    this.leading = false;
+    this.goalX = this.state.x;
+    if (latest) this.hear(latest);
+  }
+
+  /** How it is, from the device that runs it (or from the server, before taking over). */
+  hear(latest: BossState): void {
+    // Beaten here stays beaten, if I run it.
+    if (this.leading && this.defeated) return;
+    if (latest.attacks !== this.state.attacks) this.struck.clear();
+    const { x } = this.state;
+    Object.assign(this.state, latest);
+    this.goalX = latest.x;
+    if (!this.leading && Math.abs(latest.x - x) < JUMP_M) this.state.x = x;
+    if (this.defeated) this.fall();
+  }
+
+  /** It spat scrap over there: the lumps fly here too. */
+  addLumps(lumps: readonly Lump[]): void {
+    if (!this.defeated) this.lumps.push(...lumps.map((lump) => ({ ...lump })));
+  }
+
+  /** A step on the device that only follows: it carries on with what it was last said to be doing. */
+  private followStep(dt: number, preys: readonly Prey[]): void {
+    const { state } = this;
+    state.timer = state.phase === 'resting' ? Math.max(0, state.timer - dt) : state.timer + dt;
+    // Only the device that runs it closes the shield.
+    if (state.openFor > 0) state.openFor = Math.max(0.01, state.openFor - dt);
+    this.moveGoal(dt);
+    state.x += (this.goalX - state.x) * (1 - Math.exp(-dt * GLIDE_PER_S));
+    if (Math.abs(this.goalX - state.x) < 0.01) state.x = this.goalX;
+    if (state.phase === 'attacking' && state.attack === 'sweep') this.swingTail(preys);
+    if (state.phase === 'attacking' && state.attack === 'charge') this.strikeBox(this.bodyBox(), preys, CHARGE, state.facing);
+    this.moveWave(dt, preys);
+    this.drill(dt, preys);
+    this.settleSolid(preys);
+  }
+
+  /** Between one word from the other device and the next, it keeps running or plodding. */
+  private moveGoal(dt: number): void {
+    const { state, place } = this;
+    if (state.phase === 'attacking' && state.attack === 'charge') {
+      this.goalX = Math.max(place.chargeTo, this.goalX + state.facing * state.speed * dt);
+    } else if (state.phase === 'walkingHome') {
+      this.goalX = Math.min(place.x, this.goalX + CHARGE.walkSpeed * dt);
+    }
   }
 
   // ---------------------------------------------------------------- what it does
@@ -236,12 +319,18 @@ export class Boss {
 
   private sweep(preys: readonly Prey[]): void {
     const { state } = this;
-    const behind = -state.facing;
-    const reach = state.x + behind * SWEEP.reach * Math.min(1, (state.timer / SWEEP.seconds) * 2);
-    this.strikeBox({ minX: Math.min(state.x, reach), maxX: Math.max(state.x, reach), minY: this.place.y + 0.1, maxY: this.place.y + SWEEP.height }, preys, SWEEP, behind);
+    this.swingTail(preys);
     if (state.timer < SWEEP.seconds) return;
     state.facing = state.facing === 1 ? -1 : 1;
     this.rest();
+  }
+
+  /** Out behind it, further as the swing goes on. */
+  private swingTail(preys: readonly Prey[]): void {
+    const { state } = this;
+    const behind = -state.facing;
+    const reach = state.x + behind * SWEEP.reach * Math.min(1, (state.timer / SWEEP.seconds) * 2);
+    this.strikeBox({ minX: Math.min(state.x, reach), maxX: Math.max(state.x, reach), minY: this.place.y + 0.1, maxY: this.place.y + SWEEP.height }, preys, SWEEP, behind);
   }
 
   private charge(dt: number, preys: readonly Prey[]): void {
@@ -268,10 +357,10 @@ export class Boss {
     if (Math.abs(wave.x - wave.from) >= STOMP.length) this.state.wave = null;
   }
 
-  /** Hits every car touching the box, once per attack. */
+  /** Hits this device's car if it touches the box, once per attack. The other car's own device sees to that one. */
   private strikeBox(box: Box, preys: readonly Prey[], blow: { damage: number; shove: number; shoveUp: number }, direction: number): void {
     for (const prey of preys) {
-      if (!prey.alive() || this.struck.has(prey.id) || !overlaps(box, carBox(prey))) continue;
+      if (prey.remote || !prey.alive() || this.struck.has(prey.id) || !overlaps(box, carBox(prey))) continue;
       this.struck.add(prey.id);
       prey.hurt({ amount: blow.damage, from: { x: this.state.x, y: this.place.y + 1 }, shieldBlocks: false });
       prey.shove(direction * blow.shove, blow.shoveUp);
@@ -322,25 +411,34 @@ export class Boss {
     this.events.push({ type: 'bossHurt', part: 'core', ...this.corePoint });
     if (state.health > 0) return;
     this.enter('defeated');
-    state.wave = null;
-    this.lumps.length = 0;
-    this.solid.setActive(false);
+    this.fall();
     this.events.push({ type: 'bossDefeated', x: state.x });
   }
 
-  /** The drill works on its front leg, for as long as it's held there. */
-  private drill(dt: number, prey: Prey): void {
-    if (!prey.alive() || !prey.drillBox) return;
+  /** Beaten: nothing of it is left in anyone's way. */
+  private fall(): void {
+    this.state.wave = null;
+    this.lumps.length = 0;
+    this.solid.setActive(false);
+  }
+
+  /** The drill works on its front leg, for as long as it's held there. The other player's device says when theirs does. */
+  private drill(dt: number, preys: readonly Prey[]): void {
     const { x, facing } = this.state;
     const ends = [x + facing * BOSS.leg.ahead, x - facing * BOSS.leg.behind];
     const leg = { minX: Math.min(...ends), maxX: Math.max(...ends), minY: this.place.y, maxY: this.place.y + BOSS.leg.height };
-    if (overlaps(prey.drillBox, leg)) this.hurtShield(BOSS.drillPerSecond * dt);
+    for (const prey of preys) {
+      if (prey.remote || !prey.alive() || !prey.drillBox || !overlaps(prey.drillBox, leg)) continue;
+      const damage = BOSS.drillPerSecond * dt;
+      if (this.leading) this.hurtShield(damage);
+      else this.claims.push({ id: SHIELD_ID, damage, shell: null });
+    }
   }
 
   /** Tougher with two players. Joining or leaving keeps its share of health. */
   private toughenFor(players: number): void {
     const { state } = this;
-    const full = BOSS.health * (players > 1 ? TOGETHER_HEALTH : 1);
+    const full = BOSS.health * (players > 1 ? BOSS.togetherHealth : 1);
     if (Math.abs(state.maxHealth - full) < 0.01) return;
     state.health = (state.health / state.maxHealth) * full;
     state.maxHealth = full;

@@ -12,12 +12,15 @@
  * If the runner goes away, the server names the other device, which carries
  * on from the last it heard. If the connection itself is lost, a follower
  * that hears nothing for a few seconds runs the robots alone until it does.
+ *
+ * In the arena, the boss is shared the same way, by the same device.
  */
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import type { Blow, RobotCopy, RobotHit, RobotNews, RobotsUpdate } from '../../../shared/robotMessages.ts';
 import { ANTI_AIR, FLYING_ABOVE_M, type Claim, type Prey, type Robot, type RobotEvent } from '../../../shared/sim/robots/index.ts';
+import type { BossEvent, BossState } from '../../../shared/sim/boss/index.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
 
 const ROBOTS_EVERY_S = 0.1;
@@ -37,6 +40,8 @@ export interface RobotLink {
   runnerOf(level: LevelId): ProfileId | null;
   /** Everything the runner has said about this level's robots so far. */
   robotsHeard(): RobotCopy[];
+  /** The last it said about the arena's boss. */
+  bossHeard(): BossState | null;
   sendRobots(update: RobotsUpdate): void;
   sendRobotNews(news: RobotNews): void;
   sendRobotHit(hit: RobotHit): void;
@@ -46,14 +51,16 @@ export interface RobotLink {
   onRobotHit(listener: (hit: RobotHit) => void): () => void;
 }
 
-const ROBOT_EVENTS: ReadonlySet<string> = new Set<RobotEvent['type']>([
+const NEWS_EVENTS: ReadonlySet<string> = new Set<(RobotEvent | BossEvent)['type']>([
   'robotWoke', 'robotWarning', 'robotAttacked', 'robotHurt', 'robotBlocked',
   'robotStunned', 'robotLetGo', 'robotDestroyed', 'pickupTaken', 'rocketExploded',
+  'bossWarning', 'bossStomped', 'bossSpat', 'bossSwept', 'bossCrashed',
+  'bossRoared', 'bossHurt', 'shieldBroke', 'shieldClosed', 'bossDefeated',
 ]);
 
-/** Worth telling the other device. It sees rockets burst by itself, unless one was shot down. */
-function isNews(event: ExploreEvent): event is RobotEvent {
-  return ROBOT_EVENTS.has(event.type) && (event.type !== 'rocketExploded' || event.shotDown);
+/** Worth telling the other device. It sees rockets burst and scrap land by itself, unless a rocket was shot down. */
+function isNews(event: ExploreEvent): event is RobotEvent | BossEvent {
+  return NEWS_EVENTS.has(event.type) && (event.type !== 'rocketExploded' || event.shotDown);
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -66,6 +73,9 @@ function copyOf(robot: Robot): RobotCopy {
   return Object.fromEntries(fields.map(([name, v]) => [name, typeof v === 'number' ? round(v) : v])) as unknown as RobotCopy;
 }
 
+const roundedBoss = (state: BossState): BossState =>
+  JSON.parse(JSON.stringify(state, (_name, v: unknown) => (typeof v === 'number' ? round(v) : v))) as BossState;
+
 export class SharedRobots {
   private readonly stops: (() => void)[];
   private partner: { id: ProfileId; state: MoveState; age: number } | null = null;
@@ -74,6 +84,7 @@ export class SharedRobots {
   private running: boolean | null = null;
   /** Each robot as last sent, so only changes go out. */
   private readonly sent = new Map<string, string>();
+  private bossSent = '';
   private readonly shotsSent = new WeakSet<object>();
   private news: Omit<RobotNews, 'level'> = { events: [], bullets: [], rockets: [], blows: [] };
   /** Damage this car did as a follower since it was last sent; a drill does a little every step. */
@@ -113,10 +124,10 @@ export class SharedRobots {
 
   /** Just after it: note what happened, and tell the other device when it's time. */
   afterStep(dt: number, events: readonly ExploreEvent[]): void {
-    const { robots } = this.run;
+    const { robots, boss } = this.run;
     this.newsTimer += dt;
     if (!this.running) {
-      this.tellHits(robots.claims.splice(0));
+      this.tellHits([...robots.claims.splice(0), ...(boss?.claims.splice(0) ?? [])]);
       return;
     }
     this.news.events.push(...events.filter(isNews));
@@ -141,8 +152,9 @@ export class SharedRobots {
   private takeOver(): void {
     const justArrived = this.running === null;
     this.run.robots.lead();
+    this.run.boss?.lead();
     // Say everything afresh: the server may still hold robots from an earlier go at this level.
-    this.sent.clear();
+    this.sayEverythingAgain();
     // Just arrived, wait a moment: how the robots were left may still be on its way.
     this.robotsTimer = justArrived ? -ARRIVING_S : ROBOTS_EVERY_S;
     // Shots already in the air were fired by the last runner, and are on both screens.
@@ -153,6 +165,12 @@ export class SharedRobots {
   private follow(): void {
     this.runnerSilence = 0;
     this.run.robots.follow(this.link.robotsHeard());
+    this.run.boss?.follow(this.link.bossHeard());
+  }
+
+  private sayEverythingAgain(): void {
+    this.sent.clear();
+    this.bossSent = '';
   }
 
   // ---------------------------------------------------------------- telling
@@ -173,7 +191,7 @@ export class SharedRobots {
     this.news = { events: [], bullets: [], rockets: [], blows: [] };
   }
 
-  /** Shells go at once; the drill's many small bites go together. */
+  /** Shells go at once; the drill's many small bites, and hits on the boss, go together. */
   private tellHits(hits: readonly Claim[]): void {
     for (const hit of hits) {
       if (hit.shell) this.link.sendRobotHit({ level: this.level, ...hit });
@@ -196,7 +214,17 @@ export class SharedRobots {
       this.sent.set(robot.id, text);
       changed.push(copy);
     }
-    this.link.sendRobots({ level: this.level, robots: changed, pickups: [...this.run.robots.pickups], sentAt: Date.now() });
+    const boss = this.changedBoss();
+    this.link.sendRobots({ level: this.level, robots: changed, pickups: [...this.run.robots.pickups], ...(boss && { boss }), sentAt: Date.now() });
+  }
+
+  private changedBoss(): BossState | null {
+    if (!this.run.boss) return null;
+    const state = roundedBoss(this.run.boss.state);
+    const text = JSON.stringify(state);
+    if (text === this.bossSent) return null;
+    this.bossSent = text;
+    return state;
   }
 
   // ---------------------------------------------------------------- hearing
@@ -207,8 +235,9 @@ export class SharedRobots {
     // A full copy also comes just before being named runner: carry on from it.
     if (this.running && !full) return;
     this.run.robots.hear(update.robots, update.pickups);
+    if (update.boss) this.run.boss?.hear(update.boss);
     // It may be older than what I last said (a reconnect), so say everything again.
-    if (this.running) this.sent.clear();
+    if (this.running) this.sayEverythingAgain();
   }
 
   private hearNews(news: RobotNews): void {
@@ -216,6 +245,7 @@ export class SharedRobots {
     const { robots } = this.run;
     robots.bullets.push(...news.bullets);
     robots.rockets.push(...news.rockets);
+    for (const event of news.events) if (event.type === 'bossSpat') this.run.boss?.addLumps(event.lumps);
     // A rocket shot down here is already gone, and has already burst.
     const fresh = news.events.filter((e) => e.type !== 'rocketExploded' || robots.dropRocket(e.id));
     this.show(fresh);
@@ -224,7 +254,7 @@ export class SharedRobots {
 
   private hearHit(hit: RobotHit): void {
     if (hit.level !== this.level || !this.running) return;
-    const events = this.run.robots.hit(hit.id, hit.damage, hit.shell ?? undefined);
+    const events = this.run.takeHit(hit.id, hit.damage, hit.shell ?? undefined);
     this.news.events.push(...events.filter(isNews));
     this.show(events);
   }

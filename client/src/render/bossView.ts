@@ -87,6 +87,8 @@ export class BossView {
   update(boss: BossScene, dt: number): void {
     this.clock += dt;
     const { state } = boss;
+    // Someone may come back to find it already beaten.
+    this.rig.root.visible = state.phase !== 'defeated';
     if (state.phase === 'defeated') {
       this.marks.clear();
     } else {

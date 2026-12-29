@@ -12,7 +12,7 @@ describe('parseClient', () => {
   it('accepts well-formed messages', () => {
     expect(parseClient(JSON.stringify({ t: 'hello', profile: 'p1', device: 'abc' }))).toEqual({ t: 'hello', profile: 'p1', device: 'abc' });
     expect(parseClient(JSON.stringify({ t: 'move', state: move }))?.t).toBe('move');
-    expect(parseClient(JSON.stringify({ t: 'hitBoss', target: 'core', damage: 10 }))?.t).toBe('hitBoss');
+    expect(parseClient(JSON.stringify({ t: 'hitRobot', hit: { level: 'clankosaurus', id: 'boss-core', damage: 10, shell: null } }))?.t).toBe('hitRobot');
     expect(parseClient(JSON.stringify({ t: 'finishLevel', level: 'green-hills' }))).toEqual({ t: 'finishLevel', level: 'green-hills' });
     expect(parseClient(JSON.stringify({ t: 'ready', ready: true, place: 'level', level: 'green-hills' }))?.t).toBe('ready');
   });
@@ -24,8 +24,8 @@ describe('parseClient', () => {
     '{"t":"move","state":{"x":"1"}}',
     JSON.stringify({ t: 'move', state: { ...move, x: null } }),
     JSON.stringify({ t: 'move', state: { ...move, wheels: [{}, {}, {}] } }),
-    '{"t":"hitBoss","target":"tail","damage":5}',
-    '{"t":"hitBoss","target":"core","damage":-5}',
+    '{"t":"hitBoss","target":"core","damage":5}',
+    '{"t":"hitRobot","hit":{"level":"clankosaurus","id":"boss-core","damage":-5,"shell":null}}',
     '{"t":"openChest","chestId":' + JSON.stringify('x'.repeat(100)) + '}',
     '{"t":"launchMissiles"}',
     '{"t":"finishLevel","level":"atlantis"}',

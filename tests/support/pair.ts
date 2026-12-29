@@ -10,6 +10,7 @@ import type { LevelData } from '../../shared/level/types.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import type { MoveState } from '../../shared/protocol.ts';
 import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotCopy, type RobotHit, type RobotNews, type RobotsUpdate } from '../../shared/robotMessages.ts';
+import type { BossState } from '../../shared/sim/boss/index.ts';
 import { ExploreRun, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
@@ -24,6 +25,7 @@ export class Device {
   shared: SharedRobots;
   seen: ExploreEvent[] = [];
   heard = new Map<string, RobotCopy>();
+  heardBoss: BossState | null = null;
   asleep = false;
   sentHits: RobotHit[] = [];
   readonly on = {
@@ -41,6 +43,7 @@ export class Device {
   restart(): void {
     this.shared.destroy();
     this.heard.clear();
+    this.heardBoss = null;
     [this.run, this.shared] = this.start(0);
   }
 
@@ -58,11 +61,13 @@ export class Device {
     return {
       runnerOf: () => this.pair.runner,
       robotsHeard: () => [...this.heard.values()],
+      bossHeard: () => this.heardBoss,
       sendRobots: (update) => {
         const sent = overTheWire(update, isRobotsUpdate);
         if (this.pair.runner !== this.id) return;
         this.pair.sizes.push(JSON.stringify(update).length);
         for (const robot of sent.robots) other().heard.set(robot.id, robot);
+        if (sent.boss) other().heardBoss = sent.boss;
         for (const listener of other().on.robots) listener(sent, false);
       },
       sendRobotNews: (news) => {

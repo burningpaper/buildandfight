@@ -224,13 +224,12 @@ export class ExploreRun {
   /** The robots and the boss take their turn, against everyone in the level. */
   private fight(dt: number, events: ExploreEvent[]): void {
     const preys = [this.prey(events), ...this.partners];
-    if (this.boss) this.noteBoss(this.boss.step(dt, preys), events);
-    events.push(...this.robots.step(dt, preys));
+    events.push(...(this.boss?.step(dt, preys) ?? []), ...this.robots.step(dt, preys));
+    this.checkBoss(events);
   }
 
-  /** Beating the boss finishes the arena. Happens once per run. */
-  private noteBoss(news: readonly BossEvent[], events: ExploreEvent[]): void {
-    events.push(...news);
+  /** Beating the boss, whoever landed the last hit, finishes the arena. Happens once per run. */
+  private checkBoss(events: ExploreEvent[]): void {
     if (this.done || !this.boss?.defeated) return;
     this.done = true;
     events.push({ type: 'levelFinished' });
@@ -362,6 +361,7 @@ export class ExploreRun {
   /** The other player has come back at a flag: robots waiting there go home. */
   partnerCameBack(flag: { x: number; y: number }): void {
     this.robots.sendHome(flag, [this.prey([])]);
+    this.boss?.playerReturns(!this.wrecked);
   }
 
   /** The other player fired these. */
@@ -407,16 +407,18 @@ export class ExploreRun {
       if (outcome.type === 'hit') {
         const { target, x, y } = outcome;
         events.push({ type: 'shellHit', targetId: target.id, damage: target.shellDamage, x, y });
-        if (this.boss && (target.id === SHIELD_ID || target.id === CORE_ID)) {
-          this.noteBoss(this.boss.hit(target.id, target.shellDamage), events);
-          continue;
-        }
         // Which way it was going matters: Blockhead's shield only covers its front.
-        events.push(...this.robots.hit(target.id, target.shellDamage, { vx: shell.vx, vy: shell.vy, x, y }));
+        events.push(...this.takeHit(target.id, target.shellDamage, { vx: shell.vx, vy: shell.vy, x, y }));
       } else {
         events.push({ type: 'shellLanded', x: outcome.x, y: outcome.y });
       }
     }
+  }
+
+  /** A hit on a robot or the boss, from this car or the other player's. A shell says which way it was going. */
+  takeHit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }): ExploreEvent[] {
+    if (this.boss && (id === SHIELD_ID || id === CORE_ID)) return this.boss.hit(id, damage);
+    return this.robots.hit(id, damage, shell);
   }
 
   private drill(dt: number, events: ExploreEvent[]): void {

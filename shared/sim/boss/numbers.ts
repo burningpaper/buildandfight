@@ -24,6 +24,8 @@ export const BOSS = {
   leg: { ahead: 1.5, behind: 0, height: 1.7 },
 
   health: 900,
+  /** Times the health against two: more than the robots get, or the fight is over in under two minutes. */
+  togetherHealth: 2.6,
   shieldHealth: 100,
   coreOpenSeconds: 8,
   shellOnShield: 4,

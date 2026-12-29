@@ -441,7 +441,8 @@ Goal: Two players, one Clankosaurus.
 Success Criteria:
 - Unit: both players' hits count; the boss's health survives the runner dropping out; bad messages are refused.
 - Playwright: both screens show the same boss health, and a player who reloads mid-fight comes back to it.
-Status: In Progress
+Notes: Against two it has 2.6 times the health, not the robots' 1.6: at 1.6 the fight was over in under two minutes. The unused `hitBoss` and `boss` messages are gone; the boss travels in the robot messages.
+Status: Complete
 
 ## Stage 20c: You did it!
 Goal: A win worth celebrating.
@@ -450,7 +451,7 @@ Success Criteria:
 - The win is saved for everyone in the fight. Screenshots at both sizes.
 - A browser test wins the fight for real.
 - Full unit and browser suites pass.
-Status: Not Started
+Status: In Progress
 
 ## Stage 21: Polish and hand-test pass
 Goal: v1 ready for the family.

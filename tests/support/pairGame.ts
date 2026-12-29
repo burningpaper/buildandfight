@@ -14,8 +14,10 @@ export function playTogether(level: LevelData, one: Pilot, two: Pilot, longestSe
   const devices = [pair.one, pair.two];
   pair.one.play = one.play;
   pair.two.play = two.play;
+  let seconds = 0;
   const finished = () => devices.every((d) => d.saw('levelFinished').length > 0);
   for (let t = 0; t < longestSeconds && !finished(); t++) {
+    seconds = t + 1;
     pair.play(1);
     for (const { run } of devices) if (run.stuck) run.backToCheckpoint();
   }
@@ -23,6 +25,7 @@ export function playTogether(level: LevelData, one: Pilot, two: Pilot, longestSe
   return {
     finished: devices.map((d) => d.saw('levelFinished').length > 0),
     wrecks: devices.map((d) => d.saw('wrecked').length),
+    seconds,
     usualBytes: sizes[sizes.length >> 1]!,
     mostBytes: sizes.at(-1)!,
     left: devices.map((d) => d.run.robots.robots.filter((r) => r.state !== 'destroyed').map((r) => r.id)),

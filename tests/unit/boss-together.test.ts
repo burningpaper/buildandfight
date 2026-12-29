@@ -1,0 +1,182 @@
+/** One Clankosaurus on two devices (Stage 20b): see tests/support/pair.ts. */
+import { describe, expect, it } from 'vitest';
+import type { Build } from '../../shared/build.ts';
+import { CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
+import type { LevelData } from '../../shared/level/types.ts';
+import { isRobotNews, isRobotsUpdate } from '../../shared/robotMessages.ts';
+import { BOSS, CORE_ID, SHIELD_ID, STOMP, SWEEP, type BossAttack } from '../../shared/sim/boss/index.ts';
+import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
+import { dodger, stander } from '../support/bossPilots.ts';
+import { Pair, type Device } from '../support/pair.ts';
+import { playTogether } from '../support/pairGame.ts';
+import { bare, starterFull } from '../support/physicsHarness.ts';
+
+const FULL = BOSS.health * BOSS.togetherHealth;
+
+/** Both in the arena, at x = 0 (flag 0) or right by the boss at x = 20 (flag 1). The boss waits. */
+function inArena(flags: [number, number] = [0, 0], build: Build = starterFull): Pair {
+  const { checkpoints } = CLANKOSAURUS_ARENA;
+  const near = { id: 'near', x: 20, y: 0 };
+  const data: LevelData = { ...CLANKOSAURUS_ARENA, checkpoints: [checkpoints[0]!, near] };
+  const pair = new Pair(data, flags, [build, build]);
+  pair.play(1);
+  bossOf(pair.one).state.timer = 1000;
+  pair.play(0.3);
+  return pair;
+}
+
+const bossOf = (device: Device) => device.run.boss!;
+const both = (pair: Pair) => [pair.one, pair.two];
+
+function attack(pair: Pair, kind: BossAttack): void {
+  Object.assign(bossOf(pair.one).state, { phase: 'warning', attack: kind, timer: 0, facing: kind === 'sweep' ? 1 : -1, attacks: bossOf(pair.one).state.attacks + 1 });
+}
+
+describe('one Clankosaurus on two devices', () => {
+  it('both players see the same boss, tougher for two, and each hit from either counts', () => {
+    const pair = inArena();
+    expect(bossOf(pair.two).state.maxHealth).toBeCloseTo(FULL);
+    pair.two.run.takeHit(SHIELD_ID, BOSS.shieldHealth);
+    pair.play(0.3);
+    for (const device of both(pair)) {
+      expect(bossOf(device).targets()[0]!.id).toBe(CORE_ID);
+      expect(device.saw('shieldBroke')).toHaveLength(1);
+    }
+    pair.one.run.takeHit(CORE_ID, 30);
+    pair.two.run.takeHit(CORE_ID, 40);
+    pair.play(0.3);
+    for (const device of both(pair)) expect(bossOf(device).state.health).toBeCloseTo(FULL - 70, 1);
+  });
+
+  it("the follower's drill grinds the shield", () => {
+    const pair = inArena([0, 1], { ...starterFull, parts: { ...starterFull.parts, nose: 'drill' } });
+    pair.two.play = () => ({ ...NO_CONTROLS, right: true });
+    pair.play(8, () => pair.two.saw('shieldBroke').length > 0);
+    expect(pair.two.saw('shieldBroke')).toHaveLength(1);
+    expect(pair.one.saw('shieldBroke')).toHaveLength(1);
+  });
+
+  it.each([
+    ['stomp', STOMP.damage],
+    ['sweep', SWEEP.damage],
+  ] as const)('a %s hurts the follower standing in it, once, and not the runner far away', (kind, damage) => {
+    const pair = inArena([0, 1], bare);
+    attack(pair, kind);
+    pair.play(3);
+    const hurts = pair.two.saw('hurt');
+    expect(hurts).toHaveLength(1);
+    expect(hurts[0]).toMatchObject({ amount: damage });
+    expect(pair.one.saw('hurt')).toHaveLength(0);
+  });
+
+  it('a charge crosses both screens, and ends stunned on both with the core open', () => {
+    const pair = inArena();
+    attack(pair, 'charge');
+    let furthestApart = 0;
+    pair.play(8, () => {
+      furthestApart = Math.max(furthestApart, Math.abs(bossOf(pair.one).state.x - bossOf(pair.two).state.x));
+      return pair.two.saw('bossCrashed').length > 0;
+    });
+    pair.play(0.5);
+    // A fraction of a second behind, at 13 m/s.
+    expect(furthestApart).toBeLessThan(2.5);
+    for (const device of both(pair)) {
+      expect(bossOf(device).state.phase).toBe('stunned');
+      expect(bossOf(device).state.x).toBeCloseTo(CLANKOSAURUS_ARENA.boss!.chargeTo, 1);
+      expect(bossOf(device).targets()[0]!.id).toBe(CORE_ID);
+    }
+  });
+
+  it('its scrap flies on both screens, and hurts the follower it was thrown at', () => {
+    const pair = inArena([1, 0]);
+    const { x, y } = pair.two.run.car.pose();
+    attack(pair, 'spit');
+    bossOf(pair.one).state.aim = { x, y };
+    pair.play(1.3);
+    expect(bossOf(pair.two).lumps).toHaveLength(3);
+    pair.play(2);
+    expect(pair.two.saw('lumpLanded')).toHaveLength(3);
+    expect(pair.two.saw('hurt').length).toBeGreaterThan(0);
+    expect(pair.one.saw('hurt')).toHaveLength(0);
+  });
+
+  it('keeps its health when the runner drops out, and when they come back', () => {
+    const pair = inArena();
+    pair.one.run.takeHit(SHIELD_ID, BOSS.shieldHealth);
+    pair.one.run.takeHit(CORE_ID, 400);
+    pair.play(0.3);
+    pair.one.asleep = true;
+    pair.runner = 'p2';
+    // Three seconds without a word, and it's a fight for one: the same share of less health.
+    pair.play(4);
+    const share = (FULL - 400) / FULL;
+    expect(bossOf(pair.two).state.maxHealth).toBe(BOSS.health);
+    expect(bossOf(pair.two).state.health).toBeCloseTo(BOSS.health * share, 0);
+    pair.one.asleep = false;
+    pair.one.restart();
+    pair.play(1);
+    expect(bossOf(pair.one).state.health).toBeCloseTo(FULL * share, 0);
+  });
+
+  it('goes home for a breather only when nobody is left fighting', () => {
+    const pair = inArena();
+    const { state } = bossOf(pair.one);
+    attack(pair, 'charge');
+    pair.play(2.2);
+    pair.two.run.backToCheckpoint();
+    pair.play(0.2);
+    expect(state.phase).not.toBe('resting');
+  });
+
+  it('is beaten once, for both, whoever lands the last hit', () => {
+    const pair = inArena();
+    pair.two.run.takeHit(SHIELD_ID, BOSS.shieldHealth);
+    pair.play(0.2);
+    bossOf(pair.one).state.health = 5;
+    pair.two.run.takeHit(CORE_ID, 10);
+    pair.play(1);
+    for (const device of both(pair)) {
+      expect(device.saw('bossDefeated')).toHaveLength(1);
+      expect(device.saw('levelFinished')).toHaveLength(1);
+      expect(bossOf(device).targets()).toHaveLength(0);
+    }
+  });
+
+  it('two players can beat it, whether or not they dodge', () => {
+    const result = playTogether(CLANKOSAURUS_ARENA, { build: starterFull, play: dodger }, { build: starterFull, play: stander }, 600);
+    expect(result.finished).toEqual([true, true]);
+    expect(Math.max(...result.wrecks)).toBeLessThan(8);
+  });
+});
+
+describe('messages about the boss', () => {
+  const { state } = bossOf(inArena().one);
+  const update = (changes: object) => ({ level: 'clankosaurus', robots: [], pickups: [], sentAt: 1, boss: { ...state, ...changes } });
+  const news = (event: object) => ({ level: 'clankosaurus', events: [event], bullets: [], rockets: [], blows: [] });
+
+  it('accepts good ones', () => {
+    expect(isRobotsUpdate(update({}))).toBe(true);
+    expect(isRobotNews(news({ type: 'bossSpat', lumps: [{ x: 1, y: 2, vx: 3, vy: 4, age: 0 }] }))).toBe(true);
+    expect(isRobotNews(news({ type: 'bossHurt', part: 'core', x: 1, y: 2 }))).toBe(true);
+  });
+
+  it.each([
+    ['a phase it has not got', { phase: 'dancing' }],
+    ['a warning of nothing', { phase: 'warning', attack: null }],
+    ['a rest with an attack in it', { phase: 'resting', attack: 'stomp' }],
+    ['a spit at nowhere', { phase: 'warning', attack: 'spit', aim: null }],
+    ['health that is not a number', { health: 'lots' }],
+    ['a wave going nowhere', { wave: { x: 1, from: 0, direction: 0 } }],
+  ])('turns away %s', (_what, changes) => {
+    expect(isRobotsUpdate(update(changes))).toBe(false);
+  });
+
+  it.each([
+    ['scrap without a speed', { type: 'bossSpat', lumps: [{ x: 1, y: 2 }] }],
+    ['a warning of nothing', { type: 'bossWarning' }],
+    ['a hit on its tail', { type: 'bossHurt', part: 'tail', x: 1, y: 2 }],
+    ['scrap landing, which each device sees for itself', { type: 'lumpLanded', x: 1, y: 2, hit: true }],
+  ])('turns away %s', (_what, event) => {
+    expect(isRobotNews(news(event))).toBe(false);
+  });
+});

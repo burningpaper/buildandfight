@@ -451,3 +451,37 @@ describe('starting the level again', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe("the arena's boss", () => {
+  const ARENA: LevelId = 'clankosaurus';
+  const boss = (health: number): NonNullable<RobotsUpdate['boss']> => ({
+    phase: 'resting', attack: null, timer: 1, x: 26, facing: -1, speed: 0, health, maxHealth: 900,
+    shield: 100, openFor: 0, aim: null, wave: null, attacks: 0, roared: false,
+  });
+
+  it('its latest state is kept for someone who comes back, and forgotten on a restart', async () => {
+    const { one, two, player } = await roomOfTwo();
+    await enter(one, ARENA);
+    await enter(two, ARENA);
+    await sendRobots(one, [], { level: ARENA, boss: boss(500) });
+    expect(two.last('robots')!.update.boss!.health).toBe(500);
+    // An update with no news of the boss leaves it as it was.
+    await sendRobots(one, [], { level: ARENA });
+    const back = await player('p2');
+    await back.say({ t: 'join', code: one.last('room')!.room.code });
+    await enter(back, ARENA);
+    expect(fullCopies(back).at(-1)!.update.boss!.health).toBe(500);
+    await one.say({ t: 'restartLevel', level: ARENA });
+    const again = await player('p2');
+    await again.say({ t: 'join', code: one.last('room')!.room.code });
+    await enter(again, ARENA);
+    expect(fullCopies(again)).toHaveLength(0);
+  });
+
+  it('is dropped anywhere else', async () => {
+    const { one, two } = await bothInHills();
+    await sendRobots(one, [robot(FIRST)], { boss: boss(500) });
+    expect(two.last('robots')!.update.robots).toHaveLength(1);
+    expect(two.last('robots')!.update.boss).toBeUndefined();
+  });
+});

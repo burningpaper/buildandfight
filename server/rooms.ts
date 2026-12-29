@@ -258,15 +258,6 @@ export class Rooms implements RoomHooks {
         room.smashedRocks.add(message.rockId);
         this.toOthers(room, id, { t: 'rockSmashed', rockId: message.rockId });
         return true;
-      case 'hitBoss': {
-        const host = room.host ? room.members.get(room.host)?.session : null;
-        if (host && room.host !== id) send(host, { t: 'hitBoss', from: id, target: message.target, damage: message.damage });
-        return true;
-      }
-      case 'boss':
-        // Only the host runs the boss; anything else would make two bosses.
-        if (room.host === id) this.toOthers(room, id, { t: 'boss', state: message.state });
-        return true;
       case 'robots':
         room.robots.takeRobots(id, message.update);
         return true;

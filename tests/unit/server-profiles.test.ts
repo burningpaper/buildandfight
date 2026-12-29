@@ -76,7 +76,7 @@ describe('GameServer saving', () => {
     const { device } = await makeServer();
     const ipad = device();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    for (const junk of ['', 'not json', '[]', '{"t":"build"}', '{"t":"hitBoss","target":"core","damage":1e9}']) {
+    for (const junk of ['', 'not json', '[]', '{"t":"build"}', '{"t":"hitRobot","hit":{"level":"clankosaurus","id":"boss-core","damage":1e9,"shell":null}}']) {
       await ipad.say(junk);
     }
     expect(ipad.inbox).toEqual([]);
