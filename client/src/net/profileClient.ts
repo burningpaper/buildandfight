@@ -5,6 +5,7 @@
  * the browser keeps only a cache for a fast start. Every change goes to the
  * server; every `profile` or `collection` message from it wins.
  */
+import type { FightRecord } from '../../../shared/fightRecord.ts';
 import type { Build } from '../../../shared/build.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
@@ -139,6 +140,11 @@ export class ProfileClient {
 
   openChest(chestId: string): void {
     this.connection.send({ t: 'openChest', chestId });
+  }
+
+  /** How a fight went, for the server to write down. */
+  recordFight(record: FightRecord): void {
+    this.connection.send({ t: 'fightRecord', record });
   }
 
   /** Tells the server a level was finished; the saved profile comes back with it added. */

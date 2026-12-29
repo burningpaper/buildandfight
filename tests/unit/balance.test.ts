@@ -5,6 +5,8 @@
  * - A player who only holds right is wrecked over and over, and never gets
  *   to the gate.
  * - A player who keeps moving and keeps firing gets there, but not for free.
+ *   Where fences hold the road (Stage 67) they stop to fight instead; what
+ *   rushing gets you there is in fences.test.ts.
  * - A helicopter has it about as hard as a car, however high it flies
  *   (anti-air, Stage 49).
  * - Nobody is wrecked just for coming back at a flag.
@@ -27,10 +29,10 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { WHISPERING_WOODS } from '../../shared/level/whisperingWoods.ts';
 import { MOON_BASE } from '../../shared/level/moonBase.ts';
 import { starterFull } from '../support/physicsHarness.ts';
-import { HIGH_M, LOW_M, SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, driver, gunner, heli, pilot } from '../support/pilots.ts';
+import { HIGH_M, LOW_M, SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, FENCED, brawler, driver, flyingBrawler, gunner, heli, pilot } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
-const LONGEST_RUN_S = 600;
+const LONGEST_RUN_S = FENCED.seconds;
 
 /** Every part fitted: two cannons, a drill, a booster, paddles and springs. */
 const FULL_BUILD = {
@@ -71,23 +73,25 @@ describe.each([GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_IS
     expect(wrecks).toBeGreaterThanOrEqual(LEAST_WRECKS[level.id] ?? 3);
   }, 120_000);
 
-  it('a player who keeps moving and firing gets to the gate, wrecked a few times at most', () => {
-    const { run, wrecks } = play(starterFull, level, gunner);
+  const most = level.fights ? FENCED.wrecks : 6;
+
+  it('a player who fights gets to the gate, wrecked a few times at most', () => {
+    const { run, wrecks } = play(starterFull, level, brawler);
     expect(run.finished).toBe(true);
-    expect(wrecks).toBeLessThanOrEqual(6);
+    expect(wrecks).toBeLessThanOrEqual(most);
   }, 120_000);
 
   it('a helicopter flying as high as it can is still wrecked at least once, but gets to the gate', () => {
-    const { run, wrecks } = play(heli, level, pilot(HIGH_M, true));
+    const { run, wrecks } = play(heli, level, flyingBrawler(HIGH_M));
     expect(run.finished).toBe(true);
     expect(wrecks).toBeGreaterThanOrEqual(1);
-    expect(wrecks).toBeLessThanOrEqual(6);
+    expect(wrecks).toBeLessThanOrEqual(most);
   }, 120_000);
 
   it('a helicopter flying low gets to the gate, wrecked a few times at most', () => {
-    const { run, wrecks } = play(heli, level, pilot(LOW_M, true));
+    const { run, wrecks } = play(heli, level, flyingBrawler(LOW_M));
     expect(run.finished).toBe(true);
-    expect(wrecks).toBeLessThanOrEqual(6);
+    expect(wrecks).toBeLessThanOrEqual(most);
   }, 120_000);
 
   it('a helicopter that never fires never gets to the gate', () => {

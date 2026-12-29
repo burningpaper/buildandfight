@@ -3,16 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import { playTogether } from '../support/pairGame.ts';
 import { starterFull } from '../support/physicsHarness.ts';
-import { LOW_M, gunner, heli, pilot, walker } from '../support/pilots.ts';
+import { LOW_M, brawler, heli, flyingBrawler, walker } from '../support/pilots.ts';
 
 const FRIENDS = [
-  ['a car', { build: starterFull, play: gunner }],
-  ['a helicopter', { build: heli, play: pilot(LOW_M, true) }],
+  ['a car', { build: starterFull, play: brawler }],
+  ['a helicopter', { build: heli, play: flyingBrawler(LOW_M) }],
 ] as const;
 
 describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('a walker on %s', (_id, level) => {
   it.each(FRIENDS)('gets to the gate with %s, with the same robots left on both screens', (_name, friend) => {
-    const { finished, wrecks, left } = playTogether(level, { build: walker, play: gunner }, friend);
+    const { finished, wrecks, left } = playTogether(level, { build: walker, play: brawler }, friend);
     expect(finished).toEqual([true, true]);
     // Test pilots never wait for each other, so whoever is left behind has it harder.
     for (const count of wrecks) expect(count).toBeLessThanOrEqual(12);

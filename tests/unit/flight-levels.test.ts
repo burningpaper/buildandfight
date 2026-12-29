@@ -3,6 +3,7 @@
  * firing gets to the gate; Snapjaw can't be flown over; and a wrecked
  * helicopter comes back at the flag, standing on its skids.
  */
+import { FENCED, flyingFighter } from '../support/pilots.ts';
 import { describe, expect, it } from 'vitest';
 import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 import { switchBody } from '../../shared/rules/build.ts';
@@ -57,10 +58,10 @@ function fly(player: (run: ExploreRun) => RunControls, seconds = 400) {
 }
 
 describe('a helicopter in Green Hills', () => {
-  it('flown low and firing, gets to the gate', () => {
-    const { run, wrecks } = fly(lowPilot(true));
+  it('stopping to fight, gets to the gate', () => {
+    const { run, wrecks } = fly(flyingFighter, FENCED.seconds);
     expect(run.finished).toBe(true);
-    expect(wrecks).toBeLessThanOrEqual(6);
+    expect(wrecks).toBeLessThanOrEqual(FENCED.wrecks);
   }, 120_000);
 
   it('can’t fly over Snapjaw: without firing it never gets to the gate', () => {

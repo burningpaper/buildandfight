@@ -146,6 +146,14 @@ export interface BrainContext {
   /** A fresh id for a rocket. */
   rocketId(): string;
   bullets: Bullet[];
+  /** In a level with fights, robots hunt: they can't be outrun (fighting.ts). */
+  hunting: boolean;
+  /** Asks for a turn to attack; true if it's given one. Always, outside a level with fights. */
+  mayAttack(): boolean;
+  /** The same for a Zipbug's bite, or a Rumbleball's spikes. */
+  mayBite(): boolean;
+  /** Closed fences: this robot can't get past either of these. */
+  fences: { left: number; right: number };
   /** Hurts a robot (a Rumbleball crashing into a wall), with the usual events. */
   damage(robot: Robot, amount: number): void;
 }

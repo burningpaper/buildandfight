@@ -13,7 +13,7 @@ import { ExploreRun, type ExploreEvent, type RunControls } from '../../shared/si
 import { defaultTuning } from '../../shared/tuning.ts';
 import { dodger, fight, stander } from '../support/bossPilots.ts';
 import { starterFull } from '../support/physicsHarness.ts';
-import { TWO_CANNON_FLYER, driver, gunner, walker } from '../support/pilots.ts';
+import { TWO_CANNON_FLYER, FENCED, brawler, driver, walker } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
 
@@ -35,17 +35,18 @@ function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunCo
 
 describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('the walker on %s', (_id, level) => {
   it('can get everywhere it needs to go: with no robots about it never gets stuck', () => {
-    const { finished, stuck, touchedLava } = play(walker, { ...level, robots: [] }, driver);
+    const { finished, stuck, touchedLava } = play(walker, { ...level, robots: [], fights: undefined }, driver);
     expect(finished).toBe(true);
     expect(stuck).toBe(0);
     expect(touchedLava).toBe(0);
   }, 120_000);
 
   it('gets to the gate by fighting, and is hurt about as much as the car or more', () => {
-    const legs = play(walker, level, gunner);
-    const car = play(starterFull, level, gunner);
+    const longest = level.fights ? FENCED.seconds : 400;
+    const legs = play(walker, level, brawler, longest);
+    const car = play(starterFull, level, brawler, longest);
     expect(legs.finished).toBe(true);
-    expect(legs.wrecks).toBeLessThanOrEqual(10);
+    expect(legs.wrecks).toBeLessThanOrEqual(level.fights ? FENCED.wrecks : 10);
     // Sand is where it shines; everywhere else it has it at least as hard.
     expect(legs.hurt).toBeGreaterThan(car.hurt * (level.id === 'dusty-dunes' ? 0.5 : 0.9));
   }, 120_000);

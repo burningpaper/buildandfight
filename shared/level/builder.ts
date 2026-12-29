@@ -24,7 +24,7 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarker, LevelMeteor, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelWater } from './types.ts';
+import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarker, LevelMeteor, LevelPillar, LevelRock, LevelSnowball, LevelStroke, LevelWater } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -60,6 +60,7 @@ export class LevelBuilder {
   private readonly chestList: LevelChest[] = [];
   private readonly flagList: LevelMarker[] = [];
   private readonly robotList: RobotPlacement[] = [];
+  private readonly fightList: LevelFight[] = [];
   private readonly treeList: LevelData['trees'] = [];
   private readonly sceneryList: NonNullable<LevelData['scenery']> = [];
   private readonly meteorList: LevelMeteor[] = [];
@@ -339,6 +340,19 @@ export class LevelBuilder {
     return this;
   }
 
+  /**
+   * An energy fence across the road at `x`, held shut by every robot placed
+   * between `from` and it. Call it after placing them, and the flag before them.
+   */
+  fight(id: string, from: number, x: number, y = this.y): this {
+    const robots = this.robotList.filter((robot) => robot.x >= from && robot.x < x).map((robot) => robot.id);
+    if (robots.length === 0) throw new Error(`${this.id}: nobody guards the fence ${id}`);
+    const back = Math.max(...this.flagList.map((flag) => flag.x).filter((flagX) => flagX < from));
+    if (!Number.isFinite(back)) throw new Error(`${this.id}: no flag before the fence ${id}`);
+    this.fightList.push({ id, x, y, robots, back });
+    return this;
+  }
+
   build(): LevelData {
     if (!this.closed) throw new Error(`${this.id}: the level has no end; call finish() or endWall()`);
     const islands = this.islandTops.length ? [...this.islandTops, this.skylinePoints] : [];
@@ -365,6 +379,7 @@ export class LevelBuilder {
       chests: this.chestList,
       checkpoints: this.flagList,
       robots: this.robotList,
+      ...(this.fightList.length ? { fights: this.fightList } : {}),
       gate: this.gateAt,
       trees: this.treeList,
       ...(this.sceneryList.length ? { scenery: this.sceneryList } : {}),

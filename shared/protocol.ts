@@ -3,6 +3,7 @@
  * validators. Anything arriving over the network goes through `parseClient`
  * or `parseServer` first; malformed messages are dropped and logged, never trusted.
  */
+import { parseFightRecord, type FightRecord } from './fightRecord.ts';
 import type { Build } from './build.ts';
 import { isLevelId, type LevelId } from './level/levels.ts';
 import type { PrizeId } from './parts.ts';
@@ -77,6 +78,7 @@ export type ClientMessage =
   | { t: 'build'; build: Build }
   | { t: 'openChest'; chestId: string }
   | { t: 'finishLevel'; level: LevelId }
+  | { t: 'fightRecord'; record: FightRecord }
   | { t: 'pickLevel'; level: LevelId }
   | { t: 'createRoom' }
   | { t: 'join'; code: string }
@@ -174,6 +176,10 @@ export function parseClient(text: string): ClientMessage | null {
       return isLevelId(m.level) ? { t: 'pickLevel', level: m.level } : null;
     case 'finishLevel':
       return isLevelId(m.level) ? { t: 'finishLevel', level: m.level } : null;
+    case 'fightRecord': {
+      const record = parseFightRecord(m.record);
+      return record && { t: 'fightRecord', record };
+    }
     case 'createRoom':
       return { t: 'createRoom' };
     case 'join':

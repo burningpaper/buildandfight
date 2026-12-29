@@ -50,3 +50,82 @@ export function pilot(height: number, fire: boolean) {
 }
 export const HIGH_M = 20;
 export const LOW_M = 2;
+
+/** Holds everything down and never stops: how the levels used to be won (Stage 67). */
+export const rusher = (run: ExploreRun): RunControls => ({ ...gunner(run), boost: true });
+
+/** A fighter keeps about this far from the robot it's shooting at, metres. */
+const FIGHT_FROM_M = 9;
+/** How far off it notices robots coming. */
+const FIGHT_WITHIN_M = 22;
+
+/** Up against a shut fence with a robot close by. It stays cornered until there's room again. */
+const wasCornered = new WeakMap<ExploreRun, boolean>();
+function cornered(run: ExploreRun): boolean {
+  const { x } = run.car.pose();
+  const fence = run.fences.fences.find((f) => !f.open);
+  const room = fence ? fence.fight.x - x : Infinity;
+  const now = room < (wasCornered.get(run) ? CORNER_ROOM_M : 4);
+  wasCornered.set(run, now);
+  return now;
+}
+const CORNER_ROOM_M = 16;
+
+const stepsPlayed = new WeakMap<ExploreRun, number>();
+
+/**
+ * Plays the way the levels ask: drives until robots come, stops, backs away
+ * while it shoots, and goes on when they're beaten. If the fence is still
+ * shut and nobody has come, it goes back and looks for whoever is left.
+ */
+export function fighter(run: ExploreRun): RunControls {
+  const { x } = run.car.pose();
+  // Nobody stands off for ever: now and then it just drives on.
+  const steps = (stepsPlayed.get(run) ?? 0) + 1;
+  stepsPlayed.set(run, steps);
+  if ((steps / 60) % 12 > 10.5) return gunner(run);
+  const standing = run.robots.robots.filter((r) => r.state !== 'destroyed' && r.state !== 'away');
+  const near = standing.filter((r) => r.state !== 'asleep' && Math.abs(r.x - x) < FIGHT_WITHIN_M);
+  const base = { ...NO_CONTROLS, fire: true };
+  const onRamp = boosting(run);
+  const closest = near.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+  if (closest && !onRamp) {
+    // Snapjaw doesn't chase: come close enough to hit it, no closer.
+    const apart = Math.abs(closest.x - x);
+    const away = closest.x > x ? { left: true } : { right: true };
+    const towards = closest.x > x ? { right: true } : { left: true };
+    // Backed up against the fence is no place to be: get out past them.
+    if (cornered(run)) return { ...base, left: true };
+    if (apart < FIGHT_FROM_M - 1) return { ...base, ...away };
+    return apart > FIGHT_FROM_M + 5 ? { ...base, ...towards } : base;
+  }
+  const fence = run.fences.fences.find((f) => !f.open);
+  if (fence && fence.started && fence.fight.x > x) {
+    const left = standing.find((r) => fence.fight.robots.includes(r.id));
+    if (left) return { ...base, left: left.x < x, right: left.x > x };
+  }
+  return { ...base, right: true, boost: onRamp };
+}
+
+/** The same, in a helicopter: it fights from just off the ground. */
+export const flyingFighter = (run: ExploreRun): RunControls => ({ ...fighter(run), lift: run.car.rotor!.heightAboveGround() < LOW_M });
+
+/** The players' own vehicles after they won the saw, as saved on 2026-12-29. */
+export const P1_SAW_CAR: Build = {
+  parts: { bonnet: 'cabin', cabinRoof: 'cannon', rearDeck: 'cannon', middle: 'engine', back: 'booster', rearAxle: 'spikes', frontAxle: 'spikes', nose: 'saw' },
+  springs: {},
+};
+export const P2_SAW_FLYER = flyer({ rearDeck: 'engine', cabinRoof: 'cannon', bonnet: 'cannon', nose: 'saw' });
+
+/** Fights the way the level asks: stopping, where fences hold the road; on the move everywhere else. */
+export const brawler = (run: ExploreRun): RunControls => (run.data.fights ? fighter(run) : gunner(run));
+
+/** The same for a helicopter, which flies at `height` where nothing holds it up. */
+export const flyingBrawler = (height: number) => (run: ExploreRun): RunControls => (run.data.fights ? flyingFighter(run) : pilot(height, true)(run));
+
+/**
+ * Alone against fences, a test pilot is wrecked more: it never dodges, and a
+ * starter build has one cannon. A level with fences may take it this many
+ * wrecks, and this long.
+ */
+export const FENCED = { wrecks: 16, seconds: 900 };

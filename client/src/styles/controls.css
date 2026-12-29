@@ -891,3 +891,57 @@
     animation: none;
   }
 }
+
+/* ---- being hit: red edges, and a soft glow while health is low ---- */
+
+.hit-flash,
+.hit-flash__edge,
+.hit-flash::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hit-flash__edge,
+.hit-flash::before {
+  content: '';
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(255, 45, 66, 0.75) 118%);
+}
+
+.hit-flash.is-low::before {
+  opacity: 0.5;
+  animation: low-glow 1.2s ease-in-out infinite;
+}
+
+.hit-flash__edge.is-hit {
+  animation: hit-edge 420ms var(--ease-out);
+}
+
+@keyframes hit-edge {
+  from {
+    opacity: var(--strength, 1);
+  }
+}
+
+@keyframes low-glow {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hit-flash.is-low::before {
+    animation: none;
+    opacity: 0.35;
+  }
+  .hit-flash__edge.is-hit {
+    animation: hit-edge-calm 900ms ease-out;
+  }
+}
+
+@keyframes hit-edge-calm {
+  from {
+    opacity: calc(var(--strength, 1) * 0.5);
+  }
+}

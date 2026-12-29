@@ -13,6 +13,7 @@ import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, SHELL_GRAVITY, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
 import { Bridges, type Load } from './bridges.ts';
+import { Fences, type FenceEvent } from './fences.ts';
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
 import { Gusts } from './gusts.ts';
 import { Boss, CORE_ID, SHIELD_ID, type BossEvent } from './boss/index.ts';
@@ -84,6 +85,7 @@ export type ExploreEvent =
   | RobotEvent
   | HazardEvent
   | VineEvent
+  | FenceEvent
   | PillarEvent
   | LavaEvent
   | BossEvent
@@ -116,6 +118,8 @@ export class ExploreRun {
   readonly shells: Shell[] = [];
   /** The level's robots. */
   readonly robots: RobotSquad;
+  /** The energy fences across the road, one for each fight. */
+  readonly fences: Fences;
   /** The arena's boss, if this is the arena. */
   readonly boss: Boss | null;
   /** The level's other dangers: snowballs and icicles. */
@@ -161,7 +165,8 @@ export class ExploreRun {
     this.bridges = new Bridges(this.world, data.bridges);
     this.vines = new Vines(data.vines);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
-    this.robots = new RobotSquad(this.world, data.robots, gravityShare);
+    this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights);
+    this.fences = new Fences(this.world, data.fights);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
     this.hazards = new Hazards(this.world, data.hazards);
     this.gusts = new Gusts(data.gusts);
@@ -252,7 +257,7 @@ export class ExploreRun {
   /** The robots and the boss take their turn, against everyone in the level. */
   private fight(dt: number, events: ExploreEvent[]): void {
     const preys = [this.prey(events), ...this.partners];
-    events.push(...(this.boss?.step(dt, preys) ?? []), ...this.robots.step(dt, preys));
+    events.push(...(this.boss?.step(dt, preys) ?? []), ...this.robots.step(dt, preys), ...this.fences.step(this.robots.robots));
   }
 
   /** Beating the boss, whoever landed the last hit, finishes the arena. Happens once per run. */
@@ -571,7 +576,9 @@ export class ExploreRun {
 
   private watchForStuck(controls: Controls): void {
     const { x } = this.car.pose();
-    const pushing = controls.left || controls.right;
+    // Held up by a fence isn't stuck: there's a fight to finish.
+    const atFence = controls.right && this.fences.holdingUp(x) !== null;
+    const pushing = (controls.left || controls.right) && !atFence;
     if (!pushing || Math.abs(x - this.stuckSince.x) >= STUCK_DISTANCE) this.resetStuck();
   }
 

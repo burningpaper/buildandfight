@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import { SERVER_PORT, SOCKET_PATH } from '../shared/config.ts';
 import { bonjourName, lanAddresses } from './addresses.ts';
+import { FightLog } from './fightLog.ts';
 import { GameServer } from './gameServer.ts';
 import { ProfileStore } from './profileStore.ts';
 import { Rooms } from './rooms.ts';
@@ -18,7 +19,7 @@ const devMode = process.argv.includes('--dev');
 const port = Number(process.env.PORT ?? SERVER_PORT);
 const dataDir = process.env.DATA_DIR ?? path.join(projectRoot, 'data');
 const profiles = new ProfileStore(dataDir);
-const game = new GameServer(profiles);
+const game = new GameServer(profiles, new FightLog(dataDir));
 game.rooms = new Rooms({ loadProfile: (id) => profiles.load(id) });
 
 if (!devMode && !existsSync(path.join(distDir, 'index.html'))) {

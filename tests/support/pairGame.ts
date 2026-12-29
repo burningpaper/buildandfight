@@ -3,13 +3,14 @@ import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import type { ExploreRun, RunControls } from '../../shared/sim/exploreRun.ts';
 import { Pair } from './pair.ts';
+import { FENCED } from './pilots.ts';
 
 export interface Pilot {
   build: Build;
   play: (run: ExploreRun) => RunControls;
 }
 
-export function playTogether(level: LevelData, one: Pilot, two: Pilot, longestSeconds = 420) {
+export function playTogether(level: LevelData, one: Pilot, two: Pilot, longestSeconds = level.fights ? FENCED.seconds : 420) {
   const pair = new Pair(level, [0, 0], [one.build, two.build]);
   const devices = [pair.one, pair.two];
   pair.one.play = one.play;

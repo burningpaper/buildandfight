@@ -4,6 +4,24 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 67-69: Fences, or how to stop a speeding car
+
+The kids had worked out the best way to win: don't fight. Hold right, hold boost, and let the robots shout at your exhaust pipe. We built a robot player that did just that, and it was depressingly good at it. It finished levels in three minutes, leaving up to thirty-six robots behind it, unbeaten and presumably embarrassed.
+
+So now the robots hold the road. Eight times in Green Hills, a glowing red fence stands across it, taller than any helicopter can fly. Over it hangs a row of lamps, one for each robot powering it. Beat a robot and a lamp goes out. Beat the last and the fence flickers and dies. Nothing new travels between the two iPads for this: both already know which robots are standing, and a fence is only that question asked again.
+
+The robots learned to run, too. Drive off at full speed and a Zipbug is now faster than you are. They hit half as hard again, the screen edge flashes red when they do, and it glows when you're nearly done for. After a wreck, whoever you hadn't finished off is fresh again.
+
+Our first version wrecked everybody. Six robots attacking at once isn't a fight, it's a pile-on. So they take turns now, and that one number, the seconds between turns, matters more than all the others. Blockheads don't wait, because a Blockhead's shield only drops when it attacks, and a polite Blockhead would never lose. Later we tried holding its shield down longer, and two different settings gave exactly the same result. That was the clue: past a certain point the shield never came back up at all. We gave it less health instead.
+
+Two traps are worth remembering. A Boingo that hopped onto an arch nobody could reach kept its fence shut for ever, so a pack now stays between its fence and the flag before it. And after four lost fights at one fence the survivors stop healing, so a small player with a small cannon always gets through in the end.
+
+The tests had to grow up as well. The old test drivers never stopped, and never stopping is now exactly what fails. New ones back off, shoot, and don't get cornered. They don't dodge either, and they take four or five wrecks in the kids' own vehicles, more than we'd aimed for. Children do dodge, so we've left it there and will let them tell us. The computer running the game writes down how each fight went, in `data/fights.jsonl`, and nowhere else.
+
+Every dial is in `shared/sim/robots/fighting.ts`. Only Green Hills has changed; the other levels play as before. None of this has been on a real iPad yet.
+
+---
+
 ## 2026-12-29 — Stages 61-66: Whispering Woods
 
 The Woods had one job the other levels didn't: the ground had to move. Its bridges sag under you, and a heavy car dips deeper than a light one.

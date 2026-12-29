@@ -121,6 +121,13 @@ export interface LevelLava {
   high: number;
 }
 
+/** A fight that holds the road: an energy fence at (x, y) that opens once every one of `robots` is beaten. */
+export interface LevelFight extends LevelMarker {
+  robots: string[];
+  /** The pack chases no further back than this: the flag before the fight. Beyond it lie cliffs and arches to get lost on. */
+  back: number;
+}
+
 /**
  * A gust of wind (Cloud Islands) that carries a car along its path, left to
  * right. Each point is where the middle of the car goes.
@@ -165,6 +172,8 @@ export interface LevelData {
   checkpoints: LevelMarker[];
   /** Robots to fight, from small to large (Milestone 4). */
   robots: RobotPlacement[];
+  /** Fences across the road, left to right, and the pack that holds each one shut. */
+  fights?: LevelFight[];
   /** Reaching it finishes the level. The arena has none: there, beating the boss does. */
   gate: { x: number; y: number } | null;
   trees: { x: number; y: number; scale: number }[];

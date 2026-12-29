@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FENCED, fighter } from '../support/pilots.ts';
 import type { Build } from '../../shared/build.ts';
 import { GREEN_HILLS, HILLS } from '../../shared/level/greenHills.ts';
 import type { LevelData } from '../../shared/level/types.ts';
@@ -556,13 +557,17 @@ describe('fighting through Green Hills', () => {
   // Since Stage 33b a wreck or two on the way is expected: see balance.test.ts.
   it('the starter build fights its way from the start to the gate, and beats Snapjaw', () => {
     const r = runOn(GREEN_HILLS, starterFull);
-    const events = play(r, 400, botControls);
+    const events: ExploreEvent[] = [];
+    for (let t = 0; t < FENCED.seconds && !r.finished; t += STEP) {
+      if (r.stuck) r.backToCheckpoint();
+      events.push(...r.step(fighter(r), STEP));
+    }
     expect(events.filter((e) => e.type === 'robotDestroyed').map((e) => (e.type === 'robotDestroyed' ? e.id : ''))).toContain('snapjaw-gate');
     expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate!.x - 2);
     // Reaching the gate finishes the level, once.
     expect(events.filter((e) => e.type === 'levelFinished')).toHaveLength(1);
     expect(r.finished).toBe(true);
-  });
+  }, 60_000);
 
   it('a car with no cannon and no drill cannot get past Snapjaw, so never finishes', () => {
     const r = runOn(GREEN_HILLS, bare);

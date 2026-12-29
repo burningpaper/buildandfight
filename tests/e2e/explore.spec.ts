@@ -14,7 +14,7 @@ test('exploring starts with a clear screen: no "Stuck?" button until you are stu
 });
 
 test('driving into the hilltop chest finds the drill, and "Fit it now" brings it to the garage', async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const first = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   const page = await first.newPage();
   await page.goto('/');
@@ -24,10 +24,11 @@ test('driving into the hilltop chest finds the drill, and "Fit it now" brings it
   await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 
-  // Hold "right" up the hill until the chest pops open.
+  // Hold "right" and Fire up the hill, through the first fence, until the chest pops open.
+  await page.keyboard.down('KeyF');
   await page.keyboard.down('ArrowRight');
   const found = page.getByRole('dialog', { name: 'The drill!' });
-  await expect(found).toBeVisible({ timeout: 25_000 });
+  await expect(found).toBeVisible({ timeout: 45_000 });
   await page.keyboard.up('ArrowRight');
   await expect(found.getByRole('button', { name: 'Keep driving' })).toBeFocused();
 

@@ -20,6 +20,10 @@ test('two browsers meet with a code and each sees the other building', async ({ 
   await two.getByRole('button', { name: /^Cannon:/ }).click();
   await two.locator('.mount--remove').first().click();
   await expect.poll(() => one.locator('.partner-strip__car').innerHTML()).not.toBe(before);
+  // And puts it back: the tests after this one share the save, and there's a fight on the hill.
+  await two.getByRole('button', { name: /^Fit the cannon to the .*roof/ }).click();
+  await expect.poll(() => one.locator('.partner-strip__car').innerHTML()).toBe(before);
+  await two.waitForTimeout(800); // the garage batches saves for a moment
 });
 
 test('the game starts when both are ready', async ({ browser }) => {
@@ -70,6 +74,7 @@ test('a wrong code says so, and the same player twice is turned away', async ({ 
 });
 
 test('driving together: an arrow follows the other car, and its finds are announced', async ({ browser }) => {
+  test.setTimeout(90_000);
   const { one, two } = await meet(browser);
   await one.getByRole('button', { name: 'Go and explore' }).click();
   await two.getByRole('button', { name: 'Go and explore' }).click();
@@ -83,11 +88,12 @@ test('driving together: an arrow follows the other car, and its finds are announ
   await one.waitForTimeout(800);
   await expect(arrow).toBeHidden();
 
-  // Player 2 drives off up the hill to the chest; Player 1 stays put.
+  // Player 2 fights its way up the hill to the chest; Player 1 stays put.
+  await two.keyboard.down('KeyF');
   await two.keyboard.down('ArrowRight');
   await expect(arrow).toBeVisible({ timeout: 15_000 });
   await expect(arrow).toContainText('Player 2');
-  await expect(two.getByRole('dialog', { name: 'The drill!' })).toBeVisible({ timeout: 25_000 });
+  await expect(two.getByRole('dialog', { name: 'The drill!' })).toBeVisible({ timeout: 45_000 });
   await two.keyboard.up('ArrowRight');
   await expect(one.getByText('Player 2 found something!')).toBeVisible();
 });

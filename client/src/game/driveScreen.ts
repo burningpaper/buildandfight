@@ -3,6 +3,10 @@
  * buttons drive it; a fixed-step loop runs the physics; the events each step
  * returns (checkpoint, rock smashed, wreck, respawn) become what you see.
  */
+import type { FightRecord } from '../../../shared/fightRecord.ts';
+import { FightNotes } from './fightNotes.ts';
+import { HitFlash } from '../ui/hitFlash.ts';
+import { FenceView } from '../render/fenceView.ts';
 import { Container, type Application, type Ticker } from 'pixi.js';
 import { isHelicopter, type Build } from '../../../shared/build.ts';
 import type { BossAttack, BossEvent } from '../../../shared/sim/boss/index.ts';
@@ -148,6 +152,8 @@ export interface DriveScreenOptions {
   onCheckpoint?(index: number): void;
   /** "Fit it now" on a found part: off to the garage with it. */
   onFitNow?(part: PrizeId): void;
+  /** Told how each fight at a fence went. */
+  onFight?(record: FightRecord): void;
   /** Reaching the gate. Without it, the level just carries on. */
   finish?: FinishLink;
 }
@@ -182,6 +188,12 @@ export class DriveScreen {
   private readonly volcanoView: VolcanoView | null;
   /** The river, bridges, treehouse and vines, in Whispering Woods. */
   private readonly woodsView: WoodsView | null;
+  /** The energy fences, in a level with fights. */
+  private readonly fenceView: FenceView | null;
+  private readonly hitFlash = new HitFlash();
+  private readonly fightNotes: FightNotes;
+  private toldAboutFences = false;
+  private toldToFitWeapon = false;
   private toldAboutLogs = false;
   /** Valleys whose lava has been warned about. */
   private readonly lavaTold = new Set<string>();
@@ -248,6 +260,8 @@ export class DriveScreen {
     this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
     this.volcanoView = level.lava ? new VolcanoView(prefersReducedMotion(), this.levelView.ground.paint) : null;
     this.woodsView = level.bridges ? new WoodsView(level, prefersReducedMotion()) : null;
+    this.fenceView = level.fights ? new FenceView(prefersReducedMotion()) : null;
+    this.fightNotes = new FightNotes(level.id, () => this.friendHere() !== null, (record) => options.onFight?.(record));
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
@@ -257,6 +271,7 @@ export class DriveScreen {
     this.bossFall = this.bossView ? new BossFall(this.bossView, this.explosion, prefersReducedMotion()) : null;
     this.world.addChild(this.levelView.root);
     if (this.bossView) this.world.addChild(this.bossView.root);
+    if (this.fenceView) this.world.addChild(this.fenceView.root);
     this.world.addChild(this.robotView.root);
     if (options.together) {
       // Under my car, so mine is always the one in front.
@@ -270,11 +285,13 @@ export class DriveScreen {
     if (this.cloudsView) this.world.addChild(this.cloudsView.front);
     if (this.woodsView) this.world.addChild(this.woodsView.front);
     this.world.addChild(this.shellView.root);
+    if (this.fenceView) this.world.addChild(this.fenceView.front);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
     this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result)) ?? (() => {});
     app.stage.addChild(this.backdrop.back, this.world, this.backdrop.front);
 
+    ui.appendChild(this.hitFlash.element);
     this.controls = new TouchControls(actionsFor(build), colour);
     ui.appendChild(this.controls.element);
     const top = document.createElement('div');
@@ -391,6 +408,9 @@ export class DriveScreen {
     this.camera.apply(this.world);
     const view = { left: this.camera.leftEdge(), width: this.camera.visibleWidth() };
     this.hazardView.update(run.hazards, dt, view);
+    this.fenceView?.update(run.fences.fences, run.robots.robots, pose.x, dt, view);
+    this.hitFlash.update(run.health.value, run.wrecked);
+    this.askForWeapon();
     this.woodsView?.update(run.bridges.bridges, run.vines.vines, dt, view);
     this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, view);
     this.volcanoView?.update(run.lava, run.pillars, dt, view);
@@ -412,6 +432,7 @@ export class DriveScreen {
     this.sharedRobots?.beforeStep(dt);
     const events = this.session.step(held, dt);
     this.sharedRobots?.afterStep(dt, events);
+    this.fightNotes.step(dt);
     if (this.options.together) this.noteShots();
     this.handle(events);
   }
@@ -430,7 +451,20 @@ export class DriveScreen {
     const { level } = this.options;
     for (const event of events) {
       this.showBossEvent(event);
+      this.fightNotes.note(event);
       switch (event.type) {
+        case 'fightStarted':
+          if (!this.toldAboutFences) this.notices.say('Beat the robots to open the fence!', 2.6);
+          this.toldAboutFences = true;
+          break;
+        case 'fenceOpened':
+          this.fenceView?.opened(event.id);
+          this.notices.say('The fence is down! Go!', 1.8);
+          break;
+        case 'hurt':
+          this.hitFlash.hit(event.amount);
+          this.explosion.shakeScreen(Math.min(0.12, event.amount / 250));
+          break;
         case 'checkpoint':
           this.levelView.raiseFlag(event.index);
           this.notices.say('Checkpoint!');
@@ -549,6 +583,15 @@ export class DriveScreen {
         }
       }
     }
+  }
+
+  /** At a shut fence with nothing to fight with: say what's missing. */
+  private askForWeapon(): void {
+    if (this.toldToFitWeapon || !this.session.run.fences.holdingUp(this.session.car.pose().x)) return;
+    this.toldToFitWeapon = true;
+    const { parts } = this.options.build;
+    if (Object.values(parts).some((part) => part === 'cannon' || part === 'drill' || part === 'saw')) return;
+    this.notices.say('You need a cannon! Fit one in the garage.', 4);
   }
 
   /** What to do about a rolling log, with what's on this build. */
@@ -704,6 +747,7 @@ export class DriveScreen {
   }
 
   destroy(): void {
+    this.fightNotes.stop();
     this.stopChests();
     this.explosion.clear();
     for (const stop of this.stopTogether) stop();
@@ -726,6 +770,7 @@ export class DriveScreen {
     this.cards?.element.remove();
     this.bossBar?.element.remove();
     this.healthPanel.element.remove();
+    this.hitFlash.element.remove();
     app.stage.removeChild(this.backdrop.back, this.world, this.backdrop.front);
     this.backdrop.destroy();
     this.volcanoView?.destroy();

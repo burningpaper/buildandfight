@@ -1,34 +1,63 @@
+import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
+import { ROBOTS } from '../../shared/sim/robots/index.ts';
 import { pickLevel } from './map.ts';
-import { expect, test } from '@playwright/test';
+import { PretendPlayer } from './pretendPlayer.ts';
+import { expect, test, type Page } from '@playwright/test';
 
-/**
- * The whole of Green Hills in a real browser, played like a child would:
- * hold right and fire, keep driving past found parts, and tap "Stuck?" when
- * it appears. Reaching the gate shows the level-complete card.
- */
-test('driving to the gate finishes Green Hills, and the card leads back to the garage', async ({ page }) => {
-  // Green Hills is about 1,100 m: two to three minutes of real driving.
-  test.setTimeout(420_000);
+/** Player 1, on a real screen, in Green Hills with a pretend Player 2. */
+async function driveWithAFriend(page: Page, baseURL: string): Promise<PretendPlayer> {
   await page.goto('/');
   await page.getByRole('radio', { name: 'Player 1' }).click();
-  await page.getByRole('button', { name: 'Play alone' }).click();
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  const label = await page.getByRole('img', { name: /^Game code/ }).getAttribute('aria-label');
+  const friend = await PretendPlayer.connect(baseURL, 'p2');
+  friend.say({ t: 'join', code: label!.replace('Game code ', '').replace(/ /g, '') });
+  await friend.hears((m) => m.t === 'room');
+  friend.say({ t: 'ready', ready: true, place: 'garage', level: null });
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await pickLevel(page);
   await expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+  friend.say({ t: 'ready', ready: false, place: 'level', level: 'green-hills' });
+  await friend.hears((m) => m.t === 'robots');
+  return friend;
+}
 
-  const hold = async () => {
-    await page.keyboard.down('ArrowRight');
-    await page.keyboard.down('KeyF');
-  };
+/** The friend beats every robot in the level, Snapjaw included. */
+function beatEveryone(friend: PretendPlayer): void {
+  for (const { id, kind } of GREEN_HILLS.robots) {
+    for (let done = 0; done < ROBOTS[kind].health * 2; done += 100) friend.say({ t: 'hitRobot', hit: { level: 'green-hills', id, damage: 100, shell: null } });
+  }
+}
+
+/**
+ * The whole of Green Hills in a real browser. Its fences can't be driven
+ * through, and a test that only holds buttons can't fight, so a pretend
+ * friend beats the robots. (The unit tests' pilots win those fights properly.)
+ * Then it's driven like a child would: hold right, keep driving past found
+ * parts, and tap "Stuck?" when it appears. The gate shows the card.
+ */
+test('a fence holds the road until its robots are beaten; then driving to the gate finishes Green Hills', async ({ page, baseURL }) => {
+  // Green Hills is about 1,100 m: two to three minutes of real driving.
+  test.setTimeout(420_000);
+  const friend = await driveWithAFriend(page, baseURL!);
   const keepDriving = page.getByRole('button', { name: 'Keep driving' });
   const stuck = page.getByRole('button', { name: /Stuck\?/ });
   const done = page.getByRole('dialog', { name: 'Level complete!' });
-  await hold();
-  const deadline = Date.now() + 380_000;
+
+  await page.keyboard.down('ArrowRight');
+  await expect(page.getByText('Beat the robots to open the fence!')).toBeVisible({ timeout: 20_000 });
+  // The drill is on the hill behind the first fence: nobody gets it by just driving.
+  await page.waitForTimeout(5_000);
+  await expect(page.getByRole('dialog', { name: 'The drill!' })).toBeHidden();
+  beatEveryone(friend);
+  await expect(page.getByText('The fence is down! Go!')).toBeVisible();
+
+  const deadline = Date.now() + 340_000;
   while (Date.now() < deadline && !(await done.isVisible())) {
     if (await keepDriving.isVisible()) await keepDriving.click();
     if (await stuck.isVisible()) await stuck.click();
-    await hold();
+    await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(400);
   }
   await expect(done).toBeVisible();

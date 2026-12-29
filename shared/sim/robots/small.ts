@@ -9,6 +9,7 @@
  */
 import { groundBelow } from '../physicsWorld.ts';
 import { ANTI_AIR, BUZZBOLT, ROBOTS, ZIPBUG } from './kinds.ts';
+import { FIGHTING } from './fighting.ts';
 import { leadTarget, makeBullet } from './bullets.ts';
 import { rollAlong } from './ground.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
@@ -27,7 +28,7 @@ export function zipbug(robot: Robot, ctx: BrainContext): void {
   const level = Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 1;
   if (gap > 0 || !level) {
     // Each bug in a swarm runs at a slightly different speed, so they spread out.
-    const speed = ZIPBUG.speed * (0.9 + 0.2 * spread(robot.id));
+    const speed = (ctx.hunting ? FIGHTING.zipbugSpeed : ZIPBUG.speed) * (0.9 + 0.2 * spread(robot.id));
     rollAlong(world, robot, robot.facing * Math.min(speed * dt, Math.max(gap, 0) + 0.01), ZIPBUG.maxStepUp, ZIPBUG.maxDrop);
     return;
   }
@@ -35,11 +36,11 @@ export function zipbug(robot: Robot, ctx: BrainContext): void {
   if (towardIt) {
     // Squashed, but it gets a bite in on the way under.
     ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'squash', x: robot.x, y: robot.y });
-    prey.hurt({ amount: ZIPBUG.bite, from: { x: robot.x, y: robot.y + 0.3 }, shieldBlocks: false });
+    if (ctx.mayBite()) prey.hurt({ amount: ZIPBUG.bite, from: { x: robot.x, y: robot.y + 0.3 }, shieldBlocks: false });
     ctx.damage(robot, robot.health);
     return;
   }
-  if (robot.cooldown > 0) return;
+  if (robot.cooldown > 0 || !ctx.mayBite()) return;
   prey.hurt({ amount: ZIPBUG.bite, from: { x: robot.x, y: robot.y + 0.3 }, shieldBlocks: false });
   robot.cooldown = ZIPBUG.cooldown;
   robot.recoil = ZIPBUG.recoilSeconds;
@@ -52,7 +53,7 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
 
   // Hover a little ahead of the car, wherever it goes.
   const want = prey.x + BUZZBOLT.ahead;
-  const speed = prey.flying ? ANTI_AIR.buzzboltSpeed : BUZZBOLT.speed;
+  const speed = ctx.hunting ? FIGHTING.buzzboltSpeed : prey.flying ? ANTI_AIR.buzzboltSpeed : BUZZBOLT.speed;
   robot.x += Math.max(-speed * dt, Math.min(speed * dt, want - robot.x));
   const ground = groundUnder(ctx, robot);
   // Up high, when the ground steps away (a gap, a cliff), it doesn't jump with it.
@@ -75,6 +76,7 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
   if (robot.state === 'busy') return burst(robot, ctx, centreY);
   const interval = prey.flyingHigh ? ANTI_AIR.buzzboltHighInterval : BUZZBOLT.interval;
   if (robot.state === 'awake' && robot.timer >= interval - BUZZBOLT.warning) {
+    if (!ctx.mayAttack()) return;
     // The glow always lasts its full time, even if the helicopter has just climbed.
     robot.timer = interval - BUZZBOLT.warning;
     robot.state = 'warning';

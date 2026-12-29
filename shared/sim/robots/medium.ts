@@ -13,6 +13,7 @@
  *   and it fires two homing rockets; the shield stays down a moment after.
  */
 import { ANTI_AIR, BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
+import { FIGHTING } from './fighting.ts';
 import { groundBelow } from '../physicsWorld.ts';
 import { faceToward, rollAlong } from './ground.ts';
 import { launchRocket } from './rockets.ts';
@@ -37,6 +38,7 @@ export function boingo(robot: Robot, ctx: BrainContext): void {
   if (!ready) return;
   const close = Math.abs(prey.x - robot.x) < BOINGO.trigger;
   if (close) {
+    if (!ctx.mayAttack()) return;
     robot.state = 'warning';
     robot.timer = 0;
     ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'squash' });
@@ -74,8 +76,8 @@ function swat(robot: Robot, { preys }: BrainContext): void {
 /** A short hop towards the car, if there's ground to land on (never into a gap). */
 function hopAfter(robot: Robot, ctx: BrainContext): void {
   const dx = ctx.prey.x - robot.x;
-  const toX = robot.x + Math.sign(dx) * Math.min(BOINGO.hop, Math.abs(dx));
-  const landing = groundBelow(ctx.world, toX, robot.y + BOINGO.hopHeight, BOINGO.hopHeight + 2);
+  const toX = robot.x + Math.sign(dx) * Math.min(ctx.hunting ? FIGHTING.boingoHop : BOINGO.hop, Math.abs(dx));
+  const landing = groundBelow(ctx.world, toX, robot.y + BOINGO.hopHeight, BOINGO.hopHeight + (ctx.hunting ? FIGHTING.boingoHopDown : 2));
   if (landing === null) return;
   robot.state = 'busy';
   robot.hopping = true;
@@ -148,6 +150,7 @@ export function rumbleball(robot: Robot, ctx: BrainContext): void {
   const close = Math.abs(prey.x - robot.x) < RUMBLEBALL.trigger;
   const level = Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 2.5;
   if (close && level && robot.cooldown === 0) {
+    if (!ctx.mayAttack()) return;
     robot.state = 'warning';
     robot.timer = 0;
     faceToward(robot, prey.x);
@@ -156,7 +159,7 @@ export function rumbleball(robot: Robot, ctx: BrainContext): void {
   }
   if (!close) {
     faceToward(robot, prey.x);
-    rollAlong(ctx.world, robot, robot.facing * RUMBLEBALL.followSpeed * dt, RUMBLEBALL.maxStepUp, RUMBLEBALL.maxDrop);
+    rollAlong(ctx.world, robot, robot.facing * (ctx.hunting ? FIGHTING.rumbleballFollowSpeed : RUMBLEBALL.followSpeed) * dt, RUMBLEBALL.maxStepUp, RUMBLEBALL.maxDrop);
   }
 }
 
@@ -175,7 +178,7 @@ function touches(robot: Robot, prey: Prey): boolean {
 function spikes(robot: Robot, ctx: BrainContext): void {
   if (robot.recoil > 0) return;
   const prey = ctx.preys.find((p) => touches(robot, p));
-  if (!prey) return;
+  if (!prey || !ctx.mayBite()) return;
   const away = prey.x > robot.x ? 1 : -1;
   prey.hurt({ amount: RUMBLEBALL.spikes, from: { x: robot.x, y: robot.y + ROBOTS.rumbleball.radius }, shieldBlocks: false });
   prey.shove(away * RUMBLEBALL.spikeShove, 2);
@@ -193,7 +196,9 @@ function charge(robot: Robot, ctx: BrainContext): void {
     prey.shove(robot.facing * RUMBLEBALL.shove, 3);
     return stopRolling(robot, RUMBLEBALL.rest);
   }
-  const moved = rollAlong(ctx.world, robot, robot.facing * RUMBLEBALL.speed * dt, RUMBLEBALL.maxStepUp, RUMBLEBALL.maxDrop);
+  const nextX = robot.x + robot.facing * RUMBLEBALL.speed * dt;
+  const intoFence = nextX + radius > ctx.fences.right || nextX - radius < ctx.fences.left;
+  const moved = !intoFence && rollAlong(ctx.world, robot, nextX - robot.x, RUMBLEBALL.maxStepUp, RUMBLEBALL.maxDrop);
   if (!moved) {
     robot.state = 'stunned';
     robot.open = RUMBLEBALL.stunSeconds;
@@ -216,15 +221,18 @@ export function blockhead(robot: Robot, ctx: BrainContext): void {
   robot.open = Math.max(0, robot.open - dt);
   if (robot.state === 'asleep') return;
   faceToward(robot, prey.x);
-  if (Math.abs(prey.x - robot.x) > BLOCKHEAD.keepAway) {
-    rollAlong(ctx.world, robot, robot.facing * BLOCKHEAD.speed * dt, BLOCKHEAD.maxStepUp, BLOCKHEAD.maxDrop);
+  const leaving = ctx.hunting && (robot.x - robot.homeX) * robot.facing >= FIGHTING.blockheadPost;
+  if (Math.abs(prey.x - robot.x) > BLOCKHEAD.keepAway && !leaving) {
+    rollAlong(ctx.world, robot, robot.facing * (ctx.hunting ? FIGHTING.blockheadSpeed : BLOCKHEAD.speed) * dt, BLOCKHEAD.maxStepUp, BLOCKHEAD.maxDrop);
   }
   robot.timer += dt;
   if (robot.state === 'busy') return salvo(robot, ctx);
   if (robot.state === 'awake' && robot.timer >= BLOCKHEAD.interval - BLOCKHEAD.warning) {
+    // It doesn't wait for a turn, but it does take one.
+    ctx.mayAttack();
     robot.state = 'warning';
     // It lowers its shield to aim, and keeps it down until after the salvo.
-    robot.open = BLOCKHEAD.warning + BLOCKHEAD.peekSeconds;
+    robot.open = BLOCKHEAD.warning + (ctx.hunting ? FIGHTING.blockheadPeekSeconds : BLOCKHEAD.peekSeconds);
     ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'salvo' });
   }
   if (robot.timer < BLOCKHEAD.interval) return;

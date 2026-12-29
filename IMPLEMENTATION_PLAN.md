@@ -1218,6 +1218,57 @@ Goal: Checked end to end, alone and together.
 - Success Criteria: Full unit and browser suites pass. The difficulty matches what was agreed, measured with the players' own builds.
 - Status: Complete
 
+# Milestone 15: Drive, stop, fight, go on (agreed 2026-12-29)
+
+Playtest feedback: ordinary robots are too easy, can be outrun, and hurt too little, so a level can be finished by driving fast and being wrecked once or twice. The new measure of success: **you can't get past a pack without beating it.**
+
+Measured before starting (a player who holds right, fire and boost, never stops, in the players' saved cars, on six levels):
+- Mostly finishes a level in about 2.5 to 3.5 minutes, leaving 10 to 36 of its 52 to 60 robots unbeaten.
+- Is wrecked 3 to 10 times and it hardly matters: beaten robots stay beaten, hurt ones stay hurt, and every flag heals fully.
+- Why robots are outrun: only Snapjaw blocks the road; Zipbugs and Buzzbolts move at 6 m/s, Blockheads at 1.5; all give up at 40 m.
+
+Agreed answers:
+- **What stops you:** a barrier across the road, held up by the pack in front of it. It drops when the pack is beaten.
+- **After a wreck:** beaten robots stay beaten, but the survivors of that fight are back to full health.
+- **How hard they hit:** about 1.5 times as hard, so 3 to 4 big hits wreck a car without armour.
+- **How many fights:** 6 to 8 a level, then Snapjaw. Open road, jumps and hazards between them.
+
+## Stage 67: Fights that hold the road (Green Hills only)
+Goal: Green Hills' packs become 6 to 8 fights, each with a barrier.
+- The barrier is worked out from which robots are beaten, so both players' devices agree with nothing new to send. It stops cars, walkers and helicopters at any height.
+- Pushing against a barrier is not being "stuck". A car with nothing to fight with is told to fit a cannon.
+- Success Criteria: Unit: no body passes a closed barrier, boosting or flying; it opens on the last robot; nobody can be shut in or left with an unreachable robot; two players; a reload mid-fight. The rusher gets past no fight.
+- Status: Complete (2026-12-29). Eight fights, 3 to 6 robots each.
+
+## Stage 68: Robots you can't outrun
+Goal: A pack that has seen you stays on you until one side is beaten.
+- Zipbugs and Buzzbolts faster than a car; Boingos and Rumbleballs keep pace; Blockheads stay slow and guard the barrier. No giving up inside a fight.
+- Success Criteria: Unit: driving off at full speed, forwards or back, doesn't shake them. No flag is a trap: 5 s of standing still there stays safe.
+- Status: Complete (2026-12-29).
+
+## Stage 69: Hits that matter
+Goal: More damage, wrecks that cost something, and hits you can feel.
+- Damage up; survivors heal after a wreck. A red flash at the screen edge and a low-health warning, brought forward from Stage 35 (the flash is gentler under Reduce Motion).
+- All the difficulty numbers in one place, so they can be turned after a play session.
+- Success Criteria: Balance tests with the players' current saved cars: standing and fighting beats rushing on wrecks. Fighting: 1 to 3 wrecks a level. Every attack still warns first.
+- Status: Complete (2026-12-29), except that the wreck target needs the players. Robots take turns, or a pack wrecked everyone. Test pilots, who never dodge: the players' own vehicles finish in about 5 minutes with 4 or 5 wrecks alone, above the 1 to 3 hoped for; a plain one-cannon build takes 10 to 15 minutes. Rushing does not reach the gate in ten minutes of trying. After four lost fights at one fence the survivors stop healing, so nobody is held there for ever. Every number is in `shared/sim/robots/fighting.ts`.
+
+## Stage 70: Playtest, then tune
+Goal: The players try Green Hills before the other levels change.
+- The server keeps a small local record of each fight (level, fight, seconds, wrecks, damage taken), so tuning uses what happened and not only memory. It never leaves this computer.
+- Success Criteria: A play session, then the numbers agreed.
+- Status: In Progress. The record is built (`data/fights.jsonl`); waiting for the players to try it.
+
+## Stage 71: The other six levels
+Goal: Whispering Woods, Dusty Dunes, Frozen Peak, Cloud Islands, Moon Base and Dino Volcano get the same shape. Clankosaurus is unchanged.
+- Success Criteria: The same tests on every level, in car, helicopter and walker, alone and together. No fight on a bridge, a leap or rising lava.
+- Status: Not Started
+
+## Stage 72: Feel and balance
+Goal: Checked end to end.
+- Success Criteria: Full unit and browser suites pass; frame cost no higher than now.
+- Status: Not Started
+
 ---
 
 ## Decisions (agreed 2026-12-27)
@@ -1237,3 +1288,4 @@ Goal: Checked end to end, alone and together.
 13. **Shared robots (2026-12-29).** With two players, robots are tougher (about 1.6 times the health) rather than more numerous. One player's wreck doesn't stop the other's fight. "Start the level again" restarts for both. A health pickup heals both.
 14. **Dino Volcano (2026-12-29).** The walking robot is a third body, won from the chest; it steps over anything up to 1 m. Touching lava puts you back at the last flag, with no wreck. The level ends with Snapjaw. Finishing Moon Base opens both Dino Volcano and Clankosaurus.
 15. **Whispering Woods (2026-12-29).** A bit harder than Green Hills, easier than Dusty Dunes. Bridges sag and sway but never break; falling in the water puts you back at the last flag. The saw blade grinds robots harder than the drill, and only the drill breaks rocks. Green Hills opens both the Woods and Dusty Dunes. Snapjaw guards the gate; Chompbeetle comes later.
+16. **Drive, stop, fight, go on (2026-12-29).** A pack holds the road with a glowing energy fence, which dies when its last robot falls. After a wreck, beaten robots stay beaten and the survivors of that fight are whole again. Robots hit about 1.5 times as hard. 6 to 8 fights a level, then Snapjaw. Green Hills first; the other six levels wait for the players' verdict. Clankosaurus is unchanged.

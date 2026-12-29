@@ -5,6 +5,7 @@
  * Sockets are wrapped in a tiny `Peer` interface so tests can drive the
  * server without a network.
  */
+import type { FightLog } from './fightLog.ts';
 import { CHESTS } from '../shared/level/chests.ts';
 import { PROFILE_IDS, cleanName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
@@ -56,7 +57,11 @@ export class GameServer {
   readonly sessions = new Set<Session>();
   rooms: RoomHooks = NO_ROOMS;
 
-  constructor(private readonly profiles: ProfileStore) {}
+  constructor(
+    private readonly profiles: ProfileStore,
+    /** Where fights are written down. Without it, they aren't. */
+    private readonly fights: FightLog | null = null,
+  ) {}
 
   connect(peer: Peer): Session {
     const session: Session = { peer, profile: null, device: null };
@@ -123,6 +128,9 @@ export class GameServer {
         return;
       case 'finishLevel':
         await this.finishLevel(session, id, message.level);
+        return;
+      case 'fightRecord':
+        await this.fights?.write(await this.profiles.load(id), message.record);
         return;
       default:
         if (!(await this.rooms.onMessage(session, message))) {

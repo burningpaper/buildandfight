@@ -1,0 +1,92 @@
+/**
+ * The energy fences that hold the road until a pack of robots is beaten.
+ *
+ * A fence is nothing but a question: is anyone in its pack still standing?
+ * Both players' devices already know that about every robot, so each works
+ * its own fences out, and there's nothing more to send. Once open, a fence
+ * stays open.
+ *
+ * It's a wall only vehicles feel: shells and rockets fly through. It's taller
+ * than any helicopter can fly.
+ */
+import { Box, Vec2, type Body, type World } from 'planck';
+import type { LevelFight } from '../level/types.ts';
+import { CATEGORY, type FixtureTag } from './physicsWorld.ts';
+import type { Robot } from './robots/index.ts';
+
+export const FENCE = {
+  halfWidth: 0.2,
+  /** From this far below the ground at its foot (so nothing slips under)... */
+  below: 2,
+  /** ...to this far above it. */
+  height: 24,
+  /** A car this close is held up by the fence, not stuck, metres from its middle. */
+  heldUpWithin: 4,
+};
+
+export type FenceEvent =
+  /** The pack has seen someone. */
+  | { type: 'fightStarted'; id: string }
+  | { type: 'fenceOpened'; id: string; x: number; y: number };
+
+export interface Fence {
+  readonly fight: LevelFight;
+  open: boolean;
+  /** Its pack has been woken at least once. */
+  started: boolean;
+  /** How many of the pack are left. */
+  left: number;
+}
+
+export class Fences {
+  readonly fences: Fence[];
+  private readonly walls = new Map<string, Body>();
+
+  constructor(
+    private readonly world: World,
+    fights: readonly LevelFight[] = [],
+  ) {
+    this.fences = fights.map((fight) => ({ fight, open: false, started: false, left: fight.robots.length }));
+    for (const fight of fights) this.walls.set(fight.id, this.addWall(fight));
+  }
+
+  /** Looks the packs over. Call once a step, after the robots have moved. */
+  step(robots: readonly Robot[]): FenceEvent[] {
+    const events: FenceEvent[] = [];
+    if (this.fences.every((fence) => fence.open)) return events;
+    const states = new Map(robots.map((robot) => [robot.id, robot.state]));
+    for (const fence of this.fences) {
+      if (fence.open) continue;
+      const { id, x, y } = fence.fight;
+      const pack = fence.fight.robots.map((robot) => states.get(robot) ?? 'destroyed');
+      fence.left = pack.filter((state) => state !== 'destroyed').length;
+      if (!fence.started && pack.some((state) => state !== 'asleep' && state !== 'destroyed')) {
+        fence.started = true;
+        events.push({ type: 'fightStarted', id });
+      }
+      if (fence.left > 0) continue;
+      fence.open = true;
+      this.world.destroyBody(this.walls.get(id)!);
+      this.walls.delete(id);
+      events.push({ type: 'fenceOpened', id, x, y });
+    }
+    return events;
+  }
+
+  /** The closed fence holding up a car at `x`, if there is one just ahead of it. */
+  holdingUp(x: number): Fence | null {
+    return this.fences.find((f) => !f.open && f.fight.x > x && f.fight.x - x < FENCE.heldUpWithin) ?? null;
+  }
+
+  private addWall({ id, x, y }: LevelFight): Body {
+    const middle = (FENCE.height - FENCE.below) / 2;
+    const body = this.world.createBody({ type: 'static', position: new Vec2(x, y + middle) });
+    body.createFixture(new Box(FENCE.halfWidth, (FENCE.height + FENCE.below) / 2), {
+      friction: 0,
+      filterCategoryBits: CATEGORY.boss,
+      filterMaskBits: CATEGORY.car,
+      userData: { kind: 'boss', id } satisfies FixtureTag,
+    });
+    return body;
+  }
+}

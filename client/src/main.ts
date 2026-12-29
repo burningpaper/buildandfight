@@ -253,6 +253,7 @@ function showDrive(app: App, notice?: string): void {
         },
         onContinue: () => showMap(app, player.id),
       },
+      onFight: (record) => player.recordFight(record),
       together: app.room.room ? app.room : undefined,
       onFitNow: (part) => showGarage(app, player.id, part),
       onGarage: () => showGarage(app, player.id),

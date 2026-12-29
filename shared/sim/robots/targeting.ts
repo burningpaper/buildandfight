@@ -24,8 +24,8 @@ export function notices(robot: Robot, prey: Prey): boolean {
 }
 
 /** Whether it has lost this player: wrecked, or too far off to chase. */
-export function lost(robot: Robot, prey: Prey): boolean {
-  return !prey.alive() || distance(robot, prey) > GIVE_UP_DISTANCE;
+export function lost(robot: Robot, prey: Prey, giveUp = GIVE_UP_DISTANCE): boolean {
+  return !prey.alive() || distance(robot, prey) > giveUp;
 }
 
 /** In the middle of something it has to finish. */
@@ -34,7 +34,7 @@ export function midAttack(robot: Robot): boolean {
 }
 
 /** The player this robot is after. `preys` must not be empty; if everyone is wrecked, it's whoever it was after. */
-export function chooseTarget(robot: Robot, preys: readonly Prey[]): Prey {
+export function chooseTarget(robot: Robot, preys: readonly Prey[], giveUp = GIVE_UP_DISTANCE): Prey {
   const current = preys.find((p) => p.id === robot.target);
   // Its claws are full, wrecked or not: letting go is part of the attack.
   if (current && robot.holding) return current;
@@ -44,7 +44,7 @@ export function chooseTarget(robot: Robot, preys: readonly Prey[]): Prey {
   }
   const nearest = nearestTo(robot, preys.filter((p) => p.alive()));
   if (!nearest) return current ?? preys[0]!;
-  if (!current || lost(robot, current)) return nearest;
+  if (!current || lost(robot, current, giveUp)) return nearest;
   const attacking = midAttack(robot) || robot.state === 'warning';
   const muchCloser = distance(robot, nearest) < distance(robot, current) - SWITCH_TARGET_M;
   return !attacking && muchCloser ? nearest : current;
