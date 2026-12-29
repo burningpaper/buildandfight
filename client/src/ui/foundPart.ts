@@ -5,7 +5,7 @@
  * It's a small modal dialog: focus moves to "Keep driving", Escape means the
  * same, and focus goes back where it was when it closes.
  */
-import { PARTS, type PartId } from '../../../shared/parts.ts';
+import { PRIZES, type PrizeId } from '../../../shared/parts.ts';
 import { escapeHtml } from './html.ts';
 import { partIconUrl } from './partIcons.ts';
 
@@ -17,11 +17,11 @@ export class FoundPart {
   private closed = false;
 
   constructor(
-    part: PartId,
+    part: PrizeId,
     colour: string,
     private readonly onChoose: (choice: FoundChoice) => void,
   ) {
-    const { name, does } = PARTS[part];
+    const { name, does } = PRIZES[part];
     this.element.className = 'found';
     this.element.setAttribute('role', 'dialog');
     this.element.setAttribute('aria-modal', 'true');
@@ -38,7 +38,7 @@ export class FoundPart {
         <p class="found__does" id="found-does">${escapeHtml(does)}</p>
         <div class="found__buttons">
           <button type="button" class="soft-button found__keep">Keep driving</button>
-          <button type="button" class="big-button found__fit">Fit it now</button>
+          <button type="button" class="big-button found__fit">${part === 'walker' ? 'Try it now' : 'Fit it now'}</button>
         </div>
       </div>`;
     this.element.querySelector('.found__keep')!.addEventListener('click', () => this.choose('keepDriving'));

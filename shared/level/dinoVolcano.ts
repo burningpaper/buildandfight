@@ -111,7 +111,7 @@ function buildDinoVolcano() {
   });
   const tallest = great.stones[3]!;
   b.flag('tallest-pillar', tallest.left + 5, tallest.top);
-  b.chest({ id: 'tallest-pillar', x: tallest.right - 6, y: tallest.top, part: 'cannon' });
+  b.chest({ id: 'walker-chest', x: tallest.right - 6, y: tallest.top, part: 'walker' });
 
   onStone(b, 'blockhead', great.stones[4]!);
 

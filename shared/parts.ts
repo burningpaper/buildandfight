@@ -42,6 +42,17 @@ export const PARTS: Record<PartId, PartDef> = {
   hover: { id: 'hover', name: 'Hover pad', massKg: 9, source: 'chest', does: 'Floats over sand, ice and small gaps' },
 };
 
+/**
+ * What a chest can hold: a part, or the walking robot, which is a whole body
+ * to build on (build.ts) and so never sits on a mount.
+ */
+export type PrizeId = PartId | 'walker';
+
+export const PRIZES: Record<PrizeId, { name: string; does: string }> = {
+  ...PARTS,
+  walker: { name: 'Walking robot', does: 'A new body with legs. It steps over things that stop a car' },
+};
+
 /** Parts that go on an axle and drive the car: a car needs one on each axle to leave the garage. */
 export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes', 'hover'];
 
@@ -52,6 +63,8 @@ export function isRolling(part: PartId | undefined): boolean {
 export const CHASSIS_MASS_KG = 100;
 /** The helicopter's rotor and skids, which come with its body. */
 export const ROTOR_MASS_KG = 20;
+/** The walking robot's two legs, which come with its body. */
+export const LEGS_MASS_KG = 30;
 
 const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', 'cannon', 'wing'];
 
@@ -83,6 +96,9 @@ export const MOUNT_NAMES: Record<MountId, string> = {
 
 export const STARTER_PARTS: readonly PartId[] = PART_IDS.filter((id) => PARTS[id].source === 'start');
 export const CHEST_PARTS: readonly PartId[] = PART_IDS.filter((id) => PARTS[id].source === 'chest');
+
+/** Everything a chest can give: what a player has to find for themselves. */
+export const CHEST_PRIZES: readonly PrizeId[] = [...CHEST_PARTS, 'walker'];
 
 export function isPartId(value: unknown): value is PartId {
   return typeof value === 'string' && (PART_IDS as readonly string[]).includes(value);

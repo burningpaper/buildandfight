@@ -3,8 +3,8 @@
  * the other player's vehicle, redrawn as they build, and one line about
  * what they're up to.
  */
-import type { Build } from '../../../shared/build.ts';
-import { PARTS, type PartId } from '../../../shared/parts.ts';
+import { isWalker, type Build } from '../../../shared/build.ts';
+import { PRIZES, type PrizeId } from '../../../shared/parts.ts';
 import type { RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { vehicleSvg } from './vehiclePreview.ts';
@@ -15,7 +15,7 @@ export interface PartnerLines {
 }
 
 /** What the strip says. Pure, so it can be tested without a page. */
-export function partnerLines(partner: RoomMember | null, mine: ReadonlySet<PartId>): PartnerLines {
+export function partnerLines(partner: RoomMember | null, mine: ReadonlySet<PrizeId>): PartnerLines {
   if (!partner) return { title: 'Playing on your own', line: 'The other player left the game.' };
   const name = partner.name;
   if (!partner.connected) return { title: `${name} dropped out`, line: 'Waiting for them to come back…' };
@@ -24,12 +24,14 @@ export function partnerLines(partner: RoomMember | null, mine: ReadonlySet<PartI
   const theirs = partsIn(partner.build).find((part) => !mine.has(part));
   return {
     title: `${name} is building too`,
-    line: theirs ? `They found the ${PARTS[theirs].name.toLowerCase()}. You haven't yet.` : 'Their vehicle changes as they build.',
+    line: theirs ? `They found the ${PRIZES[theirs].name.toLowerCase()}. You haven't yet.` : 'Their vehicle changes as they build.',
   };
 }
 
-function partsIn(build: Build): PartId[] {
-  return Object.values(build.parts).filter((part): part is PartId => part !== undefined);
+/** What they've built with: the walking robot's body counts, as it has to be found too. */
+function partsIn(build: Build): PrizeId[] {
+  const parts: PrizeId[] = Object.values(build.parts);
+  return isWalker(build) ? ['walker', ...parts] : parts;
 }
 
 export class PartnerStrip {
@@ -39,7 +41,7 @@ export class PartnerStrip {
 
   constructor(
     private readonly room: RoomClient,
-    private readonly mine: () => ReadonlySet<PartId>,
+    private readonly mine: () => ReadonlySet<PrizeId>,
   ) {
     this.element.className = 'panel partner-strip';
     this.element.setAttribute('aria-live', 'polite');

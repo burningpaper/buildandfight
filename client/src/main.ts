@@ -12,7 +12,7 @@ import './styles/map.css';
 import { FIRST_LEVEL, levelInfo, type LevelId } from '../../shared/level/levels.ts';
 import { levelData } from '../../shared/level/registry.ts';
 import { nextLevel } from '../../shared/rules/levels.ts';
-import type { PartId } from '../../shared/parts.ts';
+import type { PrizeId } from '../../shared/parts.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import { normaliseRoomCode } from '../../shared/roomCode.ts';
 import type { Place } from '../../shared/protocol.ts';
@@ -116,7 +116,7 @@ function rejoin(app: App, resume: Resume): void {
   app.room.join(resume.code);
 }
 
-function showGarage(app: App, id: ProfileId, newPart?: PartId): void {
+function showGarage(app: App, id: ProfileId, newPart?: PrizeId): void {
   const player = app.choosePlayer(id);
   if (!app.room.room) {
     void app.show(

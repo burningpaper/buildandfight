@@ -10,6 +10,9 @@ const art = (...p: string[]) => path.resolve(import.meta.dirname, '../../art', .
 /** Parts the design paints in the player's colour; the rest are fixed metal colours. */
 const PLAYER_COLOURED = ['cabin', 'wheel', 'engine', 'cannon', 'wing', 'shield'];
 
+/** What the walking robot is drawn from (client/src/render/walkerLegs.ts). */
+const WALKER_PIECES = ['walker-hull', 'walker-dome', 'walker-thigh', 'walker-shin', 'walker-foot'];
+
 describe('art files', () => {
   it.each(PART_IDS)('%s has an SVG and a size in mounts.json', (part) => {
     expect(existsSync(art('parts', `${part}.svg`))).toBe(true);
@@ -24,7 +27,7 @@ describe('art files', () => {
     expect(readFileSync(art('parts', `${part}.svg`), 'utf8')).toContain('currentColor');
   });
 
-  it.each([...PART_IDS, 'chassis'])('%s.svg is self-contained', (part) => {
+  it.each([...PART_IDS, 'chassis', 'walker', ...WALKER_PIECES])('%s.svg is self-contained', (part) => {
     const svg = readFileSync(art('parts', `${part}.svg`), 'utf8');
     expect(svg).not.toMatch(/href=|url\((?!#)/);
     for (const [, id] of svg.matchAll(/url\(#([a-z]+)\)/g)) expect(svg).toContain(`id="${id}"`);
@@ -90,12 +93,12 @@ describe('mounts.json', () => {
   });
 
   it('keeps the roof where the design puts it when the cabin is in the middle', () => {
-    expect(cabinRoofPoint('middle')).toMatchObject({ x: 318, y: 72 });
+    expect(cabinRoofPoint(MOUNTS.mounts.middle)).toMatchObject({ x: 318, y: 72 });
   });
 
   it('moves the roof with the cabin', () => {
-    const middle = cabinRoofPoint('middle');
-    const bonnet = cabinRoofPoint('bonnet');
+    const middle = cabinRoofPoint(MOUNTS.mounts.middle);
+    const bonnet = cabinRoofPoint(MOUNTS.mounts.bonnet);
     expect(bonnet.x - middle.x).toBe(MOUNTS.mounts.bonnet.x - MOUNTS.mounts.middle.x);
   });
 

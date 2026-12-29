@@ -7,14 +7,18 @@
  * of the chassis, and a rotor on a mast behind every part. Seen side-on, a
  * spinning rotor's blades seem to shrink and grow; they spin faster while it
  * climbs. With Reduce Motion on the blades stay still.
+ *
+ * The walking robot's legs are drawn from the hull to wherever its feet are
+ * (walkerLegs.ts); the physics says where that is.
  */
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { isHelicopter, type Build } from '../../../shared/build.ts';
-import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE } from '../../../shared/mounts.ts';
+import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
+import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE, WALKER_ART, type Rect } from '../../../shared/mounts.ts';
 import { isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements } from '../../../shared/placements.ts';
 import { PIVOT_IN_ART } from '../../../shared/sim/cannon.ts';
 import { ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
+import { LEG_BOXES, STANDING_FEET, legPieces, type LegPiece, type Point } from './walkerLegs.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 
 const ART_TO_METRES = 1 / UNITS_PER_METRE;
@@ -27,6 +31,23 @@ function artSprite(texture: Texture, x: number, y: number): Sprite {
   sprite.scale.set(1 / TEXTURE_SCALE);
   sprite.position.set(x, y);
   return sprite;
+}
+
+/** A leg picture is drawn at TEXTURE_SCALE, like every other. */
+function placeLeg(sprite: Sprite, { x, y, rotation, scaleX, scaleY }: LegPiece): void {
+  sprite.position.set(x, y);
+  sprite.rotation = rotation;
+  sprite.scale.set(scaleX / TEXTURE_SCALE, scaleY / TEXTURE_SCALE);
+}
+
+/** A point in the world, in the art units of a vehicle with this pose. */
+function worldToArt(point: Point, { x, y, angle }: VehiclePose): Point {
+  const dx = point.x - x;
+  const dy = point.y - y;
+  return {
+    x: ORIGIN_ART.x + (dx * Math.cos(angle) + dy * Math.sin(angle)) * UNITS_PER_METRE,
+    y: ORIGIN_ART.y - (dy * Math.cos(angle) - dx * Math.sin(angle)) * UNITS_PER_METRE,
+  };
 }
 
 export class VehicleView {
@@ -44,6 +65,8 @@ export class VehicleView {
   /** The helicopter's rotor blades, or null for a car. */
   private rotor: Sprite | null = null;
   private rotorTurn = 0;
+  /** The walking robot's leg pieces, in the order `legPieces` lists them. */
+  private legs: Sprite[] = [];
 
   constructor(
     build: Build,
@@ -58,7 +81,7 @@ export class VehicleView {
     const cannons = placements.filter((p) => p.part === 'cannon');
     const order = MOUNTS.drawOrder;
     const layerOf = (mount: MountId) => order.indexOf(mount);
-    this.drawFlame();
+    this.drawFlame(placements.find((p) => p.part === 'booster')?.rect);
     this.body.addChild(this.flame);
     const helicopter = isHelicopter(build);
     if (helicopter) this.addRotor(textures, build.parts.rotor === 'turbo' ? 'turbo' : 'propeller');
@@ -69,6 +92,10 @@ export class VehicleView {
         const flyer = artSprite(requireTexture(textures, 'flyer'), x, y);
         flyer.scale.set(w / flyer.texture.width);
         this.body.addChild(flyer);
+        continue;
+      }
+      if (layer === 'chassis' && isWalker(build)) {
+        this.addWalkerBody(textures, build.parts.middle === undefined);
         continue;
       }
       if (layer === 'chassis') {
@@ -132,6 +159,31 @@ export class VehicleView {
     glow.alpha = this.calm ? 0.85 : 0.8 + 0.2 * Math.sin(this.hoverClock * 7 + wheel.x);
   }
 
+  /** Legs, then the glass dome, then the hull. A part on the middle mount goes where the dome was. */
+  private addWalkerBody(textures: TextureSet, dome: boolean): void {
+    this.legs = legPieces(STANDING_FEET).map((piece) => {
+      const box = LEG_BOXES[piece.art];
+      const sprite = new Sprite(requireTexture(textures, piece.art));
+      sprite.anchor.set(-box.x / box.w, -box.y / box.h);
+      placeLeg(sprite, piece);
+      return sprite;
+    });
+    this.body.addChild(...this.legs);
+    const pictures = [...(dome ? (['dome'] as const) : []), 'hull' as const];
+    for (const name of pictures) {
+      const { x, y, w, h } = WALKER_ART[name];
+      const sprite = artSprite(requireTexture(textures, `walker-${name}`), x, y);
+      sprite.setSize(w, h);
+      this.body.addChild(sprite);
+    }
+  }
+
+  private moveLegs(pose: VehiclePose): void {
+    if (this.legs.length === 0 || !pose.feet) return;
+    const soles = pose.feet.map((foot) => worldToArt(foot, pose));
+    legPieces(soles, pose.angle).forEach((piece, i) => placeLeg(this.legs[i]!, piece));
+  }
+
   /** The mast and rotor, at the back of the body so roof parts sit in front of the mast. */
   private addRotor(textures: TextureSet, art: 'propeller' | 'turbo'): void {
     const { mast, rotor } = HELICOPTER_ART;
@@ -143,15 +195,15 @@ export class VehicleView {
     this.body.addChild(pole, blades);
   }
 
-  /** The booster flame, using the shape from the explore reference picture. */
-  private drawFlame(): void {
+  /** The booster flame, using the shape from the explore reference picture, at the back of the booster wherever this body carries it. */
+  private drawFlame(booster: Rect | undefined): void {
     this.flame
       .poly([-54, 195.8, -119, 198.4, -150.2, 214, -119, 229.6, -54, 232.2])
       .fill('#ff9d1f')
       .poly([-54, 204.9, -90.4, 206.2, -108.6, 214, -90.4, 221.8, -54, 223.1])
       .fill('#fff2a8');
     this.flame.pivot.set(-54, 214);
-    this.flame.position.set(-54, 214);
+    if (booster) this.flame.position.set(booster.x, booster.y + booster.h / 2);
   }
 
   /**
@@ -182,6 +234,7 @@ export class VehicleView {
       if (spring) spring.scale.y = (1 - wheel.compression * 1.6) / TEXTURE_SCALE;
     }
     this.spinRotor(pose, dt);
+    this.moveLegs(pose);
     this.flame.visible = pose.boosting;
     if (pose.boosting) {
       this.flicker += dt * 40;

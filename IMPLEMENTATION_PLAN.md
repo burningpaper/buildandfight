@@ -1085,7 +1085,14 @@ Success Criteria:
 - E2e: find it, choose it, bolt on a cannon, switch back, and the wheels return.
 - Screenshots on iPad and iPhone.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- Built together with Stage 54, so the "can't leave the garage yet" step was never needed.
+- A chest can now hold a part or a body (`PrizeId` in `shared/parts.ts`). A build with a walker in it from someone who hasn't found one becomes a car with the same parts.
+- The chest has a new id, `walker-chest`: anyone who opened it while it held a stand-in cannon can still win the walker.
+- "Try it now" on the found card switches to the walker straight away. Like the helicopter, it needs an engine to leave and has its own cockpit.
+- On a phone the switch names only the chosen body, and on the smallest phones none, so it doesn't cover the vehicle's feet.
 
 ## Stage 54: Walking
 Goal: It walks, fights and explodes in every level, on both screens.
@@ -1098,7 +1105,13 @@ Success Criteria:
 - Balance: on every level, no easier than the car.
 - Playwright: both screens show it. Screenshots of it walking and climbing.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- The legs aren't physics bodies (`shared/sim/legs.ts`): they look for the ground and act as a spring under the hull, so a foot can never catch or tangle.
+- Its middle rides as high as a car's, so robots, lava, pillars and chests needed no changes for it. Its legs are shorter than in the design for that reason.
+- If it just misses the far side of a gap it catches the edge, by the same 1 m rule. Without that it couldn't cross the booster gaps.
+- No level has a bare 1 m step on the main road, so climbing one is checked by unit tests, not by a screenshot.
 
 ## Stage 55: Feel and balance
 Goal: Fair and fun with all three bodies.
@@ -1108,7 +1121,12 @@ Goal: Fair and fun with all three bodies.
 Success Criteria:
 - Balance tests pass on every level for all three bodies. The full unit and browser suites pass.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- Measured with the same pilot: the walker takes at least 0.9 times the car's damage on every level but Dusty Dunes, where not being slowed by sand makes it easier.
+- Lava rises at 0.6 times the speed for a walker. At full speed a walker could not get through the deep hollow at all.
+- Pillars, bombs and packs needed no change. Pairs (walker with a car, walker with a helicopter) finish every long level.
 
 ---
 
@@ -1127,3 +1145,4 @@ Status: Not Started
 11. **New levels (2026-12-28).** A break from the robot stages to build Frozen Peak and Moon Base next. Robots as hard as the existing levels (about 55 in packs), real working prize parts (spiked wheels, hover pads), about 1,100 m each.
 12. **Cloud Islands first (2026-12-28).** A helicopter body you can swap in on the build screen from the start; a Lift button; Cloud Islands is built before Moon Base.
 13. **Shared robots (2026-12-29).** With two players, robots are tougher (about 1.6 times the health) rather than more numerous. One player's wreck doesn't stop the other's fight. "Start the level again" restarts for both. A health pickup heals both.
+14. **Dino Volcano (2026-12-29).** The walking robot is a third body, won from the chest; it steps over anything up to 1 m. Touching lava puts you back at the last flag, with no wreck. The level ends with Snapjaw. Finishing Moon Base opens both Dino Volcano and Clankosaurus.

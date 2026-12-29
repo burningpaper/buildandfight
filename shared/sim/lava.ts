@@ -24,6 +24,8 @@ export const LAVA = {
   sink: 2.5,
   /** The bottom of a car is this far below its middle, metres. */
   carBottom: 0.75,
+  /** A walking robot is slower than a car, so its lava rises this many times as fast. */
+  walkerPace: 0.6,
 } as const;
 
 export interface LavaPool extends LevelLava {
@@ -43,7 +45,11 @@ export function riseSpeed(gap: number): number {
 export class Lava {
   readonly pools: LavaPool[];
 
-  constructor(defs: readonly LevelLava[] = []) {
+  /** `pace`: how many times as fast as usual it rises. */
+  constructor(
+    defs: readonly LevelLava[] = [],
+    private readonly pace = 1,
+  ) {
     this.pools = defs.map((def) => ({ ...def, y: def.low, rising: false }));
   }
 
@@ -67,7 +73,7 @@ export class Lava {
       }
       if (!pool.rising) events.push({ type: 'lavaRising', id: pool.id });
       pool.rising = true;
-      pool.y = Math.min(pool.high, pool.y + riseSpeed(bottom - pool.y) * dt);
+      pool.y = Math.min(pool.high, pool.y + riseSpeed(bottom - pool.y) * this.pace * dt);
       if (bottom < pool.y) events.push({ type: 'lavaTouched', x: car.x, y: pool.y });
     }
     return events;

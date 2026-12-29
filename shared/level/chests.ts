@@ -4,13 +4,13 @@
  * chest rules and the server can look one up by id alone. Chest ids are unique
  * across levels, so a saved list of opened chests needs no level beside it.
  */
-import type { PartId } from '../parts.ts';
+import type { PrizeId } from '../parts.ts';
 import type { LevelId } from './levels.ts';
 import { LEVEL_DATA } from './registry.ts';
 
 export interface ChestDef {
   id: string;
-  part: PartId;
+  part: PrizeId;
   level: LevelId;
 }
 

@@ -28,6 +28,9 @@ export interface MountsData {
 export const MOUNTS = mountsJson as MountsData;
 export const UNITS_PER_METRE = MOUNTS.unitsPerMetre;
 
+/** How far down the chassis art its middle is: the point every vehicle turns about and is placed by. */
+export const ORIGIN_ART_Y = 220;
+
 export interface Rect {
   x: number;
   y: number;
@@ -68,13 +71,48 @@ export const HELICOPTER_BACK_MOUNT: FixedMount = { x: 215, y: 240, kind: 'rear' 
  */
 export const HELICOPTER_ROTOR_MOUNT: FixedMount = { x: 312, y: -20, kind: 'top' };
 
-/** The cabin's art rectangle when it sits on a top mount. */
-export function cabinRect(cabinMount: Exclude<MountId, 'cabinRoof' | 'rotor'>): Rect {
-  return placePart('cabin', MOUNTS.mounts[cabinMount]);
+/**
+ * The walking robot's pictures, in chassis art units: walker.svg from the
+ * design, cut into the pieces that move. Its legs are shorter than the design
+ * draws them, so its middle rides exactly as high as a car's: everything that
+ * reaches, aims at or lands on a car then treats it the same.
+ */
+export const WALKER_ART = {
+  hull: { x: 132, y: 77, w: 360, h: 158 },
+  /** The glass dome on top. A part on the middle mount goes in its place. */
+  dome: { x: 238, y: 10, w: 154, h: 72 },
+  /** Where each leg joins the hull. */
+  hips: { back: { x: 194, y: 202 }, front: { x: 430, y: 202 } },
+  /** Units of the leg pictures to chassis units. */
+  legScale: 1.9,
+  /** Hip to knee, knee to ankle, and ankle to the sole, in chassis units. */
+  thigh: 108,
+  shin: 114,
+  ankleHeight: 27,
+  /** The ground it stands on. */
+  groundY: 360,
+  /** How far the middle of each foot is from the middle of the robot, standing still. */
+  stance: 128,
+} as const;
+
+/** The walking robot's own mounts: along the top of its hull, on its front, and on its back. */
+export const WALKER_MOUNTS: Record<TopMount | 'nose' | 'back', FixedMount> = {
+  rearDeck: { x: 172, y: 100, kind: 'top' },
+  middle: { x: 312, y: 84, kind: 'top' },
+  bonnet: { x: 452, y: 100, kind: 'top' },
+  nose: { x: 474, y: 185, kind: 'nose' },
+  back: { x: 150, y: 180, kind: 'rear' },
+};
+
+type TopMount = 'rearDeck' | 'middle' | 'bonnet';
+
+/** The cabin's art rectangle when it sits on this mount. */
+export function cabinRect(mount: FixedMount): Rect {
+  return placePart('cabin', mount);
 }
 
 /** The cabin roof mount point, which moves with the cabin. */
-export function cabinRoofPoint(cabinMount: Exclude<MountId, 'cabinRoof' | 'rotor'>): FixedMount {
+export function cabinRoofPoint(cabinMount: FixedMount): FixedMount {
   const cabin = cabinRect(cabinMount);
   const roof = MOUNTS.mounts.cabinRoof;
   return { x: cabin.x + roof.offsetX, y: cabin.y + roof.offsetY, kind: 'top' };

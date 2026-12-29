@@ -3,8 +3,8 @@
  * They come from the same numbers the physics and combat use, so a bar that
  * goes up means the car really did get faster or tougher.
  */
-import { countPart, isHelicopter, type Build } from '../build.ts';
-import { CHASSIS_MASS_KG, PARTS, PART_IDS, ROLLING_PARTS, ROTOR_MASS_KG } from '../parts.ts';
+import { countPart, isHelicopter, isWalker, type Build } from '../build.ts';
+import { CHASSIS_MASS_KG, LEGS_MASS_KG, PARTS, PART_IDS, ROLLING_PARTS, ROTOR_MASS_KG } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
 import { damageMultiplier } from './damage.ts';
 
@@ -18,18 +18,20 @@ const clampPercent = (value: number) => Math.round(Math.max(0, Math.min(100, val
 
 /** Helicopters are a bit slower than cars with the same parts. */
 const HELICOPTER_SPEED = 0.85;
+/** Legs are slower still. */
+const WALKER_SPEED = 0.75;
 
 export function totalMassKg(build: Build): number {
-  const body = CHASSIS_MASS_KG + (isHelicopter(build) ? ROTOR_MASS_KG : 0);
+  const body = CHASSIS_MASS_KG + (isHelicopter(build) ? ROTOR_MASS_KG : 0) + (isWalker(build) ? LEGS_MASS_KG : 0);
   return body + PART_IDS.reduce((sum, id) => sum + countPart(build, id) * PARTS[id].massKg, 0);
 }
 
 export function buildStats(build: Build, tuning: Tuning): BuildStats {
   const stats = carStats(build, tuning);
-  if (!isHelicopter(build)) return stats;
+  if (!isHelicopter(build) && !isWalker(build)) return stats;
   // No wheels: rate it as the same build on two wheels, a bit slower, and
-  // going nowhere without an engine to turn the rotor.
-  const speed = countPart(build, 'engine') === 0 ? 0 : carStats(build, tuning, 2).speed * HELICOPTER_SPEED;
+  // going nowhere without an engine to turn the rotor or work the legs.
+  const speed = countPart(build, 'engine') === 0 ? 0 : carStats(build, tuning, 2).speed * (isWalker(build) ? WALKER_SPEED : HELICOPTER_SPEED);
   return { ...stats, speed: clampPercent(speed) };
 }
 

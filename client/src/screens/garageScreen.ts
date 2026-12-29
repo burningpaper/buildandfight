@@ -6,11 +6,12 @@
  * Yellow plus: empty mount. Dark plus: swap. Minus: take it off.
  * Every change goes through shared/rules/build.ts and is saved straight away.
  *
- * A Car / Helicopter switch picks the body. A helicopter has no axles, so its
- * wheels and springs come off, and come back if you switch to the car again.
+ * A Car / Helicopter / Walker switch picks the body. Only the car has axles, so
+ * its wheels and springs come off for the others, and come back if you switch
+ * to the car again. The walker is locked until its chest has been found.
  */
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
-import { PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId } from '../../../shared/parts.ts';
+import { PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
 import { mountPoint } from '../../../shared/placements.ts';
 import { AXLES, canFit, canLeaveGarage, fit, mountsFor, occupant, switchBody, tapMount } from '../../../shared/rules/build.ts';
 import { buildStats } from '../../../shared/rules/stats.ts';
@@ -32,8 +33,8 @@ export interface GarageOptions {
   player: ProfileClient;
   onGo(build: Build): void;
   onBack(): void;
-  /** A part just found in a chest ("Fit it now"): picked and marked New. */
-  newPart?: PartId;
+  /** Just found in a chest ("Fit it now"): a part is picked and marked New; the walking robot is switched to. */
+  newPart?: PrizeId;
   /** Two-player: the strip under the vehicle shows the other player's build. */
   partnerStrip?: HTMLElement;
   /** Two players: told when the build changes, so a "ready" can be taken back. */
@@ -42,9 +43,10 @@ export interface GarageOptions {
 
 type MountState = 'empty' | 'swap' | 'remove' | 'missing';
 
-const BODY_LABELS: Record<Body, { name: string; art: 'chassis' | 'flyer' }> = {
+const BODY_LABELS: Record<Body, { name: string; art: 'chassis' | 'flyer' | 'walker' }> = {
   car: { name: 'Car', art: 'chassis' },
   helicopter: { name: 'Helicopter', art: 'flyer' },
+  walker: { name: 'Walker', art: 'walker' },
 };
 
 export class GarageScreen implements Screen {
@@ -59,9 +61,9 @@ export class GarageScreen implements Screen {
   /** Set while this player is ready and waiting for the other one. */
   private waitingLabel: string | null = null;
   private readonly stopListening: () => void;
-  /** The helicopter's turbo rotor, kept while you try the car. */
+  /** The helicopter's turbo rotor, kept while you try another body. */
   private parkedRotor: PartId | null = null;
-  /** The car's wheels and springs, kept while you try the helicopter. */
+  /** The car's wheels and springs, kept while you try another body. */
   private parkedAxles: Pick<Build, 'parts' | 'springs'> | null = null;
 
   constructor(private readonly options: GarageOptions) {
@@ -76,9 +78,12 @@ export class GarageScreen implements Screen {
       this.root.classList.add('garage--together');
     }
     this.wire();
-    this.selected = options.newPart ?? this.firstMissingPart();
+    const newBody = options.newPart === 'walker';
+    this.selected = options.newPart && options.newPart !== 'walker' ? options.newPart : this.firstMissingPart();
     this.render();
-    if (options.newPart) {
+    if (newBody) {
+      this.switchTo('walker');
+    } else if (options.newPart) {
       const tile = this.root.querySelector<HTMLElement>(`.part-tile[data-part="${options.newPart}"]`);
       tile?.scrollIntoView({ inline: 'center', block: 'nearest' });
     }
@@ -186,15 +191,22 @@ export class GarageScreen implements Screen {
   }
 
   private switchTo(body: Body): void {
-    if (bodyOf(this.build) === body) return;
+    const from = bodyOf(this.build);
+    if (from === body) return;
+    if (!this.hasBody(body)) {
+      this.shake(this.root.querySelector(`.body-switch__option[data-body="${body}"]`));
+      this.root.querySelector('.garage__hint')!.textContent = 'Find the walker in a chest in Dino Volcano';
+      return;
+    }
     let next = switchBody(this.build, body);
-    if (body === 'helicopter') {
+    if (from === 'helicopter') this.parkedRotor = this.build.parts.rotor ?? null;
+    if (from === 'car') {
       this.parkedAxles = { parts: { rearAxle: this.build.parts.rearAxle, frontAxle: this.build.parts.frontAxle }, springs: { ...this.build.springs } };
+    }
+    if (body === 'car') next = this.unparkAxles(next);
+    if (body === 'helicopter') {
       if (this.parkedRotor && this.options.player.owned().has(this.parkedRotor)) next = fit(next, this.parkedRotor, 'rotor');
       this.parkedRotor = null;
-    } else {
-      this.parkedRotor = this.build.parts.rotor ?? null;
-      next = this.unparkAxles(next);
     }
     this.change(next);
     // Someone holding a turbo rotor switched so they could fit it: keep it in hand.
@@ -203,6 +215,11 @@ export class GarageScreen implements Screen {
     this.render();
     this.playSwap();
     this.root.querySelector<HTMLElement>(`.body-switch__option[data-body="${body}"]`)?.focus();
+  }
+
+  /** Cars and helicopters are there from the start; the walker has to be found. */
+  private hasBody(body: Body): boolean {
+    return body !== 'walker' || this.options.player.owned().has('walker');
   }
 
   /**
@@ -223,13 +240,14 @@ export class GarageScreen implements Screen {
     return next;
   }
 
-  /** Arrow keys move between Car and Helicopter, as in any radio group. */
+  /** Arrow keys move between the bodies, as in any radio group, past a locked one. */
   private onSwitchKey(event: KeyboardEvent): void {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const index = BODIES.indexOf(bodyOf(this.build));
-    this.switchTo(BODIES[(index + step + BODIES.length) % BODIES.length]!);
+    const bodies = BODIES.filter((body) => this.hasBody(body));
+    const index = bodies.indexOf(bodyOf(this.build));
+    this.switchTo(bodies[(index + step + bodies.length) % bodies.length]!);
   }
 
   private playSwap(): void {
@@ -376,8 +394,13 @@ export class GarageScreen implements Screen {
       const on = option.dataset.body === body;
       option.setAttribute('aria-checked', String(on));
       option.tabIndex = on ? 0 : -1;
+      const { name } = BODY_LABELS[option.dataset.body as Body];
+      const have = this.hasBody(option.dataset.body as Body);
+      option.classList.toggle('is-locked', !have);
+      option.setAttribute('aria-disabled', String(!have));
+      option.setAttribute('aria-label', have ? name : `${name}, not found yet`);
     }
-    this.root.querySelector('.garage__found')!.textContent = `${owned.size} of ${PART_IDS.length} found`;
+    this.root.querySelector('.garage__found')!.textContent = `${PART_IDS.filter((id) => owned.has(id)).length} of ${PART_IDS.length} found`;
     this.root.querySelector('.garage__hint')!.textContent = this.hint();
     this.renderStats();
 
@@ -404,7 +427,7 @@ export class GarageScreen implements Screen {
       .map(({ mount, state }) => {
         const point = mountPoint(this.build, mount);
         if (!point) return '';
-        const { left, top } = previewPercent(point.x, point.y);
+        const { left, top } = previewPercent(this.build, point.x, point.y);
         const name = (part ?? 'part').toLowerCase();
         const label =
           state === 'remove'
@@ -423,7 +446,8 @@ export class GarageScreen implements Screen {
     const part = this.selected;
     if (!part) return 'Pick a part, then tap a mount';
     if (bodyOf(this.build) === 'helicopter' && (isRolling(part) || part === 'spring')) return 'Helicopters have skids, not wheels';
-    if (part === 'turbo' && bodyOf(this.build) === 'car') return 'Switch to the helicopter to fit this';
+    if (bodyOf(this.build) === 'walker' && (isRolling(part) || part === 'spring')) return 'Walkers have legs, not wheels';
+    if (part === 'turbo' && bodyOf(this.build) !== 'helicopter') return 'Switch to the helicopter to fit this';
     if (part === 'spring' && !mountsFor('spring', this.build).length) return 'Fit a wheel first';
     if (part === 'cabin') return 'Tap a spot for the cabin';
     return `Tap a spot to fit the ${PARTS[part].name.toLowerCase()}`;

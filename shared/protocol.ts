@@ -5,7 +5,7 @@
  */
 import type { Build } from './build.ts';
 import { isLevelId, type LevelId } from './level/levels.ts';
-import type { PartId } from './parts.ts';
+import type { PrizeId } from './parts.ts';
 import { isProfileId, type Profile, type ProfileId } from './profile.ts';
 import type { Collection } from './rules/collection.ts';
 import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotHit, type RobotNews, type RobotsUpdate } from './robotMessages.ts';
@@ -90,7 +90,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: 'profile'; profile: Profile }
   | { t: 'players'; players: { id: ProfileId; name: string; colour: string }[] }
-  | { t: 'collection'; collection: Collection; found: PartId | null; chestId: string | null }
+  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null }
   | { t: 'room'; room: RoomState; you: ProfileId }
   | { t: 'roomGone'; reason: 'left' | 'notFound' | 'full' | 'sameProfile' }
   | { t: 'foundSomething'; by: ProfileId; name: string }
@@ -118,6 +118,8 @@ const isBox = (v: unknown): v is Box => isObject(v) && ['minX', 'minY', 'maxX', 
 
 const isShot = (v: unknown) => isObject(v) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k]));
 
+const isFoot = (v: unknown) => isObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
+
 function isMoveState(v: unknown): v is MoveState {
   if (!isObject(v)) return false;
   const numbers = ['x', 'y', 'angle', 'vx', 'vy', 'boostCharge', 'health', 'height', 'respawns', 'sentAt'];
@@ -128,6 +130,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;
+  if (v.feet !== undefined && !(Array.isArray(v.feet) && v.feet.length <= 2 && v.feet.every(isFoot))) return false;
   if (v.lifting !== undefined && typeof v.lifting !== 'boolean') return false;
   return v.wheels.every(
     (w) =>

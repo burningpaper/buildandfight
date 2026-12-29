@@ -23,6 +23,7 @@ export const driver = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, right
 export const gunner = (run: ExploreRun): RunControls => ({ ...driver(run), fire: true });
 
 export const heli = switchBody(starterFull, 'helicopter');
+export const walker = switchBody(starterFull, 'walker');
 
 /**
  * The players' own helicopters, as saved on 2026-12-29. They found holes the

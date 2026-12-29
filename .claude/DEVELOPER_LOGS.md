@@ -4,6 +4,24 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 50-55: Dino Volcano, and the robot that walks
+
+The floor is lava. It is also rising.
+
+Rising lava sounds cruel, and the design asked for it to be kind. So it climbs fast while it's far below you and creeps once it's close, and touching it costs you nothing but the walk back from the last flag. Each iPad runs its own, so a friend who stops to look at the view can't flood the valley under you. The stones across are less forgiving. The cracked ones hold for a second and a half after someone lands, then go. Then they grow back, because nobody should ever be stranded.
+
+Our first valley was nine metres deep and the lava was perfectly hidden at the bottom of it. We made the valleys shallower. A danger you can't see is only a trick.
+
+At the top of the tallest pillar is the prize, and it isn't a part. It's a body: two legs, a glass dome, and room for everything you'd bolt to a car. The legs could have been real physics legs, with joints and motors and a talent for falling over. Instead they feel for the ground and hold the hull up like a spring, and the feet you see are drawn wherever a foot would sensibly be. It can't trip. A child can mash both buttons and it just turns round.
+
+We made it ride exactly as high as a car. That one number meant every robot, rocket and chest in the game already knew how to treat it.
+
+Then we sent it across every level, and it died in the same three places. Two were booster gaps, where it landed with its nose against the far side and its feet in the air. A robot that climbs a metre-high step ought to climb a metre-high edge, so now it does. The third was a hollow where the lava simply outran it. Its lava is slower now.
+
+Is it too good? We gave the same pilot a car and a walker and added up the damage. The walker gets hurt about as much, or more, everywhere but the desert. There the sand doesn't slow it down, and that's rather the point of legs.
+
+---
+
 ## 2026-12-29 — Clankosaurus, second round
 
 The kids met Clankosaurus. Clankosaurus lost, badly.

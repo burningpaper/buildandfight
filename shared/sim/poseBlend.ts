@@ -1,3 +1,4 @@
+import type { FootPose } from './legs.ts';
 import type { VehiclePose } from './vehicle.ts';
 
 function lerp(a: number, b: number, t: number): number {
@@ -10,6 +11,10 @@ export function lerpAngle(a: number, b: number, t: number): number {
   return a + delta * t;
 }
 
+function blendFoot(from: FootPose | undefined, to: FootPose, t: number): FootPose {
+  return from ? { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) } : to;
+}
+
 /** A pose part-way between two poses. Used for smooth drawing and for the other player's car. */
 export function blendPose(a: VehiclePose, b: VehiclePose, t: number): VehiclePose {
   return {
@@ -19,6 +24,7 @@ export function blendPose(a: VehiclePose, b: VehiclePose, t: number): VehiclePos
     angle: lerpAngle(a.angle, b.angle, t),
     vx: lerp(a.vx, b.vx, t),
     vy: lerp(a.vy, b.vy, t),
+    ...(b.feet ? { feet: b.feet.map((foot, i) => blendFoot(a.feet?.[i], foot, t)) } : {}),
     wheels: b.wheels.map((wheel, i) => {
       const from = a.wheels[i];
       if (!from || from.mount !== wheel.mount) return wheel;

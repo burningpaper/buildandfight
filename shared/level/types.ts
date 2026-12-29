@@ -1,5 +1,5 @@
 /** The shape of a level, as data: every level is built from these. Metres, x right, y up. */
-import type { PartId } from '../parts.ts';
+import type { PrizeId } from '../parts.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
@@ -34,7 +34,7 @@ export interface LevelMarker {
 
 /** A chest and the part inside it. Chest ids are unique across every level. */
 export interface LevelChest extends LevelMarker {
-  part: PartId;
+  part: PrizeId;
   /** It floats in the sky (Cloud Islands) instead of standing on the ground. */
   sky?: boolean;
 }

@@ -10,22 +10,26 @@
  * A helicopter body has no wheels: its hull, tail and skids are fixtures on
  * the same chassis, and a Rotor (flight.ts) flies it.
  *
+ * A walking robot has none either: its hull is the only fixture, and Legs
+ * (legs.ts) hold it up off the ground and walk it along.
+ *
  * Nothing here knows about drawing or input devices; the client reads
  * `pose()` to draw, and tests drive it with `setControls()`.
  */
 import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
-import { countPart, isHelicopter, type Build } from '../build.ts';
-import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE } from '../mounts.ts';
+import { countPart, isHelicopter, isWalker, type Build } from '../build.ts';
+import { HELICOPTER_ART, MOUNTS, ORIGIN_ART_Y, WALKER_ART, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
-import { CHASSIS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, type PartId } from '../parts.ts';
+import { CHASSIS_MASS_KG, LEGS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, type PartId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
 import { GUST, type Wind } from './gusts.ts';
 import { Rotor } from './flight.ts';
+import { Legs, type FootPose } from './legs.ts';
 import { HoverPad } from './hover.ts';
 import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
-export const ORIGIN_ART = { x: 320, y: 220 };
+export const ORIGIN_ART = { x: 320, y: ORIGIN_ART_Y };
 
 /** The buggy body outline from chassis.svg, simplified to a convex shape. */
 const CHASSIS_OUTLINE_ART: [number, number][] = [
@@ -49,6 +53,13 @@ const TAIL_ART = TAIL_FLYER.map(flyerToArt);
 const SKIDS_ART = SKIDS_FLYER.map(flyerToArt);
 /** Skids slide a little on the ground rather than gripping like tyres. */
 const SKID_FRICTION = 0.5;
+
+/** The walking robot's hull, traced from walker-hull.svg where WALKER_ART draws it. */
+const WALKER_HULL_ART: [number, number][] = [
+  [132, 149], [150, 106], [228, 77], [396, 77], [474, 106], [492, 149], [468, 235], [156, 235],
+];
+/** Slippery, so its hull slides up the face of a step instead of catching on it. */
+const WALKER_FRICTION = 0.1;
 
 /** Parts' collision boxes are a little smaller than their art, so they don't snag. */
 const PART_BOX_SCALE = 0.85;
@@ -86,6 +97,8 @@ export interface VehiclePose {
   grounded: boolean;
   /** Helicopters: climbing under Lift right now. Optional, as older devices don't send it. */
   lifting?: boolean;
+  /** A walking robot's soles: back, then front. */
+  feet?: FootPose[];
 }
 
 /** Converts a point in chassis art units to chassis-local metres (y up). */
@@ -137,6 +150,8 @@ export class Vehicle {
   readonly canHop: boolean;
   /** Set for a helicopter body: it flies instead of driving. */
   readonly rotor: Rotor | null = null;
+  /** Set for a walking robot: it walks instead of driving. */
+  readonly legs: Legs | null = null;
   private controls: Controls = NO_CONTROLS;
   private motorSpeed = 0;
   private boostTimeLeft = 0;
@@ -171,11 +186,12 @@ export class Vehicle {
       const skidsY = artToLocal(0, Math.max(...SKIDS_ART.map(([, y]) => y))).y;
       this.rotor = new Rotor(this.chassis, world, tuning, this.engines, skidsY, build.parts.rotor === 'turbo');
     } else {
-      const outline = CHASSIS_OUTLINE_ART.map(([x, y]) => artToLocal(x, y));
+      const walker = isWalker(build);
+      const outline = (walker ? WALKER_HULL_ART : CHASSIS_OUTLINE_ART).map(([x, y]) => artToLocal(x, y));
       this.chassis.createFixture(new Polygon(outline), {
         ...filter,
-        density: CHASSIS_MASS_KG / polygonArea(outline),
-        friction: 0.6,
+        density: (CHASSIS_MASS_KG + (walker ? LEGS_MASS_KG : 0)) / polygonArea(outline),
+        friction: walker ? WALKER_FRICTION : 0.6,
         userData: { kind: 'car', owner, id: 'chassis' } satisfies FixtureTag,
       });
     }
@@ -188,7 +204,7 @@ export class Vehicle {
       this.chassis.createFixture(new Box(hw, hh, centre), {
         ...filter,
         density: PARTS[part].massKg / (4 * hw * hh),
-        friction: 0.6,
+        friction: isWalker(build) ? WALKER_FRICTION : 0.6,
         userData: { kind: 'car', owner, id: `${part}@${mount}` } satisfies FixtureTag,
       });
       if (part === 'drill') this.addDrillSensor(hw, hh, centre, filter);
@@ -198,6 +214,19 @@ export class Vehicle {
       if (!isRolling(build.parts[mount])) continue;
       this.wheels.push(this.addWheel(mount, filter));
     }
+    if (isWalker(build)) this.legs = new Legs(this.chassis, world, tuning, this.engines, this.reach());
+  }
+
+  /** How far its hull and parts stick out from its middle, metres. */
+  private reach(): { back: number; front: number; below: number } {
+    const points = WALKER_HULL_ART.map(([x, y]) => artToLocal(x, y));
+    for (const { rect } of partPlacements(this.build)) points.push(artToLocal(rect.x, rect.y + rect.h), artToLocal(rect.x + rect.w, rect.y));
+    const hullBottom = artToLocal(0, WALKER_ART.hull.y + WALKER_ART.hull.h).y;
+    return {
+      back: -Math.min(...points.map((p) => p.x)),
+      front: Math.max(...points.map((p) => p.x)),
+      below: -Math.min(hullBottom, ...points.map((p) => p.y)),
+    };
   }
 
   /** The hull (with the rotor's weight), the tail boom and the skids. */
@@ -291,7 +320,7 @@ export class Vehicle {
   }
 
   isGrounded(): boolean {
-    return this.wheels.some((wheel) => touchesWorld(wheel.body)) || touchesWorld(this.chassis);
+    return this.legs?.standing || this.wheels.some((wheel) => touchesWorld(wheel.body)) || touchesWorld(this.chassis);
   }
 
   private wheelsOnGround(): boolean {
@@ -304,6 +333,10 @@ export class Vehicle {
     if (this.rotor) {
       this.rotor.update({ left: this.controls.left, right: this.controls.right, lift: this.controls.lift ?? false }, dt);
       this.updateSelfRighting(dt);
+      return;
+    }
+    if (this.legs) {
+      this.legs.update(Number(this.controls.right) - Number(this.controls.left), this.isBoosting(), dt);
       return;
     }
     const gliding = this.updateHover();
@@ -505,6 +538,7 @@ export class Vehicle {
     this.motorSpeed = 0;
     for (const wheel of this.wheels) wheel.hover?.reset();
     this.rotor?.reset();
+    this.legs?.reset();
   }
 
   pose(): VehiclePose {
@@ -520,6 +554,7 @@ export class Vehicle {
       boostCharge: this.boostCharge(),
       grounded: this.isGrounded(),
       lifting: this.rotor?.isLifting() ?? false,
+      ...(this.legs ? { feet: this.legs.feet() } : {}),
       wheels: this.wheels.map((wheel) => {
         const wp = wheel.body.getPosition();
         const local = this.chassis.getLocalPoint(wp);

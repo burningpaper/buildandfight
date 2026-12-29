@@ -700,6 +700,16 @@
   transform: scale(1.08);
 }
 
+/* Not found yet: a shadow of what's to come. */
+.body-switch__option.is-locked img {
+  filter: brightness(0) invert(0.55);
+  opacity: 0.55;
+}
+
+.body-switch__option.is-locked {
+  opacity: 0.75;
+}
+
 .body-switch__option:focus-visible {
   outline: 3px solid var(--yellow);
   outline-offset: 2px;
@@ -754,6 +764,22 @@
   .body-switch__option img {
     width: 34px;
     height: 20px;
+  }
+  /* Room for the vehicle's feet: only the chosen body says its name (screen readers still hear them all). */
+  .body-switch__option:not([aria-checked='true']) {
+    padding-right: 6px;
+  }
+  .body-switch__option:not([aria-checked='true']) span {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 760px) {
+  .body-switch__option {
+    padding-right: 6px;
+  }
+  .body-switch__option span {
+    display: none;
   }
 }
 

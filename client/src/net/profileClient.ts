@@ -6,7 +6,7 @@
  * server; every `profile` or `collection` message from it wins.
  */
 import type { Build } from '../../../shared/build.ts';
-import type { PartId } from '../../../shared/parts.ts';
+import type { PrizeId } from '../../../shared/parts.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import { defaultProfile, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
 import { ownedParts } from '../../../shared/rules/collection.ts';
@@ -48,7 +48,7 @@ export function lastChosenProfile(): ProfileId | null {
 
 export interface ChestOpened {
   chestId: string;
-  found: PartId | null;
+  found: PrizeId | null;
 }
 
 export class ProfileClient {
@@ -106,7 +106,7 @@ export class ProfileClient {
     return () => this.chestListeners.delete(listener);
   }
 
-  owned(): Set<PartId> {
+  owned(): Set<PrizeId> {
     return ownedParts(this.profile);
   }
 

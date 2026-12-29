@@ -2,13 +2,23 @@
  * A crisp SVG picture of a build, drawn in the same order as the game.
  * Used by the garage, the partner strip and the win screen.
  */
-import { isHelicopter, type Build } from '../../../shared/build.ts';
-import { HELICOPTER_ART, MOUNTS } from '../../../shared/mounts.ts';
+import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
+import { HELICOPTER_ART, MOUNTS, WALKER_ART } from '../../../shared/mounts.ts';
 import { partPlacements } from '../../../shared/placements.ts';
+import { LEG_BOXES, STANDING_FEET, legPieces } from '../render/walkerLegs.ts';
 import { partIconUrl } from './partIcons.ts';
 
 /** Room around the chassis for parts that stick out (booster, drill, roof parts). */
 export const PREVIEW_BOX = { x: -80, y: -60, w: 820, h: 420 };
+/**
+ * The walking robot is taller, so it is drawn a little smaller. Same shape of
+ * box, with the ground at the same share of the way down it.
+ */
+const WALKER_BOX = { x: -176, y: -104, w: 976, h: 500 };
+
+function boxFor(build: Build): typeof PREVIEW_BOX {
+  return isWalker(build) ? WALKER_BOX : PREVIEW_BOX;
+}
 
 function image(href: string, x: number, y: number, w: number, h: number, extra = ''): string {
   return `<image href="${href}" x="${x}" y="${y}" width="${w}" height="${h}" ${extra}/>`;
@@ -31,6 +41,18 @@ function rotorLayers(build: Build, colour: string): string[] {
   ];
 }
 
+/** Legs, then the glass dome, then the hull. A part on the middle mount goes where the dome was. */
+function walkerLayers(build: Build, colour: string): string[] {
+  const { hull, dome } = WALKER_ART;
+  const legs = legPieces(STANDING_FEET).map(({ art, x, y, rotation, scaleX, scaleY }) => {
+    const box = LEG_BOXES[art];
+    const turn = `translate(${x} ${y}) rotate(${(rotation * 180) / Math.PI}) scale(${scaleX} ${scaleY})`;
+    return image(partIconUrl(art, colour), box.x, box.y, box.w, box.h, `class="vehicle__leg" transform="${turn}"`);
+  });
+  const glass = build.parts.middle ? [] : [image(partIconUrl('walker-dome', colour), dome.x, dome.y, dome.w, dome.h, 'preserveAspectRatio="none"')];
+  return [...legs, ...glass, image(partIconUrl('walker-hull', colour), hull.x, hull.y, hull.w, hull.h, 'class="vehicle__body"')];
+}
+
 export function vehicleSvg(build: Build, colour: string, className = ''): string {
   const placements = partPlacements(build);
   const helicopter = isHelicopter(build);
@@ -39,6 +61,8 @@ export function vehicleSvg(build: Build, colour: string, className = ''): string
     if (layer === 'chassis' && helicopter) {
       const { x, y, w, h } = HELICOPTER_ART.body;
       layers.push(image(partIconUrl('flyer', colour), x, y, w, h, 'class="vehicle__body"'));
+    } else if (layer === 'chassis' && isWalker(build)) {
+      layers.push(...walkerLayers(build, colour));
     } else if (layer === 'chassis') {
       layers.push(image(partIconUrl('chassis', colour), 0, 0, MOUNTS.chassis.w, MOUNTS.chassis.h));
     } else if (layer === 'springs') {
@@ -57,15 +81,16 @@ export function vehicleSvg(build: Build, colour: string, className = ''): string
       }
     }
   }
-  const { x, y, w, h } = PREVIEW_BOX;
-  const body = helicopter ? ' vehicle--helicopter' : '';
+  const { x, y, w, h } = boxFor(build);
+  const body = build.body && build.body !== 'car' ? ` vehicle--${build.body}` : '';
   return `<svg class="${className}${body}" viewBox="${x} ${y} ${w} ${h}" role="img" aria-hidden="true">${layers.join('')}</svg>`;
 }
 
 /** Converts a point in chassis art units to a percentage position over the preview. */
-export function previewPercent(px: number, py: number): { left: string; top: string } {
+export function previewPercent(build: Build, px: number, py: number): { left: string; top: string } {
+  const { x, y, w, h } = boxFor(build);
   return {
-    left: `${((px - PREVIEW_BOX.x) / PREVIEW_BOX.w) * 100}%`,
-    top: `${((py - PREVIEW_BOX.y) / PREVIEW_BOX.h) * 100}%`,
+    left: `${((px - x) / w) * 100}%`,
+    top: `${((py - y) / h) * 100}%`,
   };
 }

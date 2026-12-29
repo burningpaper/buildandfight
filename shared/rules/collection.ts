@@ -5,12 +5,12 @@
  */
 import { CHESTS, chestById } from '../level/chests.ts';
 import type { LevelId } from '../level/levels.ts';
-import { CHEST_PARTS, STARTER_PARTS, isPartId, type PartId } from '../parts.ts';
+import { CHEST_PRIZES, STARTER_PARTS, type PrizeId } from '../parts.ts';
 import { sanitiseFinished } from './levels.ts';
 
 export interface Collection {
-  /** Chest parts this player has found. Starter parts are always owned. */
-  foundParts: PartId[];
+  /** What this player has found in chests: parts, and the walking robot's body. Starter parts are always owned. */
+  foundParts: PrizeId[];
   openedChests: string[];
   /** Levels this player has finished: they decide which levels are open (rules/levels.ts). */
   finishedLevels: LevelId[];
@@ -20,8 +20,8 @@ export function emptyCollection(): Collection {
   return { foundParts: [], openedChests: [], finishedLevels: [] };
 }
 
-export function ownedParts(collection: Collection): Set<PartId> {
-  return new Set<PartId>([...STARTER_PARTS, ...collection.foundParts]);
+export function ownedParts(collection: Collection): Set<PrizeId> {
+  return new Set<PrizeId>([...STARTER_PARTS, ...collection.foundParts]);
 }
 
 export function hasOpened(collection: Collection, chestId: string): boolean {
@@ -29,7 +29,7 @@ export function hasOpened(collection: Collection, chestId: string): boolean {
 }
 
 export type OpenResult =
-  | { kind: 'found'; part: PartId; collection: Collection }
+  | { kind: 'found'; part: PrizeId; collection: Collection }
   | { kind: 'alreadyOpen'; collection: Collection }
   | { kind: 'noSuchChest'; collection: Collection };
 
@@ -53,7 +53,7 @@ export function sanitiseCollection(input: unknown): Collection {
   if (!input || typeof input !== 'object') return emptyCollection();
   const raw = input as { foundParts?: unknown; openedChests?: unknown; finishedLevels?: unknown };
   const foundParts = Array.isArray(raw.foundParts)
-    ? [...new Set(raw.foundParts.filter((p): p is PartId => isPartId(p) && CHEST_PARTS.includes(p)))]
+    ? [...new Set(raw.foundParts.filter((p): p is PrizeId => CHEST_PRIZES.includes(p as PrizeId)))]
     : [];
   const openedChests = Array.isArray(raw.openedChests)
     ? [...new Set(raw.openedChests.filter((c): c is string => typeof c === 'string' && CHESTS.some((k) => k.id === c)))]

@@ -7,7 +7,7 @@
  */
 import type { AxleMountId, MountId, PartId } from './parts.ts';
 
-export const BODIES = ['car', 'helicopter'] as const;
+export const BODIES = ['car', 'helicopter', 'walker'] as const;
 export type Body = (typeof BODIES)[number];
 
 export interface Build {
@@ -23,6 +23,10 @@ export function bodyOf(build: Build): Body {
 
 export function isHelicopter(build: Build): boolean {
   return build.body === 'helicopter';
+}
+
+export function isWalker(build: Build): boolean {
+  return build.body === 'walker';
 }
 
 export function emptyBuild(): Build {
@@ -53,6 +57,6 @@ export function countPart(build: Build, part: PartId): number {
 
 export function cloneBuild(build: Build): Build {
   const copy: Build = { parts: { ...build.parts }, springs: { ...build.springs } };
-  if (build.body === 'helicopter') copy.body = 'helicopter';
+  if (build.body && build.body !== 'car') copy.body = build.body;
   return copy;
 }

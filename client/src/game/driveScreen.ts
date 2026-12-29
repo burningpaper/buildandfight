@@ -6,7 +6,7 @@
 import { Container, type Application, type Ticker } from 'pixi.js';
 import { isHelicopter, type Build } from '../../../shared/build.ts';
 import type { BossAttack, BossEvent } from '../../../shared/sim/boss/index.ts';
-import type { PartId } from '../../../shared/parts.ts';
+import type { PrizeId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import type { ExploreEvent, RunControls } from '../../../shared/sim/exploreRun.ts';
@@ -120,7 +120,7 @@ export interface ChestLink {
   opened: readonly string[];
   /** Asks the server to open a chest; it answers through onOpened. */
   open(chestId: string): void;
-  onOpened(listener: (result: { chestId: string; found: PartId | null }) => void): () => void;
+  onOpened(listener: (result: { chestId: string; found: PrizeId | null }) => void): () => void;
 }
 
 export interface DriveScreenOptions {
@@ -144,7 +144,7 @@ export interface DriveScreenOptions {
   /** Told each time a new checkpoint is reached. */
   onCheckpoint?(index: number): void;
   /** "Fit it now" on a found part: off to the garage with it. */
-  onFitNow?(part: PartId): void;
+  onFitNow?(part: PrizeId): void;
   /** Reaching the gate. Without it, the level just carries on. */
   finish?: FinishLink;
 }
@@ -654,7 +654,7 @@ export class DriveScreen {
   }
 
   /** The server's answer to a chest: a part to celebrate, or nothing new. */
-  private chestOpened(chestId: string, found: PartId | null): void {
+  private chestOpened(chestId: string, found: PrizeId | null): void {
     this.session.run.markChestOpen(chestId);
     this.levelView.openChest(chestId, false);
     if (!found || this.found || this.complete) return;

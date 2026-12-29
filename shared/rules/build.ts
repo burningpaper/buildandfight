@@ -3,7 +3,7 @@
  * The garage screen, the server and the tests all go through these, so there
  * is exactly one answer to "can this part go there?".
  */
-import { cloneBuild, emptyBuild, isHelicopter, type Body, type Build } from '../build.ts';
+import { cloneBuild, emptyBuild, isHelicopter, isWalker, type Body, type Build } from '../build.ts';
 import {
   MOUNT_ACCEPTS,
   MOUNT_IDS,
@@ -13,6 +13,7 @@ import {
   type AxleMountId,
   type MountId,
   type PartId,
+  type PrizeId,
 } from '../parts.ts';
 
 export const AXLES: readonly AxleMountId[] = ['rearAxle', 'frontAxle'];
@@ -36,8 +37,8 @@ export function mountsFor(part: PartId, build: Build): MountId[] {
 
 export function canFit(part: PartId, mount: MountId, build: Build): boolean {
   if (!MOUNT_ACCEPTS[mount].includes(part)) return false;
-  // A helicopter has skids where the axles would be: nothing fits there.
-  if (isHelicopter(build) && isAxle(mount)) return false;
+  // A helicopter has skids where the axles would be, and a walking robot has legs: nothing fits there.
+  if (isAxle(mount) && (isHelicopter(build) || isWalker(build))) return false;
   // Only a helicopter has a mast.
   if (mount === 'rotor') return isHelicopter(build);
   if (mount === 'cabinRoof') return cabinMount(build) !== null && part !== 'cabin';
@@ -99,18 +100,18 @@ export function tapMount(build: Build, part: PartId, mount: MountId): Build {
 }
 
 /**
- * Swaps the body. Everything that fits the new body stays put; a helicopter
- * has no axles, so wheels and springs come off, and a car has no mast, so a
- * turbo rotor does.
+ * Swaps the body. Everything that fits the new body stays put. Only a car has
+ * axles, so wheels and springs come off for the others, and only a helicopter
+ * has a mast, so a turbo rotor does.
  */
 export function switchBody(build: Build, body: Body): Build {
   const next = cloneBuild(build);
+  if (body !== 'helicopter') delete next.parts.rotor;
   if (body === 'car') {
     delete next.body;
-    delete next.parts.rotor;
     return next;
   }
-  next.body = 'helicopter';
+  next.body = body;
   for (const axle of AXLES) delete next.parts[axle];
   next.springs = {};
   return next;
@@ -124,10 +125,13 @@ export type LeaveCheck =
  * To leave the garage a car needs a cabin and two wheels (spec §5); paddle and
  * spiked wheels count as wheels. A helicopter has its own cockpit (it is
  * drawn into the design's body), so it only needs an engine to turn its
- * rotor; a cabin is optional and still adds a roof mount and toughness.
+ * rotor; a cabin is optional and still adds a roof mount and toughness. A
+ * walking robot is the same: a glass dome for a cockpit, and an engine to
+ * work its legs.
  */
 export function canLeaveGarage(build: Build): LeaveCheck {
-  if (isHelicopter(build)) return canHelicopterLeave(build);
+  if (isHelicopter(build)) return needsEngine(build, 'Add an engine to turn the rotor');
+  if (isWalker(build)) return needsEngine(build, 'Add an engine to work the legs');
   const missing: { part: PartId; mounts: MountId[] }[] = [];
   if (!cabinMount(build)) missing.push({ part: 'cabin', mounts: [...CABIN_MOUNTS] });
   const bareAxles = AXLES.filter((axle) => !isRolling(build.parts[axle]));
@@ -145,22 +149,23 @@ export function canLeaveGarage(build: Build): LeaveCheck {
 
 const TOP_MOUNTS: readonly MountId[] = ['rearDeck', 'middle', 'bonnet', 'cabinRoof'];
 
-function canHelicopterLeave(build: Build): LeaveCheck {
+function needsEngine(build: Build, message: string): LeaveCheck {
   if (MOUNT_IDS.some((m) => build.parts[m] === 'engine')) return { ok: true };
   const mounts = TOP_MOUNTS.filter((m) => canFit('engine', m, build));
-  return { ok: false, missing: [{ part: 'engine', mounts }], message: 'Add an engine to turn the rotor' };
+  return { ok: false, missing: [{ part: 'engine', mounts }], message };
 }
 
 /**
  * Makes a build safe to use from untrusted input (a saved file, a message):
  * keeps only known parts on mounts that accept them, and only parts the
- * player owns. Applies the fitting rules, so the result is always legal.
+ * player owns, the walking robot's body included. Applies the fitting rules, so the result is always legal.
  */
-export function sanitiseBuild(input: unknown, owned: ReadonlySet<PartId>): Build {
+export function sanitiseBuild(input: unknown, owned: ReadonlySet<PrizeId>): Build {
   let build = emptyBuild();
   if (!input || typeof input !== 'object') return build;
   const raw = input as { body?: unknown; parts?: unknown; springs?: unknown };
   if (raw.body === 'helicopter') build = switchBody(build, 'helicopter');
+  if (raw.body === 'walker' && owned.has('walker')) build = switchBody(build, 'walker');
   const parts = raw.parts && typeof raw.parts === 'object' ? (raw.parts as Record<string, unknown>) : {};
   // Cabin first so the roof can be fitted; then everything else; springs last.
   const entries = Object.entries(parts).filter(
