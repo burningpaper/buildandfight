@@ -13,7 +13,8 @@
  *
  * A meteor is the Moon artboard's: a round purple rock with a dimple, trailing
  * two orange streaks. Its shadow grows on the ground first, inside a ring that
- * marks how far the blast reaches.
+ * marks how far the blast reaches. A lava bomb's mark glows instead, and the
+ * bomb drops over the top of an arc, out of the volcano.
  *
  * With Reduce Motion on, nothing shudders or shivers: a warning glow shows
  * instead.
@@ -45,6 +46,11 @@ const METEOR_DIMPLE = 0x5f5368;
 const METEOR_STREAK = 0xffb45c;
 const METEOR_SHADOW = 0x1a1d38;
 const MOONDUST = 0xd5daea;
+const LAVA = 0xff6a1f;
+const LAVA_SKIN = 0xffd35a;
+const SPOUT = 0xffb03a;
+const BOMB_ROCK = 0x3a1a30;
+const PILLAR_CHIP = 0x6b3a4c;
 const SHARD_LIFE = 0.7;
 
 export class HazardView {
@@ -73,6 +79,24 @@ export class HazardView {
     this.spray(x, -y, 6, 0.12, METEOR_STREAK, 8, random);
   }
 
+  /** A car touching the lava: a splash of it. */
+  lavaSplash(x: number, y: number, random: () => number = Math.random): void {
+    this.spray(x, -y, 14, 0.22, LAVA, 8, random);
+    this.spray(x, -y, 8, 0.14, LAVA_SKIN, 9, random);
+  }
+
+  /** A pillar giving way: chips of stone. */
+  pillarFell(x: number, y: number, random: () => number = Math.random): void {
+    this.spray(x, -y, 10, 0.16, PILLAR_CHIP, 5, random);
+  }
+
+  /** A lava bomb landing: molten bits thrown up. */
+  lavaBombLanded(x: number, y: number, random: () => number = Math.random): void {
+    this.spray(x, -y, 10, 0.26, LAVA, 8, random);
+    this.spray(x, -y, 8, 0.15, LAVA_SKIN, 9, random);
+    this.spray(x, -y, 6, 0.18, BOMB_ROCK, 7, random);
+  }
+
   /** `leftEdge`: the world x at the left of the screen, for the chase badge. */
   update(hazards: Hazards, dt: number, leftEdge: number): void {
     this.clock += dt;
@@ -93,6 +117,7 @@ export class HazardView {
   }
 
   private drawMeteor(g: Graphics, meteor: Meteor): void {
+    if (meteor.lavaBomb) return this.drawLavaBomb(g, meteor);
     const falling = meteor.state === 'falling';
     const grown = falling ? 1 : Math.min(1, meteor.timer / METEOR.shadowSeconds);
     const x = meteor.x * CM;
@@ -116,6 +141,36 @@ export class HazardView {
     g.circle(cx, cy, r).fill(METEOR_ROCK);
     g.ellipse(cx, cy + r * 0.45, r * 0.85, r * 0.5).fill({ color: 0x000000, alpha: 0.18 });
     g.circle(cx - 6 * k, cy - 4 * k, 5.5 * k).fill(METEOR_DIMPLE);
+  }
+
+  /** A glowing mark that fills up on the ground, then a lump of hot rock over the top of its arc, trailing the artboard's dashes. */
+  private drawLavaBomb(g: Graphics, bomb: Meteor): void {
+    const falling = bomb.state === 'falling';
+    const grown = falling ? 1 : Math.min(1, bomb.timer / METEOR.shadowSeconds);
+    const x = bomb.x * CM;
+    const ground = -bomb.groundY * CM;
+    const reach = METEOR.blastRadius * CM;
+    const pulse = this.calm ? 0.85 : 0.7 + 0.3 * Math.sin(this.clock * 14);
+    g.ellipse(x, ground, reach * 1.15, reach * 0.34).fill({ color: LAVA, alpha: 0.3 });
+    g.ellipse(x, ground, reach * grown, reach * 0.24 * grown).fill({ color: LAVA, alpha: 0.85 });
+    g.ellipse(x, ground, reach * grown * 0.55, reach * 0.12 * grown).fill({ color: LAVA_SKIN, alpha: 0.9 });
+    g.ellipse(x, ground, reach, reach * 0.24).stroke({ color: LAVA_SKIN, width: 0.1 * CM, alpha: pulse });
+    if (!falling) return;
+
+    for (let i = 1; i <= 4; i++) {
+      const from = meteorAt({ ...bomb, timer: bomb.timer - i * 0.07 });
+      const to = meteorAt({ ...bomb, timer: bomb.timer - i * 0.07 - 0.035 });
+      if (bomb.timer - i * 0.07 < 0) break;
+      g.moveTo(from.x * CM, -from.y * CM).lineTo(to.x * CM, -to.y * CM).stroke({ color: SPOUT, width: (0.3 - i * 0.04) * CM, cap: 'round' });
+    }
+    const at = meteorAt(bomb);
+    const r = METEOR.radius * CM;
+    const [cx, cy] = [at.x * CM, -at.y * CM];
+    g.circle(cx, cy, r * 1.35).fill({ color: LAVA, alpha: 0.35 });
+    g.circle(cx, cy, r).fill(BOMB_ROCK);
+    g.moveTo(cx - r * 0.6, cy - r * 0.3).lineTo(cx, cy + r * 0.1).lineTo(cx + r * 0.2, cy + r * 0.7);
+    g.moveTo(cx, cy + r * 0.1).lineTo(cx + r * 0.6, cy - r * 0.35);
+    g.stroke({ color: SPOUT, width: r * 0.22, cap: 'round', join: 'round' });
   }
 
   private drawSnowball(g: Graphics, x: number, y: number, rolled: number, rumbling: boolean, speed: number): void {

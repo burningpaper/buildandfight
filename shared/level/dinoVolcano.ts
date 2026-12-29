@@ -5,7 +5,8 @@
  * Purple rock, and lava in every dip of it. The valleys are crossed on stone
  * pillars, and the lava starts to climb the moment you set out, so it's no
  * place to stop and think. Some of the pillars crack and fall under you.
- * Between the valleys are plateaus with robots on, and hollows where the
+ * Between the valleys are plateaus with robots on, where the volcano throws
+ * lava bombs at glowing marks, and hollows where the
  * robots stand on the very floor the lava comes up through.
  *
  * The road, left to right:
@@ -61,6 +62,7 @@ function buildDinoVolcano() {
   b.robot('buzzbolt', second.start + 24).robot('blockhead', second.start + 34);
   swarm(b, second.start + 40);
   b.robot('rumbleball', second.start + 50).robot('buzzbolt', second.start + 56);
+  b.lavaBomb(second.start + 28).lavaBomb(second.start + 60);
   cross({
     id: 'crumbling',
     stones: [
@@ -78,6 +80,7 @@ function buildDinoVolcano() {
   b.robot('buzzbolt', third.topStart + 4).robot('boingo', third.topStart + 10, 0.5).robot('boingo', third.topStart + 14, 0.5);
   swarm(b, third.topStart + 18);
   b.robot('blockhead', third.topEnd - 2);
+  b.lavaBomb(third.topStart + 8).lavaBomb(third.topStart + 22);
 
   // ------------------------------------------------ the first hollow
   const beforeHollow = meadow(b, { length: 22, humps: 0, humpWidth: 10, humpHeight: 0 });
@@ -92,6 +95,7 @@ function buildDinoVolcano() {
   b.flag('great-valley', shore.start + 6);
   b.robot('boingo', shore.start + 24, 0.5).robot('buzzbolt', shore.start + 30);
   b.robot('rumbleball', shore.start + 38).robot('buzzbolt', shore.start + 44);
+  b.lavaBomb(shore.start + 34).lavaBomb(shore.start + 50);
   const great = cross({
     id: 'great',
     stones: [
@@ -117,16 +121,18 @@ function buildDinoVolcano() {
   swarm(b, landing.start + 32);
   b.robot('boingo', landing.start + 46, 0.5);
   b.robot('rumbleball', landing.start + 56).robot('buzzbolt', landing.start + 62);
+  b.lavaBomb(landing.start + 38);
 
   // ------------------------------------------------ six in a row, every one of them crumbling
-  const falling = (step: number) => ({ gap: 3, width: 9, step, crumbles: true });
-  cross({ id: 'six-in-a-row', stones: [-0.3, -0.3, -0.3, -0.3, -0.3, -0.3].map(falling), last: { gap: 3, step: -0.3 } });
+  const falling = (step: number) => ({ gap: 2.5, width: 9, step, crumbles: true });
+  cross({ id: 'six-in-a-row', stones: [-0.3, -0.3, -0.3, -0.3, -0.3, -0.3].map(falling), last: { gap: 2.5, step: -0.3 } });
 
   // ------------------------------------------------ another hill, and the deep hollow behind it
   const fourth = hill(b, { height: 7, top: 34, flat: 18 });
   b.flag('second-hill', fourth.start + 1);
   b.robot('buzzbolt', fourth.topStart + 4).robot('rumbleball', fourth.topStart + 12);
   swarm(b, fourth.topStart + 20);
+  b.lavaBomb(fourth.topStart + 8).lavaBomb(fourth.topStart + 28);
   const beforeDeep = meadow(b, { length: 22, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('deep-hollow', beforeDeep.start + 14);
   const deepHollow = hollow(b, { id: 'deep', depth: 7, floor: 40 });
@@ -139,6 +145,7 @@ function buildDinoVolcano() {
   b.flag('last-valley', fifth.start + 6);
   b.robot('blockhead', fifth.start + 26).robot('buzzbolt', fifth.start + 32);
   b.robot('buzzbolt', fifth.start + 42);
+  b.lavaBomb(fifth.start + 34);
   const lastValley = cross({
     id: 'last',
     stones: [
@@ -160,6 +167,7 @@ function buildDinoVolcano() {
   swarm(b, lastPlain.start + 38);
   b.robot('blockhead', lastPlain.start + 47).robot('buzzbolt', lastPlain.start + 54);
   b.robot('rumbleball', lastPlain.start + 64);
+  for (const at of [26, 44, 62]) b.lavaBomb(lastPlain.start + at);
 
   // ------------------------------------------------ Snapjaw and the gate
   const last = gateRun(b, { length: 60, flag: 'before-the-boss' });

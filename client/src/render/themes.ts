@@ -10,6 +10,7 @@
  */
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { LevelStroke } from '../../../shared/level/types.ts';
+import { circlePath, dashedCurve } from './shapePaths.ts';
 
 /** A soft row of hills or dunes: a wavy line `base` px down the artboard. */
 export interface HillRow {
@@ -72,6 +73,8 @@ export interface LevelTheme {
   dustDrifts?: boolean;
   /** Snow falling over everything, as on the Ice artboard. */
   snowfall?: boolean;
+  /** Glowing embers floating up over everything, as on the Volcano artboard. */
+  embers?: boolean;
 }
 
 const GRASS: StrokeStyle = { colour: '#35a45c', width: 0.36, light: '#5cc97a' };
@@ -295,12 +298,64 @@ export const ARENA_THEME: LevelTheme = {
   dust: '#c98a78',
 };
 
+const SPOUT = { width: 7, dash: 26, gap: 14 } as const;
+
+/**
+ * LevelVolcano: a dark sky going red at the bottom, the volcano with lava
+ * running down from its crater and spouting into the smoke, and purple rock.
+ */
+export const DINO_VOLCANO_THEME: LevelTheme = {
+  sky: { top: '#2a0f2e', bottom: '#a8362c' },
+  // The volcano is the only light.
+  sun: { kind: 'disc', colour: '#2a0f2e', radius: 0 },
+  sunAt: { x: 0.5, y: 0.2 },
+  clouds: false,
+  // Room below for the lava.
+  viewHeightM: 13,
+  rows: [
+    {
+      kind: 'shapes',
+      // One volcano, so far off that it's in sight nearly all the way, as on the artboard; wider apart than any phone.
+      repeat: 2600,
+      parallax: 0.012,
+      shapes: [
+        { path: circlePath(870, 100, 56) + circlePath(1010, 70, 70), colour: '#41193a' },
+        { path: circlePath(948, 126, 60), colour: '#48203a' },
+        { path: 'M560 645L830 200H970L1240 645V834H560Z', colour: '#3a1a30' },
+        { path: 'M830 200H970L1000 250L960 300L920 240L890 330L850 250L820 280L802 246Z', colour: '#ff7a2f' },
+        { path: circlePath(900, 170, 50), colour: '#48203a' },
+        {
+          path: dashedCurve([840, 200], [790, 90], [698, 110], SPOUT) + dashedCurve([890, 192], [894, 80], [870, 18], SPOUT) + dashedCurve([950, 196], [1030, 60], [1132, 122], SPOUT),
+          colour: '#ffb03a',
+        },
+      ],
+    },
+    { kind: 'hills', base: 530, wobble: 55, colour: '#4c2036', phase: 0.9, parallax: 0.2 },
+  ],
+  ground: {
+    earth: '#2b1728',
+    cave: '#1c0e1b',
+    pebble: '#3d2136',
+    strokes: {
+      grass: { colour: '#6b3a4c', width: 0.4 },
+      rock: { colour: '#6b3a4c', width: 0.22 },
+      sand: { colour: '#6b3a4c', width: 0.4 },
+      sinking: { colour: '#6b3a4c', width: 0.3 },
+      snow: SNOW,
+      ice: ICE,
+    },
+  },
+  dust: '#8a5566',
+  embers: true,
+};
+
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'green-hills': GREEN_HILLS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
   'frozen-peak': FROZEN_PEAK_THEME,
   'cloud-islands': CLOUD_ISLANDS_THEME,
   'moon-base': MOON_BASE_THEME,
+  'dino-volcano': DINO_VOLCANO_THEME,
   clankosaurus: ARENA_THEME,
 };
 

@@ -15,7 +15,7 @@
 import { LEVELS, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
 import { isBuilt } from '../../../shared/level/registry.ts';
 import { openedBy } from '../../../shared/rules/levels.ts';
-import { escapeHtml } from '../ui/html.ts';
+import { escapeHtml, sentence } from '../ui/html.ts';
 import { prizeUrl } from '../ui/prizeArt.ts';
 
 /** Each stop's colour, from the design. */
@@ -184,8 +184,8 @@ export class MapScreen {
   private label(level: LevelInfo, state: StopState, finished: boolean, partner?: string): string {
     const parts = [
       level.prize === null
-        ? `Boss fight, ${level.name}. ${level.change}.`
-        : `Level ${level.number}, ${level.name}. ${level.change}. Prize: ${level.prize.toLowerCase()}.`,
+        ? `Boss fight, ${level.name}. ${sentence(level.change)}`
+        : `Level ${level.number}, ${level.name}. ${sentence(level.change)} Prize: ${level.prize.toLowerCase()}.`,
     ];
     if (finished) parts.push('Finished.');
     if (state === 'locked') parts.push(`Finish ${opener(level)} to open it.`);

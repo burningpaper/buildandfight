@@ -4,6 +4,8 @@
  * The flakes live in screen pixels and slide a little as the camera moves,
  * so driving feels like moving through the snow.
  *
+ * On Dino Volcano the same flakes are embers: orange, and floating up.
+ *
  * With Reduce Motion on, the flakes stay still: snow on the glass, not a
  * blizzard.
  */
@@ -27,6 +29,14 @@ const ARTBOARD_HEIGHT = 834;
 /** How much the flakes slide against the camera, as a share of the ground's movement. */
 const PARALLAX = 0.25;
 
+export interface FlakeLook {
+  colour: number;
+  /** They float up instead of falling. */
+  rise?: boolean;
+}
+export const SNOWFLAKES: FlakeLook = { colour: 0xffffff };
+export const EMBERS: FlakeLook = { colour: 0xffa940, rise: true };
+
 export class Snowfall {
   readonly root = new Graphics();
   private readonly flakes: Flake[];
@@ -38,6 +48,7 @@ export class Snowfall {
   constructor(
     private readonly calm: boolean,
     random: () => number = Math.random,
+    private readonly look: FlakeLook = SNOWFLAKES,
   ) {
     this.flakes = Array.from({ length: FLAKES }, () => ({
       x: random(),
@@ -61,7 +72,7 @@ export class Snowfall {
     this.lastCameraX = cameraX;
     if (!this.calm) {
       for (const flake of this.flakes) {
-        flake.y = wrap(flake.y + flake.fall * dt);
+        flake.y = wrap(flake.y + flake.fall * dt * (this.look.rise ? -1 : 1));
         flake.x = wrap(flake.x - moved / this.width + Math.sin(this.clock * 1.3 + flake.phase) * 0.02 * dt);
       }
     }
@@ -72,7 +83,7 @@ export class Snowfall {
     const g = this.root.clear();
     const unit = this.height / ARTBOARD_HEIGHT;
     for (const flake of this.flakes) {
-      g.circle(flake.x * this.width, flake.y * this.height, flake.size * unit).fill({ color: 0xffffff, alpha: flake.alpha });
+      g.circle(flake.x * this.width, flake.y * this.height, flake.size * unit).fill({ color: this.look.colour, alpha: flake.alpha });
     }
   }
 

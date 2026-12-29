@@ -22,7 +22,8 @@ import { CloudsView } from '../render/cloudsView.ts';
 import { DustView } from '../render/dustView.ts';
 import { ExplosionView } from '../render/explosionView.ts';
 import { HazardView } from '../render/hazardView.ts';
-import { Snowfall } from '../render/snowfall.ts';
+import { EMBERS, SNOWFLAKES, Snowfall } from '../render/snowfall.ts';
+import { VolcanoView } from '../render/volcanoView.ts';
 import { themeFor } from '../render/themes.ts';
 import { LevelCards } from '../ui/levelCards.ts';
 import { Camera } from '../render/camera.ts';
@@ -174,7 +175,11 @@ export class DriveScreen {
   private readonly hazardView = new HazardView(prefersReducedMotion());
   /** Windmills, wind and the sea of cloud, on Cloud Islands. */
   private readonly cloudsView: CloudsView | null;
-  /** Falling snow, on levels whose theme has it. */
+  /** Lava and pillars, on Dino Volcano. */
+  private readonly volcanoView: VolcanoView | null;
+  /** Valleys whose lava has been warned about. */
+  private readonly lavaTold = new Set<string>();
+  /** Falling snow (or embers floating up), on levels whose theme has it. */
   private readonly snowfall: Snowfall | null;
   private readonly cards: LevelCards | null;
   /** The boss and its panel, in the arena. */
@@ -237,9 +242,11 @@ export class DriveScreen {
     this.camera = new Camera(theme.viewHeightM, theme.cameraPullsBack);
     this.levelView = new LevelView(level, worldArt, theme, prefersReducedMotion());
     this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
+    this.volcanoView = level.lava ? new VolcanoView(prefersReducedMotion()) : null;
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
+    if (this.volcanoView) this.world.addChild(this.volcanoView.behind);
     this.bossView = bossArt ? new BossView(bossArt, prefersReducedMotion()) : null;
     this.bossFall = this.bossView ? new BossFall(this.bossView, this.explosion, prefersReducedMotion()) : null;
     this.world.addChild(this.levelView.root);
@@ -259,7 +266,8 @@ export class DriveScreen {
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
     this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result.chestId, result.found)) ?? (() => {});
-    this.snowfall = theme.snowfall ? new Snowfall(prefersReducedMotion()) : null;
+    const flakes = theme.snowfall ? SNOWFLAKES : theme.embers ? EMBERS : null;
+    this.snowfall = flakes ? new Snowfall(prefersReducedMotion(), Math.random, flakes) : null;
     app.stage.addChild(this.backdrop.root, this.world);
     if (this.snowfall) app.stage.addChild(this.snowfall.root);
 
@@ -384,6 +392,7 @@ export class DriveScreen {
       width: this.camera.visibleWidth(),
       bottom: this.camera.bottomEdge(),
     });
+    this.volcanoView?.update(run.lava, run.pillars, dt, { left: this.camera.leftEdge(), width: this.camera.visibleWidth() });
     this.bossFall?.update(dt);
     this.explosion.update(dt);
     const shake = this.explosion.shakeOffset();
@@ -418,6 +427,7 @@ export class DriveScreen {
   }
 
   private handle(events: ExploreEvent[]): void {
+    const { level } = this.options;
     for (const event of events) {
       this.showBossEvent(event);
       switch (event.type) {
@@ -468,11 +478,12 @@ export class DriveScreen {
           this.hazardView.icicleShatter(event.x, event.y);
           break;
         case 'meteorWarning':
-          if (!this.toldAboutMeteors) this.notices.say('Meteors! Watch for the shadows!', 2);
+          if (!this.toldAboutMeteors) this.notices.say(level.lava ? 'Lava bombs! Watch for the glowing marks!' : 'Meteors! Watch for the shadows!', 2);
           this.toldAboutMeteors = true;
           break;
         case 'meteorLanded':
-          this.hazardView.meteorLanded(event.x, event.y);
+          if (level.lava) this.hazardView.lavaBombLanded(event.x, event.y);
+          else this.hazardView.meteorLanded(event.x, event.y);
           this.explosion.shakeScreen(event.hit ? 0.25 : 0.1);
           break;
         case 'rocketExploded':
@@ -497,6 +508,18 @@ export class DriveScreen {
         case 'fell':
           this.justSwallowed = true;
           this.notices.say('Into the clouds! Back to the flag.', 2);
+          break;
+        case 'lavaRising':
+          if (!this.lavaTold.has(event.id)) this.notices.say('The lava is rising! Keep moving!', 1.8);
+          this.lavaTold.add(event.id);
+          break;
+        case 'lavaTouched':
+          this.justSwallowed = true;
+          this.hazardView.lavaSplash(event.x, event.y);
+          this.notices.say('Hot, hot, hot! Back to the flag.', 2);
+          break;
+        case 'pillarFell':
+          this.hazardView.pillarFell(event.x, event.y);
           break;
         case 'respawned': {
           this.explosion.clear();

@@ -80,7 +80,7 @@ describe('a meteor', () => {
   });
 
   it('comes in from the upper right and ends on its shadow', () => {
-    const meteor = { id: 'm', x: 50, groundY: 2, state: 'falling' as const, timer: 0 };
+    const meteor = { id: 'm', x: 50, groundY: 2, lavaBomb: false, state: 'falling' as const, timer: 0 };
     expect(meteorAt(meteor)).toEqual({ x: 50 + METEOR.fromX, y: 2 + METEOR.fromY });
     expect(meteorAt({ ...meteor, timer: METEOR.fallSeconds })).toEqual({ x: 50, y: 2 });
   });

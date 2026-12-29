@@ -5,7 +5,7 @@
  * child knows where they are and what to look for without anything to tap.
  */
 import type { LevelInfo } from '../../../shared/level/levels.ts';
-import { escapeHtml } from './html.ts';
+import { escapeHtml, sentence } from './html.ts';
 import { prizeUrl } from './prizeArt.ts';
 
 /** How long the cards stay up, in seconds. */
@@ -27,7 +27,7 @@ export class LevelCards {
         </span>
       </div>${level.prize === null ? '' : this.prizeCard(level.prize, level.prizeArt, prizeFound)}`;
     const prize = level.prize === null ? '' : ` Chest prize: ${level.prize}.`;
-    this.element.setAttribute('aria-label', `Level ${level.number}, ${level.name}. ${level.change}.${prize}`);
+    this.element.setAttribute('aria-label', `Level ${level.number}, ${level.name}. ${sentence(level.change)}${prize}`);
   }
 
   private prizeCard(prize: string, art: string, found: boolean): string {

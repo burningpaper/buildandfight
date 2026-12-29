@@ -1,0 +1,167 @@
+/**
+ * Dino Volcano's own things on screen, from the design's LevelVolcano
+ * artboard: bright orange lava with a yellow skin and yellow streaks sliding
+ * along it, and dark stone pillars with wide mauve caps.
+ *
+ * A pillar with orange cracks in it is one that crumbles, so you can tell
+ * before you land. When somebody does, the cracks spread and glow and it
+ * shudders; then it drops into the lava, and later pushes back up out of it.
+ *
+ * With Reduce Motion on, the streaks stay put and nothing shudders: the
+ * cracks still brighten, because they say how long you've got.
+ *
+ * World layer coordinates: metres, y down. Drawn in centimetres so round
+ * things stay round (see DustView).
+ */
+import { Container, Graphics } from 'pixi.js';
+import type { Lava, LavaPool } from '../../../shared/sim/lava.ts';
+import { PILLAR, type Pillar, type Pillars } from '../../../shared/sim/pillars.ts';
+
+const CM = 100;
+const LAVA_COLOUR = '#ff6a1f';
+const SKIN = '#ffd35a';
+const STONE = '#2b1728';
+const CAP = '#6b3a4c';
+const CRACK = '#ff8a3d';
+const CRACK_HOT = '#ffe08a';
+const GLOW = '#ff6a1f';
+
+/** The yellow skin on top of the lava, metres (14 px on the artboard). */
+const SKIN_M = 0.22;
+/** How deep the lava is drawn: past the bottom of any screen. */
+const LAVA_DEPTH_M = 40;
+const STREAK_EVERY_M = 5.5;
+const STREAK_SPEED = 0.7;
+const CAP_M = 0.32;
+/** The cap sticks out this far past the stone on each side... */
+const CAP_LIP_M = 0.12;
+/** ...and the stone narrows by this much on each side, this far down. */
+const WAIST = { in: 0.9, down: 9 } as const;
+/** How far a pillar has to go to be out of sight under the lava, metres. */
+const SUNK_M = 14;
+const FALL_ACCEL = 26;
+
+interface View {
+  left: number;
+  width: number;
+}
+
+export class VolcanoView {
+  /** Behind the earth: the lava, then the pillars standing in it. */
+  readonly behind = new Container();
+  private readonly lava = new Graphics();
+  private readonly stones = new Graphics();
+  /** Over the pillars: lava that has risen above a cap. */
+  private readonly flood = new Graphics();
+  private clock = 0;
+
+  constructor(private readonly calm: boolean) {
+    for (const g of [this.lava, this.stones, this.flood]) {
+      g.scale.set(1 / CM);
+      this.behind.addChild(g);
+    }
+  }
+
+  update(lava: Lava, pillars: Pillars, dt: number, view: View): void {
+    this.clock += dt;
+    this.lava.clear();
+    this.stones.clear();
+    this.flood.clear();
+    const seen = (from: number, to: number) => to > view.left - 2 && from < view.left + view.width + 2;
+    for (const pool of lava.pools) if (seen(pool.from, pool.to)) this.drawLava(pool);
+    for (const pillar of pillars.pillars) {
+      const left = pillar.top[0]![0];
+      const right = pillar.top.at(-1)![0];
+      if (!seen(left, right)) continue;
+      this.drawPillar(pillar);
+      const pool = lava.pools.find((p) => left > p.from && right < p.to);
+      if (pool) this.drawFlood(pillar, pool);
+    }
+  }
+
+  private drawLava(pool: LavaPool): void {
+    const g = this.lava;
+    const { from, to } = pool;
+    const top = -pool.y;
+    g.rect(from * CM, top * CM, (to - from) * CM, LAVA_DEPTH_M * CM).fill(LAVA_COLOUR);
+    const drift = this.calm ? 0 : (this.clock * STREAK_SPEED) % (STREAK_EVERY_M * 3);
+    for (let i = -3; i * STREAK_EVERY_M < to - from; i++) {
+      const row = ((i % 3) + 3) % 3;
+      const a = Math.max(from, from + i * STREAK_EVERY_M + drift);
+      const b = Math.min(to, from + i * STREAK_EVERY_M + drift + 1.6 + row * 0.5);
+      if (b - a > 0.3) g.roundRect(a * CM, (top + 0.7 + row * 0.75) * CM, (b - a) * CM, 0.14 * CM, 0.07 * CM).fill(SKIN);
+    }
+    g.rect(from * CM, top * CM, (to - from) * CM, SKIN_M * CM).fill(SKIN);
+    // A warm haze over it, so rising lava is seen before it's on you.
+    for (const [height, alpha] of [[1.6, 0.1], [0.8, 0.14]] as const) {
+      g.rect(from * CM, (top - height) * CM, (to - from) * CM, height * CM).fill({ color: GLOW, alpha });
+    }
+  }
+
+  /** How far below its place a falling or growing pillar is, metres. */
+  private sunk({ state, timer }: Pillar): number {
+    if (state === 'gone') return Math.min(SUNK_M, 0.5 * FALL_ACCEL * timer * timer);
+    if (state === 'growing') return SUNK_M * (1 - Math.min(1, timer / PILLAR.growSeconds)) ** 2;
+    return 0;
+  }
+
+  private drawPillar(pillar: Pillar): void {
+    const down = this.sunk(pillar);
+    if (down >= SUNK_M) return;
+    const g = this.stones;
+    const shudder = pillar.state === 'cracking' && !this.calm ? Math.sin(this.clock * 60) * 0.04 : 0;
+    const at = (x: number, y: number): [number, number] => [(x + shudder) * CM, (-y + down) * CM];
+    const top = pillar.top;
+    const [left, leftY] = top[0]!;
+    const [right, rightY] = top.at(-1)!;
+    const deep = Math.min(leftY, rightY) - PILLAR.height;
+    g.poly([
+      ...top.flatMap(([x, y]) => at(x, y)),
+      ...at(right - WAIST.in * 0.4, rightY - WAIST.down * 0.5), ...at(right - WAIST.in, rightY - WAIST.down), ...at(right - WAIST.in, deep),
+      ...at(left + WAIST.in, deep), ...at(left + WAIST.in, leftY - WAIST.down), ...at(left + WAIST.in * 0.4, leftY - WAIST.down * 0.5),
+    ]).fill(STONE);
+    if (pillar.crumbles) this.drawCracks(pillar, at);
+    // The cap hangs below the line the wheels touch, so nothing seems to float or sink.
+    const cap = [[left - CAP_LIP_M, leftY] as const, ...top, [right + CAP_LIP_M, rightY] as const];
+    g.poly(cap.flatMap(([x, y]) => at(x, y - CAP_M / 2)), false).stroke({ color: CAP, width: CAP_M * CM, join: 'round', cap: 'round' });
+  }
+
+  /** The artboard's cracks: a forked line, twice over on a wide cap, growing and brightening as it gives way. */
+  private drawCracks({ top, state, timer }: Pillar, at: (x: number, y: number) => [number, number]): void {
+    const g = this.stones;
+    const share = state === 'cracking' ? Math.min(1, timer / PILLAR.crackSeconds) : state === 'gone' ? 1 : 0;
+    const long = 1 + share * 1.2;
+    const [left] = top[0]!;
+    const [right, y] = top.at(-1)!;
+    const lines: [number, number][][] = [[[0, 0], [0.45, -1.1], [0.15, -2.2]], [[1.1, -0.1], [0.8, -1]]];
+    const trace = () => {
+      for (const middle of [0.28, 0.68]) {
+        const x0 = left + (right - left) * middle;
+        for (const line of lines) {
+          line.forEach(([dx, dy], i) => {
+            const point = at(x0 + dx * long, y - CAP_M + dy * long);
+            if (i === 0) g.moveTo(...point);
+            else g.lineTo(...point);
+          });
+        }
+      }
+    };
+    if (share > 0) {
+      trace();
+      g.stroke({ color: GLOW, width: 0.34 * CM, alpha: 0.35 * share, cap: 'round', join: 'round' });
+    }
+    trace();
+    g.stroke({ color: share > 0.4 ? CRACK_HOT : CRACK, width: (0.08 + 0.05 * share) * CM, cap: 'round', join: 'round' });
+  }
+
+  /** Lava over a pillar it has covered. */
+  private drawFlood(pillar: Pillar, pool: LavaPool): void {
+    const lowest = Math.min(...pillar.top.map(([, y]) => y));
+    if (pool.y <= lowest || this.sunk(pillar) > 0) return;
+    const left = pillar.top[0]![0] - CAP_LIP_M * 2;
+    const right = pillar.top.at(-1)![0] + CAP_LIP_M * 2;
+    const box = [left * CM, -pool.y * CM, (right - left) * CM] as const;
+    this.flood.rect(...box, LAVA_DEPTH_M * CM).fill(LAVA_COLOUR);
+    this.flood.rect(...box, SKIN_M * CM).fill(SKIN);
+  }
+}

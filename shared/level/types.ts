@@ -59,11 +59,13 @@ export interface LevelIcicle {
 
 /**
  * A spot where meteors land (Moon Base). Each time a car comes near, a shadow
- * grows on the ground at `x`, and then the meteor falls on it.
+ * grows on the ground at `x`, and then the meteor falls on it. Dino Volcano's
+ * lava bombs are the same thing, thrown out of the volcano in an arc.
  */
 export interface LevelMeteor {
   id: string;
   x: number;
+  lavaBomb?: boolean;
 }
 
 /**

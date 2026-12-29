@@ -1053,7 +1053,12 @@ Success Criteria:
 - Screenshots at iPad and iPhone sizes, next to the design screen.
 - E2e: the level opens on the map after Moon Base, and Clankosaurus stays open.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- Everything is taken from the Volcano screen: its exact colours, the volcano with lava down its sides and dashed spouts, and embers floating up (`snowfall.ts`, risen the other way). There is one volcano, so far off that it stays in sight nearly the whole way.
+- A pillar with orange cracks is one that crumbles, so a player can tell before landing.
+- The lava starts high enough in a valley to be seen from the road, on an iPad at least; on a phone it rises into view.
 
 ## Stage 52: Lava bombs
 Goal: The volcano's own danger.
@@ -1063,7 +1068,10 @@ Success Criteria:
 - Unit: every bomb is marked for at least a second, and none lands near a flag.
 - Screenshots of a mark and a landing.
 
-Status: Not Started
+Status: Complete
+
+Notes:
+- A lava bomb is a Moon Base meteor with `lavaBomb` set: the same warning, damage and rest, but it comes over the top of an arc and its mark glows and fills up. None land in a valley, where a shove would mean a dip in the lava.
 
 ## Stage 53: The walking robot (rules, saves and build screen)
 Goal: A player who has found it can choose it and build on it.

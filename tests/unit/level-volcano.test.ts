@@ -8,8 +8,10 @@ import type { Build } from '../../shared/build.ts';
 import { DINO_VOLCANO, VOLCANO } from '../../shared/level/dinoVolcano.ts';
 import type { LevelData, LevelLava } from '../../shared/level/types.ts';
 import { ExploreRun, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { METEOR, meteorAt } from '../../shared/sim/hazards.ts';
 import { LAVA, Lava, riseSpeed } from '../../shared/sim/lava.ts';
 import { PILLAR, topAt } from '../../shared/sim/pillars.ts';
+import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import type { Prey } from '../../shared/sim/robots/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
@@ -157,5 +159,30 @@ describe('the pillars', () => {
     const friend = { id: 'p2', x: crumbler.middle, y: crumbler.top + 0.9, alive: () => true } as unknown as Prey;
     run.partners = [friend];
     expect(count(play(run, still, 3).events, 'pillarFell')).toBe(1);
+  });
+});
+
+describe('the lava bombs', () => {
+  const bombs = DINO_VOLCANO.hazards!.meteors!;
+
+  it('never land where a car waits at a flag, or in a valley', () => {
+    expect(bombs.length).toBeGreaterThanOrEqual(10);
+    for (const bomb of bombs) {
+      expect(bomb.lavaBomb, bomb.id).toBe(true);
+      for (const flag of DINO_VOLCANO.checkpoints) expect(Math.abs(bomb.x - flag.x), `${bomb.id} near ${flag.id}`).toBeGreaterThan(METEOR.blastRadius + 6);
+      for (const { from, to } of DINO_VOLCANO.lava!) expect(bomb.x > from && bomb.x < to, bomb.id).toBe(false);
+    }
+  });
+
+  it('mark the ground for over a second before they fall, and come over the top of an arc', () => {
+    const bomb = bombs[0]!;
+    const run = runAt(bomb.x - 10, groundBelow(new ExploreRun(bare, QUIET, defaultTuning(), 'me').world, bomb.x - 10, 20, 60)! + 1);
+    play(run, still, 5, (seen) => count(seen, 'meteorWarning') > 0);
+    const { seconds, events } = play(run, still, 5, (seen) => count(seen, 'meteorLanded') > 0);
+    expect(seconds).toBeCloseTo(METEOR.shadowSeconds + METEOR.fallSeconds, 1);
+    expect(METEOR.shadowSeconds).toBeGreaterThan(1);
+    expect(events.find((e) => e.type === 'meteorLanded')).toMatchObject({ hit: false });
+    const half = meteorAt({ id: 'b', x: 0, groundY: 0, lavaBomb: true, state: 'falling', timer: METEOR.fallSeconds / 2 });
+    expect(half.y).toBeGreaterThan(METEOR.fromY * 0.7);
   });
 });

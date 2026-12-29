@@ -56,7 +56,7 @@ export const LEVELS: readonly LevelInfo[] = [
   info('skyscraper-site', 'Skyscraper Site', 'Platforms swing and lift', 'Grabber', 'grab'),
   info('cloud-islands', 'Cloud Islands', 'Let the wind carry your jumps', 'Turbo rotor', 'turbo'),
   info('moon-base', 'Moon Base', 'Low gravity makes jumps huge', 'Hover pads', 'hover'),
-  info('dino-volcano', 'Dino Volcano', 'The lava rises', 'Walking robot', 'walker'),
+  info('dino-volcano', 'Dino Volcano', 'The lava is rising. Keep moving!', 'Walking robot', 'walker'),
   {
     id: 'clankosaurus',
     number: LEVEL_IDS.indexOf('clankosaurus') + 1,

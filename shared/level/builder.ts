@@ -219,6 +219,12 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A spot where the volcano's lava bombs land. */
+  lavaBomb(x: number): this {
+    this.meteorList.push({ id: `lava-bomb-${this.meteorList.length + 1}`, x, lavaBomb: true });
+    return this;
+  }
+
   tree(x: number, y: number, scale: number): this {
     this.treeList.push({ x, y, scale });
     return this;

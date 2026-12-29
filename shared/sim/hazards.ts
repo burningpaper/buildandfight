@@ -16,7 +16,8 @@
  * - A meteor's shadow grows on the ground as a car comes near, for more than
  *   a second, and then the meteor streaks down onto it. At full speed you
  *   arrive just as it does: brake, or boost past. It keeps falling there for
- *   as long as you hang about in front of it.
+ *   as long as you hang about in front of it. Dino Volcano's lava bombs keep
+ *   the same rules, with a glowing mark for a shadow.
  *
  * Everything comes back after a respawn (`reset`), so the slide and the
  * overhang are as dangerous the second time.
@@ -115,6 +116,7 @@ export interface Meteor {
   /** Where it lands. */
   x: number;
   groundY: number;
+  lavaBomb: boolean;
   state: 'waiting' | 'shadow' | 'falling' | 'resting';
   /** Seconds since this state began. */
   timer: number;
@@ -123,7 +125,9 @@ export interface Meteor {
 /** Where a falling meteor's middle is now. */
 export function meteorAt(meteor: Meteor): { x: number; y: number } {
   const left = Math.max(0, 1 - meteor.timer / METEOR.fallSeconds);
-  return { x: meteor.x + METEOR.fromX * left, y: meteor.groundY + METEOR.fromY * left };
+  // A lava bomb comes over the top of an arc and drops; a meteor streaks straight in.
+  const height = meteor.lavaBomb ? 1 - (1 - left) ** 2 : left;
+  return { x: meteor.x + METEOR.fromX * left, y: meteor.groundY + METEOR.fromY * height };
 }
 
 export class Hazards {
@@ -246,7 +250,7 @@ export class Hazards {
   private freshMeteor(def: LevelMeteor): Meteor {
     const groundY = groundBelow(this.world, def.x, 200, 400);
     if (groundY === null) throw new Error(`${def.id} has no ground to land on`);
-    return { id: def.id, x: def.x, groundY, state: 'waiting', timer: 0 };
+    return { id: def.id, x: def.x, groundY, lavaBomb: def.lavaBomb ?? false, state: 'waiting', timer: 0 };
   }
 
   private stepMeteor(meteor: Meteor, dt: number, prey: Prey, events: HazardEvent[]): void {

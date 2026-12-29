@@ -15,10 +15,10 @@ import type { LevelLava } from '../level/types.ts';
 
 export const LAVA = {
   /** How fast it rises when it's `farGap` or more below the car, m/s... */
-  fastRise: 2,
+  fastRise: 1.6,
   farGap: 7,
   /** ...and when it's `nearGap` or less below it. */
-  slowRise: 0.35,
+  slowRise: 0.25,
   nearGap: 1.5,
   /** How fast it sinks once nobody is in the valley, m/s. */
   sink: 2.5,
