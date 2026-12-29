@@ -2,8 +2,10 @@
  * Every level on the map, in the map's order (LEVELS.md §2), whether or not
  * it has been built yet. The map shows them all; only built ones (those with
  * data in `registry.ts`) can be played. Numbers never change, so a level can
- * be built out of order without renumbering the map.
+ * be built out of order without renumbering the map. The last stop isn't a
+ * level to drive through but the fight with the boss.
  */
+import { BOSS_HINT, BOSS_NAME } from '../names.ts';
 
 export const LEVEL_IDS = [
   'green-hills',
@@ -17,6 +19,7 @@ export const LEVEL_IDS = [
   'cloud-islands',
   'moon-base',
   'dino-volcano',
+  'clankosaurus',
 ] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
 
@@ -27,9 +30,9 @@ export interface LevelInfo {
   name: string;
   /** The one thing about driving that's different here. */
   change: string;
-  /** The prize chest's part, by name. */
-  prize: string;
-  /** The prize's picture: a file in `art/parts`. */
+  /** The prize chest's part, by name. The boss's arena has no chest. */
+  prize: string | null;
+  /** The stop's picture, a file in `art/prizes`: the prize, or the boss's face. */
   prizeArt: string;
 }
 
@@ -54,6 +57,14 @@ export const LEVELS: readonly LevelInfo[] = [
   info('cloud-islands', 'Cloud Islands', 'Let the wind carry your jumps', 'Turbo rotor', 'turbo'),
   info('moon-base', 'Moon Base', 'Low gravity makes jumps huge', 'Hover pads', 'hover'),
   info('dino-volcano', 'Dino Volcano', 'The lava rises', 'Walking robot', 'walker'),
+  {
+    id: 'clankosaurus',
+    number: LEVEL_IDS.indexOf('clankosaurus') + 1,
+    name: BOSS_NAME,
+    change: BOSS_HINT,
+    prize: null,
+    prizeArt: 'boss',
+  },
 ];
 
 export const FIRST_LEVEL: LevelId = 'green-hills';

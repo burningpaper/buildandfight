@@ -1,7 +1,8 @@
 /**
- * The level map (design: "Pick a level"). Eleven stops along a winding road:
+ * The level map (design: "Pick a level"). Twelve stops along a winding road:
  * 1 to 6 left to right along the bottom, round the bend, 7 to 11 right to
- * left along the top. Each stop shows its number, name and prize.
+ * left along the top, and last the boss. Each stop shows its number, name and
+ * prize; the boss's shows a star and its face.
  *
  * Open levels can be tapped. A built level that isn't open yet has a padlock
  * and says which level opens it; a level that isn't built says "Coming
@@ -29,9 +30,12 @@ const STOP_COLOURS: Record<LevelId, string> = {
   'cloud-islands': '#6f8cf0',
   'moon-base': '#59608a',
   'dino-volcano': '#c43d2b',
+  // The arena's purple sky, from the design's boss screen.
+  clankosaurus: '#4b2a6b',
 };
 
 const PADLOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="3" fill="currentColor"/></svg>`;
+const STAR = '★';
 const TICK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /**
@@ -165,7 +169,7 @@ export class MapScreen {
     button.innerHTML = `
       <span class="stop__disc">
         <img class="stop__prize" src="${prizeUrl(level.prizeArt)}" alt="">
-        <span class="stop__number">${level.number}</span>
+        <span class="stop__number">${level.prize === null ? STAR : level.number}</span>
         ${finished ? `<span class="stop__badge stop__badge--done">${TICK}</span>` : ''}
         ${state !== 'open' ? `<span class="stop__badge stop__badge--lock">${PADLOCK}</span>` : ''}
         ${partnerHere ? `<span class="stop__partner" style="--partner:${partnerHere.colour}">${escapeHtml(partnerHere.name)}</span>` : ''}
@@ -180,7 +184,11 @@ export class MapScreen {
   }
 
   private label(level: LevelInfo, state: StopState, finished: boolean, partner?: string): string {
-    const parts = [`Level ${level.number}, ${level.name}. ${level.change}. Prize: ${level.prize.toLowerCase()}.`];
+    const parts = [
+      level.prize === null
+        ? `Boss fight, ${level.name}. ${level.change}.`
+        : `Level ${level.number}, ${level.name}. ${level.change}. Prize: ${level.prize.toLowerCase()}.`,
+    ];
     if (finished) parts.push('Finished.');
     if (state === 'locked') parts.push(`Finish ${opener(level)} to open it.`);
     if (state === 'soon') parts.push('Coming soon.');

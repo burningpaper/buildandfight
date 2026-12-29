@@ -1,11 +1,11 @@
 /** Two cars in a level together (Stage 18d): as hard as alone, and light on the Wi-Fi. */
 import { describe, expect, it } from 'vitest';
-import { LEVEL_DATA } from '../../shared/level/registry.ts';
+import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { playTogether } from '../support/pairGame.ts';
 import { driver, gunner } from '../support/pilots.ts';
 
-describe.each([...LEVEL_DATA.values()].map((level) => [level.id, level] as const))('two cars on %s', (_id, level) => {
+describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('two cars on %s', (_id, level) => {
   it('get to the gate by fighting, with the same robots left on both screens', () => {
     const car = { build: starterFull, play: gunner };
     const { finished, wrecks, left, usualBytes, mostBytes } = playTogether(level, car, car);

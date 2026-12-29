@@ -17,6 +17,8 @@ export interface RobotPlacement {
   x: number;
   /** A height just above the surface it stands on (picks the layer). */
   y: number;
+  /** Not there until the boss calls it. */
+  called?: boolean;
 }
 
 export interface Attack {
@@ -57,7 +59,8 @@ export interface Prey {
   hold(x: number, y: number): void;
 }
 
-export type RobotState = 'asleep' | 'awake' | 'warning' | 'busy' | 'stunned' | 'destroyed';
+/** `away`: not in the level yet, waiting for the boss to call it. */
+export type RobotState = 'away' | 'asleep' | 'awake' | 'warning' | 'busy' | 'stunned' | 'destroyed';
 
 export interface Robot {
   id: string;

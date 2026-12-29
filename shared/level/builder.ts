@@ -68,6 +68,7 @@ export class LevelBuilder {
   /** Steep segments that aren't vertical walls but are meant to be, like a bevelled step. */
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
+  private closed = false;
   private readonly startX: number;
   /**
    * What ground is made of when a section doesn't say: ordinary ground,
@@ -180,6 +181,12 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A robot that isn't there until the boss roars for it. */
+  calledRobot(kind: RobotPlacement['kind'], x: number): this {
+    this.robotList.push({ id: this.freeName(kind), kind, x, y: this.heightAt(x), called: true });
+    return this;
+  }
+
   /** `<kind>-<n>` with the first n nobody has taken, a hand-picked id included. */
   private freeName(kind: RobotPlacement['kind']): string {
     const taken = new Set(this.robotList.map((r) => r.id));
@@ -260,6 +267,13 @@ export class LevelBuilder {
   finish(beforeEnd: number, wallHeight = 14): this {
     const [x, y] = this.end;
     this.gateAt = { x: x - beforeEnd, y };
+    return this.endWall(wallHeight);
+  }
+
+  /** A wall that ends the level. By itself, with no gate, it closes an arena. */
+  endWall(wallHeight: number): this {
+    const [x, y] = this.end;
+    this.closed = true;
     const top: GroundPoint = [x, y + wallHeight];
     this.roadOnly([top]);
     this.skyline([top]);
@@ -267,7 +281,7 @@ export class LevelBuilder {
   }
 
   build(): LevelData {
-    if (!this.gateAt) throw new Error(`${this.id}: the level has no gate; call finish()`);
+    if (!this.closed) throw new Error(`${this.id}: the level has no end; call finish() or endWall()`);
     const islands = this.islandTops.length ? [...this.islandTops, this.skylinePoints] : [];
     const undersides = islands.map(undersideOf);
     const chains: LevelChain[] = [

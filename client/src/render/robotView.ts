@@ -118,7 +118,7 @@ export class RobotView {
     const g = this.effects.clear();
     for (const pickup of scene.pickups) this.drawPickup(g, pickup.x, pickup.y);
     for (const robot of scene.robots) {
-      if (robot.state === 'destroyed') {
+      if (robot.state === 'destroyed' || robot.state === 'away') {
         this.drop(robot.id);
         continue;
       }

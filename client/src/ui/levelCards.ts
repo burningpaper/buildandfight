@@ -25,15 +25,20 @@ export class LevelCards {
           <span class="level-card__name">${escapeHtml(level.name)}</span>
           <span class="level-card__line">${escapeHtml(level.change)}</span>
         </span>
-      </div>
+      </div>${level.prize === null ? '' : this.prizeCard(level.prize, level.prizeArt, prizeFound)}`;
+    const prize = level.prize === null ? '' : ` Chest prize: ${level.prize}.`;
+    this.element.setAttribute('aria-label', `Level ${level.number}, ${level.name}. ${level.change}.${prize}`);
+  }
+
+  private prizeCard(prize: string, art: string, found: boolean): string {
+    return `
       <div class="level-card">
-        <span class="level-card__prize"><img src="${prizeUrl(level.prizeArt)}" alt=""></span>
+        <span class="level-card__prize"><img src="${prizeUrl(art)}" alt=""></span>
         <span>
-          <span class="level-card__line">${prizeFound ? 'Found it already!' : 'Chest prize'}</span>
-          <span class="level-card__name">${escapeHtml(level.prize)}</span>
+          <span class="level-card__line">${found ? 'Found it already!' : 'Chest prize'}</span>
+          <span class="level-card__name">${escapeHtml(prize)}</span>
         </span>
       </div>`;
-    this.element.setAttribute('aria-label', `Level ${level.number}, ${level.name}. ${level.change}. Chest prize: ${level.prize}.`);
   }
 
   update(dt: number): void {

@@ -136,7 +136,7 @@ describe('placing robots in Green Hills', () => {
     const kinds = new Set(GREEN_HILLS.robots.map((r) => r.kind));
     expect([...kinds].sort()).toEqual(['blockhead', 'boingo', 'buzzbolt', 'rumbleball', 'snapjaw', 'zipbug']);
     const snapjaw = GREEN_HILLS.robots.find((r) => r.kind === 'snapjaw')!;
-    expect(snapjaw.x + SNAPJAW.halfWidth).toBeLessThan(GREEN_HILLS.gate.x);
+    expect(snapjaw.x + SNAPJAW.halfWidth).toBeLessThan(GREEN_HILLS.gate!.x);
     expect(Math.max(...GREEN_HILLS.robots.map((r) => r.x))).toBe(snapjaw.x);
   });
 
@@ -558,7 +558,7 @@ describe('fighting through Green Hills', () => {
     const r = runOn(GREEN_HILLS, starterFull);
     const events = play(r, 400, botControls);
     expect(events.filter((e) => e.type === 'robotDestroyed').map((e) => (e.type === 'robotDestroyed' ? e.id : ''))).toContain('snapjaw-gate');
-    expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate.x - 2);
+    expect(r.car.pose().x).toBeGreaterThan(GREEN_HILLS.gate!.x - 2);
     // Reaching the gate finishes the level, once.
     expect(events.filter((e) => e.type === 'levelFinished')).toHaveLength(1);
     expect(r.finished).toBe(true);

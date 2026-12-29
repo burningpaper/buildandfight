@@ -13,6 +13,7 @@ import type { Tuning } from '../tuning.ts';
 import { Cannons, SHELL_GRAVITY, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
 import { Gusts } from './gusts.ts';
+import { Boss, CORE_ID, SHIELD_ID, type BossEvent } from './boss/index.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
 import type { Blow } from '../robotMessages.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
@@ -76,6 +77,7 @@ export type ExploreEvent =
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
   | HazardEvent
+  | BossEvent
   | { type: 'rockSmashed'; id: string }
   | { type: 'chestTouched'; id: string }
   | { type: 'levelFinished' }
@@ -91,7 +93,7 @@ export class ExploreRun {
   readonly car: Vehicle;
   readonly level: LevelBodies;
   private checkpointIndex = 0;
-  private reachedGate = false;
+  private done = false;
   private wreckTimeLeft = 0;
   private sinkTime = 0;
   private stuckSince = { x: 0, time: 0 };
@@ -104,6 +106,8 @@ export class ExploreRun {
   readonly shells: Shell[] = [];
   /** The level's robots. */
   readonly robots: RobotSquad;
+  /** The arena's boss, if this is the arena. */
+  readonly boss: Boss | null;
   /** The level's other dangers: snowballs and icicles. */
   readonly hazards: Hazards;
   /** The level's wind. */
@@ -139,6 +143,7 @@ export class ExploreRun {
     this.level = addLevel(this.world, data);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots, gravityShare);
+    this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
     this.hazards = new Hazards(this.world, data.hazards);
     this.gusts = new Gusts(data.gusts);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
@@ -147,9 +152,9 @@ export class ExploreRun {
     this.resetStuck();
   }
 
-  /** True once the car has reached the gate: the level is done. */
+  /** True once the car has reached the gate, or the boss is beaten: the level is done. */
   get finished(): boolean {
-    return this.reachedGate;
+    return this.done;
   }
 
   get lastCheckpoint(): number {
@@ -198,15 +203,14 @@ export class ExploreRun {
     this.movePartnerShells(dt, events);
     if (this.wrecked) {
       // The robots fight on if someone else is still in the level.
-      if (this.partners.length > 0) events.push(...this.robots.step(dt, [this.prey(events), ...this.partners]));
+      if (this.partners.length > 0) this.fight(dt, events);
       return events;
     }
 
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
-    const prey = this.prey(events);
-    events.push(...this.robots.step(dt, [prey, ...this.partners]));
-    events.push(...this.hazards.step(dt, prey));
+    this.fight(dt, events);
+    events.push(...this.hazards.step(dt, this.prey(events)));
     this.touchChests(events);
     this.passCheckpoints(events);
     this.reachGate(events);
@@ -215,6 +219,21 @@ export class ExploreRun {
     this.fallIntoClouds(events);
     if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
+  }
+
+  /** The robots and the boss take their turn, against everyone in the level. */
+  private fight(dt: number, events: ExploreEvent[]): void {
+    const preys = [this.prey(events), ...this.partners];
+    if (this.boss) this.noteBoss(this.boss.step(dt, preys), events);
+    events.push(...this.robots.step(dt, preys));
+  }
+
+  /** Beating the boss finishes the arena. Happens once per run. */
+  private noteBoss(news: readonly BossEvent[], events: ExploreEvent[]): void {
+    events.push(...news);
+    if (this.done || !this.boss?.defeated) return;
+    this.done = true;
+    events.push({ type: 'levelFinished' });
   }
 
   /**
@@ -267,6 +286,7 @@ export class ExploreRun {
     this.health.reset();
     this.cannons.reset();
     this.robots.sendHome(this.spawnPoint(), this.partners);
+    this.boss?.playerReturns(this.partners.some((p) => p.alive()));
     this.hazards.reset();
     this.gusts.letGo();
     for (const body of this.car.bodies()) body.setActive(true);
@@ -277,7 +297,7 @@ export class ExploreRun {
 
   /** Everything the cannon can aim at right now. */
   targets(): Target[] {
-    return [...this.practiceTargets, ...this.robots.targets(this.car.pose())];
+    return [...this.practiceTargets, ...this.robots.targets(this.car.pose()), ...(this.boss?.targets() ?? [])];
   }
 
   /** The car as the robots see it. Its hurts land in `events`. */
@@ -387,6 +407,10 @@ export class ExploreRun {
       if (outcome.type === 'hit') {
         const { target, x, y } = outcome;
         events.push({ type: 'shellHit', targetId: target.id, damage: target.shellDamage, x, y });
+        if (this.boss && (target.id === SHIELD_ID || target.id === CORE_ID)) {
+          this.noteBoss(this.boss.hit(target.id, target.shellDamage), events);
+          continue;
+        }
         // Which way it was going matters: Blockhead's shield only covers its front.
         events.push(...this.robots.hit(target.id, target.shellDamage, { vx: shell.vx, vy: shell.vy, x, y }));
       } else {
@@ -437,11 +461,11 @@ export class ExploreRun {
    * front of it, so getting here means it was beaten. Happens once per run.
    */
   private reachGate(events: ExploreEvent[]): void {
-    if (this.reachedGate) return;
-    const { x, y } = this.car.pose();
     const { gate } = this.data;
+    if (this.done || !gate) return;
+    const { x, y } = this.car.pose();
     if (x >= gate.x - GATE_REACH_X && y > gate.y - CHECKPOINT_BELOW_Y) {
-      this.reachedGate = true;
+      this.done = true;
       events.push({ type: 'levelFinished' });
     }
   }

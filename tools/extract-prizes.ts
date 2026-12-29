@@ -23,7 +23,7 @@ function main(): void {
   const page = readFileSync(MAP, 'utf8');
   const gradients = readGradients(page);
   mkdirSync(OUT, { recursive: true });
-  for (const level of LEVELS) {
+  for (const level of LEVELS.filter((l) => l.prize !== null)) {
     // Cloud Islands' turbo rotor isn't in the design (its helicopter became a body): it was drawn by hand.
     if (level.prizeArt === 'turbo') continue;
     const match = page.match(new RegExp(`<symbol id="p-${level.prizeArt}" viewBox="([^"]+)"[^>]*>([\\s\\S]*?)</symbol>`));

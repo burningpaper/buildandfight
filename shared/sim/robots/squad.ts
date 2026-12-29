@@ -18,6 +18,7 @@ import { ROCKET, moveRockets, type Rocket } from './rockets.ts';
 
 /** After its launch, a rocket climbs for about this long before it turns on the car. */
 const ROCKET_CLIMB_SECONDS = 0.3;
+import { carBox, overlaps } from './boxes.ts';
 import { groundNear } from './ground.ts';
 import {
   BOINGO,
@@ -39,7 +40,6 @@ import { buzzbolt, zipbug } from './small.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
 import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
 import {
-  CAR_HALF_LENGTH,
   CAR_RIDE_HEIGHT,
   type Box,
   type Brain,
@@ -162,7 +162,7 @@ export class RobotSquad {
     if (rocket >= 0) return this.shootDown(rocket);
     if (!this.leading) return [];
     const robot = this.robots.find((r) => r.id === id);
-    if (!robot || robot.state === 'destroyed' || damage <= 0) return [];
+    if (!robot || robot.state === 'destroyed' || robot.state === 'away' || damage <= 0) return [];
     this.events = [];
     this.wake(robot);
     if (shell && shieldStops(robot, shell)) {
@@ -245,6 +245,16 @@ export class RobotSquad {
       const share = robot.health / robot.maxHealth;
       robot.maxHealth = full;
       robot.health = robot.maxHealth * share;
+    }
+  }
+
+  /** The boss roars: every robot waiting for that comes in, wide awake. */
+  callIn(): void {
+    if (!this.leading) return;
+    for (const robot of this.robots) {
+      if (robot.state !== 'away') continue;
+      robot.state = 'asleep';
+      this.wake(robot);
     }
   }
 
@@ -438,7 +448,7 @@ export class RobotSquad {
       health: ROBOTS[placement.kind].health,
       maxHealth: ROBOTS[placement.kind].health,
       target: null,
-      state: 'asleep',
+      state: placement.called ? 'away' : 'asleep',
       facing: -1,
       homeX: placement.x,
       homeY: 0,
@@ -505,7 +515,7 @@ export class RobotSquad {
   }
 
   private living(): Robot[] {
-    return this.robots.filter((r) => r.state !== 'destroyed');
+    return this.robots.filter((r) => r.state !== 'destroyed' && r.state !== 'away');
   }
 }
 
@@ -513,15 +523,6 @@ export class RobotSquad {
 function comingAt(rocket: Rocket, car: { x: number; y: number }): boolean {
   const towards = (car.x - rocket.x) * rocket.vx + (car.y - rocket.y) * rocket.vy > 0;
   return rocket.age > ROCKET.launchSeconds + ROCKET_CLIMB_SECONDS && towards;
-}
-
-/** The car's body as a box, from its centre. */
-function carBox(prey: Prey): Box {
-  return { minX: prey.x - CAR_HALF_LENGTH, maxX: prey.x + CAR_HALF_LENGTH, minY: prey.y - CAR_RIDE_HEIGHT, maxY: prey.y + 0.9 };
-}
-
-function overlaps(a: Box, b: Box): boolean {
-  return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 }
 
 /**

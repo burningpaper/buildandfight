@@ -110,11 +110,11 @@ describe('the shape of Green Hills', () => {
 
 describe('driving Green Hills', () => {
   it('a starter build reaches the boss gate, in about a minute and a half of holding right', () => {
-    expect(driveRight(starterFull, 130).reachedX).toBeGreaterThan(level.gate.x);
+    expect(driveRight(starterFull, 130).reachedX).toBeGreaterThan(level.gate!.x);
   });
 
   it('a bare car with no engine or booster still reaches the boss gate', () => {
-    expect(driveRight(bare, 150).reachedX).toBeGreaterThan(level.gate.x);
+    expect(driveRight(bare, 150).reachedX).toBeGreaterThan(level.gate!.x);
   });
 
   it('passes the hilltop chest on the way', () => {
@@ -147,7 +147,7 @@ describe('driving Green Hills', () => {
     const trip = driveRight(withDrill, 60, { smashRocks: true, from: beforeTheCave() });
     expect(trip.passed(HILLS.x.shelf[0] - 3, HILLS.caveFloor)).toBe(true);
     expect(trip.passed(level.chests[2]!.x, HILLS.shelf)).toBe(true);
-    expect(trip.reachedX).toBeGreaterThan(level.gate.x);
+    expect(trip.reachedX).toBeGreaterThan(level.gate!.x);
   });
 
   it('a car in the cave with no spring cannot climb the step', () => {

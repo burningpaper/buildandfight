@@ -84,6 +84,13 @@ export interface LevelPhysics {
   airTiltMaxDegrees: number;
 }
 
+/** The boss of an arena: where its feet are, and where its charge ends, at the far wall. */
+export interface LevelBoss {
+  x: number;
+  y: number;
+  chargeTo: number;
+}
+
 export interface LevelData {
   id: LevelId;
   chains: LevelChain[];
@@ -99,7 +106,8 @@ export interface LevelData {
   checkpoints: LevelMarker[];
   /** Robots to fight, from small to large (Milestone 4). */
   robots: RobotPlacement[];
-  gate: { x: number; y: number };
+  /** Reaching it finishes the level. The arena has none: there, beating the boss does. */
+  gate: { x: number; y: number } | null;
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
   scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket'; x: number; y: number; scale: number }[];
@@ -111,6 +119,7 @@ export interface LevelData {
   cloudSeaY?: number;
   /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
   flightCeilingM?: number;
+  boss?: LevelBoss;
   /** How things move here, where it isn't as usual: on the moon, low gravity. */
   physics?: LevelPhysics;
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */

@@ -382,27 +382,74 @@ Measured:
 Open: only a hand test with two children can say whether pairs find it too easy, or being left behind too hard.
 Status: Complete
 
-## Stage 19: Boss simulation
-Goal: Clankosaurus as a deterministic state machine in `shared/boss/`.
-- Phases: shield (100) → core open 8 s → shield closes, until the core (300 solo / 450 together) is gone.
-- Attacks one at a time, at least 2.5 s apart: Stomp (1.5 s warning, 4 m shockwave, 20) and Scrap spit (1 s warning, 3 lumps at the player's last position, 15 each). Below half health: brighter eye, slightly faster attacks.
-- Uses the same `hit` events, health and drops as the robots.
-Success Criteria (Vitest, simulated players):
-- A cannon-only player wins; drill and cannon win clearly faster (at least 40% quicker).
-- Every attack has a warning of at least 1 s; no two attacks are closer than 2.5 s.
-- Boss damage persists through a player wreck.
+# The Clankosaurus fight (Stages 19a-20c)
+
+Agreed 2026-12-29:
+- **Where:** its own stop on the map, after Dino Volcano, in the design's empty top-left spot. Until Dino Volcano is built, finishing Moon Base opens it. Dino Volcano stays a separate, later level.
+- **How hard:** properly hard. Expect two or three wrecks before a win, in about 3 to 4 minutes alone. The spec's 300 health is less than Snapjaw's 450, so the numbers go up. The boss keeps its damage when you're wrecked.
+- **Attacks:** Stomp and Scrap spit from the design, plus Tail sweep, Charge and calling in robots.
+
+How it works:
+- **The arena is a level** (`clankosaurus`) in the level registry, about 40 m wide with a wall at each end and one flag by the left wall. Picking it, opening it, saving the win, restarting and rejoining then work as they do for any level. The rules for long levels (length, robots, gate, flags) don't apply to it. Winning finishes it, not reaching a gate.
+- **The boss lives in `shared/sim/boss/`**, a state machine with no screen code. The cannons already swing round to shoot behind, so it can be fought from either side.
+- **Together, the device that runs the robots runs the boss too** (`server/robotLedger.ts`). The spec has the room's host do it, but the runner already covers a dropped or silent iPad. The unused `hitBoss` and `boss` messages and the `arena` place are removed.
+- **One dip in the floor**, deep enough to hide a car. The boss strides over it.
+
+## Stage 19a: The arena, the shutter and the first two attacks (simulation)
+Goal: Clankosaurus can be fought and beaten, alone, without a screen.
+- The shutter (100) covers the core. Shells do 4 to it (the spec's 2 took half a minute a time) and the drill does 40 a second at the front leg. When it breaks, the core is open for 8 s and each shell does 10. Then the shutter closes again.
+- Core health is 900, set in 19b. Two players: 1.6 times, like the robots.
+- Stomp: lifts its foot for 1.5 s, then a shockwave runs along the ground. Back away, or be in the air.
+- Scrap spit: jaw opens and glows for 1 s, then three slow lumps land where you were when the jaw opened. A shield stops them from the front.
+- One attack at a time, at least 2.5 s apart. Below half health the eye brightens and attacks come faster, but never closer than 2.5 s.
+Success Criteria:
+- Unit: every attack warns for at least 1 s, and no two are closer than 2.5 s.
+- Unit: a wreck keeps the boss's damage; restarting the level doesn't.
+- Unit: a starter car and a starter helicopter can each win. A drill makes it clearly quicker.
+Status: Complete
+
+## Stage 19b: Tail sweep, Charge, robots and balance
+Goal: The whole fight, properly hard.
+- Tail sweep: turns its back for 1.2 s, then the tail swings low. Back off, hide in the dip, or fly over it.
+- Charge: paws the ground for 1.5 s, then runs the arena. Hide in the dip or fly over it. It hits the wall and is stunned for 4 s with its shutter knocked open.
+- At half health it roars, once, and a few Zipbugs and Buzzbolts join in. They stay destroyed.
+Success Criteria:
+- Unit: each attack can be dodged by a car and by a helicopter, using starter parts.
+- Test pilots: a pilot who doesn't dodge is wrecked 2 to 4 times, and still wins. Alone here; in pairs in 20b.
+- A pilot who only drives never wins.
+Status: Complete
+
+Measured with test pilots:
+- A car that ignores every warning is wrecked 3 times and wins in about 3½ minutes; a helicopter 4 times, in a little more.
+- A car or helicopter that reads the warnings is wrecked about once.
+- Holding a drill to its leg without ever dodging wins in a bit over 2 minutes, with about 6 wrecks.
+
+## Stage 20a: The fight on screen
+Goal: It looks like the design's boss screen (`reference/3-boss.png`).
+- The purple arena, orange sun and volcano, and the boss built from the design's drawing, with its head, jaw, arm, legs and tail moving. The shutter cracks as it weakens, and falls off.
+- "Clankosaurus", its health bar and "Break the shield, then hit the red core" at the top. The words come from `shared/names.ts`.
+- Every warning can be seen: lifted foot, glowing jaw, turned back, pawing foot. Nothing shakes or flashes under Reduce Motion.
+- The map's 12th stop, with the boss's face.
+Success Criteria:
+- Screenshots of every attack at iPad size, and the fight and map at iPhone size, next to the design.
+- E2e: the stop is on the map, closed, and says what opens it.
 Status: Not Started
 
-## Stage 20: Boss arena, two players and the win screen
-Goal: The fight from `reference/3-boss.png`, together, and the "You did it" screen.
-- 25 m arena behind the gate; boss rig animated from the split SVG groups; shield drawn and animated off.
-- Boss name and health bar at the top, hint line, garage button.
-- Host runs the boss (`hitBoss` / `boss` messages already exist); the other player can drive in at any time; host hand-over keeps the boss's health.
-- "You did it": both vehicles, fireworks (reduced under Reduce Motion), Play again / Garage.
+## Stage 20b: The fight together
+Goal: Two players, one Clankosaurus.
+- The boss travels with the robot updates, and the server keeps its latest state. Each device decides whether its own car is hit. It goes for the nearest player, one attack at a time.
 Success Criteria:
-- Playwright: one player reloads during the boss fight and rejoins with the right boss health.
-- Both players' hits move the same health bar on both screens.
-- All Milestone 4 "done when" items, checked by hand on the iPad.
+- Unit: both players' hits count; the boss's health survives the runner dropping out; bad messages are refused.
+- Playwright: both screens show the same boss health, and a player who reloads mid-fight comes back to it.
+Status: Not Started
+
+## Stage 20c: You did it!
+Goal: A win worth celebrating.
+- The boss breaks apart, then "You did it!" shows both vehicles and fireworks (still ones under Reduce Motion), with Play again and Garage.
+Success Criteria:
+- The win is saved for everyone in the fight. Screenshots at both sizes.
+- A browser test wins the fight for real.
+- Full unit and browser suites pass.
 Status: Not Started
 
 ## Stage 21: Polish and hand-test pass

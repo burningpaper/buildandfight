@@ -7,10 +7,16 @@ import { finishLevel, nextLevel, openLevels, sanitiseFinished } from '../../shar
 const builtOnly = (...ids: LevelId[]) => (id: LevelId) => ids.includes(id);
 
 describe('the level list', () => {
-  it('has the map\'s eleven levels, numbered 1 to 11 in order', () => {
-    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  it('has the map\'s eleven levels in order, and the boss last', () => {
+    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(LEVELS.map((l) => l.id)).toEqual([...LEVEL_IDS]);
     expect(levelInfo('dusty-dunes')).toMatchObject({ number: 3, name: 'Dusty Dunes', prize: 'Paddle wheels' });
+  });
+
+  it('opens the boss after Moon Base, until Dino Volcano is built', () => {
+    expect(nextLevel('moon-base')).toBe('clankosaurus');
+    expect(nextLevel('moon-base', builtOnly('dino-volcano', 'clankosaurus'))).toBe('dino-volcano');
+    expect(nextLevel('clankosaurus')).toBeNull();
   });
 
   it('knows a level id when it sees one', () => {

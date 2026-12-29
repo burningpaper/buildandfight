@@ -65,7 +65,7 @@ const numbers = (v: Raw, keys: readonly string[]) => keys.every((k) => typeof v[
 const booleans = (v: Raw, keys: readonly string[]) => keys.every((k) => typeof v[k] === 'boolean');
 const listOf = (v: unknown, check: (item: unknown) => boolean) => Array.isArray(v) && v.length <= MOST && v.every(check);
 
-const STATES: Record<RobotState, true> = { asleep: true, awake: true, warning: true, busy: true, stunned: true, destroyed: true };
+const STATES: Record<RobotState, true> = { away: true, asleep: true, awake: true, warning: true, busy: true, stunned: true, destroyed: true };
 const EVENTS: Record<RobotEvent['type'], true> = {
   robotWoke: true,
   robotWarning: true,

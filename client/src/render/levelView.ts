@@ -59,7 +59,7 @@ export class LevelView {
     this.root.addChild(this.behind);
     for (const tree of level.trees) this.behind.addChild(this.standing('tree', tree.x, tree.y, ART_HEIGHT_M.tree * tree.scale));
     if (level.scenery?.length) this.behind.addChild(drawScenery(level.scenery));
-    this.behind.addChild(this.standing('boss-gate', level.gate.x, level.gate.y, ART_HEIGHT_M.gate));
+    if (level.gate) this.behind.addChild(this.standing('boss-gate', level.gate.x, level.gate.y, ART_HEIGHT_M.gate));
     this.root.addChild(drawGround(level, theme));
     if (theme.ground.craters) this.root.addChild(drawCraterMarks(level, theme.ground.craters));
     drawPits(this.front, level);

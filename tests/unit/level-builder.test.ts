@@ -53,7 +53,7 @@ describe('LevelBuilder', () => {
   it('refuses to build a level with no gate', () => {
     const b = new LevelBuilder('green-hills', -12, 0, 'grass');
     b.road([[10, 0]]);
-    expect(() => b.build()).toThrow(/no gate/);
+    expect(() => b.build()).toThrow(/no end/);
   });
 
   it('lets a section mark a steep, non-vertical corner as a wall', () => {

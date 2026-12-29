@@ -1,12 +1,12 @@
 /**
- * Rules every built level keeps, whatever it looks like: about 1,100 m long
+ * Rules every built level but the boss's arena keeps, whatever it looks like: about 1,100 m long
  * with 40–60 robots, gentle enough slopes, a flag at least every 140 m,
  * robots on the ground and out of reach of every flag, chests on the
  * ground, and Snapjaw last before the gate.
  */
 import { describe, expect, it } from 'vitest';
 import type { GroundPoint } from '../../shared/level/features.ts';
-import { LEVEL_DATA } from '../../shared/level/registry.ts';
+import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { ExploreRun } from '../../shared/sim/exploreRun.ts';
 import { groundBelow } from '../../shared/sim/physicsWorld.ts';
@@ -14,7 +14,7 @@ import { CHECKPOINT_MARGIN, ROBOTS, SNAPJAW } from '../../shared/sim/robots/inde
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare } from '../support/physicsHarness.ts';
 
-const LEVELS = [...LEVEL_DATA.values()];
+const LEVELS = LONG_LEVELS;
 
 function segments(points: GroundPoint[], loop = false): [GroundPoint, GroundPoint][] {
   const ring = loop ? [...points, points[0]!] : points;
@@ -35,8 +35,8 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, lev
   });
 
   it('is about 1,100 m long (decision 9: five times the first levels)', () => {
-    expect(level.gate.x).toBeGreaterThan(1000);
-    expect(level.gate.x).toBeLessThan(1250);
+    expect(level.gate!.x).toBeGreaterThan(1000);
+    expect(level.gate!.x).toBeLessThan(1250);
   });
 
   it('has 40 to 60 robots, mostly in packs (Stage 33b)', () => {
@@ -49,8 +49,8 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, lev
     expect(xs[0]).toBe(0);
     expect([...xs].sort((a, b) => a - b)).toEqual(xs);
     for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!, level.checkpoints[i]!.id).toBeLessThanOrEqual(140);
-    expect(xs[xs.length - 1]!).toBeLessThan(level.gate.x);
-    expect(level.gate.x - xs[xs.length - 1]!).toBeLessThanOrEqual(140);
+    expect(xs[xs.length - 1]!).toBeLessThan(level.gate!.x);
+    expect(level.gate!.x - xs[xs.length - 1]!).toBeLessThanOrEqual(140);
   });
 
   it('keeps every robot out of reach of every flag, so nobody comes back into a fight', () => {
@@ -77,7 +77,7 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('%s', (_id, lev
 
   it('puts Snapjaw last, across the road just before the gate', () => {
     const snapjaw = level.robots.find((r) => r.kind === 'snapjaw')!;
-    expect(snapjaw.x + SNAPJAW.halfWidth).toBeLessThan(level.gate.x);
+    expect(snapjaw.x + SNAPJAW.halfWidth).toBeLessThan(level.gate!.x);
     expect(Math.max(...level.robots.map((r) => r.x))).toBe(snapjaw.x);
   });
 

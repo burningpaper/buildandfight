@@ -1,0 +1,206 @@
+/**
+ * Clankosaurus (shared/sim/boss): the shield and the core, five attacks that
+ * all warn first and can all be dodged, and a fight that is hard but fair.
+ */
+import { describe, expect, it } from 'vitest';
+import type { Build } from '../../shared/build.ts';
+import { ARENA_DIP, CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
+import type { LevelData } from '../../shared/level/types.ts';
+import { BOSS, CHARGE, CORE_ID, SHIELD_ID, SPIT, STOMP, SWEEP, WARNING, type BossAttack } from '../../shared/sim/boss/index.ts';
+import { ExploreRun, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { groundBelow } from '../../shared/sim/physicsWorld.ts';
+import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
+import { defaultTuning } from '../../shared/tuning.ts';
+import { dodger, driller, fight, stander } from '../support/bossPilots.ts';
+import { bare, starterFull } from '../support/physicsHarness.ts';
+import { driver, heli } from '../support/pilots.ts';
+
+const STEP = 1 / 60;
+const withNose = (nose: 'drill' | 'shield'): Build => ({ ...starterFull, parts: { ...starterFull.parts, nose } });
+const arena = (build: Build, data: LevelData = CLANKOSAURUS_ARENA) => new ExploreRun(build, data, defaultTuning(), 'me');
+
+/** A vehicle waiting at x, settled, with no robots to be called. */
+function waitingAt(build: Build, x: number, height = 0): ExploreRun {
+  const y = groundBelow(arena(build).world, x, 5, 10)!;
+  const run = arena(build, { ...CLANKOSAURUS_ARENA, robots: [], checkpoints: [{ id: 'here', x, y }] });
+  for (let t = 0; t < 2; t += STEP) run.step(hover(run, height), STEP);
+  run.boss!.state.timer = 1000;
+  return run;
+}
+const hover = (run: ExploreRun, height: number): RunControls => ({ ...NO_CONTROLS, lift: run.car.rotor !== null && run.car.rotor.heightAboveGround() < height });
+
+/** Makes the boss do one attack, and says how much it hurt. */
+function attacked(run: ExploreRun, attack: BossAttack, play: (run: ExploreRun) => RunControls = () => NO_CONTROLS): { hurt: number; events: ExploreEvent[] } {
+  const { state } = run.boss!;
+  const { x, y } = run.car.pose();
+  Object.assign(state, { phase: 'warning', attack, timer: 0, facing: attack === 'sweep' ? 1 : -1, aim: attack === 'spit' ? { x, y } : null });
+  const events: ExploreEvent[] = [];
+  const over = () => state.phase === 'resting' && state.wave === null && run.boss!.lumps.length === 0;
+  for (let t = 0; t < WARNING[attack] + 5 && !over(); t += STEP) events.push(...run.step(play(run), STEP));
+  const hurt = events.reduce((sum, e) => sum + (e.type === 'hurt' ? e.amount : 0), 0);
+  return { hurt, events };
+}
+
+const DIP = (ARENA_DIP.floor + ARENA_DIP.floorEnd) / 2;
+const has = (events: ExploreEvent[], type: ExploreEvent['type']) => events.some((e) => e.type === type);
+
+describe('the shield and the core', () => {
+  it('only the shield can be shot until it breaks; then the core is open for 8 seconds', () => {
+    const run = waitingAt(bare, 0);
+    const boss = run.boss!;
+    expect(boss.targets()[0]).toMatchObject({ id: SHIELD_ID, shellDamage: BOSS.shellOnShield });
+    boss.hit(CORE_ID, 50);
+    expect(boss.state.health).toBe(BOSS.health);
+    expect(boss.hit(SHIELD_ID, 100).map((e) => e.type)).toEqual(['bossHurt', 'shieldBroke']);
+    expect(boss.targets()[0]).toMatchObject({ id: CORE_ID, shellDamage: BOSS.shellOnCore });
+    boss.hit(CORE_ID, 50);
+    expect(boss.state.health).toBe(BOSS.health - 50);
+    const closed: number[] = [];
+    for (let t = 0; t < 9; t += STEP) if (has(run.step(NO_CONTROLS, STEP), 'shieldClosed')) closed.push(t);
+    expect(closed).toHaveLength(1);
+    expect(closed[0]).toBeCloseTo(BOSS.coreOpenSeconds, 1);
+    expect(boss.state.shield).toBe(BOSS.shieldHealth);
+  });
+
+  it('a drill held to its front leg breaks the shield in about 2.5 seconds', () => {
+    const run = waitingAt(withNose('drill'), 21);
+    let touching: number | null = null;
+    for (let t = 0; t < 8; t += STEP) {
+      const events = run.step({ ...NO_CONTROLS, right: true }, STEP);
+      if (has(events, 'bossHurt')) touching ??= t;
+      if (!has(events, 'shieldBroke')) continue;
+      expect(t - touching!).toBeCloseTo(BOSS.shieldHealth / BOSS.drillPerSecond, 0);
+      return;
+    }
+    throw new Error('the shield never broke');
+  });
+});
+
+describe('its attacks', () => {
+  it('stomp: catches a car close by, not one that backed off, nor a helicopter in the air', () => {
+    expect(attacked(waitingAt(bare, 20), 'stomp').hurt).toBeCloseTo(STOMP.damage, 1);
+    expect(attacked(waitingAt(bare, ARENA_DIP.start - 2), 'stomp').hurt).toBe(0);
+    expect(attacked(waitingAt(bare, 21), 'stomp', () => ({ ...NO_CONTROLS, left: true })).hurt).toBe(0);
+    expect(attacked(waitingAt(heli, 20, 2), 'stomp', (r) => hover(r, 2)).hurt).toBe(0);
+  });
+
+  it('scrap spit: lands where you were when its jaw opened', () => {
+    expect(attacked(waitingAt(bare, 0), 'spit').hurt).toBeGreaterThanOrEqual(SPIT.damage);
+    expect(attacked(waitingAt(bare, 0), 'spit', () => ({ ...NO_CONTROLS, right: true })).hurt).toBe(0);
+    expect(attacked(waitingAt(heli, 0, 2), 'spit', (r) => ({ ...hover(r, 2), right: r.car.pose().x < 8 })).hurt).toBe(0);
+  });
+
+  it('scrap spit: a shield facing it stops it', () => {
+    expect(attacked(waitingAt(withNose('shield'), 0), 'spit').hurt).toBe(0);
+  });
+
+  it('tail sweep: reaches cars behind it; the dip, distance and height are safe', () => {
+    expect(attacked(waitingAt(bare, 21), 'sweep').hurt).toBeCloseTo(SWEEP.damage, 1);
+    expect(attacked(waitingAt(bare, DIP), 'sweep').hurt).toBe(0);
+    expect(attacked(waitingAt(bare, 21), 'sweep', () => ({ ...NO_CONTROLS, left: true })).hurt).toBe(0);
+    expect(attacked(waitingAt(heli, 21, 4), 'sweep', (r) => hover(r, 4)).hurt).toBe(0);
+  });
+
+  it('charge: runs down a car on the flat; passes over one in the dip and under a helicopter', () => {
+    expect(attacked(waitingAt(bare, 1), 'charge').hurt).toBeCloseTo(CHARGE.damage, 1);
+    expect(attacked(waitingAt(bare, DIP), 'charge').hurt).toBe(0);
+    expect(attacked(waitingAt(heli, 1, 6.5), 'charge', (r) => hover(r, 6.5)).hurt).toBe(0);
+  });
+
+  it('charge: ends in the wall, with its core open while it is stunned; then it walks home', () => {
+    const run = waitingAt(bare, DIP);
+    const { events } = attacked(run, 'charge');
+    expect(has(events, 'bossCrashed')).toBe(true);
+    expect(has(events, 'shieldBroke')).toBe(true);
+    for (let t = 0; t < 12 && run.boss!.state.phase !== 'resting'; t += STEP) run.step(NO_CONTROLS, STEP);
+    expect(run.boss!.state).toMatchObject({ phase: 'resting', x: CLANKOSAURUS_ARENA.boss!.x });
+  });
+
+  it('roars once, at half health, and only then do its robots come', () => {
+    const run = arena(bare);
+    expect(run.robots.robots.length).toBeGreaterThanOrEqual(4);
+    expect(run.robots.robots.every((r) => r.state === 'away')).toBe(true);
+    expect(run.targets().map((t) => t.id)).toEqual([SHIELD_ID]);
+    run.boss!.state.health = BOSS.health / 2;
+    let roars = 0;
+    for (let t = 0; t < 40; t += STEP) {
+      run.health.reset();
+      for (const e of run.step(NO_CONTROLS, STEP)) if (e.type === 'bossRoared') roars++;
+      if (t < 4) continue;
+      expect(run.robots.robots.some((r) => r.state === 'away')).toBe(roars === 0);
+    }
+    expect(roars).toBe(1);
+  });
+});
+
+describe('the fight', () => {
+  it('warns for a second or more before every attack, and rests at least 2.5 seconds between them', () => {
+    const run = arena(starterFull);
+    let ended = -Infinity;
+    let warnedAt = -Infinity;
+    let before = run.boss!.state.phase;
+    const kinds = new Set<string>();
+    for (let t = 0; t < 400 && !run.finished; t += STEP) {
+      const events = run.step(stander(run), STEP);
+      const { phase } = run.boss!.state;
+      for (const e of events) {
+        if (e.type === 'bossWarning') {
+          kinds.add(e.attack);
+          expect(t - ended).toBeGreaterThanOrEqual(2.5);
+          warnedAt = t;
+        }
+        if (['bossSpat', 'bossStomped', 'bossSwept', 'bossRoared'].includes(e.type)) expect(t - warnedAt).toBeGreaterThanOrEqual(0.98);
+      }
+      if (phase === 'resting' && before !== 'resting') ended = t;
+      before = phase;
+    }
+    expect(kinds).toEqual(new Set(['spit', 'charge', 'roar']));
+  });
+
+  it('keeps its damage when you are wrecked, and goes back to its end', () => {
+    const run = arena(bare);
+    run.boss!.state.health = 400;
+    Object.assign(run.boss!.state, { x: 5, phase: 'walkingHome' });
+    run.wreck();
+    for (let t = 0; t < 3.2; t += STEP) run.step(NO_CONTROLS, STEP);
+    expect(run.wrecked).toBe(false);
+    expect(run.boss!.state).toMatchObject({ health: 400, x: CLANKOSAURUS_ARENA.boss!.x, phase: 'resting' });
+  });
+
+  it.each([['car', starterFull], ['helicopter', heli]])('wrecks a starter %s that ignores the warnings 2 to 5 times, but it still wins', (_name, build) => {
+    const result = fight(arena(build), stander);
+    expect(result.won).toBe(true);
+    expect(result.wrecks).toBeGreaterThanOrEqual(2);
+    expect(result.wrecks).toBeLessThanOrEqual(5);
+    expect(result.seconds).toBeGreaterThan(150);
+    expect(result.seconds).toBeLessThan(270);
+  });
+
+  it.each([['car', starterFull], ['helicopter', heli]])('is kinder to a starter %s that reads them', (_name, build) => {
+    const careful = fight(arena(build), dodger);
+    const careless = fight(arena(build), stander);
+    expect(careful.won).toBe(true);
+    expect(careful.wrecks).toBeLessThan(careless.wrecks);
+    expect(careful.hurt).toBeLessThan(careless.hurt * 0.7);
+  });
+
+  it('is clearly quicker with a drill', () => {
+    const drilled = fight(arena(withNose('drill')), driller);
+    expect(drilled.won).toBe(true);
+    expect(drilled.seconds).toBeLessThan(fight(arena(starterFull), stander).seconds * 0.75);
+  });
+
+  it('is never won by just driving', () => {
+    expect(fight(arena(starterFull), driver, 120).won).toBe(false);
+  });
+
+  it('says the level is finished, once', () => {
+    const run = arena(bare);
+    run.boss!.hit(SHIELD_ID, 100);
+    run.boss!.hit(CORE_ID, BOSS.health);
+    const events: ExploreEvent[] = [];
+    for (let t = 0; t < 2; t += STEP) events.push(...run.step(NO_CONTROLS, STEP));
+    expect(events.filter((e) => e.type === 'levelFinished')).toHaveLength(1);
+    expect(run.targets()).toEqual([]);
+  });
+});
