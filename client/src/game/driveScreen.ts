@@ -5,6 +5,7 @@
  */
 import { Container, type Application, type Ticker } from 'pixi.js';
 import { isHelicopter, type Build } from '../../../shared/build.ts';
+import type { BossAttack, BossEvent } from '../../../shared/sim/boss/index.ts';
 import type { PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
@@ -13,6 +14,8 @@ import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { TouchControls, type ActionButton } from '../input/controls.ts';
+import { bossTextures, type BossTextures } from '../render/bossRig.ts';
+import { BossView } from '../render/bossView.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { CloudsView } from '../render/cloudsView.ts';
 import { DustView } from '../render/dustView.ts';
@@ -28,6 +31,7 @@ import { RobotView } from '../render/robotView.ts';
 import { ShellView } from '../render/shellView.ts';
 import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.ts';
+import { BossBar } from '../ui/bossBar.ts';
 import { DebugPanel, debugEnabled } from '../ui/debugPanel.ts';
 import { DriveNotices } from '../ui/driveNotices.ts';
 import { ConfirmRestart } from '../ui/confirmRestart.ts';
@@ -59,6 +63,15 @@ export function actionsFor(build: Build): ActionButton[] {
 
 /** A climbing helicopter blows dust off the ground when it's this close to it, metres. */
 const DOWNDRAUGHT_REACH_M = 3;
+
+/** What to do about each of the boss's attacks, said the first time it warns of one. */
+const BOSS_TIPS: Record<BossAttack, { car: string; helicopter: string }> = {
+  stomp: { car: 'Back away!', helicopter: 'Get off the ground!' },
+  spit: { car: 'Move! Scrap is coming!', helicopter: 'Move! Scrap is coming!' },
+  sweep: { car: 'Its tail! Back away!', helicopter: 'Its tail! Fly up!' },
+  charge: { car: 'Hide in the dip!', helicopter: 'Fly over it!' },
+  roar: { car: 'It is calling for help!', helicopter: 'It is calling for help!' },
+};
 
 /** How far a car is drawn into the sand when it's fully sunk, in metres. */
 const SINK_DRAWN_M = 1;
@@ -161,7 +174,11 @@ export class DriveScreen {
   private readonly cloudsView: CloudsView | null;
   /** Falling snow, on levels whose theme has it. */
   private readonly snowfall: Snowfall | null;
-  private readonly cards: LevelCards;
+  private readonly cards: LevelCards | null;
+  /** The boss and its panel, in the arena. */
+  private readonly bossView: BossView | null;
+  private readonly bossBar: BossBar | null;
+  private readonly tipsGiven = new Set<BossAttack>();
   /** When "Keep driving!" was last said, so a sinking car isn't told every frame. */
   private sinkWarnedAt = -Infinity;
   /** Set when the sand or the clouds swallow the car, so the respawn doesn't talk over it. */
@@ -192,8 +209,13 @@ export class DriveScreen {
   private time = 0;
 
   static async create(options: DriveScreenOptions): Promise<DriveScreen> {
-    const [parts, world, robots] = await Promise.all([partTextures(options.colour), worldTextures(), robotTextures()]);
-    return new DriveScreen(options, parts, world, robots);
+    const [parts, world, robots, boss] = await Promise.all([
+      partTextures(options.colour),
+      worldTextures(),
+      robotTextures(),
+      options.level.boss ? bossTextures() : null,
+    ]);
+    return new DriveScreen(options, parts, world, robots, boss);
   }
 
   private constructor(
@@ -201,6 +223,7 @@ export class DriveScreen {
     parts: Awaited<ReturnType<typeof partTextures>>,
     worldArt: Awaited<ReturnType<typeof worldTextures>>,
     robotArt: Awaited<ReturnType<typeof robotTextures>>,
+    bossArt: BossTextures | null,
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
@@ -213,7 +236,10 @@ export class DriveScreen {
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
-    this.world.addChild(this.levelView.root, this.robotView.root);
+    this.bossView = bossArt ? new BossView(bossArt, prefersReducedMotion()) : null;
+    this.world.addChild(this.levelView.root);
+    if (this.bossView) this.world.addChild(this.bossView.root);
+    this.world.addChild(this.robotView.root);
     if (options.together) {
       // Under my car, so mine is always the one in front.
       this.partner = new PartnerCar(options.together, level.id);
@@ -242,10 +268,13 @@ export class DriveScreen {
     ui.appendChild(top);
     ui.appendChild(this.healthPanel.element);
     const prizeFound = level.chests.length > 0 && level.chests.every((chest) => opened.includes(chest.id));
-    this.cards = new LevelCards(levelInfo(level.id), prizeFound);
-    ui.appendChild(this.cards.element);
+    // In the arena, the boss's own panel says all the cards would.
+    this.bossBar = level.boss ? new BossBar() : null;
+    this.cards = level.boss ? null : new LevelCards(levelInfo(level.id), prizeFound);
+    ui.appendChild((this.bossBar ?? this.cards)!.element);
     this.notices = new DriveNotices(() => this.handle([this.session.backToCheckpoint()]));
     ui.appendChild(this.notices.element);
+    if (level.boss) this.notices.element.classList.add('drive-notices--boss');
     if (options.together) this.joinPartner(options.together);
     if (options.notice) this.notices.say(options.notice, 2.4);
     app.canvas.hidden = false;
@@ -335,8 +364,14 @@ export class DriveScreen {
     this.notices.wreckCountdown(run.wreckSecondsLeft);
     this.notices.showRescue(run.stuck);
     this.notices.update(dt);
-    this.cards.update(dt);
-    this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround());
+    this.cards?.update(dt);
+    if (run.boss) {
+      this.bossView?.update(run.boss, dt);
+      this.bossBar?.update(run.boss.state);
+      this.camera.followFight(pose, run.boss.state.x, dt);
+    } else {
+      this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround());
+    }
     this.camera.apply(this.world);
     this.hazardView.update(run.hazards, dt, this.camera.leftEdge());
     this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, {
@@ -378,6 +413,7 @@ export class DriveScreen {
 
   private handle(events: ExploreEvent[]): void {
     for (const event of events) {
+      this.showBossEvent(event);
       switch (event.type) {
         case 'checkpoint':
           this.levelView.raiseFlag(event.index);
@@ -465,6 +501,42 @@ export class DriveScreen {
           break;
         }
       }
+    }
+  }
+
+  /** The boss's doings: bursts, shakes, and a tip the first time it warns of each attack. */
+  private showBossEvent(event: ExploreEvent | BossEvent): void {
+    const view = this.bossView;
+    if (!view) return;
+    switch (event.type) {
+      case 'bossWarning': {
+        if (this.tipsGiven.has(event.attack)) break;
+        this.tipsGiven.add(event.attack);
+        const tip = BOSS_TIPS[event.attack];
+        this.notices.say(isHelicopter(this.options.build) ? tip.helicopter : tip.car, 1.6);
+        break;
+      }
+      case 'bossHurt':
+        view.hit(event.part);
+        break;
+      case 'shieldBroke':
+        view.shieldBroke(event.x, event.y);
+        this.explosion.shakeScreen(0.15);
+        break;
+      case 'bossStomped':
+        view.thud(event.x);
+        this.explosion.shakeScreen(0.3);
+        break;
+      case 'bossCrashed':
+        view.thud(event.x, 2);
+        this.explosion.shakeScreen(0.45);
+        break;
+      case 'lumpLanded':
+        view.lumpLanded(event.x, event.y);
+        break;
+      case 'bossDefeated':
+        this.explosion.blowUp(view.breakApart(), event.x, -0.7);
+        break;
     }
   }
 
@@ -563,7 +635,8 @@ export class DriveScreen {
     this.controls.destroy();
     this.debug?.element.remove();
     this.notices.element.remove();
-    this.cards.element.remove();
+    this.cards?.element.remove();
+    this.bossBar?.element.remove();
     this.healthPanel.element.remove();
     app.stage.removeChild(this.backdrop.root, this.world);
     if (this.snowfall) {

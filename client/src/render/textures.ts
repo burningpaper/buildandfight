@@ -28,12 +28,14 @@ const ROBOT_SVGS = import.meta.glob('../../../art/robots/*.svg', {
 export const TEXTURE_SCALE = 3;
 /** Robot art has 100-170 units to the metre already, so 2x is plenty sharp. */
 export const ROBOT_TEXTURE_SCALE = 2;
+/** The boss is drawn at about 100 units to the metre, so 2x is sharp on an iPad. */
+export const BOSS_TEXTURE_SCALE = 2;
 
 function fileName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1, -'.svg'.length);
 }
 
-async function rasterise(svg: string, scale: number): Promise<Texture> {
+export async function rasterise(svg: string, scale: number): Promise<Texture> {
   const blob = new Blob([svg], { type: 'image/svg+xml' });
   const url = URL.createObjectURL(blob);
   try {

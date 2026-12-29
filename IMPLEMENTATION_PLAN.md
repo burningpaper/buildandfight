@@ -433,7 +433,7 @@ Goal: It looks like the design's boss screen (`reference/3-boss.png`).
 Success Criteria:
 - Screenshots of every attack at iPad size, and the fight and map at iPhone size, next to the design.
 - E2e: the stop is on the map, closed, and says what opens it.
-Status: Not Started
+Status: Complete
 
 ## Stage 20b: The fight together
 Goal: Two players, one Clankosaurus.
@@ -441,7 +441,7 @@ Goal: Two players, one Clankosaurus.
 Success Criteria:
 - Unit: both players' hits count; the boss's health survives the runner dropping out; bad messages are refused.
 - Playwright: both screens show the same boss health, and a player who reloads mid-fight comes back to it.
-Status: Not Started
+Status: In Progress
 
 ## Stage 20c: You did it!
 Goal: A win worth celebrating.

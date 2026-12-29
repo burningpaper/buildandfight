@@ -754,3 +754,131 @@
     }
   }
 }
+
+/* ---------------------------------------------------------------- the boss's panel (reference/3-boss.png) */
+
+.boss-bar {
+  position: absolute;
+  top: calc(20px + var(--safe-top));
+  right: calc(24px + var(--safe-right));
+  /* What's left beside the three buttons in the middle. */
+  width: min(560px, calc(50vw - 160px));
+  padding: 12px 18px 14px;
+  border-radius: var(--radius-m);
+  background: rgba(20, 26, 51, 0.94);
+  z-index: 5;
+  pointer-events: none;
+  animation: dropout-in 420ms var(--ease-spring) both;
+}
+
+.boss-bar__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin-bottom: 9px;
+}
+
+.boss-bar__name {
+  font-family: var(--font-title);
+  font-size: 27px;
+  line-height: 1.15;
+}
+
+.boss-bar__hint {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-soft);
+}
+
+.boss-bar__track,
+.boss-bar__shield {
+  overflow: hidden;
+  background: var(--navy-track);
+}
+
+.boss-bar__track {
+  height: 18px;
+  border-radius: 9px;
+}
+
+.boss-bar__shield {
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 4px;
+}
+
+.boss-bar__fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 200ms var(--ease-out);
+}
+
+.boss-bar__track .boss-bar__fill {
+  background: var(--boss-red);
+}
+
+.boss-bar__shield .boss-bar__fill {
+  background: #c5cddc;
+}
+
+.boss-bar.is-open .boss-bar__hint,
+.boss-bar.is-open .boss-bar__name {
+  color: var(--yellow-light);
+}
+
+.boss-bar.is-open .boss-bar__shield .boss-bar__fill {
+  background: var(--yellow);
+}
+
+.boss-bar.is-hit .boss-bar__track {
+  animation: boss-hit 260ms var(--ease-out);
+}
+
+@keyframes boss-hit {
+  30% {
+    filter: brightness(1.7);
+    transform: scaleY(1.25);
+  }
+}
+
+/* Under the boss's panel, not across it. */
+.drive-notices--boss {
+  top: calc(150px + var(--safe-top));
+}
+
+@media (max-height: 500px) {
+  .drive-notices--boss {
+    top: calc(92px + var(--safe-top));
+  }
+  .boss-bar {
+    top: calc(8px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    width: min(330px, calc(50vw - 110px));
+    padding: 6px 12px 8px;
+  }
+  .boss-bar__top {
+    margin-bottom: 4px;
+  }
+  .boss-bar__name {
+    font-size: 18px;
+  }
+  .boss-bar__hint {
+    font-size: 12px;
+  }
+  .boss-bar__track {
+    height: 11px;
+  }
+  .boss-bar__shield {
+    height: 5px;
+    margin-top: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-bar,
+  .boss-bar.is-hit .boss-bar__track {
+    animation: none;
+  }
+}

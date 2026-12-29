@@ -24,7 +24,7 @@ test('the map shows every level, with the open one ready to go', async ({ browse
   const page = await device(browser);
   await toMap(page);
   const stops = page.locator('.stop');
-  await expect(stops).toHaveCount(11);
+  await expect(stops).toHaveCount(12);
   const hills = page.getByRole('button', { name: /^Level 1, Green Hills\./ });
   await expect(hills).not.toHaveAttribute('aria-disabled');
   // The furthest open level has the focus: Green Hills, or Dusty Dunes once another test finished it.
@@ -64,6 +64,13 @@ test('Moon Base is built, and Cloud Islands opens it', async ({ browser }) => {
   await toMap(page, 'Player 2');
   const moon = page.getByRole('button', { name: /^Level 10, Moon Base\. Low gravity makes jumps huge\..*Finish Cloud Islands to open it\./ });
   await expect(moon).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('the boss is the last stop, and Moon Base opens it', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page, 'Player 2');
+  const boss = page.getByRole('button', { name: /^Boss fight, Clankosaurus\. Break the shield, then hit the red core\..*Finish Moon Base to open it\./ });
+  await expect(boss).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('a closed level says why, and starts nothing', async ({ browser }) => {

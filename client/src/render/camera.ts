@@ -22,6 +22,12 @@ const MOST_LOOK_DOWN = 0.32;
 const GROUND_IN_VIEW_M = 1.5;
 /** ...but never shows more than this many times the usual height, or the car gets too small. */
 const MOST_PULL_BACK = 1.6;
+/** In a boss fight it may pull back further, to show both sides of it. */
+const MOST_FIGHT_PULL_BACK = 1.9;
+/** Room kept beyond the car and the boss at each side, metres. */
+const FIGHT_MARGIN_M = 4.5;
+/** Pulled back, it looks up a little: the extra room is better spent on the sky than the soil. */
+const FIGHT_LOOK_UP = 0.12;
 
 export class Camera {
   x = 0;
@@ -65,6 +71,25 @@ export class Camera {
     if (this.pullsBack) this.followHeight(height, dt);
     const down = Math.min(this.visibleHeight * this.pullBack * MOST_LOOK_DOWN, Math.max(0, height - LOOK_DOWN_ABOVE_M) * LOOK_DOWN);
     this.y += (y - down - this.y) * Math.min(1, dt * 3);
+  }
+
+  /**
+   * A boss fight: keeps the car and the boss both on screen, pulling back as
+   * they get further apart, or you'd never see a warning coming. When even
+   * that isn't enough, the car wins.
+   */
+  followFight(car: { x: number; y: number }, bossX: number, dt: number): void {
+    const usualWidth = this.width / this.usualPixelsPerMetre;
+    const between = Math.abs(car.x - bossX);
+    const target = Math.max(1, Math.min(MOST_FIGHT_PULL_BACK, (between + FIGHT_MARGIN_M * 2) / usualWidth));
+    this.pullBack += (target - this.pullBack) * Math.min(1, dt * 5);
+    this.pixelsPerMetre = this.usualPixelsPerMetre / this.pullBack;
+    const width = this.visibleWidth();
+    const half = width / 2 - FIGHT_MARGIN_M;
+    const middle = Math.max(car.x - half, Math.min(car.x + half, (car.x + bossX) / 2));
+    const ease = Math.min(1, dt * 6);
+    this.x += (middle - width * (0.5 - CAR_SCREEN_X) - this.x) * ease;
+    this.y += (Math.max(0, car.y * 0.5) + FIGHT_LOOK_UP * this.visibleHeight * (this.pullBack - 0.9) - this.y) * Math.min(1, dt * 3);
   }
 
   /** Pulls back until the ground under a high jump is on screen, and comes in again on the way down. */

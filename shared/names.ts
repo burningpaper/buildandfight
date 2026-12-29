@@ -10,6 +10,7 @@ export const BOSS_NAME = 'Clankosaurus';
 /** What players call the steel plate over the boss's red core. */
 export const BOSS_SHIELD_NAME = 'shield';
 export const BOSS_HINT = `Break the ${BOSS_SHIELD_NAME}, then hit the red core`;
+export const BOSS_HINT_OPEN = 'Hit the red core!';
 export const BOSS_NASTIEST_ATTACK = 'Scrap spit';
 
 export const LEVEL_NAME = 'Green Hills';

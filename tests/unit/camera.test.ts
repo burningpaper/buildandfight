@@ -47,3 +47,28 @@ describe('the camera on the moon', () => {
     expect(jumpTo(60, true).pixelsPerMetre).toBeGreaterThan(834 / 13 / 1.61);
   });
 });
+
+describe('the camera in a boss fight', () => {
+  const settle = (carX: number, bossX: number, width = 1194, height = 834) => {
+    const camera = new Camera(13);
+    camera.resize(width, height);
+    camera.snapTo(carX, 0.7);
+    for (let t = 0; t < 5; t += 1 / 60) camera.followFight({ x: carX, y: 0.7 }, bossX, 1 / 60);
+    return camera;
+  };
+
+  it.each([
+    ['side by side', 20, 26],
+    ['from the dip', 11.5, 26],
+    ['from the flag', 0, 26],
+    ['with the boss behind the car', 11.5, -6.5],
+  ])('shows both the car and the boss, %s', (_name, carX, bossX) => {
+    for (const [width, height] of [[1194, 834], [844, 390]] as const) {
+      const camera = settle(carX, bossX, width, height);
+      for (const x of [carX - 1.6, carX + 1.6, bossX - 2, bossX + 2]) {
+        expect(camera.toScreen(x, 1).x).toBeGreaterThan(0);
+        expect(camera.toScreen(x, 1).x).toBeLessThan(width);
+      }
+    }
+  });
+});

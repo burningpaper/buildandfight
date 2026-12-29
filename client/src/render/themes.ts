@@ -64,9 +64,9 @@ export interface LevelTheme {
     craters?: { rim: string; hollow: string };
     strokes: Record<LevelStroke['style'], StrokeStyle>;
   };
-  /** The colour dust puffs are, kicked up from this level's sand (or snow). */
   /** Huge jumps: the camera pulls back so you can see where you'll land. */
   cameraPullsBack?: boolean;
+  /** The colour dust puffs are, kicked up from this level's sand (or snow). */
   dust: string;
   /** Dust hangs about and settles slowly, in low gravity. */
   dustDrifts?: boolean;
@@ -260,12 +260,48 @@ export const MOON_BASE_THEME: LevelTheme = {
   dustDrifts: true,
 };
 
+/** The boss screen (art/world/arena-sky.svg): a purple dusk, a huge orange sun, and a volcano. */
+export const ARENA_THEME: LevelTheme = {
+  sky: { top: '#4b2a6b', bottom: '#4b2a6b' },
+  sun: { kind: 'disc', colour: '#ff8a5c', radius: 170 },
+  sunAt: { x: 0.352, y: 0.396 },
+  clouds: false,
+  // Room above its head for the panel at the top.
+  viewHeightM: 13,
+  rows: [
+    {
+      kind: 'shapes',
+      repeat: 1194,
+      shapes: [
+        { path: 'M0 500L150 330L270 440L440 250H500L690 470L860 330L1194 500V834H0Z', colour: '#35204f' },
+        { path: 'M440 250H500L520 273L496 300L474 268L450 296L424 268Z', colour: '#ff6a3d' },
+      ],
+      parallax: 0.08,
+    },
+  ],
+  ground: {
+    earth: '#2b1a3e',
+    cave: '#35204f',
+    pebble: '#3d2857',
+    strokes: {
+      grass: { colour: '#e8583a', width: 0.3 },
+      rock: { colour: '#e8583a', width: 0.3 },
+      sand: { colour: '#e8583a', width: 0.3 },
+      sinking: { colour: '#e8583a', width: 0.3 },
+      snow: SNOW,
+      ice: ICE,
+    },
+  },
+  dust: '#c98a78',
+};
+
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'green-hills': GREEN_HILLS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
   'frozen-peak': FROZEN_PEAK_THEME,
   'cloud-islands': CLOUD_ISLANDS_THEME,
   'moon-base': MOON_BASE_THEME,
+  clankosaurus: ARENA_THEME,
 };
 
 export function themeFor(level: LevelId): LevelTheme {

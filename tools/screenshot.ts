@@ -10,6 +10,8 @@
  *
  * `clicks` taps through screens first, e.g. "radio=Player 1|button=Play alone"
  * (each is an ARIA role and an accessible name).
+ *
+ * With REDUCE_MOTION=1 in the environment, the page is asked to keep still.
  */
 import { webkit } from '@playwright/test';
 
@@ -31,7 +33,7 @@ async function main(): Promise<void> {
   if (!viewport) throw new Error(`unknown size ${sizeName}`);
   const browser = await webkit.launch();
   try {
-    const page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: true });
+    const page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: true, reducedMotion: process.env.REDUCE_MOTION ? 'reduce' : 'no-preference' });
     page.on('console', (msg) => console.log(`[page ${msg.type()}]`, msg.text()));
     page.on('pageerror', (error) => console.log('[page error]', error.message));
     await page.goto(url);

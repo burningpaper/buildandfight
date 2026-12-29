@@ -270,6 +270,11 @@ async function boot(): Promise<void> {
   const stage = document.getElementById('stage');
   const ui = document.getElementById('ui');
   if (!stage || !ui) throw new Error('page is missing #stage or #ui');
+  if (new URLSearchParams(location.search).get('gallery') === 'boss') {
+    const { showBossGallery } = await import('./dev/bossGallery.ts');
+    await showBossGallery(await createPixiStage(stage), ui);
+    return;
+  }
   if (new URLSearchParams(location.search).get('gallery') === 'robots') {
     // A look at every robot's art and states; loaded only when asked for.
     const { RobotGallery } = await import('./dev/robotGallery.ts');

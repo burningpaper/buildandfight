@@ -230,7 +230,7 @@ export class MapScreen {
     const first = centre('green-hills');
     const bottomEnd = centre('deep-sea');
     const topStart = centre('giants-playroom');
-    const last = centre('dino-volcano');
+    const last = centre('clankosaurus');
     // The bend swings out past the last stops, but never off the edge of the board.
     const roadHalfWidth = parseFloat(getComputedStyle(this.road.querySelector('path')!).strokeWidth) / 2 || 20;
     const bulge = Math.min(bottomEnd.x + (bottomEnd.y - topStart.y) * 0.46, origin.width - roadHalfWidth - 2);
