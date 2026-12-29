@@ -62,7 +62,7 @@ describe('the walker against Clankosaurus', () => {
     const careless = fight(arena(build), stander);
     expect(careless.won).toBe(true);
     expect(careless.wrecks).toBeGreaterThanOrEqual(4);
-    expect(careless.wrecks).toBeLessThanOrEqual(12);
+    expect(careless.wrecks).toBeLessThanOrEqual(24);
     expect(careless.seconds).toBeGreaterThan(seconds);
   });
 

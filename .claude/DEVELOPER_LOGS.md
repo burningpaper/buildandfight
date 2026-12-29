@@ -4,6 +4,20 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Clankosaurus, third round, and the empty chest
+
+The kids found the safe spot. Park at the far end of the arena, hold down Fire, and wait. The dinosaur stood there and took it.
+
+It doesn't stand there any more. It paces, and if you keep your distance it crouches, a red ring appears round your car, and four tonnes of robot lands on it. Its scrap used to fall where you were when its jaw opened, so anyone who was moving was already safe. Now it aims at where you'll be, twice in a row, and stops following you 0.7 seconds before it lets go. That last gap is the whole game. We tried 0.4 and even our careful pilot died, because nobody could get out in time.
+
+It mends, too: a quarter of whatever the last opening cost it, in green sparks, once its shield is back up. Never more than that. A fight that can go backwards for ever isn't hard, it's broken.
+
+For a while our careful pilot did no better than the one that ignores every warning, which looked like an unfair boss. It was a silly pilot: it dodged the first volley by stopping under the second. Taught to look for the clear patch between the marks, it now does best, and hanging back does worst.
+
+Then the volcano's chest opened with nothing inside. The computer had been running the game since before that level existed. The iPads were given the new level, the computer had never heard of its chest, and it kept quiet about it. Now it speaks up, and the chest shuts and says what to do. The mistake was ours twice over: we had built the new level into the folder a running game was serving.
+
+---
+
 ## 2026-12-29 — Stages 50-55: Dino Volcano, and the robot that walks
 
 The floor is lava. It is also rising.

@@ -7,9 +7,12 @@
  *
  * It does one attack at a time. Each begins with a warning of a second or
  * more, and a rest follows. Close by it stomps, or turns its back and swings
- * its tail; further off it spits scrap, or charges the whole arena. A charge
- * ends in the wall: it's stunned, its shield is knocked open, and then it
- * plods home, harmlessly. At half health it roars, once, for robots.
+ * its tail; further off it spits scrap, leaps at them, or charges the whole
+ * arena. A charge ends in the wall: it's stunned, and its shield is knocked
+ * open. Between attacks it paces. At half health it roars, once, for robots.
+ *
+ * Whenever its shield is up again it mends some of what it just lost, so
+ * hits count for most when they keep coming.
  *
  * Which attack comes next depends only on what it has done so far and how far
  * off the player is, so every fight can be replayed in a test.
@@ -25,10 +28,10 @@ import type { Target } from '../cannon.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { carBox, overlaps } from '../robots/boxes.ts';
 import type { Box, Claim, Prey } from '../robots/types.ts';
-import { moveLumps, throwLumps, type Lump, type LumpLanding } from './lumps.ts';
-import { BOSS, CHARGE, SPIT, STOMP, SWEEP, WARNING, type BossAttack } from './numbers.ts';
+import { flightSeconds, moveLumps, throwLumps, type Lump, type LumpLanding } from './lumps.ts';
+import { BOSS, CHARGE, PACE, POUNCE, SPIT, STOMP, SWEEP, WARNING, type BossAttack } from './numbers.ts';
 
-export type BossPhase = 'resting' | 'warning' | 'attacking' | 'stunned' | 'walkingHome' | 'defeated';
+export type BossPhase = 'resting' | 'warning' | 'attacking' | 'stunned' | 'defeated';
 
 /** Everything that changes about it: what one device tells another, and what the screen draws. */
 export interface BossState {
@@ -38,19 +41,25 @@ export interface BossState {
   /** Seconds in this phase; while resting, seconds until the next attack. */
   timer: number;
   x: number;
+  /** How far its feet are off the floor: only in a leap. */
+  y: number;
   facing: 1 | -1;
+  /** Charging or pacing, m/s. */
   speed: number;
   health: number;
   maxHealth: number;
   shield: number;
   /** Seconds the core stays open; 0 while the shield is up. */
   openFor: number;
-  /** Where its scrap will land: where the player was when its jaw opened. */
+  /** Where its scrap, or its leap, will come down. */
   aim: { x: number; y: number } | null;
   /** Where the stomp's shockwave has got to, and which way it runs. */
   wave: { x: number; from: number; direction: 1 | -1 } | null;
   /** Health the core has lost since it opened: enough, and the shield slams shut. */
   lostThisOpening: number;
+  /** The health it can mend back to, and how long its shield has been up since the core was last open. */
+  mendTo: number;
+  covered: number;
   /** How many attacks it has begun: picks the next one. */
   attacks: number;
   roared: boolean;
@@ -60,6 +69,7 @@ export type BossEvent =
   | { type: 'bossWarning'; attack: BossAttack }
   | { type: 'bossStomped'; x: number }
   | { type: 'bossSpat'; lumps: Lump[] }
+  | { type: 'bossLanded'; x: number }
   | { type: 'bossSwept'; x: number }
   | { type: 'bossCrashed'; x: number }
   | { type: 'bossRoared' }
@@ -83,6 +93,10 @@ export const lumpsInSpit = (state: BossState): number => {
   return angry && (state.aim?.y ?? 0) <= BOSS.body.height ? SPIT.moreLumps : SPIT.lumps;
 };
 
+/** Winning health back right now. */
+export const isMending = (state: BossState): boolean =>
+  state.phase !== 'defeated' && state.openFor <= 0 && state.covered >= BOSS.mendAfter && state.health < state.mendTo;
+
 export const SHIELD_ID = 'boss-shield';
 export const CORE_ID = 'boss-core';
 
@@ -91,7 +105,7 @@ const GLIDE_PER_S = 14;
 const JUMP_M = 4;
 
 const NEAR_ATTACKS: readonly BossAttack[] = ['stomp', 'sweep', 'spit'];
-const FAR_ATTACKS: readonly BossAttack[] = ['spit', 'charge', 'spit', 'charge', 'spit'];
+const FAR_ATTACKS: readonly BossAttack[] = ['spit', 'pounce', 'charge', 'spit', 'pounce'];
 
 export class Boss {
   readonly state: BossState;
@@ -102,6 +116,13 @@ export class Boss {
   private leading = true;
   /** Following: where it was last said to be, moving on as it would. */
   private goalX: number;
+  private goalY = 0;
+  /** Where it's pacing to, once it has picked somewhere. */
+  private paceTo: number | null = null;
+  /** How many spots it has paced to: picks the next. */
+  private paces = 0;
+  private leapFrom = 0;
+  private volleysLeft = 0;
   private readonly solid: Body;
   /** Players this attack has already hit: once each is enough. */
   private readonly struck = new Set<string>();
@@ -114,8 +135,8 @@ export class Boss {
     private readonly callRobots: () => void,
   ) {
     this.state = {
-      phase: 'resting', attack: null, timer: BOSS.firstRest, x: place.x, facing: -1, speed: 0,
-      health: BOSS.health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0,
+      phase: 'resting', attack: null, timer: BOSS.firstRest, x: place.x, y: 0, facing: -1, speed: 0,
+      health: BOSS.health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0, mendTo: BOSS.health, covered: 0,
       aim: null, wave: null, attacks: 0, roared: false,
     };
     this.goalX = place.x;
@@ -171,6 +192,7 @@ export class Boss {
     }
     this.toughenFor(preys.length);
     this.tickShield(dt);
+    this.mend(dt);
     this.act(dt, preys);
     this.moveWave(dt, preys);
     this.drill(dt, preys);
@@ -185,7 +207,8 @@ export class Boss {
   playerReturns(someoneFighting: boolean): void {
     if (this.defeated || someoneFighting || !this.leading) return;
     this.lumps.length = 0;
-    Object.assign(this.state, { phase: 'resting', attack: null, timer: BOSS.firstRest, x: this.place.x, facing: -1, speed: 0, aim: null, wave: null });
+    Object.assign(this.state, { phase: 'resting', attack: null, timer: BOSS.firstRest, x: this.place.x, y: 0, facing: -1, speed: 0, aim: null, wave: null });
+    this.paceTo = null;
   }
 
   // ---------------------------------------------------------------- shared with another device
@@ -196,12 +219,17 @@ export class Boss {
     this.leading = true;
     this.claims.length = 0;
     this.state.x = this.goalX;
+    this.state.y = this.goalY;
+    this.leapFrom = this.goalX;
+    this.volleysLeft = 0;
+    this.paceTo = null;
   }
 
   /** Another device runs the boss from now on. `latest` is the last it said, if anything. */
   follow(latest: BossState | null): void {
     this.leading = false;
     this.goalX = this.state.x;
+    this.goalY = this.state.y;
     if (latest) this.hear(latest);
   }
 
@@ -210,10 +238,11 @@ export class Boss {
     // Beaten here stays beaten, if I run it.
     if (this.leading && this.defeated) return;
     if (latest.attacks !== this.state.attacks) this.struck.clear();
-    const { x } = this.state;
+    const { x, y } = this.state;
     Object.assign(this.state, latest);
     this.goalX = latest.x;
-    if (!this.leading && Math.abs(latest.x - x) < JUMP_M) this.state.x = x;
+    this.goalY = latest.y;
+    if (!this.leading && Math.abs(latest.x - x) < JUMP_M) Object.assign(this.state, { x, y });
     if (this.defeated) this.fall();
   }
 
@@ -230,7 +259,9 @@ export class Boss {
     if (state.openFor > 0) state.openFor = Math.max(0.01, state.openFor - dt);
     this.moveGoal(dt);
     state.x += (this.goalX - state.x) * (1 - Math.exp(-dt * GLIDE_PER_S));
+    state.y += (this.goalY - state.y) * (1 - Math.exp(-dt * GLIDE_PER_S));
     if (Math.abs(this.goalX - state.x) < 0.01) state.x = this.goalX;
+    if (state.phase === 'attacking' && state.attack === 'pounce') this.crush(preys);
     if (state.phase === 'attacking' && state.attack === 'sweep') this.swingTail(preys);
     if (state.phase === 'attacking' && state.attack === 'charge') this.strikeBox(this.bodyBox(), preys, CHARGE, state.facing);
     this.moveWave(dt, preys);
@@ -238,13 +269,16 @@ export class Boss {
     this.settleSolid(preys);
   }
 
-  /** Between one word from the other device and the next, it keeps running or plodding. */
+  /** Between one word from the other device and the next, it keeps running, or flying. */
   private moveGoal(dt: number): void {
     const { state, place } = this;
     if (state.phase === 'attacking' && state.attack === 'charge') {
-      this.goalX = Math.max(place.chargeTo, this.goalX + state.facing * state.speed * dt);
-    } else if (state.phase === 'walkingHome') {
-      this.goalX = Math.min(place.x, this.goalX + CHARGE.walkSpeed * dt);
+      this.goalX = Math.max(place.chargeTo, Math.min(place.chargeBackTo, this.goalX + state.facing * state.speed * dt));
+    } else if (state.phase === 'attacking' && state.attack === 'pounce' && state.aim) {
+      const left = Math.max(dt, POUNCE.seconds - state.timer);
+      const t = Math.min(1, state.timer / POUNCE.seconds);
+      this.goalX += (state.aim.x - this.goalX) * Math.min(1, dt / left);
+      this.goalY = 4 * POUNCE.height * t * (1 - t);
     }
   }
 
@@ -257,31 +291,70 @@ export class Boss {
       case 'resting':
         if (!target) return;
         this.face(target.x);
+        this.pace(dt, preys);
         state.timer -= dt;
         if (state.timer <= 0) this.warn(this.choose(target), target);
         return;
       case 'warning':
         state.timer += dt;
+        if (target) this.keepAim(target);
         if (state.timer >= WARNING[state.attack!]) this.strike();
         return;
       case 'attacking':
         state.timer += dt;
         if (state.attack === 'sweep') this.sweep(preys);
+        else if (state.attack === 'pounce') this.leap(preys);
         else this.charge(dt, preys);
         return;
       case 'stunned':
         state.timer += dt;
-        if (state.timer < CHARGE.stunSeconds) return;
-        this.enter('walkingHome');
-        this.face(this.place.x);
-        return;
-      case 'walkingHome': {
-        state.timer += dt;
-        const left = this.place.x - state.x;
-        state.x += Math.sign(left) * Math.min(Math.abs(left), CHARGE.walkSpeed * dt);
-        if (state.x === this.place.x) this.rest();
-      }
+        if (state.timer >= CHARGE.stunSeconds) this.rest();
     }
+  }
+
+  /** The stretch of flat ground nearest to x. */
+  private flatNear(x: number): readonly [number, number] {
+    const off = ([from, to]: readonly [number, number]) => Math.max(from - x, 0, x - to);
+    return this.place.flats.reduce((best, flat) => (off(flat) < off(best) ? flat : best));
+  }
+
+  /** Walks to its next spot, and the one after that, on whichever side of the dip it is. */
+  private pace(dt: number, preys: readonly Prey[]): void {
+    const { state } = this;
+    const [from, to] = this.flatNear(state.x);
+    this.paceTo ??= from + (to - from) * PACE.spots[this.paces % PACE.spots.length]!;
+    const left = this.paceTo - state.x;
+    const next = state.x + Math.sign(left) * Math.min(Math.abs(left), PACE.speed * dt);
+    // It stops short of a car in its way.
+    const blocked = this.isOnCar(this.bodyBox(next), preys) && !this.isOnCar(this.bodyBox(), preys);
+    state.speed = Math.abs(left) > 0.01 && !blocked ? PACE.speed : 0;
+    if (blocked) return;
+    state.x = next;
+    if (state.speed > 0) return;
+    this.paces++;
+    this.paceTo = null;
+  }
+
+  /** While it warns, it keeps its aim on where they'll be; just before it strikes, it stops. */
+  private keepAim(target: Prey): void {
+    const { state } = this;
+    const { attack } = state;
+    if (attack !== 'spit' && attack !== 'pounce') return;
+    const left = WARNING[attack] - state.timer;
+    if (left < (attack === 'spit' ? SPIT.lockSeconds : POUNCE.lockSeconds)) return;
+    this.takeAim(attack, target, left);
+  }
+
+  private takeAim(attack: 'spit' | 'pounce', target: Prey, wait: number): void {
+    const { state, place } = this;
+    const flight = attack === 'spit' ? flightSeconds(this.point(BOSS.mouth), target) : POUNCE.seconds;
+    const ahead = Math.max(place.chargeTo - 2, Math.min(place.chargeBackTo + 2, target.x + target.vx * (wait + flight)));
+    if (attack === 'spit') {
+      state.aim = { x: ahead, y: target.y };
+      return;
+    }
+    const [from, to] = this.flatNear(ahead);
+    state.aim = { x: Math.max(from, Math.min(to, ahead)), y: 0 };
   }
 
   private choose(target: Prey): BossAttack {
@@ -291,9 +364,7 @@ export class Boss {
     if (this.isOverhead(target)) return 'spit';
     const near = Math.abs(target.x - state.x) < BOSS.nearM;
     const list = near ? NEAR_ATTACKS : FAR_ATTACKS;
-    const attack = list[state.attacks % list.length]!;
-    // It charges away from its own wall, never into it.
-    return attack === 'charge' && target.x > state.x ? 'spit' : attack;
+    return list[state.attacks % list.length]!;
   }
 
   private isOverhead(target: Prey): boolean {
@@ -304,7 +375,10 @@ export class Boss {
     this.enter('warning');
     this.state.attack = attack;
     this.state.attacks++;
-    if (attack === 'spit') this.state.aim = { x: target.x, y: target.y };
+    this.state.speed = 0;
+    this.paceTo = null;
+    if (attack === 'spit') this.volleysLeft = this.isOverhead(target) ? 1 : SPIT.volleys;
+    if (attack === 'spit' || attack === 'pounce') this.takeAim(attack, target, WARNING[attack]);
     // To swing its tail at you, it turns its back.
     if (attack === 'sweep') this.state.facing = this.state.facing === 1 ? -1 : 1;
     this.events.push({ type: 'bossWarning', attack });
@@ -321,9 +395,15 @@ export class Boss {
     }
     if (state.attack === 'spit') {
       const lumps = throwLumps(this.point(BOSS.mouth), state.aim!, lumpsInSpit(state));
-      state.aim = null;
       this.lumps.push(...lumps);
       this.events.push({ type: 'bossSpat', lumps: lumps.map((lump) => ({ ...lump })) });
+      this.volleysLeft--;
+      if (this.volleysLeft > 0) {
+        // Its jaw stays open: straight on to the next, aimed afresh.
+        state.timer = WARNING.spit - SPIT.againSeconds;
+        return;
+      }
+      state.aim = null;
       return this.rest();
     }
     if (state.attack === 'roar') {
@@ -336,6 +416,7 @@ export class Boss {
     this.enter('attacking');
     state.attack = attack;
     state.speed = 0;
+    this.leapFrom = state.x;
     if (attack === 'sweep') this.events.push({ type: 'bossSwept', x: state.x });
   }
 
@@ -355,13 +436,38 @@ export class Boss {
     this.strikeBox({ minX: Math.min(state.x, reach), maxX: Math.max(state.x, reach), minY: this.place.y + 0.1, maxY: this.place.y + SWEEP.height }, preys, SWEEP, behind);
   }
 
+  /** Up in an arc, and down where it aimed. Landing sends a shockwave towards the nearest player. */
+  private leap(preys: readonly Prey[]): void {
+    const { state } = this;
+    const t = Math.min(1, state.timer / POUNCE.seconds);
+    state.x = this.leapFrom + (state.aim!.x - this.leapFrom) * t;
+    state.y = 4 * POUNCE.height * t * (1 - t);
+    this.crush(preys);
+    if (t < 1) return;
+    const target = this.nearest(preys);
+    if (target) this.face(target.x);
+    state.aim = null;
+    const from = state.x + state.facing * BOSS.body.ahead;
+    state.wave = { x: from, from, direction: state.facing };
+    this.events.push({ type: 'bossLanded', x: state.x });
+    this.rest();
+  }
+
+  /** On its way down, it hurts whoever is under it. */
+  private crush(preys: readonly Prey[]): void {
+    const { state } = this;
+    if (state.timer < POUNCE.seconds * 0.6) return;
+    this.strikeBox(this.bodyBox(), preys, POUNCE, state.facing);
+  }
+
   private charge(dt: number, preys: readonly Prey[]): void {
     const { state } = this;
     state.speed = Math.min(CHARGE.speed, state.speed + CHARGE.acceleration * dt);
     state.x += state.facing * state.speed * dt;
     this.strikeBox(this.bodyBox(), preys, CHARGE, state.facing);
-    if (state.x > this.place.chargeTo) return;
-    state.x = this.place.chargeTo;
+    const wall = state.facing === -1 ? this.place.chargeTo : this.place.chargeBackTo;
+    if ((wall - state.x) * state.facing > 0) return;
+    state.x = wall;
     state.speed = 0;
     this.events.push({ type: 'bossCrashed', x: state.x + state.facing * BOSS.body.ahead });
     this.enter('stunned');
@@ -409,7 +515,17 @@ export class Boss {
     if (state.openFor <= 0) this.closeShield();
   }
 
+  /** Its shield is up: some of what it lost comes back. */
+  private mend(dt: number): void {
+    const { state } = this;
+    state.covered = state.openFor > 0 ? 0 : state.covered + dt;
+    if (!isMending(state)) return;
+    state.health = Math.min(state.mendTo, state.health + state.maxHealth * BOSS.mendPerSecond * dt);
+  }
+
   private closeShield(): void {
+    this.state.mendTo = this.state.health + this.state.lostThisOpening * BOSS.mendShare;
+    this.state.covered = 0;
     this.state.openFor = 0;
     this.state.shield = fullShield(this.state);
     this.events.push({ type: 'shieldClosed' });
@@ -472,6 +588,7 @@ export class Boss {
     const full = BOSS.health * (players > 1 ? BOSS.togetherHealth : 1);
     if (Math.abs(state.maxHealth - full) < 0.01) return;
     state.health = (state.health / state.maxHealth) * full;
+    state.mendTo = (state.mendTo / state.maxHealth) * full;
     const shieldShare = state.shield / fullShield(state);
     state.maxHealth = full;
     state.shield = shieldShare * fullShield(state);
@@ -481,12 +598,12 @@ export class Boss {
 
   /** A point of its body in the world, whichever way it faces. */
   private point({ ahead, up }: { ahead: number; up: number }): { x: number; y: number } {
-    return { x: this.state.x + this.state.facing * ahead, y: this.place.y + up };
+    return { x: this.state.x + this.state.facing * ahead, y: this.place.y + this.state.y + up };
   }
 
-  private bodyBox(): Box {
-    const { x } = this.state;
-    return { minX: x - BOSS.body.behind, maxX: x + BOSS.body.ahead, minY: this.place.y + 0.1, maxY: this.place.y + BOSS.height };
+  private bodyBox(x = this.state.x): Box {
+    const feet = this.place.y + this.state.y;
+    return { minX: x - BOSS.body.behind, maxX: x + BOSS.body.ahead, minY: feet + 0.1, maxY: feet + BOSS.height };
   }
 
   private face(x: number): void {
@@ -509,16 +626,23 @@ export class Boss {
     return body;
   }
 
+  private isOnCar(box: Box, preys: readonly Prey[]): boolean {
+    return preys.some((p) => p.alive() && overlaps(box, carBox(p)));
+  }
+
   /**
-   * At its own end it's solid. On the move it isn't, so it can't squash a car
-   * into the floor, and it doesn't turn solid again on top of one.
+   * On its feet it's solid. Charging or leaping it isn't, so it can't squash a car
+   * into the floor, and it never turns solid on top of one.
    */
   private settleSolid(preys: readonly Prey[]): void {
-    const standing = this.state.x === this.place.x && !this.defeated;
-    if (!standing) {
+    const { phase, attack, x } = this.state;
+    const rushing = phase === 'attacking' && (attack === 'charge' || attack === 'pounce');
+    if (rushing || this.defeated) {
       if (this.solid.isActive()) this.solid.setActive(false);
-    } else if (!this.solid.isActive() && !preys.some((p) => p.alive() && overlaps(this.bodyBox(), carBox(p)))) {
-      this.solid.setActive(true);
+      return;
     }
+    if (this.isOnCar(this.bodyBox(), preys)) return;
+    if (this.solid.getPosition().x !== x) this.solid.setPosition(new Vec2(x, this.place.y + BOSS.body.height / 2));
+    if (!this.solid.isActive()) this.solid.setActive(true);
   }
 }

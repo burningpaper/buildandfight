@@ -49,6 +49,8 @@ export function lastChosenProfile(): ProfileId | null {
 export interface ChestOpened {
   chestId: string;
   found: PrizeId | null;
+  /** The server has never heard of this chest: it was started before the game was last changed. */
+  unknown?: boolean;
 }
 
 export class ProfileClient {
@@ -78,6 +80,9 @@ export class ProfileClient {
       connection.on('collection', ({ collection, found, chestId }) => {
         this.replace({ ...this.profile, ...collection });
         if (chestId) for (const listener of this.chestListeners) listener({ chestId, found });
+      }),
+      connection.on('unknownChest', ({ chestId }) => {
+        for (const listener of this.chestListeners) listener({ chestId, found: null, unknown: true });
       }),
     );
   }

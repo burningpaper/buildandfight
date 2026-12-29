@@ -1128,6 +1128,49 @@ Notes:
 - Lava rises at 0.6 times the speed for a walker. At full speed a walker could not get through the deep hollow at all.
 - Pillars, bombs and packs needed no change. Pairs (walker with a car, walker with a helicopter) finish every long level.
 
+## Stage 56: Clankosaurus, twice as hard
+Goal: Hanging back and shooting no longer works (asked for 2026-12-29).
+- It heals part of what it lost whenever its shield is up again.
+- Its scrap follows you, aims where you're going, and comes in volleys.
+- It paces between attacks, and leaps at anyone who keeps their distance.
+
+Success Criteria:
+- Player 1's own car (two cannons, a shield) has about twice as hard a time as before (it won in about 2 minutes with 2 wrecks), from any distance.
+- Every attack still warns first and can be dodged; every body can still win. Works on two devices.
+
+Status: Complete (2026-12-29). Measured with practice pilots:
+| Vehicle | Hanging back, before | Hanging back, now | Careful, now |
+|---|---|---|---|
+| Player 1's car | 130 s, 4 wrecks | 214 s, 11 wrecks | 268 s, 8 wrecks |
+| Two-cannon helicopter | 205 s, 11 wrecks | 226 s, 14 wrecks | 204 s, 6 wrecks |
+| Starter car | 452 s, 12 wrecks | not beaten in 15 min | 559 s, 11 wrecks |
+
+## Stage 57: Chests that open empty
+Goal: A chest never just opens with nothing in it (reported 2026-12-29 on Dino Volcano).
+- Cause: the game on the computer had been running since before the level was built, so it had never heard of its chest. Nothing was lost.
+- Now the chest shuts again and says to stop the game on the computer and start it again.
+
+Status: Complete
+
+# Milestone 13: Living backgrounds
+
+The user's animated designs (2026-12-29, the design canvas's level screens). The same drawings, painted by the same code, in a level a kilometre long. They replace the flat backdrops, and the eruption drawn for Dino Volcano earlier the same day.
+
+How: still layers are painted once with the design's own code, made to repeat without a seam, and slid along by the graphics chip. Only what moves is redrawn. Redrawing whole screens, as the design's page does, would be too slow on an iPad with a game in front.
+
+## Stage 58: The paint box, and Dino Volcano
+Goal: The volcano screen as designed: painted mountains, smoke, lightning, lava streams, rocks, lava with crust and bubbles, embers.
+Success Criteria: Matches the design side by side on iPad and iPhone; no seams along the level; still under Reduce Motion; no slower than before.
+Status: In Progress
+
+## Stage 59: The other six
+Goal: Green Hills, Dusty Dunes, Frozen Peak, Cloud Islands, Moon Base and the arena.
+Status: Not Started
+
+## Stage 60: The ground
+Goal: Layered soil with stones, and thick grass, sand, snow, moon dust or rock along the top, as designed, in every level.
+Status: Not Started
+
 ---
 
 ## Decisions (agreed 2026-12-27)

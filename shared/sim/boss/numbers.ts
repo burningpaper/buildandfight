@@ -36,6 +36,14 @@ export const BOSS = {
    * twice, on the shield and on the core.
    */
   mostPerOpening: 1 / 8,
+  /**
+   * With its shield up again it mends: this much of what the last opening
+   * cost it, no more, so a slow player still gets there. It starts after a
+   * moment, at this share of its full health a second.
+   */
+  mendShare: 0.25,
+  mendAfter: 1.5,
+  mendPerSecond: 0.005,
   shellOnShield: 4,
   shellOnCore: 10,
   drillPerSecond: 40,
@@ -50,17 +58,18 @@ export const BOSS = {
   nearM: 9,
 } as const;
 
-export type BossAttack = 'stomp' | 'spit' | 'sweep' | 'charge' | 'roar';
+export type BossAttack = 'stomp' | 'spit' | 'sweep' | 'charge' | 'roar' | 'pounce';
 
 /** How long each attack warns before it can hurt. */
-export const WARNING: Record<BossAttack, number> = { stomp: 1.5, spit: 1, sweep: 1.2, charge: 1.5, roar: 1.5 };
+export const WARNING: Record<BossAttack, number> = { stomp: 1.5, spit: 1, sweep: 1.2, charge: 1.5, roar: 1.5, pounce: 1.2 };
 
 /** The shockwave runs along the ground from its front foot. */
 export const STOMP = { speed: 9, length: 7, width: 0.8, height: 0.6, damage: 34, shove: 5, shoveUp: 4 } as const;
 
 /**
- * Lumps of scrap at where you were when its jaw opened: three, or
- * five once it's angry. Too heavy for a shield on the nose to
+ * Lumps of scrap at where you'll be if you carry on as you are: three, or
+ * five once it's angry. It follows you until the last moment, so what saves
+ * you is changing your mind late: stop, or turn back. Too heavy for a shield on the nose to
  * stop outright, or hovering behind one was a fight without a scratch.
  */
 export const SPIT = {
@@ -70,15 +79,20 @@ export const SPIT = {
   spread: 1.6,
   /** Five come down wider apart, so they can't all land on one car. */
   wideSpread: 2.4,
-  speed: 11,
-  leastSeconds: 0.7,
-  mostSeconds: 1.5,
+  speed: 14,
+  leastSeconds: 0.65,
+  mostSeconds: 1.3,
   /** Landing beside a car hurts it too, this close. */
   splash: 0.7,
-  damage: 18,
+  damage: 15,
   lumps: 3,
   moreLumps: 5,
   lifeSeconds: 5,
+  /** It stops following you this long before it spits. */
+  lockSeconds: 0.7,
+  /** Spits in one go; the second only warns this long. */
+  volleys: 2,
+  againSeconds: 0.75,
 } as const;
 
 /** The tail, swung low behind it while its back is turned. */
@@ -91,6 +105,13 @@ export const CHARGE = {
   shove: 6,
   shoveUp: 7,
   stunSeconds: 4,
-  /** Then it plods back to its own end. */
-  walkSpeed: 4.5,
 } as const;
+
+/** Between attacks it paces about, never standing where you last aimed. */
+export const PACE = { speed: 4.5, /** Where on its stretch of flat ground it goes next, 0 to 1, in turn. */ spots: [0.15, 0.85, 0.45, 1, 0] } as const;
+
+/**
+ * A leap at whoever is keeping their distance. It comes down on flat ground
+ * only, so the dip is safe from its feet and from the shockwave they make.
+ */
+export const POUNCE = { seconds: 0.9, height: 3.6, lockSeconds: 0.45, damage: 45, shove: 7, shoveUp: 6 } as const;

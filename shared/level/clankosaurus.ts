@@ -2,6 +2,9 @@
  * The arena: the last stop on the map, where Clankosaurus lives. Not a long
  * level but one fight, about 43 m from wall to wall, with one flag.
  *
+ * It paces about on the flat either side of the dip, and leaps from one to the
+ * other, so there's no far end to be safe at.
+ *
  * The dip in the floor is the only place to hide. It's just deep enough for a
  * car to sit below the boss's feet, so a charge or a swinging tail passes
  * over it. Scrap spit doesn't: stay in there too long and it lands on you.
@@ -18,7 +21,7 @@ const DIP = { start: 5, floor: 9.2, floorEnd: 13.8, end: 18, depth: 1.85 } as co
 /** Room above a standing boss for a helicopter to fly over it. */
 const CEILING_M = 8;
 
-const BOSS_PLACE: LevelBoss = { x: 26, y: 0, chargeTo: LEFT + 3.5 };
+const BOSS_PLACE: LevelBoss = { x: 26, y: 0, chargeTo: LEFT + 3.5, chargeBackTo: RIGHT - 3.5, flats: [[LEFT + 3.5, 3], [19.5, 26]] };
 
 function buildArena(): LevelData {
   const b = new LevelBuilder('clankosaurus', LEFT, 0, 'rock', 20);

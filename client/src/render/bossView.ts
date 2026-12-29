@@ -7,7 +7,7 @@
  * so circles stay round (see DustView).
  */
 import { Container, Graphics } from 'pixi.js';
-import { BOSS, SPIT, STOMP, SWEEP, fullShield, lumpsInSpit, spreadOf, type BossState, type Lump } from '../../../shared/sim/boss/index.ts';
+import { BOSS, POUNCE, SPIT, STOMP, SWEEP, fullShield, isMending, lumpsInSpit, spreadOf, WARNING, type BossState, type Lump } from '../../../shared/sim/boss/index.ts';
 import { BossRig, type BossTextures } from './bossRig.ts';
 import type { CarPiece } from './vehicleView.ts';
 
@@ -40,6 +40,7 @@ const SCRAP = 0x7d879c;
 const SCRAP_DARK = 0x454e63;
 const DUST = 0xc98a78;
 const STAR = 0xffd23f;
+const MEND = 0x7dff9b;
 
 export class BossView {
   readonly root = new Container();
@@ -127,6 +128,13 @@ export class BossView {
         const tip = x + state.facing * 0.8 * CM;
         g.poly([x, -0.25 * CM, tip, 0.15 * CM, x, 0.55 * CM]).fill({ color: GLOW, alpha: 0.95 - i * 0.12 });
       }
+    } else if (state.attack === 'pounce' && state.aim) {
+      // Where it will come down, filling up until it springs.
+      const { x } = state.aim;
+      const wide = (BOSS.body.ahead + BOSS.body.behind) / 2;
+      g.ellipse(x * CM, 0, wide * CM, 0.42 * CM).stroke({ color: DANGER, width: 0.14 * CM, alpha: 0.95 });
+      const full = Math.min(1, state.timer / (WARNING.pounce - POUNCE.lockSeconds));
+      g.ellipse(x * CM, 0, wide * full * CM, 0.42 * full * CM).fill({ color: DANGER, alpha: pulse * 0.7 });
     } else if (state.attack === 'spit' && state.aim) {
       const { x, y } = state.aim;
       const lumps = lumpsInSpit(state);
@@ -139,7 +147,7 @@ export class BossView {
 
   /** The eye, which burns brighter once it's angry, and the glow in its mouth before it spits. */
   private drawFace(g: Graphics, { state, angry, corePoint }: BossScene): void {
-    const at = (ahead: number, up: number) => ({ x: (state.x + state.facing * ahead) * CM, y: -up * CM });
+    const at = (ahead: number, up: number) => ({ x: (state.x + state.facing * ahead) * CM, y: -(state.y + up) * CM });
     if (angry && state.phase !== 'stunned') {
       const eye = at(1.8, 4.38);
       const size = this.calm ? 0.5 : 0.48 + 0.08 * Math.sin(this.clock * 7);
@@ -157,6 +165,16 @@ export class BossView {
       for (let i = 0; i < 3; i++) {
         const t = this.calm ? (i + 1) / 3 : (this.clock * 1.4 + i / 3) % 1;
         g.circle(mouth.x, mouth.y, (0.5 + 2.6 * t) * CM).stroke({ color: HOT, width: 0.14 * CM, alpha: 0.7 * (1 - t * 0.8) });
+      }
+    }
+    if (isMending(state)) {
+      // Green sparks climbing up it: it's winning health back.
+      for (let i = 0; i < 7; i++) {
+        const t = this.calm ? (i + 0.5) / 7 : (this.clock * 0.7 + i / 7) % 1;
+        const spark = at(Math.sin(i * 2.4) * 1.5, 0.6 + 3.6 * t);
+        const size = 0.26 * CM;
+        const alpha = Math.sin(Math.PI * t) * 0.95;
+        g.rect(spark.x - size, spark.y - size * 0.32, size * 2, size * 0.64).rect(spark.x - size * 0.32, spark.y - size, size * 0.64, size * 2).fill({ color: MEND, alpha });
       }
     }
     if (state.openFor > 0) {

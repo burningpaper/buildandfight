@@ -33,6 +33,12 @@ const flyer = (parts: Build['parts']): Build => ({ parts: { middle: 'cabin', bac
 export const SHIELD_FLYER = flyer({ rearDeck: 'engine', bonnet: 'cannon', cabinRoof: 'wing', nose: 'shield', rotor: 'turbo' });
 export const TWO_CANNON_FLYER = flyer({ rearDeck: 'cannon', cabinRoof: 'cannon', bonnet: 'engine', nose: 'drill' });
 
+/** The car Player 1 beat Clankosaurus with from the far end of the arena (2026-12-29). */
+export const TWO_CANNON_CAR: Build = {
+  parts: { middle: 'cabin', bonnet: 'cannon', rearDeck: 'cannon', nose: 'shield', back: 'booster', rearAxle: 'wheel', frontAxle: 'wheel' },
+  springs: {},
+};
+
 /** Flies this high above the ground, and comes down low to fight Snapjaw. */
 export function pilot(height: number, fire: boolean) {
   return (run: ExploreRun): RunControls => {

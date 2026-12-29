@@ -115,9 +115,9 @@ function isRobotEvent(v: unknown): boolean {
   return v.player === undefined || isId(v.player);
 }
 
-const PHASES: Record<BossPhase, true> = { resting: true, warning: true, attacking: true, stunned: true, walkingHome: true, defeated: true };
-const ATTACKS: Record<BossAttack, true> = { stomp: true, spit: true, sweep: true, charge: true, roar: true };
-const BOSS_NUMBERS = ['timer', 'x', 'speed', 'health', 'maxHealth', 'shield', 'openFor', 'lostThisOpening', 'attacks'] as const satisfies readonly (keyof BossState)[];
+const PHASES: Record<BossPhase, true> = { resting: true, warning: true, attacking: true, stunned: true, defeated: true };
+const ATTACKS: Record<BossAttack, true> = { stomp: true, spit: true, sweep: true, charge: true, roar: true, pounce: true };
+const BOSS_NUMBERS = ['timer', 'x', 'y', 'speed', 'health', 'maxHealth', 'shield', 'openFor', 'lostThisOpening', 'mendTo', 'covered', 'attacks'] as const satisfies readonly (keyof BossState)[];
 
 const isOneOf = (v: unknown, all: object) => typeof v === 'string' && Object.hasOwn(all, v);
 
@@ -128,8 +128,8 @@ function isBossState(v: unknown): boolean {
   if (needsAttack ? !isOneOf(v.attack, ATTACKS) : v.attack !== null) return false;
   if (v.facing !== 1 && v.facing !== -1) return false;
   if (v.aim !== null && !(isObject(v.aim) && numbers(v.aim, ['x', 'y']))) return false;
-  // Taking over in the middle of a spit, a device needs somewhere to throw it.
-  if (v.attack === 'spit' && v.aim === null) return false;
+  // Taking over in the middle of a spit or a leap, a device needs to know where it's going.
+  if ((v.attack === 'spit' || v.attack === 'pounce') && v.aim === null) return false;
   return v.wave === null || (isObject(v.wave) && numbers(v.wave, ['x', 'from']) && (v.wave.direction === 1 || v.wave.direction === -1));
 }
 
@@ -138,6 +138,7 @@ const BOSS_EVENTS: Record<Exclude<BossEvent['type'], 'lumpLanded'>, (v: Raw) => 
   bossWarning: (v) => isOneOf(v.attack, ATTACKS),
   bossStomped: (v) => numbers(v, ['x']),
   bossSpat: (v) => listOf(v.lumps, (lump) => isObject(lump) && numbers(lump, FLIGHT)),
+  bossLanded: (v) => numbers(v, ['x']),
   bossSwept: (v) => numbers(v, ['x']),
   bossCrashed: (v) => numbers(v, ['x']),
   bossRoared: () => true,

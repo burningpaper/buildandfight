@@ -828,6 +828,15 @@
   color: var(--yellow-light);
 }
 
+/* Winning health back: green, so it's clear why the bar is going the wrong way. */
+.boss-bar.is-mending .boss-bar__track .boss-bar__fill {
+  background: #46d17a;
+}
+
+.boss-bar.is-mending .boss-bar__hint {
+  color: #8ff0b0;
+}
+
 .boss-bar.is-open .boss-bar__shield .boss-bar__fill {
   background: var(--yellow);
 }

@@ -1,7 +1,8 @@
 /**
  * Dino Volcano's own things on screen, from the design's LevelVolcano
  * artboard: bright orange lava with a yellow skin and yellow streaks sliding
- * along it, and dark stone pillars with wide mauve caps.
+ * along it, and dark stone pillars with wide mauve caps. Bubbles swell and pop
+ * on the lava, and it spits.
  *
  * A pillar with orange cracks in it is one that crumbles, so you can tell
  * before you land. When somebody does, the cracks spread and glow and it
@@ -32,6 +33,8 @@ const SKIN_M = 0.22;
 const LAVA_DEPTH_M = 40;
 const STREAK_EVERY_M = 5.5;
 const STREAK_SPEED = 0.7;
+const BUBBLE_EVERY_M = 2.4;
+const DROP_GRAVITY = 9;
 const CAP_M = 0.32;
 /** The cap sticks out this far past the stone on each side... */
 const CAP_LIP_M = 0.12;
@@ -40,6 +43,12 @@ const WAIST = { in: 0.9, down: 9 } as const;
 /** How far a pillar has to go to be out of sight under the lava, metres. */
 const SUNK_M = 14;
 const FALL_ACCEL = 26;
+
+/** A number from 0 to 1 that looks random, but is always the same for the same bubble. */
+const scatter = (i: number, salt: number) => {
+  const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
 
 interface View {
   left: number;
@@ -68,7 +77,10 @@ export class VolcanoView {
     this.stones.clear();
     this.flood.clear();
     const seen = (from: number, to: number) => to > view.left - 2 && from < view.left + view.width + 2;
-    for (const pool of lava.pools) if (seen(pool.from, pool.to)) this.drawLava(pool);
+    for (const pool of lava.pools) if (seen(pool.from, pool.to)) {
+      this.drawLava(pool);
+      this.drawBubbling(pool, seen);
+    }
     for (const pillar of pillars.pillars) {
       const left = pillar.top[0]![0];
       const right = pillar.top.at(-1)![0];
@@ -76,6 +88,38 @@ export class VolcanoView {
       this.drawPillar(pillar);
       const pool = lava.pools.find((p) => left > p.from && right < p.to);
       if (pool) this.drawFlood(pillar, pool);
+    }
+  }
+
+  /**
+   * Bubbles and spurts, each at its own spot and in its own time. Where and
+   * when come from the clock alone, so there's nothing to keep track of.
+   */
+  private drawBubbling(pool: LavaPool, seen: (from: number, to: number) => boolean): void {
+    if (this.calm) return;
+    const g = this.lava;
+    for (let i = 0; pool.from + (i + 1) * BUBBLE_EVERY_M < pool.to; i++) {
+      const x = pool.from + (i + 0.35 + 0.5 * scatter(i, 1)) * BUBBLE_EVERY_M;
+      if (!seen(x, x)) continue;
+      const cycle = 2.2 + 2.4 * scatter(i, 2);
+      const t = ((this.clock + 9 * scatter(i, 3)) % cycle) / cycle;
+      const size = 0.22 + 0.24 * scatter(i, 4);
+      const at = (dx: number, up: number) => [(x + dx) * CM, (-pool.y - up) * CM] as const;
+      if (t < 0.6) {
+        const grown = t / 0.6;
+        g.ellipse(...at(0, 0), size * grown * CM, size * 1.1 * grown * CM).fill(LAVA_COLOUR).stroke({ color: SKIN, width: 0.08 * CM });
+        continue;
+      }
+      // Pop: drops fly up and fall back in. Every third one is a real spurt.
+      const spurt = i % 3 === 0;
+      const drops = spurt ? 7 : 3;
+      const seconds = (t - 0.6) * cycle;
+      for (let d = 0; d < drops; d++) {
+        const up = (spurt ? 3.6 + 3 * scatter(i, d + 5) : 2) * seconds - 0.5 * DROP_GRAVITY * seconds * seconds;
+        if (up < 0) continue;
+        const dx = (d / (drops - 1) - 0.5) * (spurt ? 2.2 : 1.8) * seconds;
+        g.circle(...at(dx, up), (spurt ? 0.15 : 0.09) * CM).fill(d % 2 ? SKIN : LAVA_COLOUR);
+      }
     }
   }
 

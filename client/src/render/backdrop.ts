@@ -6,6 +6,8 @@
 import { Container, FillGradient, Graphics, Sprite } from 'pixi.js';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 import { drawEarth } from './earth.ts';
+import { Eruption } from './eruption.ts';
+import { Pterosaurs } from './pterosaurs.ts';
 import { Stars } from './stars.ts';
 import type { BackdropRow, HillRow, LevelTheme, ShapeRow } from './themes.ts';
 
@@ -15,6 +17,7 @@ const ARTBOARD_HEIGHT = 834;
 interface Row {
   style: BackdropRow;
   graphics: Graphics;
+  eruptions: Eruption[];
   /** The row repeats every `period` pixels, so sliding it never shows a seam. */
   period: number;
 }
@@ -26,13 +29,17 @@ export class Backdrop {
   private readonly stars: Stars | null;
   private readonly clouds: Sprite[] = [];
   private readonly rows: Row[];
+  private readonly pterosaurs: Pterosaurs | null;
+  private lastTime: number | null = null;
   private width = 0;
   private height = 0;
 
   constructor(
     textures: TextureSet,
     private readonly theme: LevelTheme,
-    calm = false,
+    private readonly calm = false,
+    /** Called as a volcano's big eruption begins. */
+    onEruption: () => void = () => {},
   ) {
     this.root.addChild(this.sky);
     this.stars = theme.stars ? new Stars(calm) : null;
@@ -45,8 +52,17 @@ export class Backdrop {
       this.clouds.push(cloud);
       this.root.addChild(cloud);
     }
-    this.rows = theme.rows.map((style) => ({ style, graphics: new Graphics(), period: 1 }));
-    for (const row of this.rows) this.root.addChild(row.graphics);
+    this.rows = theme.rows.map((style) => ({ style, graphics: new Graphics(), eruptions: [], period: 1 }));
+    this.pterosaurs = theme.pterosaurs ? new Pterosaurs(calm) : null;
+    this.rows.forEach((row, i) => {
+      this.root.addChild(row.graphics);
+      const vents = row.style.kind === 'shapes' ? (row.style.vents ?? []) : [];
+      // Only the biggest is near enough to feel.
+      const biggest = Math.max(...vents.map((v) => v.size));
+      row.eruptions = vents.map((vent) => new Eruption(vent, calm, vent.size === biggest ? onEruption : undefined));
+      for (const { root } of row.eruptions) this.root.addChild(root);
+      if (i === 0 && this.pterosaurs) this.root.addChild(this.pterosaurs.root);
+    });
   }
 
   resize(width: number, height: number): void {
@@ -71,8 +87,10 @@ export class Backdrop {
     for (const row of this.rows) {
       row.period = row.style.kind === 'hills' ? Math.round(width * 1.2) : Math.round(row.style.repeat * unit);
       if (row.style.kind === 'hills') drawHills(row.graphics, row.period, width, height, unit, row.style);
-      else drawShapes(row.graphics, row.period, width, unit, row.style);
+      else drawShapes(row.graphics, row.period, width, unit, row.style, this.calm);
+      for (const { root } of row.eruptions) root.scale.set(unit);
     }
+    this.pterosaurs?.root.scale.set(unit);
     this.clouds.forEach((cloud, i) => {
       cloud.scale.set((unit / TEXTURE_SCALE) * (i % 2 ? 0.7 : 1));
       cloud.y = height * (0.18 + 0.1 * (i % 3));
@@ -83,9 +101,16 @@ export class Backdrop {
   update(cameraX: number, pixelsPerMetre: number, time: number): void {
     const px = cameraX * pixelsPerMetre;
     this.stars?.update(px, time);
-    for (const { graphics, period, style } of this.rows) {
+    const dt = this.lastTime === null ? 0 : Math.max(0, Math.min(0.1, time - this.lastTime));
+    this.lastTime = time;
+    for (const { graphics, eruptions, period, style } of this.rows) {
       graphics.x = -((((px * style.parallax) % period) + period) % period);
+      for (const eruption of eruptions) {
+        eruption.root.x = graphics.x;
+        eruption.update(dt, time);
+      }
     }
+    this.pterosaurs?.update(time, (this.width * ARTBOARD_HEIGHT) / Math.max(1, this.height));
     const span = this.width + 400;
     this.clouds.forEach((cloud, i) => {
       const x = i * (span / this.clouds.length) - px * 0.05 + time * 6;
@@ -114,10 +139,10 @@ function drawHills(g: Graphics, period: number, width: number, height: number, u
 }
 
 /** The artboard's shapes, repeated every `period` pixels across a screen and a period. */
-function drawShapes(g: Graphics, period: number, width: number, unit: number, style: ShapeRow): void {
+function drawShapes(g: Graphics, period: number, width: number, unit: number, style: ShapeRow, calm: boolean): void {
   g.clear();
   for (let x = 0; x < period + width; x += period) {
-    for (const shape of style.shapes) {
+    for (const shape of calm ? [...style.shapes, ...(style.calmShapes ?? [])] : style.shapes) {
       for (const polygon of straightPath(shape.path)) {
         g.poly(polygon.flatMap(([px, py]) => [x + px * unit, py * unit])).fill(shape.colour);
       }

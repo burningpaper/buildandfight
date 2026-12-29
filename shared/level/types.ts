@@ -115,6 +115,10 @@ export interface LevelBoss {
   x: number;
   y: number;
   chargeTo: number;
+  /** ...and to here when it charges the other way. */
+  chargeBackTo: number;
+  /** The flat stretches it paces on and lands on, each from one x to another. */
+  flats: readonly (readonly [number, number])[];
 }
 
 export interface LevelData {

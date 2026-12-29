@@ -1,5 +1,5 @@
 /**
- * A page for looking at the boss: `/?gallery=boss`. Eight of it, one for each
+ * A page for looking at the boss: `/?gallery=boss`. Several of it, one for each
  * thing it does, so the art can be checked without surviving the fight.
  */
 import type { Application } from 'pixi.js';
@@ -9,7 +9,7 @@ import { bossTextures } from '../render/bossRig.ts';
 import { BossView } from '../render/bossView.ts';
 import { prefersReducedMotion } from '../shell/deviceShell.ts';
 
-const COLUMNS = 4;
+const COLUMNS = 5;
 const CELL = { width: 11, height: 7.6 };
 
 const POSES: { name: string; state: Partial<BossState>; lumps?: Lump[] }[] = [
@@ -21,12 +21,14 @@ const POSES: { name: string; state: Partial<BossState>; lumps?: Lump[] }[] = [
   { name: 'Charge', state: { phase: 'attacking', attack: 'charge', timer: 0.6, speed: 13 } },
   { name: 'Stunned', state: { phase: 'stunned', shield: 0, openFor: 4 } },
   { name: 'Roar, angry', state: { phase: 'warning', attack: 'roar', timer: 1, health: 300 } },
+  { name: 'Pounce', state: { phase: 'attacking', attack: 'pounce', timer: 0.3, y: 1.6, aim: { x: -4, y: 0 } } },
+  { name: 'Mending', state: { health: 500, mendTo: 600, covered: 3 } },
 ];
 
 function posed(over: Partial<BossState>): BossState {
   return {
-    phase: 'resting', attack: null, timer: 0, x: 0, facing: -1, speed: 0, health: BOSS.health, maxHealth: BOSS.health,
-    shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0, aim: null, wave: null, attacks: 0, roared: false, ...over,
+    phase: 'resting', attack: null, timer: 0, x: 0, y: 0, facing: -1, speed: 0, health: BOSS.health, maxHealth: BOSS.health,
+    shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0, mendTo: 0, covered: 0, aim: null, wave: null, attacks: 0, roared: false, ...over,
   };
 }
 

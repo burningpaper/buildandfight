@@ -10,6 +10,7 @@
  */
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { LevelStroke } from '../../../shared/level/types.ts';
+import type { Vent } from './eruption.ts';
 import { circlePath, dashedCurve } from './shapePaths.ts';
 
 /** A soft row of hills or dunes: a wavy line `base` px down the artboard. */
@@ -29,6 +30,10 @@ export interface ShapeRow {
   /** The width of one repeat, in artboard px. */
   repeat: number;
   shapes: { path: string; colour: string }[];
+  /** Drawn only under Reduce Motion, in place of the volcanoes below going off. */
+  calmShapes?: { path: string; colour: string }[];
+  /** Volcanoes in this row that erupt. They don't repeat with it. */
+  vents?: Vent[];
   parallax: number;
 }
 
@@ -75,6 +80,8 @@ export interface LevelTheme {
   snowfall?: boolean;
   /** Glowing embers floating up over everything, as on the Volcano artboard. */
   embers?: boolean;
+  /** Flying dinosaurs crossing the sky. */
+  pterosaurs?: boolean;
 }
 
 const GRASS: StrokeStyle = { colour: '#35a45c', width: 0.36, light: '#5cc97a' };
@@ -301,8 +308,8 @@ export const ARENA_THEME: LevelTheme = {
 const SPOUT = { width: 7, dash: 26, gap: 14 } as const;
 
 /**
- * LevelVolcano: a dark sky going red at the bottom, the volcano with lava
- * running down from its crater and spouting into the smoke, and purple rock.
+ * LevelVolcano: a dark sky going red at the bottom, the volcano erupting into
+ * its own smoke with lava running down it (eruption.ts), and purple rock.
  */
 export const DINO_VOLCANO_THEME: LevelTheme = {
   sky: { top: '#2a0f2e', bottom: '#a8362c' },
@@ -319,15 +326,26 @@ export const DINO_VOLCANO_THEME: LevelTheme = {
       repeat: 2600,
       parallax: 0.012,
       shapes: [
-        { path: circlePath(870, 100, 56) + circlePath(1010, 70, 70), colour: '#41193a' },
-        { path: circlePath(948, 126, 60), colour: '#48203a' },
+        // Two more, further off, so there's always one in sight.
+        { path: 'M40 645L176 392H224L390 645V834H40Z', colour: '#40203a' },
+        { path: 'M176 392H224L236 412L214 436L200 410L184 428L166 411Z', colour: '#ff7a2f' },
+        { path: 'M1380 645L1590 330H1650L1880 645V834H1380Z', colour: '#40203a' },
+        { path: 'M1590 330H1650L1668 354L1640 392L1620 352L1596 380L1575 352Z', colour: '#ff7a2f' },
         { path: 'M560 645L830 200H970L1240 645V834H560Z', colour: '#3a1a30' },
         { path: 'M830 200H970L1000 250L960 300L920 240L890 330L850 250L820 280L802 246Z', colour: '#ff7a2f' },
-        { path: circlePath(900, 170, 50), colour: '#48203a' },
+      ],
+      calmShapes: [
+        { path: circlePath(870, 100, 56) + circlePath(1010, 70, 70), colour: '#41193a' },
+        { path: circlePath(948, 126, 60) + circlePath(900, 170, 50), colour: '#48203a' },
         {
           path: dashedCurve([840, 200], [790, 90], [698, 110], SPOUT) + dashedCurve([890, 192], [894, 80], [870, 18], SPOUT) + dashedCurve([950, 196], [1030, 60], [1132, 122], SPOUT),
           colour: '#ffb03a',
         },
+      ],
+      vents: [
+        { x: 200, y: 394, size: 0.36, every: 13, first: 9, rivers: [[[200, 410], [192, 460], [212, 510], [198, 640]]] },
+        { x: 900, y: 202, size: 1, every: 11, first: 2.5, rivers: [[[890, 310], [876, 380], [908, 450], [884, 520], [920, 640]], [[822, 262], [800, 320], [764, 372], [752, 420]], [[958, 282], [990, 340], [996, 400], [1046, 460], [1060, 540], [1110, 640]]] },
+        { x: 1620, y: 332, size: 0.46, every: 15, first: 6, rivers: [[[1620, 352], [1632, 430], [1606, 500], [1624, 640]]] },
       ],
     },
     { kind: 'hills', base: 530, wobble: 55, colour: '#4c2036', phase: 0.9, parallax: 0.2 },
@@ -347,6 +365,7 @@ export const DINO_VOLCANO_THEME: LevelTheme = {
   },
   dust: '#8a5566',
   embers: true,
+  pterosaurs: true,
 };
 
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {

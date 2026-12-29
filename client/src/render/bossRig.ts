@@ -11,7 +11,7 @@
  * how you know what's coming, but it doesn't breathe, sway or shake.
  */
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { BOSS_ART, CHARGE, SWEEP, WARNING, type BossState } from '../../../shared/sim/boss/index.ts';
+import { BOSS_ART, CHARGE, POUNCE, SWEEP, WARNING, type BossState } from '../../../shared/sim/boss/index.ts';
 import bossSvg from '../../../art/world/boss.svg?raw';
 import shieldSvg from '../../../art/world/boss-shield.svg?raw';
 import { BOSS_TEXTURE_SCALE, rasterise } from './textures.ts';
@@ -129,6 +129,7 @@ export class BossRig {
     let frontSwing = 0;
     let backSwing = 0;
     let lean = 0;
+    let crouch = 0;
     let armSwing = breath * 0.05;
     const warned = state.phase === 'warning' ? ease(Math.min(1, state.timer / 0.45)) : 0;
     const tremble = calm || state.phase !== 'warning' ? 0 : Math.sin(clock * 38) * 0.012;
@@ -157,6 +158,12 @@ export class BossRig {
           frontSwing = Math.sin(state.timer * 11) * 0.3 * warned;
           frontLift = Math.max(0, Math.cos(state.timer * 11)) * 16 * warned;
           break;
+        case 'pounce':
+          // Crouching to spring.
+          crouch = 0.14 * warned;
+          nod -= 0.1 * warned;
+          swish = 0.2 * warned;
+          break;
         case 'roar':
           nod += 0.3 * warned;
           gape = 0.5 * warned;
@@ -169,12 +176,20 @@ export class BossRig {
       const out = Math.min(1, t * 2);
       swish = 0.62 * out;
       reach = 1 + 1.05 * out;
-    } else if (state.phase === 'attacking' || state.phase === 'walkingHome') {
+    } else if (state.phase === 'attacking' && state.attack === 'pounce') {
+      // Stretched out going up, feet first coming down.
+      const t = Math.min(1, state.timer / POUNCE.seconds);
+      lean = 0.16 * (1 - 2 * t) * Math.min(1, state.y);
+      frontSwing = 0.45 * (1 - t);
+      backSwing = -0.4 * (1 - t);
+      gape = 0.4;
+      swish = -0.2;
+    } else if (state.phase === 'attacking' || (state.phase === 'resting' && state.speed > 0)) {
       const pace = state.phase === 'attacking' ? 16 : 6;
       const stride = state.phase === 'attacking' ? 0.55 * Math.min(1, state.speed / CHARGE.speed + 0.3) : 0.25;
-      frontSwing = Math.sin(state.timer * pace) * stride;
+      frontSwing = Math.sin(clock * pace) * stride;
       backSwing = -frontSwing;
-      frontLift = Math.max(0, Math.cos(state.timer * pace)) * 14;
+      frontLift = Math.max(0, Math.cos(clock * pace)) * 14;
       if (state.phase === 'attacking') {
         lean = -0.12;
         gape = 0.3;
@@ -195,7 +210,8 @@ export class BossRig {
     legBack.rotation = backSwing;
     arm.rotation = armSwing + tremble * 3;
     this.root.rotation = this.root.scale.x > 0 ? lean : -lean;
-    this.root.position.y = 0;
+    this.root.position.y = -state.y;
+    this.root.scale.y *= 1 - crouch;
     const heave = breath * 1.5;
     for (const part of [body, spikes, core, this.sprites.shield, this.sprites.crack1, this.sprites.crack2, this.sprites.crack3]) {
       part.y = PIECES.body.joint[1] + (part === body || part === spikes ? 0 : 2) + heave;

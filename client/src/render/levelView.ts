@@ -110,6 +110,15 @@ export class LevelView {
     }
   }
 
+  /** Shuts it again, when it turned out not to open after all. */
+  closeChest(id: string): void {
+    const sprite = this.chests.get(id);
+    if (!sprite) return;
+    const closed = requireTexture(this.art, 'chest-closed');
+    sprite.texture = closed;
+    sprite.scale.set(ART_HEIGHT_M.chest / closed.height);
+  }
+
   /**
    * Opens a chest: the lid swaps to open and, when `celebrate` is set, light
    * pours out of it and fades. Chests that were open before the drive began

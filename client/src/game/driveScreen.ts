@@ -17,6 +17,7 @@ import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { bossTextures, type BossTextures } from '../render/bossRig.ts';
 import { BossFall } from '../render/bossFall.ts';
 import { BossView } from '../render/bossView.ts';
+import type { ChestOpened } from '../net/profileClient.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { CloudsView } from '../render/cloudsView.ts';
 import { DustView } from '../render/dustView.ts';
@@ -73,6 +74,7 @@ const BOSS_TIPS: Record<BossAttack, { car: string; helicopter: string }> = {
   spit: { car: 'Move! Scrap is coming!', helicopter: 'Move! Scrap is coming!' },
   sweep: { car: 'Its tail! Back away!', helicopter: 'Its tail! Fly up!' },
   charge: { car: 'Hide in the dip!', helicopter: 'Fly over it!' },
+  pounce: { car: 'It is jumping! Get out from under it!', helicopter: 'It is jumping! Fly clear!' },
   roar: { car: 'It is calling for help!', helicopter: 'It is calling for help!' },
 };
 
@@ -120,7 +122,7 @@ export interface ChestLink {
   opened: readonly string[];
   /** Asks the server to open a chest; it answers through onOpened. */
   open(chestId: string): void;
-  onOpened(listener: (result: { chestId: string; found: PrizeId | null }) => void): () => void;
+  onOpened(listener: (result: ChestOpened) => void): () => void;
 }
 
 export interface DriveScreenOptions {
@@ -238,7 +240,7 @@ export class DriveScreen {
     const opened = options.chests?.opened ?? [];
     this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened);
     const theme = themeFor(level.id);
-    this.backdrop = new Backdrop(worldArt, theme, prefersReducedMotion());
+    this.backdrop = new Backdrop(worldArt, theme, prefersReducedMotion(), () => this.explosion.shakeScreen(0.14));
     this.camera = new Camera(theme.viewHeightM, theme.cameraPullsBack);
     this.levelView = new LevelView(level, worldArt, theme, prefersReducedMotion());
     this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
@@ -265,7 +267,7 @@ export class DriveScreen {
     this.world.addChild(this.shellView.root);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
-    this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result.chestId, result.found)) ?? (() => {});
+    this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result)) ?? (() => {});
     const flakes = theme.snowfall ? SNOWFLAKES : theme.embers ? EMBERS : null;
     this.snowfall = flakes ? new Snowfall(prefersReducedMotion(), Math.random, flakes) : null;
     app.stage.addChild(this.backdrop.root, this.world);
@@ -556,6 +558,10 @@ export class DriveScreen {
         view.thud(event.x);
         this.explosion.shakeScreen(0.3);
         break;
+      case 'bossLanded':
+        view.thud(event.x);
+        this.explosion.shakeScreen(0.4);
+        break;
       case 'bossCrashed':
         view.thud(event.x, 2);
         this.explosion.shakeScreen(0.45);
@@ -654,7 +660,13 @@ export class DriveScreen {
   }
 
   /** The server's answer to a chest: a part to celebrate, or nothing new. */
-  private chestOpened(chestId: string, found: PrizeId | null): void {
+  private chestOpened({ chestId, found, unknown }: ChestOpened): void {
+    if (unknown) {
+      // The game on the computer is older than this page. An empty chest would only be a puzzle.
+      this.levelView.closeChest(chestId);
+      this.notices.say('This chest is stuck! Stop the game on the computer, then start it again.', 6);
+      return;
+    }
     this.session.run.markChestOpen(chestId);
     this.levelView.openChest(chestId, false);
     if (!found || this.found || this.complete) return;

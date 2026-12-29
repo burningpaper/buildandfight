@@ -134,6 +134,18 @@ describe('GameServer saving', () => {
     expect(ipad.last('collection')?.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'], finishedLevels: ['green-hills'] });
   });
 
+  it('says so when a page asks for a chest it has never heard of, and saves nothing', async () => {
+    const { device } = await makeServer();
+    const ipad = device();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    await ipad.say({ t: 'openChest', chestId: 'from-a-newer-page' });
+    expect(ipad.last('unknownChest')).toEqual({ t: 'unknownChest', chestId: 'from-a-newer-page' });
+    expect(ipad.last('collection')).toBeUndefined();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
   it('lists both players before anyone says hello', async () => {
     const { device } = await makeServer();
     const ipad = device();

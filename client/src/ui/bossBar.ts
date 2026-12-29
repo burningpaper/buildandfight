@@ -3,8 +3,8 @@
  * do next, and its health. A thin steel bar underneath is the shield; while
  * the core is open, it runs down the time left instead.
  */
-import { BOSS_HINT, BOSS_HINT_OPEN, BOSS_NAME, BOSS_SHIELD_NAME, BOSS_WIN_LINE } from '../../../shared/names.ts';
-import { BOSS, fullShield, type BossState } from '../../../shared/sim/boss/index.ts';
+import { BOSS_HINT, BOSS_HINT_MENDING, BOSS_HINT_OPEN, BOSS_NAME, BOSS_SHIELD_NAME, BOSS_WIN_LINE } from '../../../shared/names.ts';
+import { BOSS, fullShield, isMending, type BossState } from '../../../shared/sim/boss/index.ts';
 
 export class BossBar {
   readonly element = document.createElement('div');
@@ -27,15 +27,17 @@ export class BossBar {
 
   update(state: BossState): void {
     const beaten = state.phase === 'defeated';
+    const mending = isMending(state);
     const open = state.openFor > 0 && !beaten;
     const health = Math.ceil((state.health / state.maxHealth) * 100);
     const shield = Math.round(open ? (state.openFor / BOSS.coreOpenSeconds) * 100 : (state.shield / fullShield(state)) * 100);
-    const hint = beaten ? BOSS_WIN_LINE : open ? BOSS_HINT_OPEN : BOSS_HINT;
+    const hint = beaten ? BOSS_WIN_LINE : open ? BOSS_HINT_OPEN : mending ? BOSS_HINT_MENDING : BOSS_HINT;
     const key = `${hint} ${health} ${shield}`;
     if (key === this.shown) return;
     this.shown = key;
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.element.classList.toggle('is-open', open);
+    this.element.classList.toggle('is-mending', mending);
     setMeter(this.health, health);
     setMeter(this.shield, shield);
     if (health < this.lastHealth && this.lastHealth !== Infinity) {

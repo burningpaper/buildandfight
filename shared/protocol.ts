@@ -91,6 +91,8 @@ export type ServerMessage =
   | { t: 'profile'; profile: Profile }
   | { t: 'players'; players: { id: ProfileId; name: string; colour: string }[] }
   | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null }
+  /** The page knows a chest this server doesn't: the server needs starting again. */
+  | { t: 'unknownChest'; chestId: string }
   | { t: 'room'; room: RoomState; you: ProfileId }
   | { t: 'roomGone'; reason: 'left' | 'notFound' | 'full' | 'sameProfile' }
   | { t: 'foundSomething'; by: ProfileId; name: string }

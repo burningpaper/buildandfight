@@ -54,7 +54,7 @@ export interface RobotLink {
 const NEWS_EVENTS: ReadonlySet<string> = new Set<(RobotEvent | BossEvent)['type']>([
   'robotWoke', 'robotWarning', 'robotAttacked', 'robotHurt', 'robotBlocked',
   'robotStunned', 'robotLetGo', 'robotDestroyed', 'pickupTaken', 'rocketExploded',
-  'bossWarning', 'bossStomped', 'bossSpat', 'bossSwept', 'bossCrashed',
+  'bossWarning', 'bossLanded', 'bossStomped', 'bossSpat', 'bossSwept', 'bossCrashed',
   'bossRoared', 'bossHurt', 'shieldBroke', 'shieldClosed', 'bossDefeated',
 ]);
 

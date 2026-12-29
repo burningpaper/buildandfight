@@ -1,4 +1,4 @@
-/** Scrap spit: lumps of metal thrown in an arc at where the player was. */
+/** Scrap spit: lumps of metal thrown in an arc. */
 import type { World } from 'planck';
 import { groundBelow } from '../physicsWorld.ts';
 import { carBox } from '../robots/boxes.ts';
@@ -16,9 +16,14 @@ export interface Lump {
 /** How far apart that many lumps come down, metres. */
 export const spreadOf = (count: number): number => (count > SPIT.lumps ? SPIT.wideSpread : SPIT.spread);
 
+/** How long scrap takes to get from one place to another. */
+export function flightSeconds(from: { x: number; y: number }, at: { x: number; y: number }): number {
+  return Math.max(SPIT.leastSeconds, Math.min(SPIT.mostSeconds, Math.hypot(at.x - from.x, at.y - from.y) / SPIT.speed));
+}
+
 /** `count` lumps (an odd number) from `from`: one that passes through `at`, and the rest either side of it. */
 export function throwLumps(from: { x: number; y: number }, at: { x: number; y: number }, count: number): Lump[] {
-  const seconds = Math.max(SPIT.leastSeconds, Math.min(SPIT.mostSeconds, Math.hypot(at.x - from.x, at.y - from.y) / SPIT.speed));
+  const seconds = flightSeconds(from, at);
   const vy = (at.y - from.y) / seconds + (SPIT.gravity * seconds) / 2;
   const furthest = (count - 1) / 2;
   return Array.from({ length: count }, (_, i) => i - furthest).map((side) => ({ x: from.x, y: from.y, vx: (at.x + side * spreadOf(count) - from.x) / seconds, vy, age: 0 }));

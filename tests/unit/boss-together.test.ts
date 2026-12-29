@@ -4,7 +4,7 @@ import type { Build } from '../../shared/build.ts';
 import { CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { isRobotNews, isRobotsUpdate } from '../../shared/robotMessages.ts';
-import { BOSS, CORE_ID, SHIELD_ID, STOMP, SWEEP, type BossAttack } from '../../shared/sim/boss/index.ts';
+import { BOSS, CORE_ID, POUNCE, SHIELD_ID, SPIT, STOMP, SWEEP, WARNING, type BossAttack } from '../../shared/sim/boss/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { dodger, stander } from '../support/bossPilots.ts';
 import { Pair, type Device } from '../support/pair.ts';
@@ -59,6 +59,8 @@ describe('one Clankosaurus on two devices', () => {
 
   it("the follower's drill grinds the shield", () => {
     const pair = inArena([0, 1], { ...starterFull, parts: { ...starterFull.parts, nose: 'drill' } });
+    // Dazed, so it stays put.
+    Object.assign(bossOf(pair.one).state, { x: CLANKOSAURUS_ARENA.boss!.x, phase: 'stunned', timer: -1000 });
     pair.two.play = () => ({ ...NO_CONTROLS, right: true });
     pair.play(12, () => pair.two.saw('shieldBroke').length > 0);
     expect(pair.two.saw('shieldBroke')).toHaveLength(1);
@@ -96,11 +98,31 @@ describe('one Clankosaurus on two devices', () => {
     }
   });
 
+  it('a leap goes over both screens together, and lands on the follower under it', () => {
+    const pair = inArena([1, 0], bare);
+    const { x } = pair.two.run.car.pose();
+    attack(pair, 'pounce');
+    // Its mind is made up already, or it would go for the one nearer.
+    Object.assign(bossOf(pair.one).state, { aim: { x, y: 0 }, timer: WARNING.pounce - POUNCE.lockSeconds });
+    let apart = 0;
+    let highest = 0;
+    pair.play(3, () => {
+      const [a, b] = both(pair).map((d) => bossOf(d!).state);
+      apart = Math.max(apart, Math.abs(a!.x - b!.x));
+      highest = Math.max(highest, b!.y);
+      return pair.two.saw('bossLanded').length > 0;
+    });
+    expect(highest).toBeGreaterThan(2);
+    expect(apart).toBeLessThan(5);
+    expect(pair.two.saw('hurt').length).toBeGreaterThan(0);
+    expect(pair.one.saw('hurt')).toHaveLength(0);
+  });
+
   it('its scrap flies on both screens, and hurts the follower it was thrown at', () => {
     const pair = inArena([1, 0]);
     const { x, y } = pair.two.run.car.pose();
     attack(pair, 'spit');
-    bossOf(pair.one).state.aim = { x, y };
+    Object.assign(bossOf(pair.one).state, { aim: { x, y }, timer: WARNING.spit - SPIT.lockSeconds });
     pair.play(1.3);
     expect(bossOf(pair.two).lumps).toHaveLength(3);
     pair.play(2);
@@ -120,11 +142,16 @@ describe('one Clankosaurus on two devices', () => {
     pair.play(4);
     const share = (FULL - 400) / FULL;
     expect(bossOf(pair.two).state.maxHealth).toBe(BOSS.health);
-    expect(bossOf(pair.two).state.health).toBeCloseTo(BOSS.health * share, 0);
+    // It may have mended a little by then, never more than its share.
+    const most = share + (400 / FULL) * BOSS.mendShare;
+    const now = bossOf(pair.two).state.health / BOSS.health;
+    expect(now).toBeGreaterThanOrEqual(share - 0.001);
+    expect(now).toBeLessThanOrEqual(most);
     pair.one.asleep = false;
     pair.one.restart();
     pair.play(1);
-    expect(bossOf(pair.one).state.health).toBeCloseTo(FULL * share, 0);
+    expect(bossOf(pair.one).state.health / FULL).toBeGreaterThanOrEqual(now - 0.001);
+    expect(bossOf(pair.one).state.health / FULL).toBeLessThanOrEqual(most);
   });
 
   it('goes home for a breather only when nobody is left fighting', () => {
@@ -157,10 +184,10 @@ describe('one Clankosaurus on two devices', () => {
   });
 
   it('two players can beat it, whether or not they dodge', () => {
-    const result = playTogether(CLANKOSAURUS_ARENA, { build: starterFull, play: dodger }, { build: starterFull, play: stander }, 600);
+    const result = playTogether(CLANKOSAURUS_ARENA, { build: starterFull, play: dodger }, { build: starterFull, play: stander }, 900);
     expect(result.finished).toEqual([true, true]);
     expect(result.seconds).toBeGreaterThan(150);
-    expect(Math.max(...result.wrecks)).toBeLessThan(12);
+    expect(Math.max(...result.wrecks)).toBeLessThan(25);
   });
 });
 
@@ -179,6 +206,7 @@ describe('messages about the boss', () => {
     ['a phase it has not got', { phase: 'dancing' }],
     ['a warning of nothing', { phase: 'warning', attack: null }],
     ['a rest with an attack in it', { phase: 'resting', attack: 'stomp' }],
+    ['a leap to nowhere', { phase: 'attacking', attack: 'pounce', aim: null }],
     ['a spit at nowhere', { phase: 'warning', attack: 'spit', aim: null }],
     ['health that is not a number', { health: 'lots' }],
     ['a wave going nowhere', { wave: { x: 1, from: 0, direction: 0 } }],

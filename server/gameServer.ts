@@ -134,7 +134,8 @@ export class GameServer {
   /** Chest rules 2–4: save straight away, tell only the opener what, tell others only who. */
   private async openChest(session: Session, id: ProfileId, chestId: string): Promise<void> {
     if (!CHESTS.some((c) => c.id === chestId)) {
-      console.warn(`[server] ${id} tried to open unknown chest ${chestId}`);
+      console.warn(`[server] ${id} tried to open unknown chest ${chestId}. The page is newer than this server: stop it and run npm run play again.`);
+      send(session, { t: 'unknownChest', chestId });
       return;
     }
     const [profile, result] = await this.profiles.transact(id, (p) => {
