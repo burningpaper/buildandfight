@@ -132,6 +132,8 @@ describe('one Clankosaurus on two devices', () => {
     const pair = inArena();
     pair.two.run.takeHit(SHIELD_ID, BOSS.shieldHealth);
     pair.play(0.2);
+    pair.one.run.robots.callIn();
+    pair.play(0.3);
     bossOf(pair.one).state.health = 5;
     pair.two.run.takeHit(CORE_ID, 10);
     pair.play(1);
@@ -139,6 +141,9 @@ describe('one Clankosaurus on two devices', () => {
       expect(device.saw('bossDefeated')).toHaveLength(1);
       expect(device.saw('levelFinished')).toHaveLength(1);
       expect(bossOf(device).targets()).toHaveLength(0);
+      // The robots it called go with it, on both screens.
+      expect(device.run.robots.targets()).toHaveLength(0);
+      expect(device.run.robots.robots.every((r) => r.state === 'destroyed')).toBe(true);
     }
   });
 

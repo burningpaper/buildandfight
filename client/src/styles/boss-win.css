@@ -1,0 +1,197 @@
+/* "You did it!": fireworks over the arena, and everyone who fought (ui/bossWin.ts). */
+
+.boss-win {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: radial-gradient(ellipse at 50% 45%, rgba(60, 32, 92, 0.72), rgba(24, 14, 44, 0.94));
+  text-align: center;
+  animation: found-fade 500ms var(--ease-out) both;
+}
+
+.boss-win__title {
+  margin: 0;
+  font-size: 84px;
+  line-height: 1;
+  color: var(--yellow);
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  animation: boss-win-pop 700ms var(--ease-spring) 150ms both;
+}
+
+.boss-win__line {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.boss-win__winners {
+  display: flex;
+  justify-content: center;
+  gap: 56px;
+  margin: 26px 0 30px;
+  padding: 0;
+  list-style: none;
+}
+
+.boss-win__winner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: boss-win-pop 700ms var(--ease-spring) 400ms both;
+}
+
+.boss-win__winner:nth-child(2) {
+  animation-delay: 560ms;
+}
+
+.boss-win__car {
+  width: 300px;
+  height: 190px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.boss-win__svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: boss-win-hop 1.1s ease-in-out infinite;
+}
+
+.boss-win__winner:nth-child(2) .boss-win__svg {
+  animation-delay: -0.55s;
+}
+
+.boss-win__name {
+  padding: 6px 18px;
+  border-radius: 999px;
+  border: 3px solid var(--player);
+  background: var(--navy-900);
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.boss-win__buttons {
+  display: flex;
+  gap: 16px;
+}
+
+/* A firework is a ring of sparks, each thrown along its own turn. */
+.boss-win__sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.boss-win > :not(.boss-win__sky) {
+  position: relative;
+}
+
+.firework {
+  position: absolute;
+}
+
+.firework i {
+  position: absolute;
+  width: 18px;
+  height: 6px;
+  margin: -3px 0 0 -9px;
+  border-radius: 3px;
+  background: var(--spark);
+  opacity: 0;
+  animation: firework 2.5s cubic-bezier(0.15, 0.7, 0.4, 1) var(--wait) infinite;
+}
+
+@keyframes firework {
+  0% {
+    transform: rotate(var(--turn)) translateX(0) scaleX(0.3);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  45% {
+    transform: rotate(var(--turn)) translateX(var(--reach)) scaleX(1.2);
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: rotate(var(--turn)) translateX(calc(var(--reach) * 1.12)) scaleX(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes boss-win-pop {
+  from {
+    transform: scale(0.5) translateY(30px);
+    opacity: 0;
+  }
+}
+
+@keyframes boss-win-hop {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-16px) rotate(-3deg);
+  }
+}
+
+@media (max-height: 500px) {
+  .boss-win {
+    gap: 4px;
+  }
+  .boss-win__title {
+    font-size: 48px;
+  }
+  .boss-win__line {
+    font-size: 17px;
+  }
+  .boss-win__winners {
+    gap: 36px;
+    margin: 6px 0 10px;
+  }
+  .boss-win__winner {
+    gap: 4px;
+  }
+  .boss-win__car {
+    width: 180px;
+    height: 104px;
+  }
+  .boss-win__name {
+    padding: 2px 14px;
+    font-size: 15px;
+  }
+  .boss-win__buttons .big-button {
+    min-height: 52px;
+    font-size: 22px;
+  }
+}
+
+/* Still fireworks: bursts hanging in the sky, and nothing hopping. */
+@media (prefers-reduced-motion: reduce) {
+  .boss-win,
+  .boss-win__title,
+  .boss-win__winner,
+  .boss-win__svg {
+    animation: none;
+  }
+  .firework i {
+    animation: none;
+    opacity: 0.9;
+    transform: rotate(var(--turn)) translateX(calc(var(--reach) * 0.8));
+  }
+}

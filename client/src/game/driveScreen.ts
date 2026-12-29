@@ -15,6 +15,7 @@ import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { TouchControls, type ActionButton } from '../input/controls.ts';
 import { bossTextures, type BossTextures } from '../render/bossRig.ts';
+import { BossFall } from '../render/bossFall.ts';
 import { BossView } from '../render/bossView.ts';
 import { Backdrop } from '../render/backdrop.ts';
 import { CloudsView } from '../render/cloudsView.ts';
@@ -32,6 +33,7 @@ import { ShellView } from '../render/shellView.ts';
 import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.ts';
 import { BossBar } from '../ui/bossBar.ts';
+import { BossWin, type Winner } from '../ui/bossWin.ts';
 import { DebugPanel, debugEnabled } from '../ui/debugPanel.ts';
 import { DriveNotices } from '../ui/driveNotices.ts';
 import { ConfirmRestart } from '../ui/confirmRestart.ts';
@@ -178,6 +180,8 @@ export class DriveScreen {
   /** The boss and its panel, in the arena. */
   private readonly bossView: BossView | null;
   private readonly bossBar: BossBar | null;
+  /** The boss blowing apart, before the card says "You did it!". */
+  private readonly bossFall: BossFall | null;
   private readonly tipsGiven = new Set<BossAttack>();
   /** When "Keep driving!" was last said, so a sinking car isn't told every frame. */
   private sinkWarnedAt = -Infinity;
@@ -189,7 +193,7 @@ export class DriveScreen {
   private firing = false;
   private readonly notices: DriveNotices;
   private found: FoundPart | null = null;
-  private complete: LevelComplete | null = null;
+  private complete: LevelComplete | BossWin | null = null;
   private confirm: ConfirmRestart | null = null;
   private readonly stopChests: () => void;
   private readonly controls: TouchControls;
@@ -237,6 +241,7 @@ export class DriveScreen {
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
     this.bossView = bossArt ? new BossView(bossArt, prefersReducedMotion()) : null;
+    this.bossFall = this.bossView ? new BossFall(this.bossView, this.explosion, prefersReducedMotion()) : null;
     this.world.addChild(this.levelView.root);
     if (this.bossView) this.world.addChild(this.bossView.root);
     this.world.addChild(this.robotView.root);
@@ -379,6 +384,7 @@ export class DriveScreen {
       width: this.camera.visibleWidth(),
       bottom: this.camera.bottomEdge(),
     });
+    this.bossFall?.update(dt);
     this.explosion.update(dt);
     const shake = this.explosion.shakeOffset();
     this.world.x += shake.x * this.world.scale.x;
@@ -535,7 +541,7 @@ export class DriveScreen {
         view.lumpLanded(event.x, event.y);
         break;
       case 'bossDefeated':
-        this.explosion.blowUp(view.breakApart(), event.x, -0.7);
+        this.bossFall?.start(event.x);
         break;
     }
   }
@@ -570,15 +576,40 @@ export class DriveScreen {
     const { finish, level } = this.options;
     if (!finish || this.complete) return;
     finish.onFinished();
+    if (this.bossFall) return this.bossFall.then(() => this.showBossWin());
+    this.showComplete(
+      new LevelComplete(levelInfo(level.id), finish.next, 'Back to the map', () => {
+        this.complete = null;
+        finish.onContinue();
+      }),
+    );
+  }
+
+  /** The boss is in bits. "Play again" starts the fight again for everyone in it. */
+  private showBossWin(): void {
+    const { onRestart, onGarage } = this.options;
+    this.showComplete(new BossWin(this.winners(), (choice) => (choice === 'again' ? onRestart?.() : onGarage())));
+  }
+
+  private winners(): Winner[] {
+    const { name, colour, build } = this.options;
+    const friend = this.friendHere();
+    return [{ name, colour, build }, ...(friend ? [friend] : [])];
+  }
+
+  /** The other player, if they're in this level too. */
+  private friendHere() {
+    const partner = this.options.together?.partner();
+    return partner?.connected && partner.place === 'level' && partner.level === this.options.level.id ? partner : null;
+  }
+
+  private showComplete(card: LevelComplete | BossWin): void {
     this.found?.close();
     this.found = null;
     this.confirm?.close();
     this.confirm = null;
     this.controls.releaseAll();
-    this.complete = new LevelComplete(levelInfo(level.id), finish.next, 'Back to the map', () => {
-      this.complete = null;
-      finish.onContinue();
-    });
+    this.complete = card;
     this.options.ui.appendChild(this.complete.element);
     this.complete.focus();
   }
@@ -591,12 +622,10 @@ export class DriveScreen {
   private askRestart(): void {
     if (this.confirm || this.found || this.complete) return;
     this.controls.releaseAll();
-    const partner = this.options.together?.partner();
-    const friend = partner?.connected && partner.place === 'level' && partner.level === this.options.level.id ? partner.name : undefined;
     this.confirm = new ConfirmRestart((choice) => {
       this.confirm = null;
       if (choice === 'restart') this.options.onRestart?.();
-    }, friend);
+    }, this.friendHere()?.name);
     this.options.ui.appendChild(this.confirm.element);
     this.confirm.focus();
   }

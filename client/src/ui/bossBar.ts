@@ -3,7 +3,7 @@
  * do next, and its health. A thin steel bar underneath is the shield; while
  * the core is open, it runs down the time left instead.
  */
-import { BOSS_HINT, BOSS_HINT_OPEN, BOSS_NAME, BOSS_SHIELD_NAME } from '../../../shared/names.ts';
+import { BOSS_HINT, BOSS_HINT_OPEN, BOSS_NAME, BOSS_SHIELD_NAME, BOSS_WIN_LINE } from '../../../shared/names.ts';
 import { BOSS, type BossState } from '../../../shared/sim/boss/index.ts';
 
 export class BossBar {
@@ -26,13 +26,14 @@ export class BossBar {
   }
 
   update(state: BossState): void {
-    const open = state.openFor > 0;
+    const beaten = state.phase === 'defeated';
+    const open = state.openFor > 0 && !beaten;
     const health = Math.ceil((state.health / state.maxHealth) * 100);
     const shield = Math.round(open ? (state.openFor / BOSS.coreOpenSeconds) * 100 : (state.shield / BOSS.shieldHealth) * 100);
-    const key = `${open} ${health} ${shield}`;
+    const hint = beaten ? BOSS_WIN_LINE : open ? BOSS_HINT_OPEN : BOSS_HINT;
+    const key = `${hint} ${health} ${shield}`;
     if (key === this.shown) return;
     this.shown = key;
-    const hint = open ? BOSS_HINT_OPEN : BOSS_HINT;
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.element.classList.toggle('is-open', open);
     setMeter(this.health, health);

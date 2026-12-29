@@ -6,6 +6,7 @@ import './styles/garage.css';
 import './styles/controls.css';
 import './styles/debug.css';
 import './styles/found.css';
+import './styles/boss-win.css';
 import './styles/together.css';
 import './styles/map.css';
 import { FIRST_LEVEL, levelInfo, type LevelId } from '../../shared/level/levels.ts';

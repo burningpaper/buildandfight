@@ -4,6 +4,22 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 19a-20c: Clankosaurus
+
+At the far end of the map, past everything, something 4.8 metres tall is waiting.
+
+We built the fight before we built the monster. Clankosaurus began as numbers in a test, a thing with a shield, a core and five ways to ruin your day, and small robot pilots fought it over and over before it had a face on screen. The first lesson was embarrassing: a pilot that dodged got hurt just as often as one that sat still. The scrap it spits was aimed as it left the mouth, so dodging the warning did nothing. Now it aims the moment its jaw opens. See the glow, move, live. The second: a drill held to its leg won in 74 seconds. So it got a lot more health, and shells barely scratch the shield.
+
+Every attack tells you first. A foot lifts, a jaw glows, a back turns, a foot paws the ground. Marks on the floor show what's about to be hit, and the first time each one comes, a few words say what to do about it. The dip in the middle of the arena isn't scenery. It's where you hide when it charges, and when it meets the wall behind you, its shield falls off.
+
+Then there were two of them. Each iPad had its own boss, so two players side by side were in different fights. It now travels the road the robots built: one device runs it, the server remembers it, and each device decides whether its own car was hit. The first plan had special messages for the boss. We never needed them, and they're gone. What we did need was more health against two: with the robots' 1.6 times, a pair won in under two minutes. At 2.6 times it takes about three, with a wreck or three each.
+
+And the end. Bangs run along its back, it flies apart, the robots it called drop with it, and "You did it!" comes up under fireworks with everyone who fought.
+
+The last browser test found an old bug by pressing Enter on "Play again". Nothing happened. Enter is also a key for Fire, and the driving controls had been swallowing it on every card in the game. Fingers never noticed. Keyboards can press buttons again.
+
+---
+
 ## 2026-12-29 — Stages 40-43: Moon Base
 
 On the moon, everything falls slowly. That one sentence turned out to be most of a level.

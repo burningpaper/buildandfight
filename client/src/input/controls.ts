@@ -104,10 +104,22 @@ export class TouchControls {
     const mapped = KEYS[event.code];
     const control = mapped === 'hop' && this.upMeansLift ? 'lift' : mapped;
     if (!control || (event.target as Element | null)?.closest('input, textarea')) return;
-    event.preventDefault();
+    // A key let go is always let go, wherever the focus has moved to.
+    if (this.pressesOtherButton(event)) {
+      if (down) return;
+    } else {
+      event.preventDefault();
+    }
     if (down) this.keyHeld.add(control);
     else this.keyHeld.delete(control);
     this.set(control, down || this.keyHeld.has(control));
+  }
+
+  /** Enter or Space on a button that isn't one of these, such as a card's "Play again": that button's to answer. */
+  private pressesOtherButton(event: KeyboardEvent): boolean {
+    if (event.code !== 'Enter' && event.code !== 'Space') return false;
+    const button = (event.target as Element | null)?.closest('button');
+    return button != null && !this.element.contains(button);
   }
 
   private set(control: ControlName, down: boolean): void {

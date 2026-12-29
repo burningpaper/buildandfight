@@ -204,12 +204,15 @@ export class ExploreRun {
     if (this.wrecked) {
       // The robots fight on if someone else is still in the level.
       if (this.partners.length > 0) this.fight(dt, events);
+      // A last shell in the air can still win it.
+      this.checkBoss(events);
       return events;
     }
 
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
     this.fight(dt, events);
+    this.checkBoss(events);
     events.push(...this.hazards.step(dt, this.prey(events)));
     this.touchChests(events);
     this.passCheckpoints(events);
@@ -225,14 +228,13 @@ export class ExploreRun {
   private fight(dt: number, events: ExploreEvent[]): void {
     const preys = [this.prey(events), ...this.partners];
     events.push(...(this.boss?.step(dt, preys) ?? []), ...this.robots.step(dt, preys));
-    this.checkBoss(events);
   }
 
   /** Beating the boss, whoever landed the last hit, finishes the arena. Happens once per run. */
   private checkBoss(events: ExploreEvent[]): void {
     if (this.done || !this.boss?.defeated) return;
     this.done = true;
-    events.push({ type: 'levelFinished' });
+    events.push(...this.robots.powerDown(), { type: 'levelFinished' });
   }
 
   /**

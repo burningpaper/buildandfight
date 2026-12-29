@@ -451,7 +451,8 @@ Success Criteria:
 - The win is saved for everyone in the fight. Screenshots at both sizes.
 - A browser test wins the fight for real.
 - Full unit and browser suites pass.
-Status: In Progress
+Notes: The browser test starts from a boss a pretend second player has worn down to about 5%, so it takes half a minute, not four; whole fights are played by the test pilots in the unit tests.
+Status: Complete
 
 ## Stage 21: Polish and hand-test pass
 Goal: v1 ready for the family.

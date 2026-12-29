@@ -49,6 +49,7 @@ export class BossView {
   private readonly effects = new Graphics();
   private readonly puffs: Puff[] = [];
   private clock = 0;
+  private broken = false;
 
   constructor(textures: BossTextures, private readonly calm: boolean) {
     this.rig = new BossRig(textures);
@@ -80,16 +81,15 @@ export class BossView {
   /** Every piece of it, to throw about; and then it's gone. */
   breakApart(): CarPiece[] {
     const pieces = this.rig.pieces();
-    this.rig.root.visible = false;
+    this.broken = true;
     return pieces;
   }
 
   update(boss: BossScene, dt: number): void {
     this.clock += dt;
     const { state } = boss;
-    // Someone may come back to find it already beaten.
-    this.rig.root.visible = state.phase !== 'defeated';
-    if (state.phase === 'defeated') {
+    this.rig.root.visible = !this.broken;
+    if (this.broken || state.phase === 'defeated') {
       this.marks.clear();
     } else {
       this.rig.update(state, BOSS.shieldHealth, dt, this.clock, this.calm);

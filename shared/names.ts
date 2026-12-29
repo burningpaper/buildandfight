@@ -11,6 +11,9 @@ export const BOSS_NAME = 'Clankosaurus';
 export const BOSS_SHIELD_NAME = 'shield';
 export const BOSS_HINT = `Break the ${BOSS_SHIELD_NAME}, then hit the red core`;
 export const BOSS_HINT_OPEN = 'Hit the red core!';
+/** Said when it's beaten, and the line under it. */
+export const BOSS_WIN_TITLE = 'You did it!';
+export const BOSS_WIN_LINE = `${BOSS_NAME} is in bits!`;
 export const BOSS_NASTIEST_ATTACK = 'Scrap spit';
 
 export const LEVEL_NAME = 'Green Hills';

@@ -283,6 +283,17 @@ export class RobotSquad {
     }
   }
 
+  /** The boss is beaten: every robot still about goes with it, and nothing is left flying. */
+  powerDown(): RobotEvent[] {
+    this.rockets.length = 0;
+    this.bullets.length = 0;
+    if (!this.leading) return [];
+    return this.living().map((robot) => {
+      robot.health = 0;
+      return this.destroy(robot);
+    });
+  }
+
   // ---------------------------------------------------------------- shared with another device
 
   /** This device runs the robots from now on, from wherever they are. */

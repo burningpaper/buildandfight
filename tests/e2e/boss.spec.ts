@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeDevices, meet } from './devices.ts';
 import { pickLevel } from './map.ts';
+import { nearlyBeaten } from './bossFight.ts';
 import { openTheArena } from './pretendPlayer.ts';
 
 test.beforeEach(({ baseURL }) => openTheArena(baseURL!));
@@ -36,5 +37,28 @@ test('two players fight one Clankosaurus, and a reload comes back to the same fi
   await inTheArena(one);
   await expect.poll(() => health(one)).toBe(left);
   expect(await health(two)).toBe(left);
+  expect(errors).toEqual([]);
+});
+
+test('beating it says "You did it!", saves the win, and Play again starts afresh', async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const friend = await nearlyBeaten(page, baseURL!);
+  await hold(page, 'Fire');
+  const won = page.getByRole('dialog', { name: 'You did it!' });
+  await expect(won).toBeVisible({ timeout: 75_000 });
+  await expect(won).toContainText('Clankosaurus is in bits!');
+  await expect(won.getByRole('listitem')).toHaveText(['Player 1', 'Player 2']);
+  await expect(won.getByRole('button', { name: 'Play again' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(won).toBeHidden();
+  await expect.poll(() => health(page)).toBe(100);
+  await friend.hears((m) => m.t === 'restartLevel');
+  friend.leave();
+
+  await page.getByRole('button', { name: 'Back to the map' }).click();
+  await expect(page.getByRole('button', { name: /^Boss fight, Clankosaurus\..* Finished\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });
