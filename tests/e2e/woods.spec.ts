@@ -38,7 +38,7 @@ test('Green Hills opens the Woods, and the saw in its chest fits on the nose', a
   await expect(page.getByRole('dialog', { name: 'The saw blade!' })).toBeVisible();
   await page.getByRole('button', { name: 'Fit it now' }).click();
   await expect(page.getByRole('button', { name: /^Saw blade, just found:/ })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Fit the saw to the nose' }).click();
+  await page.getByRole('button', { name: 'Fit the saw blade to the nose' }).click();
   await expect(page.locator('.part--saw[data-mount="nose"]')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('saw-fitted.png') });
   expect(errors).toEqual([]);

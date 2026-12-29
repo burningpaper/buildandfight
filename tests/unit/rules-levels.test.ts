@@ -37,6 +37,22 @@ describe('the level list', () => {
     expect(nextLevel('whispering-woods')).toBe('dusty-dunes');
   });
 
+  it("opens both Giant's Playroom and Cloud Islands after Frozen Peak, so nobody loses the islands", () => {
+    const open = openLevels([['frozen-peak']]);
+    expect(open.has('giants-playroom')).toBe(true);
+    expect(open.has('cloud-islands')).toBe(true);
+    expect(openedBy('giants-playroom')).toBe('frozen-peak');
+    expect(nextLevel('giants-playroom')).toBe('cloud-islands');
+  });
+
+  it('locks nothing that was open before the Playroom was built', () => {
+    const before = (id: LevelId) => id !== 'giants-playroom' && isBuilt(id);
+    for (const finished of LEVEL_IDS.filter(before)) {
+      const now = openLevels([[finished]]);
+      for (const id of openLevels([[finished]], before)) expect(now.has(id), `${id} after ${finished}`).toBe(true);
+    }
+  });
+
   it('knows a level id when it sees one', () => {
     expect(isLevelId('green-hills')).toBe(true);
     expect(isLevelId('atlantis')).toBe(false);

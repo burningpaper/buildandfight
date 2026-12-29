@@ -28,7 +28,7 @@ const parked = (gap: number) => {
 const still = () => NO_CONTROLS;
 
 function play(run: ExploreRun, seconds: number, controls: (run: ExploreRun) => RunControls) {
-  const seen: { t: number; type: string; hit?: boolean; amount?: number }[] = [];
+  const seen: { t: number; type: string; hit?: unknown; amount?: number }[] = [];
   for (let t = 0; t < seconds; t += STEP) {
     for (const e of run.step(controls(run), STEP)) seen.push({ t, ...e });
   }

@@ -19,6 +19,7 @@ import { Gusts } from './gusts.ts';
 import { Boss, CORE_ID, SHIELD_ID, type BossEvent } from './boss/index.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
 import { LAVA, Lava, type LavaEvent } from './lava.ts';
+import { Marbles, type MarbleEvent } from './marbles.ts';
 import { Pillars, type PillarEvent } from './pillars.ts';
 import type { Blow } from '../robotMessages.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from './health.ts';
@@ -84,6 +85,7 @@ export type ExploreEvent =
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
   | HazardEvent
+  | MarbleEvent
   | VineEvent
   | FenceEvent
   | PillarEvent
@@ -124,6 +126,8 @@ export class ExploreRun {
   readonly boss: Boss | null;
   /** The level's other dangers: snowballs and icicles. */
   readonly hazards: Hazards;
+  /** The marble runs, and the marbles coming down them. */
+  readonly marbles: Marbles;
   /** The stones across the lava valleys, and the lava. */
   readonly pillars: Pillars;
   readonly lava: Lava;
@@ -169,6 +173,7 @@ export class ExploreRun {
     this.fences = new Fences(this.world, data.fights);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
     this.hazards = new Hazards(this.world, data.hazards);
+    this.marbles = new Marbles(this.world, data.marbleRuns);
     this.gusts = new Gusts(data.gusts);
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1);
     this.lava = new Lava(data.lava, this.car.legs ? LAVA.walkerPace : 1);
@@ -241,6 +246,7 @@ export class ExploreRun {
     this.fight(dt, events);
     this.checkBoss(events);
     events.push(...this.hazards.step(dt, this.prey(events)));
+    this.rollMarbles(dt, events);
     this.crumble(dt, events);
     this.touchChests(events);
     this.passCheckpoints(events);
@@ -319,6 +325,7 @@ export class ExploreRun {
     this.robots.sendHome(this.spawnPoint(), this.partners);
     this.boss?.playerReturns(this.partners.some((p) => p.alive()));
     this.hazards.reset();
+    this.marbles.reset();
     this.pillars.reset();
     this.lava.reset();
     this.bridges.reset();
@@ -332,7 +339,9 @@ export class ExploreRun {
 
   /** Everything the cannon can aim at right now. */
   targets(): Target[] {
-    return [...this.practiceTargets, ...this.robots.targets(this.car.pose()), ...(this.boss?.targets() ?? []), ...this.hazards.targets()];
+    const car = this.car.pose();
+    const robots = this.robots.targets(car);
+    return [...this.practiceTargets, ...robots, ...(this.boss?.targets() ?? []), ...this.hazards.targets(), ...this.marbles.targets(car, robots)];
   }
 
   /** The car as the robots see it. Its hurts land in `events`. */
@@ -455,7 +464,16 @@ export class ExploreRun {
   /** A hit on a robot or the boss, from this car or the other player's. A shell says which way it was going. */
   takeHit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }): ExploreEvent[] {
     if (this.boss && (id === SHIELD_ID || id === CORE_ID)) return this.boss.hit(id, damage);
-    return this.hazards.hitLog(id) ?? this.robots.hit(id, damage, shell);
+    return this.hazards.hitLog(id) ?? this.marbles.hit(id) ?? this.robots.hit(id, damage, shell);
+  }
+
+  /** My own marbles. What they do to a robot goes the way of a shell's hit, so it counts whoever runs the robots. */
+  private rollMarbles(dt: number, events: ExploreEvent[]): void {
+    const shut = this.fences.fences.filter((fence) => !fence.open).map((fence) => fence.fight.x);
+    const { events: rolled, hits } = this.marbles.step(dt, this.prey(events), this.robots.robots, shut);
+    events.push(...rolled);
+    // As if from straight above: a Blockhead's shield only covers its front.
+    for (const { robotId, damage, x, y } of hits) events.push(...this.robots.hit(robotId, damage, { vx: 0, vy: -1, x, y }));
   }
 
   private drill(dt: number, events: ExploreEvent[]): void {

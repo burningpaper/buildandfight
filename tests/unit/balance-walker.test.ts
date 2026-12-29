@@ -47,8 +47,10 @@ describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('the walke
     const car = play(starterFull, level, brawler, longest);
     expect(legs.finished).toBe(true);
     expect(legs.wrecks).toBeLessThanOrEqual(level.fights ? FENCED.wrecks : 10);
-    // Sand is where it shines; everywhere else it has it at least as hard.
-    expect(legs.hurt).toBeGreaterThan(car.hurt * (level.id === 'dusty-dunes' ? 0.5 : 0.9));
+    // Sand is where it shines; everywhere else it has it about as hard. Where fences make everyone
+    // stop and fight, being slow matters less, and one run each is a rougher measure.
+    const atLeast = level.id === 'dusty-dunes' ? 0.5 : level.fights ? 0.8 : 0.9;
+    expect(legs.hurt).toBeGreaterThan(car.hurt * atLeast);
   }, 120_000);
 
   it('never gets to the gate by just walking', () => {

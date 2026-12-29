@@ -18,16 +18,13 @@ import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import type { LevelId } from '../../shared/level/levels.ts';
 import type { LevelData } from '../../shared/level/types.ts';
-import { CLOUD_ISLANDS } from '../../shared/level/cloudIslands.ts';
 import { DINO_VOLCANO } from '../../shared/level/dinoVolcano.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
-import { FROZEN_PEAK } from '../../shared/level/frozenPeak.ts';
-import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
+import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { WHISPERING_WOODS } from '../../shared/level/whisperingWoods.ts';
-import { MOON_BASE } from '../../shared/level/moonBase.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { HIGH_M, LOW_M, SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, FENCED, brawler, driver, flyingBrawler, gunner, heli, pilot } from '../support/pilots.ts';
 
@@ -66,7 +63,7 @@ function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunCo
  */
 const LEAST_WRECKS: Partial<Record<LevelId, number>> = { 'whispering-woods': 2 };
 
-describe.each([GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO])('$id', (level) => {
+describe.each(LONG_LEVELS)('$id', (level) => {
   it('a player who just drives past the robots never gets to the gate', () => {
     const { run, wrecks } = play(starterFull, level, driver);
     expect(run.finished).toBe(false);

@@ -1257,12 +1257,13 @@ Goal: More damage, wrecks that cost something, and hits you can feel.
 Goal: The players try Green Hills before the other levels change.
 - The server keeps a small local record of each fight (level, fight, seconds, wrecks, damage taken), so tuning uses what happened and not only memory. It never leaves this computer.
 - Success Criteria: A play session, then the numbers agreed.
-- Status: In Progress. The record is built (`data/fights.jsonl`); waiting for the players to try it.
+- Status: Complete (2026-12-29). Player 1 beat all eight fences in one go: 3 to 72 seconds each, eight wrecks in all, four of them on the big hill. Hard but fair, so the numbers stay. The user then asked for fences in every level.
 
 ## Stage 71: The other six levels
 Goal: Whispering Woods, Dusty Dunes, Frozen Peak, Cloud Islands, Moon Base and Dino Volcano get the same shape. Clankosaurus is unchanged.
+- The rules for a fair fence are one test over every long level (`tests/unit/fences.test.ts`), written first. Then three agents take two levels each.
 - Success Criteria: The same tests on every level, in car, helicopter and walker, alone and together. No fight on a bridge, a leap or rising lava.
-- Status: Not Started
+- Status: In Progress
 
 ## Stage 72: Feel and balance
 Goal: Checked end to end.
@@ -1271,7 +1272,7 @@ Goal: Checked end to end.
 
 # Milestone 16: Giant's Playroom and the bouncy wheels (agreed 2026-12-29)
 
-Level 7, from the design's animated Playroom screen (`LevelPlayroom`, read 2026-12-29) and `LEVELS.md`. Stages 71 and 72 still wait for the players' verdict on Green Hills.
+Level 7, from the design's animated Playroom screen (`LevelPlayroom`, read 2026-12-29) and `LEVELS.md`. It has energy fences from the start, on Green Hills' settings.
 
 Agreed:
 - **Driving:** you are toy-sized. Pencils are ramps, stacks of books are cliffs, alphabet blocks are steps, and the orange marble run crosses the room overhead.
@@ -1296,23 +1297,23 @@ Goal: Level data for marbles, switches and the new scenery; the new part's name 
 Goal: The Playroom can be played from start to gate without pictures.
 - Each player has marbles of their own, as with logs and snowballs; what a marble does to a robot is shared, as a shell's hit is.
 - Success Criteria: Unit: a marble warns first, can be hopped by a starter car, never wrecks a healthy car, flattens a robot; a switch changes the next marble's way; no marble is left stuck; the level rules pass; the chest can be reached with starter parts. Test pilots finish in all three bodies, alone and together. Rushing doesn't.
-- Status: Not Started
+- Status: Complete (2026-12-29). About 1,100 m, 16 flags, seven fences, six marble runs. A plain car is wrecked about 6 times, the walker 5, the helicopter 4; the players' own builds 1 to 3.
 
 ## Stage 75: The Playroom on screen
 Goal: It looks and moves like the design's screen.
 - Striped starry wallpaper, window with curtains and clouds, shelf and teddy, planet mobile, paper plane, floorboards, sunbeams and dust; books, pencils, blocks, bouncing beach ball, marble run and marbles.
 - Success Criteria: Screenshots at iPad and iPhone sizes next to the design; the road is always easy to tell from the background; still under Reduce Motion; frame cost no higher than Dino Volcano's.
-- Status: Not Started
+- Status: Complete (2026-12-29).
 
 ## Stage 76: Bouncy wheels
 Goal: A new axle part, won from the chest: rules, saves, build screen, and the bounce.
 - Success Criteria: Unit: a longer fall gives a higher bounce, up to a limit; bounces die away on flat ground, so the car can still be driven and aimed; never flips a level car; won once per player and kept.
-- Status: Not Started
+- Status: Complete (2026-12-29).
 
 ## Stage 77: Put together, feel and balance
 Goal: Checked end to end, alone and together.
 - Success Criteria: Full unit and browser suites pass, with a new one for winning and fitting the wheels. Difficulty measured with the players' own builds.
-- Status: Not Started
+- Status: Complete (2026-12-29). The browser test also caught the bouncy wheel’s name spilling out of its garage tile, now fixed. Not yet tried on a real iPad.
 
 ---
 

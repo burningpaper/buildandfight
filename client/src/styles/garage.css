@@ -271,8 +271,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 16px;
+  gap: 4px;
+  font-size: 15px;
   font-weight: 800;
   touch-action: none;
   transition:
@@ -281,9 +281,18 @@
     border-color 150ms;
 }
 
+.part-tile__name {
+  flex: none;
+  line-height: 1.05;
+  text-align: center;
+}
+
+/* Gives way to a name that needs two lines. */
 .part-tile img {
   width: 76%;
   height: 52%;
+  min-height: 0;
+  flex: 0 1 auto;
   object-fit: contain;
   pointer-events: none;
 }

@@ -53,6 +53,25 @@ export interface Tuning {
   hoverRadiusM: number;
   /** Hover pads carry a car this far past an edge before it starts to fall, metres. */
   hoverGlideM: number;
+  /** A bouncy wheel's radius: the ball as it is drawn. */
+  ballRadiusM: number;
+  /** Bouncy wheels only bounce when the car lands harder than this, m/s, so ordinary bumps don't set them off. */
+  bounceFromSpeed: number;
+  /** How much of the height it fell a bounce gives back, 0 to 1. */
+  bounceKeeps: number;
+  /** The highest bounce, metres, however far the car fell. */
+  bounceMaxM: number;
+  /** A bounce smaller than this doesn't happen: the car just settles, metres. */
+  bounceMinM: number;
+  /** The highest bounce with a hop added to it, metres. */
+  bounceHopMaxM: number;
+  /**
+   * Off the ground after a bounce, left and right lean the car only this far
+   * (degrees), so one bounce lands flat enough for the next.
+   */
+  bounceTiltMaxDegrees: number;
+  /** How long the wheels squash before they spring back, seconds. */
+  bounceSquashSeconds: number;
   /** Top speed in a sinking pit (m/s). Faster than this, the sand holds you back. */
   sinkSpeed: number;
   /** ...while boosting, or on paddle wheels. */
@@ -95,6 +114,16 @@ export function defaultTuning(): Tuning {
     hoverRadiusM: 60 / 160,
     // A 3 m gap (LEVELS.md §3), and a little over so the pad is safely across.
     hoverGlideM: 3.4,
+    ballRadiusM: 60 / 160,
+    // What a car reaches falling 0.3 m.
+    bounceFromSpeed: 2.5,
+    bounceKeeps: 0.65,
+    bounceMaxM: 3.5,
+    bounceMinM: 0.15,
+    // Under the 5 m wall beside Green Hills' booster gap, so it can't be hopped out of.
+    bounceHopMaxM: 4.5,
+    bounceTiltMaxDegrees: 12,
+    bounceSquashSeconds: 0.08,
     sinkSpeed: 3,
     sinkFastSpeed: 6,
     sinkHold: 6,
@@ -123,4 +152,9 @@ export const TUNING_RANGES: Partial<Record<keyof Tuning, [number, number, number
   airLevelGain: [0, 10, 0.25],
   wingLevelGain: [0, 15, 0.25],
   gravity: [2, 20, 0.5],
+  bounceFromSpeed: [0, 8, 0.25],
+  bounceKeeps: [0, 0.9, 0.05],
+  bounceMaxM: [0, 8, 0.25],
+  bounceHopMaxM: [0, 10, 0.25],
+  bounceSquashSeconds: [0, 0.3, 0.02],
 };

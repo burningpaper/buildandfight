@@ -89,6 +89,13 @@ export class LevelView {
     for (const rock of level.rocks) this.addRock(rock);
   }
 
+  /** Puts a level's own things either side of the ground: `under` where it hides their feet, `over` in front of it but behind the chests. */
+  dress(under: Container, over: Container): void {
+    const ground = this.root.getChildIndex(this.ground.root);
+    this.root.addChildAt(over, ground + 1);
+    this.root.addChildAt(under, ground);
+  }
+
   /** A checkpoint was reached: its flag goes up with a little bounce. */
   raiseFlag(index: number): void {
     const flag = this.flags[index];

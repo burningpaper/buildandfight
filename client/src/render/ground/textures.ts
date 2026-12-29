@@ -31,6 +31,9 @@ export const soilShade = ({ soil }: GroundLook): Texture =>
 
 const LAYERS = 20;
 const STONES = 118;
+/** Rows of floorboards in a piece. An even number, so their staggered joints meet up when it repeats. */
+const BOARD_ROWS = 16;
+const GRAIN_PER_BOARD = 34;
 const SPECKS = 560;
 
 /** Everything in the soil, see-through, to lie over its colour. Repeats both ways. */
@@ -44,6 +47,7 @@ export function soilDetail({ stone, detail }: GroundLook): Texture {
     }
   };
   return paint(PIECE_PX, PIECE_PX, (g) => {
+    if (detail === 'boards') return all(g, () => drawBoards(g));
     all(g, () => {
       const r = rng(5);
       for (let i = 0; i < LAYERS; i++) {
@@ -66,7 +70,28 @@ export function soilDetail({ stone, detail }: GroundLook): Texture {
   }, { repeat: true });
 }
 
-const DETAIL: Record<NonNullable<GroundLook['detail']>, (g: Ctx, r: () => number) => void> = {
+/** Floorboards, as the design's playroom has them: a dark line and a light one along each, joints, and grain. */
+function drawBoards(g: Ctx): void {
+  const r = rng(4);
+  const tall = PIECE_PX / BOARD_ROWS;
+  g.lineCap = 'butt';
+  for (let row = 0; row < BOARD_ROWS; row++) {
+    const y = row * tall;
+    // No two boards quite the same colour.
+    g.fillStyle = row % 3 ? `rgba(60,20,0,${r() * 0.12})` : `rgba(255,220,170,${r() * 0.12})`;
+    g.fillRect(0, y, PIECE_PX, tall);
+    line(g, [[0, y], [PIECE_PX, y]], 'rgba(60,24,8,.55)', 3);
+    line(g, [[0, y + 3], [PIECE_PX, y + 3]], 'rgba(255,220,170,.28)', 2);
+    const joint = (row % 2) * (PIECE_PX / 4) + 60;
+    for (const x of [joint, joint + PIECE_PX / 2]) line(g, [[x, y], [x, y + tall]], 'rgba(60,24,8,.55)', 3);
+    for (let i = 0; i < GRAIN_PER_BOARD; i++) {
+      const [x, at] = [r() * PIECE_PX, y + 7 + r() * (tall - 12)];
+      line(g, [[x, at], [x + 30 + r() * 90, at + (r() - 0.5) * 4]], r() < 0.5 ? 'rgba(70,28,8,.2)' : 'rgba(255,215,160,.15)', 1.6);
+    }
+  }
+}
+
+const DETAIL: Record<Exclude<NonNullable<GroundLook['detail']>, 'boards'>, (g: Ctx, r: () => number) => void> = {
   /** Pale facets and forked cracks, deep in the ice. */
   ice(g, r) {
     for (let i = 0; i < 50; i++) {

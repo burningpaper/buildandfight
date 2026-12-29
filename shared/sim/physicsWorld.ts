@@ -26,7 +26,7 @@ export type Surface = 'sand' | 'sinking' | 'ice' | 'snow' | 'moondust';
 export const isSandy = (surface: Surface | null | undefined): boolean => surface === 'sand' || surface === 'sinking';
 
 /** What rolls (or floats) on an axle. */
-export type Tread = 'wheel' | 'paddle' | 'spikes' | 'hover';
+export type Tread = 'wheel' | 'paddle' | 'spikes' | 'hover' | 'ball';
 
 export interface FixtureTag {
   kind: 'ground' | 'car' | 'wheel' | 'prop' | 'boss' | 'shot';
@@ -36,7 +36,7 @@ export interface FixtureTag {
   id?: string;
   /** Ground only; ordinary ground when left out. */
   surface?: Surface;
-  /** Wheel only: a plain, paddle or spiked wheel, or a hover pad. */
+  /** Wheel only: a plain, paddle or spiked or bouncy wheel, or a hover pad. */
   tread?: Tread;
 }
 

@@ -5,7 +5,8 @@
  *
  * Finishing Moon Base opens Clankosaurus as well as Dino Volcano: he was the
  * next stop before the volcano was built, and nobody should lose him. Green
- * Hills still opens Dusty Dunes, as it did before Whispering Woods was built.
+ * Hills still opens Dusty Dunes, as it did before Whispering Woods was built,
+ * and Frozen Peak still opens Cloud Islands as well as Giant's Playroom.
  *
  * Playing together, a level is open if either player has opened it, so
  * nobody is left behind.
@@ -17,7 +18,11 @@ import { isBuilt } from '../level/registry.ts';
 export type BuiltCheck = (id: LevelId) => boolean;
 
 /** Levels that open more than the next stop. */
-const ALSO_OPENS: Partial<Record<LevelId, readonly LevelId[]>> = { 'green-hills': ['dusty-dunes'], 'moon-base': ['clankosaurus'] };
+const ALSO_OPENS: Partial<Record<LevelId, readonly LevelId[]>> = {
+  'green-hills': ['dusty-dunes'],
+  'frozen-peak': ['cloud-islands'],
+  'moon-base': ['clankosaurus'],
+};
 
 /** The first built level after this one on the map, if there is one yet. */
 export function nextLevel(id: LevelId, built: BuiltCheck = isBuilt): LevelId | null {

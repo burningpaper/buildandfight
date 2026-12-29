@@ -16,7 +16,7 @@
  * Nothing here knows about drawing or input devices; the client reads
  * `pose()` to draw, and tests drive it with `setControls()`.
  */
-import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
+import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type Contact, type World } from 'planck';
 import { countPart, isHelicopter, isWalker, type Build } from '../build.ts';
 import { HELICOPTER_ART, MOUNTS, ORIGIN_ART_Y, WALKER_ART, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
@@ -26,6 +26,7 @@ import { GUST, type Wind } from './gusts.ts';
 import { Rotor } from './flight.ts';
 import { Legs, type FootPose } from './legs.ts';
 import { HoverPad } from './hover.ts';
+import { Bounce } from './bounce.ts';
 import { CATEGORY, GROUND_FRICTION, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
 
 /** The chassis body's origin, in chassis art units. */
@@ -138,7 +139,7 @@ interface WheelRig {
 
 /** What an axle's part rolls on. */
 function treadOf(part: PartId | undefined): Tread {
-  return part === 'paddle' || part === 'spikes' || part === 'hover' ? part : 'wheel';
+  return part === 'paddle' || part === 'spikes' || part === 'hover' || part === 'ball' ? part : 'wheel';
 }
 
 export class Vehicle {
@@ -152,6 +153,8 @@ export class Vehicle {
   readonly rotor: Rotor | null = null;
   /** Set for a walking robot: it walks instead of driving. */
   readonly legs: Legs | null = null;
+  /** Set with a bouncy wheel on either axle. */
+  private readonly bounce: Bounce | null = null;
   private controls: Controls = NO_CONTROLS;
   private motorSpeed = 0;
   private boostTimeLeft = 0;
@@ -214,6 +217,8 @@ export class Vehicle {
       if (!isRolling(build.parts[mount])) continue;
       this.wheels.push(this.addWheel(mount, filter));
     }
+    const balls = this.wheels.filter((w) => w.tread === 'ball').length;
+    if (balls > 0) this.bounce = new Bounce(balls / 2, tuning);
     if (isWalker(build)) this.legs = new Legs(this.chassis, world, tuning, this.engines, this.reach());
   }
 
@@ -274,7 +279,7 @@ export class Vehicle {
     const position = this.chassis.getWorldPoint(local);
     const body = this.world.createBody({ type: 'dynamic', position });
     const tread = treadOf(this.build.parts[mount]);
-    const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM }[tread];
+    const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM, ball: tuning.ballRadiusM }[tread];
     const springMass = this.build.springs[mount] ? PARTS.spring.massKg : 0;
     body.createFixture(new Circle(r), {
       ...filter,
@@ -345,8 +350,11 @@ export class Vehicle {
     this.updateMotors(dt, onGround);
     this.updateSand();
     this.updateSinking();
-    if (onGround) this.updateHop();
-    else this.updateAirControl();
+    const hopPressed = this.controls.hop && !this.hopWasDown;
+    this.hopWasDown = this.controls.hop;
+    this.updateBounce(dt, hopPressed);
+    if (!onGround) this.updateAirControl();
+    else if (hopPressed && !this.bounce?.busy) this.hop();
     this.updateSelfRighting(dt);
   }
 
@@ -478,10 +486,39 @@ export class Vehicle {
     }
   }
 
-  private updateHop(): void {
-    const pressed = this.controls.hop && !this.hopWasDown;
-    this.hopWasDown = this.controls.hop;
-    if (!pressed || !this.canHop) return;
+  /** Bouncy wheels throw the car back up after a fall (see bounce.ts). */
+  private updateBounce(dt: number, hopPressed: boolean): void {
+    if (!this.bounce) return;
+    const up = this.bounce.step(dt, {
+      velocity: this.chassis.getLinearVelocity(),
+      touching: this.wheelsOnGround(),
+      normal: this.groundNormal(),
+      ballTouching: this.wheels.some((w) => w.tread === 'ball' && touchesWorld(w.body)),
+      hopHeld: this.canHop && this.controls.hop,
+      hopPressed: this.canHop && hopPressed,
+    });
+    if (up === null) return;
+    // Every piece goes up at the same speed and the car stops turning, so a
+    // bounce never tips it, whatever it carries and whichever wheel is bouncy.
+    for (const body of this.bodies()) {
+      const v = body.getLinearVelocity();
+      body.setLinearVelocity(new Vec2(v.x, Math.max(v.y, up)));
+    }
+    this.chassis.setAngularVelocity(0);
+  }
+
+  /** Which way the ground under the wheels faces: the most level of what they touch. Null in the air. */
+  private groundNormal(): Vec2 | null {
+    let best: Vec2 | null = null;
+    for (const { body } of this.wheels) {
+      const normal = normalUnder(body);
+      if (normal && (!best || normal.y > best.y)) best = normal;
+    }
+    return best;
+  }
+
+  private hop(): void {
+    if (!this.canHop) return;
     for (const body of this.bodies()) {
       const v = body.getLinearVelocity();
       body.setLinearVelocity(new Vec2(v.x, Math.max(v.y, 0) + this.tuning.hopSpeed));
@@ -490,18 +527,19 @@ export class Vehicle {
 
   /**
    * In the air: left/right lean the car back or forward towards a set angle,
-   * and with no button it gently levels itself (more firmly with wings).
+   * and with no button it gently levels itself (more firmly with wings, or after a bounce).
    * Both are a damped spring towards a target angle, so nothing spins wildly.
    */
   private updateAirControl(): void {
-    this.hopWasDown = this.controls.hop;
     const { tuning } = this;
     const angle = normaliseAngle(this.chassis.getAngle());
     const spin = this.chassis.getAngularVelocity();
     // Right leans the nose down (clockwise, negative), left lifts it.
     const lean = Number(this.controls.left) - Number(this.controls.right);
-    const target = (lean * tuning.airTiltMaxDegrees * Math.PI) / 180;
-    const gain = lean !== 0 ? tuning.airTiltGain : tuning.airLevelGain + this.wings * tuning.wingLevelGain;
+    const bouncing = this.bounce?.flying ?? false;
+    const furthest = bouncing ? Math.min(tuning.bounceTiltMaxDegrees, tuning.airTiltMaxDegrees) : tuning.airTiltMaxDegrees;
+    const target = (lean * furthest * Math.PI) / 180;
+    const gain = lean !== 0 || bouncing ? tuning.airTiltGain : tuning.airLevelGain + this.wings * tuning.wingLevelGain;
     const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * spin;
     this.chassis.applyTorque(this.chassis.getInertia() * accel, true);
   }
@@ -538,6 +576,7 @@ export class Vehicle {
     this.upsideDownTime = 0;
     this.motorSpeed = 0;
     for (const wheel of this.wheels) wheel.hover?.reset();
+    this.bounce?.reset();
     this.rotor?.reset();
     this.legs?.reset();
   }
@@ -625,14 +664,31 @@ function isSensor(tag: FixtureTag | undefined, owner: string, part: 'drill' | 's
 /** How far past its box the drill can feel, in metres. */
 const DRILL_SENSOR_REACH = 0.35;
 
-/** Is this body touching anything that isn't a car? */
-function touchesWorld(body: Body): boolean {
+/** The body's touches with anything that isn't a car. */
+function* worldTouches(body: Body): Generator<Contact> {
   for (let edge = body.getContactList(); edge; edge = edge.next) {
     const contact = edge.contact;
     if (!contact.isTouching()) continue;
     const other = contact.getFixtureA().getBody() === body ? contact.getFixtureB() : contact.getFixtureA();
     const tag = other.getUserData() as FixtureTag | undefined;
-    if (tag?.kind === 'ground' || tag?.kind === 'prop') return true;
+    if (tag?.kind === 'ground' || tag?.kind === 'prop') yield contact;
   }
-  return false;
+}
+
+function touchesWorld(body: Body): boolean {
+  return !worldTouches(body).next().done;
+}
+
+/** Which way the most level thing under a wheel faces, or null if it touches nothing. */
+function normalUnder(wheel: Body): Vec2 | null {
+  let best: Vec2 | null = null;
+  for (const contact of worldTouches(wheel)) {
+    const manifold = contact.getWorldManifold(null);
+    if (!manifold) continue;
+    // Planck's normal points from fixture A to fixture B; this one points at the wheel.
+    const towards = contact.getFixtureB().getBody() === wheel ? 1 : -1;
+    const normal = new Vec2(manifold.normal.x * towards, manifold.normal.y * towards);
+    if (!best || normal.y > best.y) best = normal;
+  }
+  return best;
 }

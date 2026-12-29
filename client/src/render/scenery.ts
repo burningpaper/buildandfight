@@ -2,7 +2,8 @@
  * Things to look at that nothing touches: Dusty Dunes' cacti and the
  * dinosaur skeleton the paddle-wheel chest sits in, Frozen Peak's pines, and
  * Moon Base's glass domes and rocket.
- * (Cloud Islands' windmills turn, so they're in cloudsView.ts.)
+ * (Cloud Islands' windmills turn, so they're in cloudsView.ts, and Giant's
+ * Playroom's beach balls bounce, so they're in playroomToys.ts.)
  * Traced from the design's LevelDesert, LevelIce and LevelMoon artboards, where a car
  * is about 67 px to the metre.
  */

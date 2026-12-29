@@ -33,14 +33,14 @@ export interface CapLook {
   flowers?: readonly string[];
 }
 
-export type SoilDetail = 'ice' | 'ripples';
+export type SoilDetail = 'ice' | 'ripples' | 'boards';
 
 export interface GroundLook {
   /** The soil: just under the surface, further down, and deep. */
   soil: readonly [string, string, string];
   /** The colour of the stones in it, see-through. */
   stone: string;
-  /** What else is in it: cracks in the ice, ripples in the sand. */
+  /** What else is in it: cracks in the ice, ripples in the sand. Floorboards have nothing else in them, stones least of all. */
   detail?: SoilDetail;
   /** How much darker the undersides of floating islands are, from 0 to 1. */
   shade?: number;
@@ -169,6 +169,23 @@ export const DINO_VOLCANO_THEME: LevelTheme = {
   dust: '#8a5566',
 };
 
+export const GIANTS_PLAYROOM_THEME: LevelTheme = {
+  // Room above the cars for the marble runs, at the design's own scale.
+  viewHeightM: 13,
+  ground: {
+    // Polished boards, darker and redder than the pale floor across the room, under one bright edge.
+    soil: ['#c98247', '#9c5a2b', '#6f3c1c'],
+    stone: 'rgba(0,0,0,0)',
+    detail: 'boards',
+    cave: '#4a2812',
+    cap: { depth: 12, edge: ['#ffe9c4', '#e6ad6e', '#b06c36'] },
+    // Never a cap: its uneven edge is for things that grow or drift.
+    capped: [],
+    strokes: lines({ colour: '#e9b478', width: 0.1, light: '#fff0d2', slab: 0.2 }, { colour: '#e9b478', width: 0.1, light: '#fff0d2', slab: 0.2 }),
+  },
+  dust: '#f6dcb4',
+};
+
 export const ARENA_THEME: LevelTheme = {
   // Room above its head for the panel at the top.
   viewHeightM: 13,
@@ -188,6 +205,7 @@ const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'whispering-woods': WHISPERING_WOODS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
   'frozen-peak': FROZEN_PEAK_THEME,
+  'giants-playroom': GIANTS_PLAYROOM_THEME,
   'cloud-islands': CLOUD_ISLANDS_THEME,
   'moon-base': MOON_BASE_THEME,
   'dino-volcano': DINO_VOLCANO_THEME,

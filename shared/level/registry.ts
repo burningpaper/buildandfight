@@ -6,6 +6,7 @@ import { CLOUD_ISLANDS } from './cloudIslands.ts';
 import { DINO_VOLCANO } from './dinoVolcano.ts';
 import { DUSTY_DUNES } from './dustyDunes.ts';
 import { FROZEN_PEAK } from './frozenPeak.ts';
+import { GIANTS_PLAYROOM } from './giantsPlayroom.ts';
 import { GREEN_HILLS } from './greenHills.ts';
 import { CLANKOSAURUS_ARENA } from './clankosaurus.ts';
 import { MOON_BASE } from './moonBase.ts';
@@ -13,7 +14,7 @@ import { WHISPERING_WOODS } from './whisperingWoods.ts';
 import type { LevelId } from './levels.ts';
 import type { LevelData } from './types.ts';
 
-const BUILT: readonly LevelData[] = [GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO, CLANKOSAURUS_ARENA];
+const BUILT: readonly LevelData[] = [GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, GIANTS_PLAYROOM, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO, CLANKOSAURUS_ARENA];
 
 export const LEVEL_DATA: ReadonlyMap<LevelId, LevelData> = new Map(BUILT.map((level) => [level.id, level]));
 

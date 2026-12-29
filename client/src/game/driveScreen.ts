@@ -7,6 +7,8 @@ import type { FightRecord } from '../../../shared/fightRecord.ts';
 import { FightNotes } from './fightNotes.ts';
 import { HitFlash } from '../ui/hitFlash.ts';
 import { FenceView } from '../render/fenceView.ts';
+import { PlayroomView } from '../render/playroomView.ts';
+import { loadBlockLetters } from '../render/playroomToys.ts';
 import { Container, type Application, type Ticker } from 'pixi.js';
 import { isHelicopter, type Build } from '../../../shared/build.ts';
 import type { BossAttack, BossEvent } from '../../../shared/sim/boss/index.ts';
@@ -188,6 +190,8 @@ export class DriveScreen {
   private readonly volcanoView: VolcanoView | null;
   /** The river, bridges, treehouse and vines, in Whispering Woods. */
   private readonly woodsView: WoodsView | null;
+  /** The toys, marble runs and marbles, in Giant's Playroom. */
+  private readonly playroomView: PlayroomView | null;
   /** The energy fences, in a level with fights. */
   private readonly fenceView: FenceView | null;
   private readonly hitFlash = new HitFlash();
@@ -195,6 +199,8 @@ export class DriveScreen {
   private toldAboutFences = false;
   private toldToFitWeapon = false;
   private toldAboutLogs = false;
+  private toldAboutMarbles = false;
+  private toldAboutSwitch = false;
   /** Valleys whose lava has been warned about. */
   private readonly lavaTold = new Set<string>();
   private readonly cards: LevelCards | null;
@@ -239,6 +245,7 @@ export class DriveScreen {
       worldTextures(),
       robotTextures(),
       options.level.boss ? bossTextures() : null,
+      options.level.toys ? loadBlockLetters() : null,
     ]);
     return new DriveScreen(options, parts, world, robots, boss);
   }
@@ -260,6 +267,8 @@ export class DriveScreen {
     this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
     this.volcanoView = level.lava ? new VolcanoView(prefersReducedMotion(), this.levelView.ground.paint) : null;
     this.woodsView = level.bridges ? new WoodsView(level, prefersReducedMotion()) : null;
+    this.playroomView = level.toys || level.marbleRuns ? new PlayroomView(level, prefersReducedMotion()) : null;
+    if (this.playroomView) this.levelView.dress(this.playroomView.under, this.playroomView.over);
     this.fenceView = level.fights ? new FenceView(prefersReducedMotion()) : null;
     this.fightNotes = new FightNotes(level.id, () => this.friendHere() !== null, (record) => options.onFight?.(record));
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
@@ -284,6 +293,7 @@ export class DriveScreen {
     this.world.addChild(this.levelView.front);
     if (this.cloudsView) this.world.addChild(this.cloudsView.front);
     if (this.woodsView) this.world.addChild(this.woodsView.front);
+    if (this.playroomView) this.world.addChild(this.playroomView.front);
     this.world.addChild(this.shellView.root);
     if (this.fenceView) this.world.addChild(this.fenceView.front);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
@@ -412,6 +422,7 @@ export class DriveScreen {
     this.hitFlash.update(run.health.value, run.wrecked);
     this.askForWeapon();
     this.woodsView?.update(run.bridges.bridges, run.vines.vines, dt, view);
+    this.playroomView?.update(run.marbles.runs, dt, view);
     this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, view);
     this.volcanoView?.update(run.lava, run.pillars, dt, view);
     this.bossFall?.update(dt);
@@ -517,6 +528,23 @@ export class DriveScreen {
           this.hazardView.logBroken(event.x, event.y);
           if (event.hit) this.explosion.shakeScreen(0.2);
           break;
+        case 'marbleComing':
+          if (!this.toldAboutMarbles) this.notices.say(this.marbleAdvice(), 2.4);
+          this.toldAboutMarbles = true;
+          break;
+        case 'marbleLanded':
+        case 'marbleTurned':
+          this.playroomView?.marbleKnocked(event.x, event.y);
+          break;
+        case 'marbleBroken':
+          this.playroomView?.marbleBroken(event.x, event.y, event.colour);
+          if (event.hit === 'car') this.explosion.shakeScreen(0.2);
+          break;
+        case 'marbleSwitched':
+          this.playroomView?.switched(event.id);
+          if (!this.toldAboutSwitch) this.notices.say(event.way === 1 ? 'Now the marbles roll at the robots!' : 'Now the marbles roll at you!', 2.2);
+          this.toldAboutSwitch = true;
+          break;
         case 'vineCut':
           this.hazardView.vineCut(event.x, event.y);
           this.notices.say(`Tasty fruit! +${VINE.heals} health`, 1.4);
@@ -600,6 +628,15 @@ export class DriveScreen {
     if (build.parts.nose === 'saw') return 'Rolling logs! Saw through them!';
     if (isHelicopter(build)) return 'Rolling logs! Shoot them or fly over!';
     return build.springs.rearAxle || build.springs.frontAxle ? 'Rolling logs! Shoot them or hop over!' : 'Rolling logs! Shoot them!';
+  }
+
+  /** What to do about a marble, with what's on this build. */
+  private marbleAdvice(): string {
+    const { build } = this.options;
+    const shoots = Object.values(build.parts).includes('cannon');
+    if (isHelicopter(build)) return shoots ? 'Marbles! Fly over or shoot them back!' : 'Marbles! Fly over them!';
+    if (build.springs.rearAxle || build.springs.frontAxle) return shoots ? 'Marbles! Hop them or shoot them back!' : 'Marbles! Hop over them!';
+    return shoots ? 'Marbles! Shoot them back!' : 'Marbles! Get out of the way!';
   }
 
   /** The boss's doings: bursts, shakes, and a tip the first time it warns of each attack. */
@@ -775,6 +812,7 @@ export class DriveScreen {
     this.backdrop.destroy();
     this.volcanoView?.destroy();
     this.woodsView?.destroy();
+    this.playroomView?.destroy();
     this.levelView.destroy();
     this.world.destroy({ children: true });
   }

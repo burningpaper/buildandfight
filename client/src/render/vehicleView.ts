@@ -26,6 +26,17 @@ const HOVER_GLOW = 0x7df3ff;
 /** How far under a hover pad's middle its light sits: just over the ground. */
 const HOVER_GLOW_BELOW_M = 0.3;
 
+/**
+ * How flat a bouncy wheel goes for each metre its suspension is pushed in,
+ * and the flattest and tallest it gets. The suspension is part of every pose,
+ * so the other player's wheels squash too.
+ */
+const BALL_SQUASH = { perMetre: 0.65, flattest: 0.24, tallest: 0.08 } as const;
+/** A ball pushed in no further than this stays round, metres: ordinary driving. */
+const BALL_FIRM_M = 0.04;
+/** Half the height of ball.svg's ball. */
+const BALL_RADIUS_M = 60 * ART_TO_METRES;
+
 /** The middle of the blade in saw.svg. */
 const SAW_HUB_ART = { x: 88, y: 62 } as const;
 /** Radians a second: fast, but its teeth can still be seen. */
@@ -43,6 +54,12 @@ function placeLeg(sprite: Sprite, { x, y, rotation, scaleX, scaleY }: LegPiece):
   sprite.position.set(x, y);
   sprite.rotation = rotation;
   sprite.scale.set(scaleX / TEXTURE_SCALE, scaleY / TEXTURE_SCALE);
+}
+
+/** How much shorter a bouncy wheel is just now, as a share of its height. Negative is taller. */
+function ballSquash(compression: number): number {
+  const pushed = Math.sign(compression) * Math.max(0, Math.abs(compression) - BALL_FIRM_M);
+  return Math.max(-BALL_SQUASH.tallest, Math.min(BALL_SQUASH.flattest, pushed * BALL_SQUASH.perMetre));
 }
 
 /** A point in the world, in the art units of a vehicle with this pose. */
@@ -64,6 +81,8 @@ export class VehicleView {
   /** Axles with a hover pad: it stays level with the car instead of turning, over a pulsing glow. */
   private readonly hovering = new Map<AxleMountId, Graphics>();
   private hoverClock = 0;
+  /** Axles with a bouncy wheel. The ball turns inside its holder, so the holder can squash it from above whichever way up it is. */
+  private readonly ballHolders = new Map<AxleMountId, Container>();
   /** One per cannon, in the order the sim's Cannons lists them. */
   private readonly turrets: Sprite[] = [];
   private flicker = 0;
@@ -150,7 +169,8 @@ export class VehicleView {
       wheel.anchor.set(0.5);
       wheel.scale.set(ART_TO_METRES / TEXTURE_SCALE);
       this.wheels.set(mount, wheel);
-      this.root.addChild(wheel);
+      if (rolling === 'ball') this.addBallHolder(mount, wheel);
+      else this.root.addChild(wheel);
     }
     this.flame.visible = false;
   }
@@ -160,6 +180,22 @@ export class VehicleView {
     this.blade = artSprite(requireTexture(textures, 'saw-blade'), rect.x + SAW_HUB_ART.x, rect.y + SAW_HUB_ART.y);
     this.blade.anchor.set(0.5);
     this.body.addChild(this.blade, artSprite(requireTexture(textures, 'saw-arm'), rect.x, rect.y));
+  }
+
+  private addBallHolder(mount: AxleMountId, ball: Sprite): void {
+    const holder = new Container();
+    holder.addChild(ball);
+    this.ballHolders.set(mount, holder);
+    this.root.addChild(holder);
+  }
+
+  /** Flattens the ball against the ground, keeping its bottom where it was, and lets it bulge sideways. */
+  private updateBall(holder: Container, wheel: VehiclePose['wheels'][number], angle: number): void {
+    const squash = this.calm ? 0 : ballSquash(wheel.compression);
+    const sink = squash * BALL_RADIUS_M;
+    holder.position.set(wheel.x + Math.sin(angle) * sink, -wheel.y + Math.cos(angle) * sink);
+    holder.rotation = -angle;
+    holder.scale.set(1 + squash * 0.7, 1 - squash);
   }
 
   /** The soft light a hover pad floats on, in the art's own blue. Drawn in centimetres so it stays round. */
@@ -242,7 +278,11 @@ export class VehicleView {
     this.body.rotation = -pose.angle;
     for (const wheel of pose.wheels) {
       const sprite = this.wheels.get(wheel.mount);
-      if (sprite) {
+      const holder = this.ballHolders.get(wheel.mount);
+      if (sprite && holder) {
+        this.updateBall(holder, wheel, pose.angle);
+        sprite.rotation = pose.angle - wheel.angle;
+      } else if (sprite) {
         sprite.position.set(wheel.x, -wheel.y);
         sprite.rotation = this.hovering.has(wheel.mount) ? -pose.angle : -wheel.angle;
       }
@@ -289,7 +329,7 @@ export class VehicleView {
         anchor: { x: sprite.anchor.x, y: sprite.anchor.y },
         x: at.x,
         y: at.y,
-        rotation: sprite.rotation + (inBody ? this.body.rotation : 0),
+        rotation: sprite.rotation + (parent === this.root ? 0 : parent.rotation),
         scaleX: sprite.scale.x * (inBody ? this.body.scale.x : 1),
         scaleY: sprite.scale.y * (inBody ? this.body.scale.y : 1),
       };

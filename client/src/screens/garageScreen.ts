@@ -428,7 +428,7 @@ export class GarageScreen implements Screen {
         const point = mountPoint(this.build, mount);
         if (!point) return '';
         const { left, top } = previewPercent(this.build, point.x, point.y);
-        const name = (part ?? 'part').toLowerCase();
+        const name = part ? PARTS[part].name.toLowerCase() : 'part';
         const label =
           state === 'remove'
             ? `Take the ${name} off the ${MOUNT_NAMES[mount]}`

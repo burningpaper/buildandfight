@@ -4,6 +4,20 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 73-77: Giant's Playroom, where the toys are bigger than you
+
+Somewhere there's a bedroom with starry wallpaper and a paper plane going round and round, and you are the smallest thing in it. The hills are stacks of books. The ramps are pencils. And overhead, on a bright orange track, something the size of your car is rolling closer.
+
+Marbles are the Playroom's own trick. The mouth of the track glows and rattles, a ring appears on the floorboards, and down it drops. Hop it, or shoot it and it goes back the way it came, straight through whoever was behind it. Some tracks have a big round switch: shoot the red arrow, it flips to green, and the giant's marbles are on your side. You never need the switch to finish. It just feels wonderful.
+
+We built this one differently. First, one small commit fixed the shapes everything would share: what a marble run is, what a toy is, what a bouncy wheel is called. Then three agents worked side by side, on the level, the pictures and the wheels, without touching each other's files. Joining them up took one correction: the warning glow measured the straight line to the mouth, and on an S-shaped track a marble passes close by the mouth long before it gets there. Tracks never climb, so the glow now goes by how far down the marble has come.
+
+The prize is a pair of beach balls for wheels. Fall further, bounce higher, up to a limit, and each bounce is smaller than the last, so you can still aim. They're a joy everywhere except on Dino Volcano's stepping stones, where a bouncing car is a worried car.
+
+The last fight was far harder than the six before it for a plain car, so its Boingo was sent home. Seven fences, on the same dials as Green Hills. The robot test drivers are wrecked about six times in a plain car and one to three times in the kids' own vehicles.
+
+---
+
 ## 2026-12-29 — Stages 67-69: Fences, or how to stop a speeding car
 
 The kids had worked out the best way to win: don't fight. Hold right, hold boost, and let the robots shout at your exhaust pipe. We built a robot player that did just that, and it was depressingly good at it. It finished levels in three minutes, leaving up to thirty-six robots behind it, unbeaten and presumably embarrassed.
