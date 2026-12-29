@@ -29,7 +29,7 @@ test('the map shows every level, with the open one ready to go', async ({ browse
   await expect(hills).not.toHaveAttribute('aria-disabled');
   // The furthest open level has the focus: Green Hills, or Dusty Dunes once another test finished it.
   await expect(page.locator('.stop.is-newest')).toBeFocused();
-  await expect(page.getByRole('button', { name: /^Level 2, Whispering Woods\..*Coming soon\./ })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('button', { name: /^Level 5, .*Coming soon\./ })).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('.map')).toHaveClass(/is-settled/);
   await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/map-ipad.png` });
 });
@@ -41,7 +41,14 @@ test('a built level that is still closed says which level opens it', async ({ br
     'aria-disabled',
     'true',
   );
-  await expect(page.getByText('Finish Green Hills', { exact: true })).toBeVisible();
+  await expect(page.getByText('Finish Green Hills', { exact: true })).toHaveCount(2);
+});
+
+test('Whispering Woods is built, and Green Hills opens it', async ({ browser }) => {
+  const page = await device(browser);
+  await toMap(page, 'Player 2');
+  const woods = page.getByRole('button', { name: /^Level 2, Whispering Woods\..*Finish Green Hills to open it\./ });
+  await expect(woods).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('Frozen Peak is built, and Dusty Dunes opens it', async ({ browser }) => {

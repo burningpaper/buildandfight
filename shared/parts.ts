@@ -5,7 +5,7 @@
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -34,6 +34,7 @@ export const PARTS: Record<PartId, PartDef> = {
   wing: { id: 'wing', name: 'Wing', massKg: 5, source: 'start', does: 'Steadies the car in the air' },
   armour: { id: 'armour', name: 'Armour', massKg: 25, source: 'start', does: 'Takes 40% off damage' },
   drill: { id: 'drill', name: 'Drill', massKg: 25, source: 'chest', does: 'Smashes cracked rocks and boss armour' },
+  saw: { id: 'saw', name: 'Saw blade', massKg: 22, source: 'chest', does: 'Cuts through logs and vines, and grinds robots' },
   spring: { id: 'spring', name: 'Spring', massKg: 6, source: 'chest', does: 'Adds a Hop button' },
   shield: { id: 'shield', name: 'Shield', massKg: 20, source: 'chest', does: 'Takes 25% off damage and blocks scrap from the front' },
   paddle: { id: 'paddle', name: 'Paddle wheel', massKg: 11, source: 'chest', does: 'A wheel that sand can’t slow down' },
@@ -74,7 +75,7 @@ export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   middle: TOP_PARTS,
   bonnet: TOP_PARTS,
   cabinRoof: ['engine', 'cannon', 'wing'],
-  nose: ['armour', 'drill', 'shield'],
+  nose: ['armour', 'drill', 'saw', 'shield'],
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],

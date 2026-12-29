@@ -51,7 +51,10 @@ export interface Prey {
   /** Flying higher than ANTI_AIR.highM. */
   flyingHigh?: boolean;
   alive(): boolean;
+  /** Where its drill or saw blade bites. */
   drillBox: Box | null;
+  /** It's a saw blade: it bites robots harder than a drill. */
+  saw?: boolean;
   hurt(attack: Attack): void;
   heal(amount: number): void;
   shove(vx: number, vy: number): void;

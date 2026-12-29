@@ -87,7 +87,7 @@ export const LOG = {
   hopHeight: 0.5,
   /** The rumble before it rolls, seconds. */
   rumbleSeconds: 1.2,
-  startSpeed: 2.5,
+  startSpeed: 4,
   /** m/s². */
   acceleration: 3,
   topSpeed: 7.5,

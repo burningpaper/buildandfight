@@ -33,12 +33,13 @@ test('driving to the gate finishes Green Hills, and the card leads back to the g
   }
   await expect(done).toBeVisible();
   await expect(done).toContainText('Green Hills');
-  await expect(done).toContainText('Dusty Dunes is open!');
+  await expect(done).toContainText('Whispering Woods is open!');
   await expect(done.getByRole('button')).toBeFocused();
   await done.getByRole('button', { name: 'Back to the map' }).click();
-  // Back on the map, Green Hills has its tick, and Dusty Dunes is open.
+  // Back on the map, Green Hills has its tick, and it opened both the Woods and Dusty Dunes.
   await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Level 1, Green Hills\..* Finished\./ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Level 2, Whispering Woods\./ })).not.toHaveAttribute('aria-disabled');
   await expect(page.getByRole('button', { name: /^Level 3, Dusty Dunes\./ })).not.toHaveAttribute('aria-disabled');
 });
 

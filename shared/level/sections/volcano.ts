@@ -17,7 +17,7 @@ const VALLEY_DEPTH = 26;
 /** Lava stops this far below the lower rim of its valley, so it never reaches the road or a flag. */
 const BELOW_RIM = 0.7;
 /** A cap's near edge slopes up over this much, metres. */
-const EDGE = { length: 2, height: 0.6 } as const;
+export const EDGE = { length: 2, height: 0.6 } as const;
 const RAMP_DEGREES = 15;
 
 export interface Stone {
@@ -65,7 +65,7 @@ export function stoneCrossing(b: LevelBuilder, options: CrossingOptions) {
 }
 
 /** A near edge: up a short slope from `x` to flat ground at height `y`. */
-function edgeOf(x: number, y: number): GroundPoint[] {
+export function edgeOf(x: number, y: number): GroundPoint[] {
   return [[x, y - EDGE.height], [x + EDGE.length, y - 0.08], [x + EDGE.length + 1, y]];
 }
 

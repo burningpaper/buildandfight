@@ -87,7 +87,9 @@ export class Bridges {
   step(dt: number, loads: readonly Load[]): void {
     this.clock += dt;
     for (const rope of this.ropes) {
-      swing(rope, dt, loads);
+      // A longer rope is a stiffer sum: worked out in one go, it would shake itself to bits.
+      const parts = Math.ceil((4 * rope.planks.length * dt) / BRIDGE.swaySeconds);
+      for (let i = 0; i < parts; i++) swing(rope, dt / parts, loads);
       this.layDeck(rope);
       rope.planks.forEach((plank, i) => {
         const { x, y, angle } = plankAt(rope.bridge.deck, i);

@@ -207,7 +207,7 @@ export class Vehicle {
         friction: isWalker(build) ? WALKER_FRICTION : 0.6,
         userData: { kind: 'car', owner, id: `${part}@${mount}` } satisfies FixtureTag,
       });
-      if (part === 'drill') this.addDrillSensor(hw, hh, centre, filter);
+      if (part === 'drill' || part === 'saw') this.addBiteSensor(part, hw, hh, centre, filter);
     }
 
     for (const mount of ['rearAxle', 'frontAxle'] as const) {
@@ -253,16 +253,17 @@ export class Vehicle {
   /**
    * The drill "works by itself on contact" (spec §6). Its box rarely presses
    * into a gentle rock pile, so a sensor a little bigger than the drill, mostly
-   * forward and down, decides what it is touching. Sensors push nothing.
+   * forward and down, decides what it is touching. Sensors push nothing. A saw
+   * blade has one too, for robots, logs and vines.
    */
-  private addDrillSensor(hw: number, hh: number, centre: Vec2, filter: object): void {
+  private addBiteSensor(part: 'drill' | 'saw', hw: number, hh: number, centre: Vec2, filter: object): void {
     const reach = DRILL_SENSOR_REACH;
     const sensorCentre = new Vec2(centre.x + reach / 2, centre.y - reach / 2);
     this.chassis.createFixture(new Box(hw + reach / 2, hh + reach / 2, sensorCentre), {
       ...filter,
       isSensor: true,
       density: 0,
-      userData: { kind: 'car', owner: this.owner, id: 'drill-sensor' } satisfies FixtureTag,
+      userData: { kind: 'car', owner: this.owner, id: `${part}-sensor` } satisfies FixtureTag,
     });
   }
 
@@ -573,24 +574,30 @@ export class Vehicle {
     return [this.chassis, ...this.wheels.map((w) => w.body)];
   }
 
+  /** True with a saw blade on the nose. */
+  get hasSaw(): boolean {
+    return this.build.parts.nose === 'saw';
+  }
+
   /**
-   * What the drill is touching right now: the tags of every non-car fixture
-   * pressed against the drill. Empty when no drill is fitted.
-   */
-  /**
-   * The space the drill can reach, in world metres, or null without a drill.
+   * The space the drill (or the saw blade) can reach, in world metres, or null without one.
    * Robots aren't touched by the drill's sensor (sensors don't feel other
    * sensors), so they check this box instead.
    */
   drillBox(): { minX: number; minY: number; maxX: number; maxY: number } | null {
     for (let fixture = this.chassis.getFixtureList(); fixture; fixture = fixture.getNext()) {
-      if (!isDrill(fixture.getUserData() as FixtureTag | undefined, this.owner)) continue;
+      const tag = fixture.getUserData() as FixtureTag | undefined;
+      if (!isSensor(tag, this.owner, 'drill') && !isSensor(tag, this.owner, 'saw')) continue;
       const box = fixture.getAABB(0);
       return { minX: box.lowerBound.x, minY: box.lowerBound.y, maxX: box.upperBound.x, maxY: box.upperBound.y };
     }
     return null;
   }
 
+  /**
+   * What the drill is touching right now: the tags of every non-car fixture
+   * pressed against the drill. Empty when no drill is fitted.
+   */
   drillTouching(): FixtureTag[] {
     const touching: FixtureTag[] = [];
     for (let edge = this.chassis.getContactList(); edge; edge = edge.next ?? null) {
@@ -600,8 +607,8 @@ export class Vehicle {
       const b = contact.getFixtureB();
       const tagA = a.getUserData() as FixtureTag | undefined;
       const tagB = b.getUserData() as FixtureTag | undefined;
-      if (isDrill(tagA, this.owner) && tagB) touching.push(tagB);
-      else if (isDrill(tagB, this.owner) && tagA) touching.push(tagA);
+      if (isSensor(tagA, this.owner, 'drill') && tagB) touching.push(tagB);
+      else if (isSensor(tagB, this.owner, 'drill') && tagA) touching.push(tagA);
     }
     return touching;
   }
@@ -611,8 +618,8 @@ export class Vehicle {
   }
 }
 
-function isDrill(tag: FixtureTag | undefined, owner: string): boolean {
-  return tag?.kind === 'car' && tag.owner === owner && tag.id === 'drill-sensor';
+function isSensor(tag: FixtureTag | undefined, owner: string, part: 'drill' | 'saw'): boolean {
+  return tag?.kind === 'car' && tag.owner === owner && tag.id === `${part}-sensor`;
 }
 
 /** How far past its box the drill can feel, in metres. */

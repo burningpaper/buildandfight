@@ -1199,24 +1199,24 @@ Goal: Logs that rumble, then roll down the slopes.
 ## Stage 63: The level (simulation)
 Goal: Whispering Woods can be played from start to gate, with the water, the packs, the flags and the chest.
 - Success Criteria: Unit: the level rules pass; starter car and helicopter finish; the chest can be reached with starter parts; water returns you to the last flag. Balance: the same tests as the other levels, plus the players' own two saved builds.
-- Status: In Progress
+- Status: Complete
 
 ## Stage 64: The Woods on screen
 Goal: It looks and moves like the design's Woods screen.
 - Three depths of trunks and leaves, sunbeams, birds, falling leaves, fireflies, ferns in front, the waterfall and flowing water, the treehouse with its rope ladder, mushrooms, and grass with white, purple and yellow flowers.
 - Success Criteria: Screenshots at iPad and iPhone sizes next to the design; still under Reduce Motion; frame cost no higher than Dino Volcano's.
-- Status: Not Started
+- Status: Complete
 
 ## Stage 65: The saw blade
 Goal: A new nose part, won from the chest: rules, saves, build screen, a spinning blade on the car, cutting logs and hanging vines.
 - Vines curtain off small extras only. Nobody needs the saw to finish.
 - Success Criteria: Unit: won once per player and kept; cuts logs and vines; works on every body with a nose. E2e: win it, fit it, see it.
-- Status: Not Started
+- Status: Complete
 
 ## Stage 66: Feel and balance
 Goal: Checked end to end, alone and together.
 - Success Criteria: Full unit and browser suites pass. The difficulty matches what was agreed, measured with the players' own builds.
-- Status: Not Started
+- Status: Complete
 
 ---
 
@@ -1236,3 +1236,4 @@ Goal: Checked end to end, alone and together.
 12. **Cloud Islands first (2026-12-28).** A helicopter body you can swap in on the build screen from the start; a Lift button; Cloud Islands is built before Moon Base.
 13. **Shared robots (2026-12-29).** With two players, robots are tougher (about 1.6 times the health) rather than more numerous. One player's wreck doesn't stop the other's fight. "Start the level again" restarts for both. A health pickup heals both.
 14. **Dino Volcano (2026-12-29).** The walking robot is a third body, won from the chest; it steps over anything up to 1 m. Touching lava puts you back at the last flag, with no wreck. The level ends with Snapjaw. Finishing Moon Base opens both Dino Volcano and Clankosaurus.
+15. **Whispering Woods (2026-12-29).** A bit harder than Green Hills, easier than Dusty Dunes. Bridges sag and sway but never break; falling in the water puts you back at the last flag. The saw blade grinds robots harder than the drill, and only the drill breaks rocks. Green Hills opens both the Woods and Dusty Dunes. Snapjaw guards the gate; Chompbeetle comes later.

@@ -27,6 +27,8 @@ export interface MoveState extends VehiclePose {
   /** Metres off the ground, for a helicopter; 0 for a car. */
   height: number;
   drillBox: Box | null;
+  /** The drill is a saw blade. */
+  saw?: boolean;
   /** How many times this car has come back at a flag: robots waiting there go home. */
   respawns: number;
   /** Where each cannon points, and the shells fired since the last move: the other screen draws them. */
@@ -129,6 +131,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
   if (typeof v.wrecked !== 'boolean' || (v.steer !== -1 && v.steer !== 0 && v.steer !== 1)) return false;
   if (v.drillBox !== null && !isBox(v.drillBox)) return false;
+  if (v.saw !== undefined && typeof v.saw !== 'boolean') return false;
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;

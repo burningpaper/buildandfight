@@ -4,6 +4,24 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Stages 61-66: Whispering Woods
+
+The Woods had one job the other levels didn't: the ground had to move. Its bridges sag under you, and a heavy car dips deeper than a light one.
+
+A real rope of planks, every plank a loose body, is a famous way to make a physics engine sulk. So the planks don't obey the physics engine at all. We work out a rope on paper, weight and all, and move the planks to follow it. The car just feels a floor that gives. The first long bridge, thirty-four metres, tore itself to pieces because the sums took steps too big for a rope that long. Now longer ropes take smaller steps, and a test hangs a sixty-metre bridge to prove it. The bridges never break. Fall off and you make a splash, and you're back at the last flag with your car in one piece.
+
+Then the logs. They rumble, wait, and come down the hill at you. Our first try couldn't be jumped: on a slope, a car in the air is still level with the ground ahead. A hop is now judged by how high you are above the ground under *you*, which is what a child would say was fair.
+
+The prize is a saw blade, in a chest by the treehouse. It cuts logs, cuts the vines hanging over a snack, and chews through robots faster than the drill does. Only the drill breaks rocks, so the first prize the kids ever won still matters.
+
+Difficulty was measured with the kids' own two saves, read and never written. The Woods land between Green Hills and Dusty Dunes. The helicopter and the walker first found them harder than the desert, so five robots were sent home, leaving fifty-two.
+
+One small worry on the map. Dusty Dunes used to open after Green Hills, and slotting a level between them could have locked something already won. Green Hills now opens both.
+
+The first picture of a bridge showed a picket fence of odd white teeth behind it: the forest had no floor, because until then no level had ever let you see that low. It has a mossy one now. A frame costs 1.4 ms on the Mac, a little under Dino Volcano. Chompbeetle, the Woods' own boss, is still waiting; Snapjaw is minding the gate. None of this has been on a real iPad yet.
+
+---
+
 ## 2026-12-29 — Stages 58-60: The backgrounds come alive
 
 The new designs arrived moving. Lightning over the volcano, northern lights, the Earth turning behind the moon. Each one was a single screen that redrew itself, whole, over and over. We needed a kilometre of each, at sixty frames a second, with a fight going on in front.

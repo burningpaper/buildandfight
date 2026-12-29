@@ -169,7 +169,7 @@ export interface LevelData {
   gate: { x: number; y: number } | null;
   trees: { x: number; y: number; scale: number }[];
   /** Other things to look at, drawn behind the cars: they don't touch anything. */
-  scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket'; x: number; y: number; scale: number }[];
+  scenery?: { kind: 'cactus' | 'skeleton' | 'pine' | 'windmill' | 'dome' | 'rocket' | 'mushroom' | 'treehouse'; x: number; y: number; scale: number }[];
   /** The level's own dangers, besides robots (Frozen Peak's snowball and icicles, Moon Base's meteors). */
   hazards?: { snowballs: LevelSnowball[]; icicles: LevelIcicle[]; meteors?: LevelMeteor[]; logs?: LevelLog[] };
   /** Stones to cross the lava valleys on, and the lava in them (Dino Volcano). */
@@ -178,6 +178,8 @@ export interface LevelData {
   /** Rope bridges, and the water under them (Whispering Woods). */
   bridges?: LevelBridge[];
   water?: LevelWater[];
+  /** Vines hanging over the road, for a saw to cut. */
+  vines?: LevelMarker[];
   /** Wind to ride from island to island (Cloud Islands). */
   gusts?: LevelGust[];
   /** The top of the sea of cloud. Fall this low and you're back at the last flag. */

@@ -70,6 +70,7 @@ export class LevelBuilder {
   private readonly logList: LevelLog[] = [];
   private readonly bridgeList: LevelBridge[] = [];
   private readonly waterList: LevelWater[] = [];
+  private readonly vineList: LevelMarker[] = [];
   /** Steep segments that aren't vertical walls but are meant to be, like a bevelled step. */
   private readonly steep: [GroundPoint, GroundPoint][] = [];
   private gateAt: { x: number; y: number } | null = null;
@@ -298,6 +299,12 @@ export class LevelBuilder {
     return this;
   }
 
+  /** Vines hanging over the road at `x`. */
+  vine(x: number): this {
+    this.vineList.push({ id: `vine-${this.vineList.length + 1}`, x, y: this.heightAt(x) });
+    return this;
+  }
+
   gust(gust: LevelGust): this {
     this.gustList.push(gust);
     return this;
@@ -368,6 +375,7 @@ export class LevelBuilder {
       ...(this.lavaList.length ? { lava: this.lavaList } : {}),
       ...(this.bridgeList.length ? { bridges: this.bridgeList } : {}),
       ...(this.waterList.length ? { water: this.waterList } : {}),
+      ...(this.vineList.length ? { vines: this.vineList } : {}),
       ...(this.gustList.length ? { gusts: this.gustList } : {}),
       ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
       walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],

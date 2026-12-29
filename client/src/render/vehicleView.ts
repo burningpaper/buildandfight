@@ -26,6 +26,11 @@ const HOVER_GLOW = 0x7df3ff;
 /** How far under a hover pad's middle its light sits: just over the ground. */
 const HOVER_GLOW_BELOW_M = 0.3;
 
+/** The middle of the blade in saw.svg. */
+const SAW_HUB_ART = { x: 88, y: 62 } as const;
+/** Radians a second: fast, but its teeth can still be seen. */
+const SAW_SPIN = 11;
+
 function artSprite(texture: Texture, x: number, y: number): Sprite {
   const sprite = new Sprite(texture);
   sprite.scale.set(1 / TEXTURE_SCALE);
@@ -65,6 +70,8 @@ export class VehicleView {
   /** The helicopter's rotor blades, or null for a car. */
   private rotor: Sprite | null = null;
   private rotorTurn = 0;
+  /** The saw's blade, if it has one. */
+  private blade: Sprite | null = null;
   /** The walking robot's leg pieces, in the order `legPieces` lists them. */
   private legs: Sprite[] = [];
 
@@ -115,6 +122,10 @@ export class VehicleView {
       }
       for (const p of placements) {
         if (layerOf(p.mount) !== order.indexOf(layer) || isRolling(p.part)) continue;
+        if (p.part === 'saw') {
+          this.addSaw(textures, p.rect);
+          continue;
+        }
         const sprite = artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y);
         if (p.part === 'cannon') {
           // Turns on the middle of its dome, where the sim fires from.
@@ -142,6 +153,13 @@ export class VehicleView {
       this.root.addChild(wheel);
     }
     this.flame.visible = false;
+  }
+
+  /** The blade turns on its own, behind the arm that holds it. */
+  private addSaw(textures: TextureSet, rect: Rect): void {
+    this.blade = artSprite(requireTexture(textures, 'saw-blade'), rect.x + SAW_HUB_ART.x, rect.y + SAW_HUB_ART.y);
+    this.blade.anchor.set(0.5);
+    this.body.addChild(this.blade, artSprite(requireTexture(textures, 'saw-arm'), rect.x, rect.y));
   }
 
   /** The soft light a hover pad floats on, in the art's own blue. Drawn in centimetres so it stays round. */
@@ -234,6 +252,7 @@ export class VehicleView {
       if (spring) spring.scale.y = (1 - wheel.compression * 1.6) / TEXTURE_SCALE;
     }
     this.spinRotor(pose, dt);
+    if (this.blade && !this.calm) this.blade.rotation += SAW_SPIN * dt;
     this.moveLegs(pose);
     this.flame.visible = pose.boosting;
     if (pose.boosting) {

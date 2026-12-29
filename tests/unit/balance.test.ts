@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
+import type { LevelId } from '../../shared/level/levels.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { CLOUD_ISLANDS } from '../../shared/level/cloudIslands.ts';
 import { DINO_VOLCANO } from '../../shared/level/dinoVolcano.ts';
@@ -23,9 +24,10 @@ import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
+import { WHISPERING_WOODS } from '../../shared/level/whisperingWoods.ts';
 import { MOON_BASE } from '../../shared/level/moonBase.ts';
 import { starterFull } from '../support/physicsHarness.ts';
-import { HIGH_M, LOW_M, SHIELD_FLYER, TWO_CANNON_FLYER, driver, gunner, heli, pilot } from '../support/pilots.ts';
+import { HIGH_M, LOW_M, SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, driver, gunner, heli, pilot } from '../support/pilots.ts';
 
 const STEP = 1 / 60;
 const LONGEST_RUN_S = 600;
@@ -55,11 +57,18 @@ function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunCo
   return { run, wrecks };
 }
 
-describe.each([GREEN_HILLS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO])('$id', (level) => {
+/**
+ * How often somebody who never fires is wrecked, at least. In the Woods they
+ * get to Snapjaw after two, and it holds them off for good: the flag before
+ * it is close, so they press "stuck" before it can finish them.
+ */
+const LEAST_WRECKS: Partial<Record<LevelId, number>> = { 'whispering-woods': 2 };
+
+describe.each([GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO])('$id', (level) => {
   it('a player who just drives past the robots never gets to the gate', () => {
     const { run, wrecks } = play(starterFull, level, driver);
     expect(run.finished).toBe(false);
-    expect(wrecks).toBeGreaterThanOrEqual(3);
+    expect(wrecks).toBeGreaterThanOrEqual(LEAST_WRECKS[level.id] ?? 3);
   }, 120_000);
 
   it('a player who keeps moving and firing gets to the gate, wrecked a few times at most', () => {
@@ -104,6 +113,13 @@ it.each([['a shield', SHIELD_FLYER], ['two cannons', TWO_CANNON_FLYER]])("the pl
     // Flown low they have it harder, as on Cloud Islands (11 and 9 there): bigger targets than the simple one.
     expect(wrecks).toBeLessThanOrEqual(height === LOW_M ? 12 : 6);
   }
+}, 120_000);
+
+it.each([['car', TWO_CANNON_CAR, gunner], ['helicopter', TWO_CANNON_FLYER, pilot(LOW_M, true)]] as const)("each player's own %s gets through Whispering Woods, but not for free", (_name, build, play1) => {
+  const { run, wrecks } = play(build, WHISPERING_WOODS, play1);
+  expect(run.finished).toBe(true);
+  expect(wrecks).toBeGreaterThanOrEqual(1);
+  expect(wrecks).toBeLessThanOrEqual(6);
 }, 120_000);
 
 // The full build can't climb out of Green Hills' cave on its paddles (it

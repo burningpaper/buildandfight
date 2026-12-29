@@ -286,6 +286,7 @@ export class SharedRobots {
       flyingHigh: state.height > ANTI_AIR.highM,
       alive: () => !state.wrecked,
       drillBox: state.drillBox,
+      saw: state.saw === true,
       hurt: (attack) => blow({ kind: 'hurt', attack }),
       heal: (amount) => blow({ kind: 'heal', amount }),
       shove: (vx, vy) => blow({ kind: 'shove', vx, vy }),

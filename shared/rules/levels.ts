@@ -1,11 +1,11 @@
 /**
  * Which levels are open (LEVELS.md §1). Level 1 is always open. Finishing a
  * level opens the next one that has been built, so the map keeps its final
- * numbers while levels are built out of order: finish Green Hills before
- * Whispering Woods exists and Dusty Dunes opens instead.
+ * numbers while levels are built out of order.
  *
  * Finishing Moon Base opens Clankosaurus as well as Dino Volcano: he was the
- * next stop before the volcano was built, and nobody should lose him.
+ * next stop before the volcano was built, and nobody should lose him. Green
+ * Hills still opens Dusty Dunes, as it did before Whispering Woods was built.
  *
  * Playing together, a level is open if either player has opened it, so
  * nobody is left behind.
@@ -17,7 +17,7 @@ import { isBuilt } from '../level/registry.ts';
 export type BuiltCheck = (id: LevelId) => boolean;
 
 /** Levels that open more than the next stop. */
-const ALSO_OPENS: Partial<Record<LevelId, readonly LevelId[]>> = { 'moon-base': ['clankosaurus'] };
+const ALSO_OPENS: Partial<Record<LevelId, readonly LevelId[]>> = { 'green-hills': ['dusty-dunes'], 'moon-base': ['clankosaurus'] };
 
 /** The first built level after this one on the map, if there is one yet. */
 export function nextLevel(id: LevelId, built: BuiltCheck = isBuilt): LevelId | null {

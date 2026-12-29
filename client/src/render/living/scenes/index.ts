@@ -7,9 +7,11 @@ import { arena, dinoVolcano } from './fire.ts';
 import { frozenPeak } from './frozenPeak.ts';
 import { greenHills } from './greenHills.ts';
 import { moonBase } from './moonBase.ts';
+import { whisperingWoods } from './whisperingWoods.ts';
 
 const SCENES: Partial<Record<LevelId, LivingScene>> = {
   'green-hills': greenHills,
+  'whispering-woods': whisperingWoods,
   'dusty-dunes': dustyDunes,
   'frozen-peak': frozenPeak,
   'cloud-islands': cloudIslands,

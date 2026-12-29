@@ -25,7 +25,7 @@ const SPEC_TABLE: Record<MountId, PartId[]> = {
   middle: ['cabin', 'engine', 'cannon', 'wing'],
   bonnet: ['cabin', 'engine', 'cannon', 'wing'],
   cabinRoof: ['engine', 'cannon', 'wing'],
-  nose: ['armour', 'drill', 'shield'],
+  nose: ['armour', 'drill', 'saw', 'shield'],
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'spring'],

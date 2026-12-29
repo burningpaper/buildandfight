@@ -20,14 +20,15 @@ const TO = 36;
 const MIDDLE = (FROM + TO) / 2;
 const right: RunControls = { ...NO_CONTROLS, right: true };
 
-const level = (() => {
+const levelWith = (to: number) => {
   const b = new LevelBuilder('whispering-woods', -12, 0, 'grass');
   b.road([[FROM, 0]]).flag('start', 0);
-  b.valley(TO - FROM, 0, 6);
-  b.bridge({ id: 'test', from: [FROM, 0], to: [TO, 0] }).water({ id: 'pool', from: FROM, to: TO, y: -3 });
-  b.road([[80, 0]]).finish(6);
+  b.valley(to - FROM, 0, 6);
+  b.bridge({ id: 'test', from: [FROM, 0], to: [to, 0] }).water({ id: 'pool', from: FROM, to, y: -3 });
+  b.road([[to + 44, 0]]).finish(6);
   return b.build();
-})();
+};
+const level = levelWith(TO);
 
 const newRun = (build: Build = bare) => new ExploreRun(build, level, defaultTuning(), 'me');
 const deck = (run: ExploreRun, x = MIDDLE) => deckAt(run.bridges.bridges[0]!, x)!;
@@ -152,6 +153,15 @@ describe('sagging and swaying', () => {
       expect(-deck(run)).toBeLessThan(BRIDGE.sag + 2 * BRIDGE.breeze);
     }
   });
+});
+
+it.each([4, 13, 34, 60])('a bridge %i m long is steady: it dips under a car, never further than it should, and settles', (length) => {
+  const run = new ExploreRun(heavyOneEngine, levelWith(FROM + length), defaultTuning(), 'me');
+  const lowest: number[] = [];
+  play(run, right, 40, () => lowest.push(Math.min(...run.bridges.bridges[0]!.deck.map((joint) => joint.y))));
+  expect(run.finished).toBe(true);
+  expect(Math.min(...lowest)).toBeGreaterThanOrEqual(-LOWEST_DECK);
+  expect(lowest.at(-1)).toBeCloseTo(-BRIDGE.sag, 0);
 });
 
 describe('the water', () => {

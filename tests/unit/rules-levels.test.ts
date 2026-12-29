@@ -30,6 +30,13 @@ describe('the level list', () => {
     expect(openedBy('green-hills')).toBeNull();
   });
 
+  it('opens both Whispering Woods and Dusty Dunes after Green Hills, so nobody loses the desert', () => {
+    const open = openLevels([['green-hills']]);
+    expect([...open].sort()).toEqual(['dusty-dunes', 'green-hills', 'whispering-woods']);
+    expect(openedBy('whispering-woods')).toBe('green-hills');
+    expect(nextLevel('whispering-woods')).toBe('dusty-dunes');
+  });
+
   it('knows a level id when it sees one', () => {
     expect(isLevelId('green-hills')).toBe(true);
     expect(isLevelId('atlantis')).toBe(false);
@@ -49,8 +56,8 @@ describe('which levels are open', () => {
   });
 
   it('opens the next level when one is finished', () => {
-    const built = builtOnly('green-hills', 'whispering-woods', 'dusty-dunes');
-    expect([...openLevels([['green-hills']], built)].sort()).toEqual(['green-hills', 'whispering-woods']);
+    const built = builtOnly('green-hills', 'dusty-dunes', 'frozen-peak', 'moon-base');
+    expect([...openLevels([['dusty-dunes']], built)].sort()).toEqual(['dusty-dunes', 'frozen-peak', 'green-hills']);
   });
 
   it('skips levels that are not built yet, so the map keeps its numbers', () => {

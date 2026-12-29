@@ -66,11 +66,11 @@ describe('LevelBuilder', () => {
 });
 
 describe.each([...LEVEL_DATA.values()].map((level) => [level.id, level] as const))('%s, built from sections', (_id, level) => {
-  it('has a road with no gaps, unless it is islands or has lava valleys: each stretch starts where the last one ended', () => {
+  it('has a road with no gaps, unless it is islands or has valleys: each stretch starts where the last one ended', () => {
     const chains = roadChains(level);
     for (let i = 1; i < chains.length; i++) {
       const before = chains[i - 1]!.points;
-      const gaps = level.cloudSeaY !== undefined || level.lava !== undefined;
+      const gaps = level.cloudSeaY !== undefined || level.lava !== undefined || level.water !== undefined;
       if (gaps && chains[i]!.points[0]![0] > before[before.length - 1]![0]) continue;
       expect(chains[i]!.points[0], chains[i]!.id).toEqual(before[before.length - 1]);
     }

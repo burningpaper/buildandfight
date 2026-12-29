@@ -23,6 +23,8 @@ import { CloudsView } from '../render/cloudsView.ts';
 import { DustView } from '../render/dustView.ts';
 import { ExplosionView } from '../render/explosionView.ts';
 import { HazardView } from '../render/hazardView.ts';
+import { WoodsView } from '../render/woodsView.ts';
+import { VINE } from '../../../shared/sim/vines.ts';
 import { VolcanoView } from '../render/volcanoView.ts';
 import { themeFor } from '../render/themes.ts';
 import { LevelCards } from '../ui/levelCards.ts';
@@ -178,6 +180,9 @@ export class DriveScreen {
   private readonly cloudsView: CloudsView | null;
   /** Lava and pillars, on Dino Volcano. */
   private readonly volcanoView: VolcanoView | null;
+  /** The river, bridges, treehouse and vines, in Whispering Woods. */
+  private readonly woodsView: WoodsView | null;
+  private toldAboutLogs = false;
   /** Valleys whose lava has been warned about. */
   private readonly lavaTold = new Set<string>();
   private readonly cards: LevelCards | null;
@@ -242,10 +247,12 @@ export class DriveScreen {
     this.levelView = new LevelView(level, worldArt, theme, prefersReducedMotion());
     this.cloudsView = level.gusts ? new CloudsView(level, prefersReducedMotion()) : null;
     this.volcanoView = level.lava ? new VolcanoView(prefersReducedMotion(), this.levelView.ground.paint) : null;
+    this.woodsView = level.bridges ? new WoodsView(level, prefersReducedMotion()) : null;
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.cloudsView) this.world.addChild(this.cloudsView.behind);
     if (this.volcanoView) this.world.addChild(this.volcanoView.behind);
+    if (this.woodsView) this.world.addChild(this.woodsView.behind);
     this.bossView = bossArt ? new BossView(bossArt, prefersReducedMotion()) : null;
     this.bossFall = this.bossView ? new BossFall(this.bossView, this.explosion, prefersReducedMotion()) : null;
     this.world.addChild(this.levelView.root);
@@ -261,6 +268,7 @@ export class DriveScreen {
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
     if (this.cloudsView) this.world.addChild(this.cloudsView.front);
+    if (this.woodsView) this.world.addChild(this.woodsView.front);
     this.world.addChild(this.shellView.root);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
@@ -381,12 +389,11 @@ export class DriveScreen {
       this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround());
     }
     this.camera.apply(this.world);
-    this.hazardView.update(run.hazards, dt, this.camera.leftEdge());
-    this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, {
-      left: this.camera.leftEdge(),
-      width: this.camera.visibleWidth(),
-    });
-    this.volcanoView?.update(run.lava, run.pillars, dt, { left: this.camera.leftEdge(), width: this.camera.visibleWidth() });
+    const view = { left: this.camera.leftEdge(), width: this.camera.visibleWidth() };
+    this.hazardView.update(run.hazards, dt, view);
+    this.woodsView?.update(run.bridges.bridges, run.vines.vines, dt, view);
+    this.cloudsView?.update(run.gusts, (id) => run.isChestOpen(id), dt, view);
+    this.volcanoView?.update(run.lava, run.pillars, dt, view);
     this.bossFall?.update(dt);
     this.explosion.update(dt);
     const shake = this.explosion.shakeOffset();
@@ -467,6 +474,19 @@ export class DriveScreen {
           this.hazardView.snowballBurst(event.x, event.y);
           if (event.hit) this.explosion.shakeScreen(0.25);
           break;
+        case 'logRumble':
+          if (!this.toldAboutLogs) this.notices.say(this.logAdvice(), 2.4);
+          this.toldAboutLogs = true;
+          this.explosion.shakeScreen(0.06);
+          break;
+        case 'logBroken':
+          this.hazardView.logBroken(event.x, event.y);
+          if (event.hit) this.explosion.shakeScreen(0.2);
+          break;
+        case 'vineCut':
+          this.hazardView.vineCut(event.x, event.y);
+          this.notices.say(`Tasty fruit! +${VINE.heals} health`, 1.4);
+          break;
         case 'icicleShatter':
           this.hazardView.icicleShatter(event.x, event.y);
           break;
@@ -502,6 +522,11 @@ export class DriveScreen {
           this.justSwallowed = true;
           this.notices.say('Into the clouds! Back to the flag.', 2);
           break;
+        case 'splashed':
+          this.justSwallowed = true;
+          this.hazardView.splash(event.x, event.y);
+          this.notices.say('Splash! Back to the flag.', 2);
+          break;
         case 'lavaRising':
           if (!this.lavaTold.has(event.id)) this.notices.say('The lava is rising! Keep moving!', 1.8);
           this.lavaTold.add(event.id);
@@ -524,6 +549,14 @@ export class DriveScreen {
         }
       }
     }
+  }
+
+  /** What to do about a rolling log, with what's on this build. */
+  private logAdvice(): string {
+    const { build } = this.options;
+    if (build.parts.nose === 'saw') return 'Rolling logs! Saw through them!';
+    if (isHelicopter(build)) return 'Rolling logs! Shoot them or fly over!';
+    return build.springs.rearAxle || build.springs.frontAxle ? 'Rolling logs! Shoot them or hop over!' : 'Rolling logs! Shoot them!';
   }
 
   /** The boss's doings: bursts, shakes, and a tip the first time it warns of each attack. */
@@ -696,6 +729,7 @@ export class DriveScreen {
     app.stage.removeChild(this.backdrop.back, this.world, this.backdrop.front);
     this.backdrop.destroy();
     this.volcanoView?.destroy();
+    this.woodsView?.destroy();
     this.levelView.destroy();
     this.world.destroy({ children: true });
   }

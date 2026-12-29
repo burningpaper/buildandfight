@@ -23,6 +23,7 @@ import { groundNear } from './ground.ts';
 import {
   BOINGO,
   DRILL_DPS_ON_ROBOTS,
+  SAW_DPS_ON_ROBOTS,
   RAM,
   RAMMING_KINDS,
   PICKUP_HEAL,
@@ -386,7 +387,7 @@ export class RobotSquad {
   // ---------------------------------------------------------------- drill and pickups
 
   /**
-   * The drill grinds anything it overlaps, straight through a Blockhead's
+   * The drill (or the saw) grinds anything it overlaps, straight through a Blockhead's
    * shield. It's steady, not a smash: you have to stay on a robot, and
    * touching one hurts (see `rams`).
    */
@@ -396,7 +397,7 @@ export class RobotSquad {
     for (const robot of this.living()) {
       if (!overlaps(box, this.shape(robot))) continue;
       this.wake(robot);
-      this.damage(robot, this.damageFor(robot, DRILL_DPS_ON_ROBOTS * dt));
+      this.damage(robot, this.damageFor(robot, (prey.saw ? SAW_DPS_ON_ROBOTS : DRILL_DPS_ON_ROBOTS) * dt));
     }
   }
 

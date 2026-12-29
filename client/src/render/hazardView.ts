@@ -16,6 +16,10 @@
  * marks how far the blast reaches. A lava bomb's mark glows instead, and the
  * bomb drops over the top of an arc, out of the volcano.
  *
+ * A log is the Forest artboard's, seen from its end, with rings and cracks
+ * that turn as it rolls. While one is still off the right of the screen, a
+ * badge there says it's coming.
+ *
  * With Reduce Motion on, nothing shudders or shivers: a warning glow shows
  * instead.
  *
@@ -23,7 +27,7 @@
  * stay round (see DustView).
  */
 import { Graphics } from 'pixi.js';
-import { ICICLE, METEOR, SNOWBALL, meteorAt, type Hazards, type Meteor } from '../../../shared/sim/hazards.ts';
+import { ICICLE, LOG, METEOR, SNOWBALL, meteorAt, type Hazards, type Log, type Meteor } from '../../../shared/sim/hazards.ts';
 
 interface Shard {
   x: number;
@@ -51,6 +55,12 @@ const LAVA_SKIN = 0xffd35a;
 const SPOUT = 0xffb03a;
 const BOMB_ROCK = 0x3a1a30;
 const PILLAR_CHIP = 0x6b3a4c;
+const LOG_BARK = 0x7a4a2c;
+const LOG_WOOD = 0xd9a869;
+const LOG_RING = 0xb98447;
+const VINE_LEAF = 0x4fa844;
+const FRUIT = 0xff5d8f;
+const RIVER = 0x9be4ea;
 const SHARD_LIFE = 0.7;
 
 export class HazardView {
@@ -97,14 +107,38 @@ export class HazardView {
     this.spray(x, -y, 6, 0.18, BOMB_ROCK, 7, random);
   }
 
-  /** `leftEdge`: the world x at the left of the screen, for the chase badge. */
-  update(hazards: Hazards, dt: number, leftEdge: number): void {
+  /** A log smashed or sawn up: splinters. */
+  logBroken(x: number, y: number, random: () => number = Math.random): void {
+    this.spray(x, -y, 9, 0.16, LOG_BARK, 7, random);
+    this.spray(x, -y, 9, 0.12, LOG_WOOD, 8, random);
+  }
+
+  /** Into the river: up goes the water. */
+  splash(x: number, y: number, random: () => number = Math.random): void {
+    this.spray(x, -y, 16, 0.2, RIVER, 8, random);
+    this.spray(x, -y, 10, 0.12, SNOW, 9, random);
+  }
+
+  /** A vine cut down: leaves and juice. */
+  vineCut(x: number, y: number, random: () => number = Math.random): void {
+    this.spray(x, -y - 2, 12, 0.13, VINE_LEAF, 5, random);
+    this.spray(x, -y - 2, 6, 0.12, FRUIT, 6, random);
+  }
+
+  /** The slice of world on screen says when something is coming from just off it. */
+  update(hazards: Hazards, dt: number, { left: leftEdge, width }: { left: number; width: number }): void {
     this.clock += dt;
     const g = this.root.clear();
     for (const ball of hazards.snowballs) {
       if (ball.state !== 'rumbling' && ball.state !== 'rolling') continue;
       this.drawSnowball(g, ball.x, -ball.y, ball.rolled, ball.state === 'rumbling', ball.speed);
       if (ball.x + SNOWBALL.radius < leftEdge) this.drawChaseBadge(g, leftEdge, -ball.y, leftEdge - ball.x);
+    }
+    let badges = 0;
+    for (const log of hazards.logs) {
+      if (log.state !== 'rumbling' && log.state !== 'rolling') continue;
+      this.drawLog(g, log);
+      if (log.x - LOG.radius > leftEdge + width) this.drawLogBadge(g, leftEdge + width, log, badges++);
     }
     for (const icicle of hazards.icicles) {
       if (icicle.state === 'shattered') continue;
@@ -219,6 +253,26 @@ export class HazardView {
     g.poly([tip, cy, back, cy - 0.28 * CM, back, cy + 0.28 * CM]).fill(WARNING);
   }
 
+  private drawLog(g: Graphics, log: Log): void {
+    const rumbling = log.state === 'rumbling';
+    const shudder = rumbling && !this.calm ? Math.sin(this.clock * 50) * 0.05 : 0;
+    if (rumbling) g.circle(log.x * CM, -log.y * CM, (LOG.radius + 0.25) * CM).fill({ color: WARNING, alpha: this.calm ? 0.35 : 0.25 + 0.15 * Math.sin(this.clock * 12) });
+    drawLogEnd(g, (log.x + shudder) * CM, -log.y * CM, LOG.radius * CM, log.rolled / LOG.radius);
+  }
+
+  /** A log on the right edge with an arrow pointing at where it's coming from. */
+  private drawLogBadge(g: Graphics, rightEdge: number, log: Log, place: number): void {
+    const pulse = this.calm ? 0 : Math.sin(this.clock * 8) * 0.05;
+    const r = (0.45 + pulse) * CM;
+    const cx = (rightEdge - 1.25 - place * 1.2) * CM;
+    const cy = (-log.y - 0.3) * CM;
+    g.circle(cx, cy, r + 0.12 * CM).fill({ color: WARNING, alpha: 0.85 });
+    drawLogEnd(g, cx, cy, r, 0);
+    if (place > 0) return;
+    const back = (rightEdge - 0.62) * CM;
+    g.poly([(rightEdge - 0.2) * CM, cy, back, cy - 0.28 * CM, back, cy + 0.28 * CM]).fill(WARNING);
+  }
+
   private drawIcicle(g: Graphics, x: number, rootY: number, wobbling: boolean): void {
     const half = 0.22;
     const lean = wobbling && !this.calm ? Math.sin(this.clock * 40) * 0.12 : 0;
@@ -251,4 +305,20 @@ export class HazardView {
       g.circle(s.x * CM, s.y * CM, s.size * CM).fill({ color: s.colour, alpha: 1 - s.age / SHARD_LIFE });
     }
   }
+}
+
+/** The end of a log, as the artboard draws it: bark, wood, rings and three cracks. */
+function drawLogEnd(g: Graphics, x: number, y: number, r: number, turn: number): void {
+  g.circle(x, y, r).fill(LOG_BARK);
+  g.circle(x, y, r * 0.71).fill(LOG_WOOD);
+  g.circle(x, y, r * 0.45).fill(LOG_RING);
+  g.circle(x, y, r * 0.21).fill(LOG_BARK);
+  const at = (px: number, py: number): [number, number] => {
+    const [c, s] = [Math.cos(turn) * (r / 38), Math.sin(turn) * (r / 38)];
+    return [x + px * c - py * s, y + px * s + py * c];
+  };
+  for (const [fx, fy, tx, ty] of [[0, -27, 0, -17], [20, 18, 12, 12], [-24, 10, -15, 6]] as const) g.moveTo(...at(fx, fy)).lineTo(...at(tx, ty));
+  g.stroke({ color: LOG_RING, width: (r * 3) / 38, cap: 'round' });
+  // A knot in the bark, so you can see it rolling.
+  g.circle(...at(0, 32), r * 0.09).fill(LOG_RING);
 }

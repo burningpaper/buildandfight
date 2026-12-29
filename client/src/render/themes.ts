@@ -1,7 +1,7 @@
 /**
  * How each level's ground looks, how far its camera sees, and the colour of
  * its dust. The colours come from the design's living backgrounds (Explore
- * for Green Hills, then LevelDesert, LevelIce, LevelClouds, LevelMoon,
+ * for Green Hills, then LevelForest, LevelDesert, LevelIce, LevelClouds, LevelMoon,
  * LevelVolcano and Boss). The scenery behind is in living/scenes.
  *
  * A level without a theme of its own wears Green Hills', so a new level is
@@ -86,6 +86,18 @@ export const GREEN_HILLS_THEME: LevelTheme = {
     strokes: lines({ colour: '#4cb84f', width: 0.3 }, { colour: '#9b8f86', width: 0.22 }),
   },
   dust: '#e6d3b3',
+};
+
+export const WHISPERING_WOODS_THEME: LevelTheme = {
+  ground: {
+    soil: ['#7a4f31', '#4d2f20', '#2f1c16'],
+    stone: 'rgba(255,255,255,.13)',
+    cave: '#2a1912',
+    cap: { depth: 24, edge: ['#a6e05f', '#4fa844', '#286b38'], grass: ['#a6e05f', '#66bd4c', '#358a43'], flowers: ['#ffffff', '#c79bff', '#ffd84d'] },
+    capped: SOFT,
+    strokes: lines({ colour: '#4fa844', width: 0.3 }, { colour: '#7d6a55', width: 0.22 }),
+  },
+  dust: '#d9c79a',
 };
 
 export const DUSTY_DUNES_THEME: LevelTheme = {
@@ -173,6 +185,7 @@ export const ARENA_THEME: LevelTheme = {
 
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'green-hills': GREEN_HILLS_THEME,
+  'whispering-woods': WHISPERING_WOODS_THEME,
   'dusty-dunes': DUSTY_DUNES_THEME,
   'frozen-peak': FROZEN_PEAK_THEME,
   'cloud-islands': CLOUD_ISLANDS_THEME,

@@ -232,6 +232,8 @@ export function timerOnWaking(kind: RobotKind): number {
  * touching a robot hurts you too (RAM).
  */
 export const DRILL_DPS_ON_ROBOTS = 80;
+/** The saw blade does more (agreed 2026-12-29). Only the drill breaks rocks. */
+export const SAW_DPS_ON_ROBOTS = 120;
 /**
  * Touching a robot's body hurts the car and shoves it back, at most once
  * every `rearm` seconds per robot, so you can't just plough past. Only for

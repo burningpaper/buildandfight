@@ -8,6 +8,7 @@
  */
 import { Vec2, type World } from 'planck';
 import type { Build } from '../build.ts';
+import { VINE, Vines, type VineEvent } from './vines.ts';
 import type { LevelData } from '../level/types.ts';
 import type { Tuning } from '../tuning.ts';
 import { Cannons, SHELL_GRAVITY, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
@@ -82,6 +83,7 @@ export type ExploreEvent =
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
   | HazardEvent
+  | VineEvent
   | PillarEvent
   | LavaEvent
   | BossEvent
@@ -123,6 +125,7 @@ export class ExploreRun {
   readonly lava: Lava;
   /** The rope bridges. */
   readonly bridges: Bridges;
+  readonly vines: Vines;
   /** The level's wind. */
   readonly gusts: Gusts;
   /**
@@ -156,6 +159,7 @@ export class ExploreRun {
     this.level = addLevel(this.world, data);
     this.pillars = new Pillars(this.world, data.pillars);
     this.bridges = new Bridges(this.world, data.bridges);
+    this.vines = new Vines(data.vines);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots, gravityShare);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
@@ -228,6 +232,7 @@ export class ExploreRun {
 
     this.fire(dt, controls.fire === true, events);
     this.drill(dt, events);
+    this.saw(events);
     this.fight(dt, events);
     this.checkBoss(events);
     events.push(...this.hazards.step(dt, this.prey(events)));
@@ -312,6 +317,7 @@ export class ExploreRun {
     this.pillars.reset();
     this.lava.reset();
     this.bridges.reset();
+    this.vines.reset();
     this.gusts.letGo();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
@@ -338,6 +344,7 @@ export class ExploreRun {
       flyingHigh: this.height() > ANTI_AIR.highM,
       alive: () => !this.wrecked,
       drillBox: this.car.drillBox(),
+      saw: this.car.hasSaw,
       hurt: (attack) => events.push(...this.hurt(attack)),
       heal: (amount) => this.health.heal(amount),
       shove: (vx, vy) => this.shove(vx, vy),
@@ -370,8 +377,8 @@ export class ExploreRun {
   // ---------------------------------------------------------------- shared with another device
 
   /** What the device running the robots needs to know about this car. */
-  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; respawns: number } {
-    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), respawns: this.respawns };
+  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; respawns: number } {
+    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, respawns: this.respawns };
   }
 
   /** The robots, run on another device, did this to this car. */
@@ -451,6 +458,15 @@ export class ExploreRun {
     for (const id of rockIds) {
       if (this.level.drillRock(id, dt)) events.push({ type: 'rockSmashed', id });
     }
+  }
+
+  /** The saw blade goes through logs and vines like butter. The robots feel it in their own step. */
+  private saw(events: ExploreEvent[]): void {
+    const blade = this.car.hasSaw ? this.car.drillBox() : null;
+    if (!blade) return;
+    const cut = this.vines.saw(blade);
+    if (cut.length) this.health.heal(VINE.heals * cut.length);
+    events.push(...this.hazards.saw(blade), ...cut);
   }
 
   /** Chest rule 2: touching a chest you haven't opened opens it. Once only. */
