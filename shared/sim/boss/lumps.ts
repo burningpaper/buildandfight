@@ -13,11 +13,15 @@ export interface Lump {
   age: number;
 }
 
-/** Three lumps from `from`: one that passes through `at`, one short of it and one beyond. */
-export function throwLumps(from: { x: number; y: number }, at: { x: number; y: number }): Lump[] {
+/** How far apart that many lumps come down, metres. */
+export const spreadOf = (count: number): number => (count > SPIT.lumps ? SPIT.wideSpread : SPIT.spread);
+
+/** `count` lumps (an odd number) from `from`: one that passes through `at`, and the rest either side of it. */
+export function throwLumps(from: { x: number; y: number }, at: { x: number; y: number }, count: number): Lump[] {
   const seconds = Math.max(SPIT.leastSeconds, Math.min(SPIT.mostSeconds, Math.hypot(at.x - from.x, at.y - from.y) / SPIT.speed));
   const vy = (at.y - from.y) / seconds + (SPIT.gravity * seconds) / 2;
-  return [0, -1, 1].map((side) => ({ x: from.x, y: from.y, vx: (at.x + side * SPIT.spread - from.x) / seconds, vy, age: 0 }));
+  const furthest = (count - 1) / 2;
+  return Array.from({ length: count }, (_, i) => i - furthest).map((side) => ({ x: from.x, y: from.y, vx: (at.x + side * spreadOf(count) - from.x) / seconds, vy, age: 0 }));
 }
 
 export type LumpLanding = { type: 'lumpLanded'; x: number; y: number; hit: boolean };
@@ -37,7 +41,7 @@ export function moveLumps(lumps: Lump[], dt: number, world: World, preys: readon
     if (!hit && !landed && lump.age < SPIT.lifeSeconds) continue;
     // Each device decides whether its own car is hit, as with bullets.
     if (hit && !hit.remote) {
-      hit.hurt({ amount: SPIT.damage, from: { x: lump.x - lump.vx, y: lump.y - lump.vy }, shieldBlocks: true });
+      hit.hurt({ amount: SPIT.damage, from: { x: lump.x - lump.vx, y: lump.y - lump.vy }, shieldBlocks: false });
     }
     lumps.splice(i, 1);
     landings.push({ type: 'lumpLanded', x: lump.x, y: lump.y, hit: hit !== undefined });

@@ -117,7 +117,7 @@ function isRobotEvent(v: unknown): boolean {
 
 const PHASES: Record<BossPhase, true> = { resting: true, warning: true, attacking: true, stunned: true, walkingHome: true, defeated: true };
 const ATTACKS: Record<BossAttack, true> = { stomp: true, spit: true, sweep: true, charge: true, roar: true };
-const BOSS_NUMBERS = ['timer', 'x', 'speed', 'health', 'maxHealth', 'shield', 'openFor', 'attacks'] as const satisfies readonly (keyof BossState)[];
+const BOSS_NUMBERS = ['timer', 'x', 'speed', 'health', 'maxHealth', 'shield', 'openFor', 'lostThisOpening', 'attacks'] as const satisfies readonly (keyof BossState)[];
 
 const isOneOf = (v: unknown, all: object) => typeof v === 'string' && Object.hasOwn(all, v);
 

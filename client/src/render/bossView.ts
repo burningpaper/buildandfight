@@ -7,7 +7,7 @@
  * so circles stay round (see DustView).
  */
 import { Container, Graphics } from 'pixi.js';
-import { BOSS, SPIT, STOMP, SWEEP, type BossState, type Lump } from '../../../shared/sim/boss/index.ts';
+import { BOSS, SPIT, STOMP, SWEEP, fullShield, lumpsInSpit, spreadOf, type BossState, type Lump } from '../../../shared/sim/boss/index.ts';
 import { BossRig, type BossTextures } from './bossRig.ts';
 import type { CarPiece } from './vehicleView.ts';
 
@@ -92,7 +92,7 @@ export class BossView {
     if (this.broken || state.phase === 'defeated') {
       this.marks.clear();
     } else {
-      this.rig.update(state, BOSS.shieldHealth, dt, this.clock, this.calm);
+      this.rig.update(state, fullShield(state), dt, this.clock, this.calm);
       this.drawMarks(this.marks.clear(), state);
       this.kickUpDust(state, dt);
     }
@@ -129,8 +129,9 @@ export class BossView {
       }
     } else if (state.attack === 'spit' && state.aim) {
       const { x, y } = state.aim;
+      const lumps = lumpsInSpit(state);
       const cy = (-y + 0.7) * CM;
-      const reach = (SPIT.spread + SPIT.splash) * CM;
+      const reach = (spreadOf(lumps) * ((lumps - 1) / 2) + SPIT.splash) * CM;
       g.ellipse(x * CM, cy, reach, reach * 0.2).fill({ color: DANGER, alpha: pulse * 0.6 });
       g.ellipse(x * CM, cy, reach, reach * 0.2).stroke({ color: GLOW, width: 0.09 * CM, alpha: 0.9 });
     }

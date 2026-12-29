@@ -26,8 +26,13 @@ export async function nearlyBeaten(page: Page, baseURL: string): Promise<Pretend
   friend.say({ t: 'ready', ready: false, place: 'level', level: 'clankosaurus' });
   await friend.hears((m) => m.t === 'robots');
   const hit = (id: string, damage: number) => friend.say({ t: 'hitRobot', hit: { level: 'clankosaurus', id, damage, shell: null } });
-  hit('boss-shield', 100);
-  for (let i = 0; i < 8; i++) hit('boss-core', 100);
+  const openIt = () => [1, 2].forEach(() => hit('boss-shield', 100));
+  // The shield slams shut after an eighth of its health, so it takes a few goes.
+  for (let i = 0; i < 4; i++) {
+    openIt();
+    for (let j = 0; j < 2; j++) hit('boss-core', 100);
+  }
+  openIt();
   hit('boss-core', 55);
   await expect.poll(async () => Number(await health.getAttribute('aria-valuenow'))).toBeLessThan(8);
   return friend;

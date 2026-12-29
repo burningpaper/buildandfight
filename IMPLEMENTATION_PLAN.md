@@ -452,6 +452,8 @@ Success Criteria:
 - A browser test wins the fight for real.
 - Full unit and browser suites pass.
 Notes: The browser test starts from a boss a pretend second player has worn down to about 5%, so it takes half a minute, not four; whole fights are played by the test pilots in the unit tests.
+
+Made harder 2026-12-29, after the first players beat it with ease. Their helicopters had found two holes: a nose shield stopped all scrap, the only thing that reached them up high, and two cannons emptied it in a minute. Now a shield only softens scrap; it spits at anything overhead; the steel shield is tougher (twice so against two) and slams shut after an eighth of its health; hits hurt a third to a half more; rests are shorter. With those same two vehicles together: 3 to 4 minutes (was under 2), 1 wreck each if they read the warnings and about 8 if they don't.
 Status: Complete
 
 ## Stage 21: Polish and hand-test pass

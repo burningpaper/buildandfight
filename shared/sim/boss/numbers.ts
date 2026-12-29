@@ -26,16 +26,24 @@ export const BOSS = {
   health: 900,
   /** Times the health against two: more than the robots get, or the fight is over in under two minutes. */
   togetherHealth: 2.6,
-  shieldHealth: 100,
+  /** And the shield: two players' shells land on it at once. */
+  togetherShield: 2,
+  shieldHealth: 160,
   coreOpenSeconds: 8,
+  /**
+   * The shield also slams shut once the core has lost this share of its full
+   * health. Without it, two cannons won in a minute: every extra shell counted
+   * twice, on the shield and on the core.
+   */
+  mostPerOpening: 1 / 8,
   shellOnShield: 4,
   shellOnCore: 10,
   drillPerSecond: 40,
 
   /** Rest between one attack ending and the next warning. */
-  rest: 3.4,
+  rest: 2.8,
   /** The same, once it is below half health. Never under 2.5 (spec §8). */
-  angryRest: 2.6,
+  angryRest: 2.5,
   /** Before its first attack, so there's time to look at it. */
   firstRest: 3,
   /** Closer than this, it stomps or swings; further off, it spits or charges. */
@@ -48,30 +56,38 @@ export type BossAttack = 'stomp' | 'spit' | 'sweep' | 'charge' | 'roar';
 export const WARNING: Record<BossAttack, number> = { stomp: 1.5, spit: 1, sweep: 1.2, charge: 1.5, roar: 1.5 };
 
 /** The shockwave runs along the ground from its front foot. */
-export const STOMP = { speed: 9, length: 7, width: 0.8, height: 0.6, damage: 25, shove: 5, shoveUp: 4 } as const;
+export const STOMP = { speed: 9, length: 7, width: 0.8, height: 0.6, damage: 34, shove: 5, shoveUp: 4 } as const;
 
-/** Three lumps of scrap at where you were when its jaw opened. */
+/**
+ * Lumps of scrap at where you were when its jaw opened: three, or
+ * five once it's angry. Too heavy for a shield on the nose to
+ * stop outright, or hovering behind one was a fight without a scratch.
+ */
 export const SPIT = {
   radius: 0.35,
   gravity: 9,
   /** How much further apart the outer lumps come down, metres. */
   spread: 1.6,
+  /** Five come down wider apart, so they can't all land on one car. */
+  wideSpread: 2.4,
   speed: 11,
   leastSeconds: 0.7,
   mostSeconds: 1.5,
   /** Landing beside a car hurts it too, this close. */
   splash: 0.7,
-  damage: 16,
+  damage: 18,
+  lumps: 3,
+  moreLumps: 5,
   lifeSeconds: 5,
 } as const;
 
 /** The tail, swung low behind it while its back is turned. */
-export const SWEEP = { seconds: 0.5, reach: 6.5, height: 1.8, damage: 28, shove: 9, shoveUp: 4 } as const;
+export const SWEEP = { seconds: 0.5, reach: 6.5, height: 1.8, damage: 38, shove: 9, shoveUp: 4 } as const;
 
 export const CHARGE = {
   acceleration: 14,
   speed: 13,
-  damage: 35,
+  damage: 50,
   shove: 6,
   shoveUp: 7,
   stunSeconds: 4,

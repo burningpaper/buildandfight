@@ -456,7 +456,7 @@ describe("the arena's boss", () => {
   const ARENA: LevelId = 'clankosaurus';
   const boss = (health: number): NonNullable<RobotsUpdate['boss']> => ({
     phase: 'resting', attack: null, timer: 1, x: 26, facing: -1, speed: 0, health, maxHealth: 900,
-    shield: 100, openFor: 0, aim: null, wave: null, attacks: 0, roared: false,
+    shield: 100, openFor: 0, lostThisOpening: 0, aim: null, wave: null, attacks: 0, roared: false,
   });
 
   it('its latest state is kept for someone who comes back, and forgotten on a restart', async () => {

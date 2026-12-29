@@ -26,7 +26,7 @@ import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { carBox, overlaps } from '../robots/boxes.ts';
 import type { Box, Claim, Prey } from '../robots/types.ts';
 import { moveLumps, throwLumps, type Lump, type LumpLanding } from './lumps.ts';
-import { BOSS, CHARGE, STOMP, SWEEP, WARNING, type BossAttack } from './numbers.ts';
+import { BOSS, CHARGE, SPIT, STOMP, SWEEP, WARNING, type BossAttack } from './numbers.ts';
 
 export type BossPhase = 'resting' | 'warning' | 'attacking' | 'stunned' | 'walkingHome' | 'defeated';
 
@@ -49,6 +49,8 @@ export interface BossState {
   aim: { x: number; y: number } | null;
   /** Where the stomp's shockwave has got to, and which way it runs. */
   wave: { x: number; from: number; direction: 1 | -1 } | null;
+  /** Health the core has lost since it opened: enough, and the shield slams shut. */
+  lostThisOpening: number;
   /** How many attacks it has begun: picks the next one. */
   attacks: number;
   roared: boolean;
@@ -66,6 +68,20 @@ export type BossEvent =
   | { type: 'shieldClosed' }
   | { type: 'bossDefeated'; x: number }
   | LumpLanding;
+
+/** The shield at its strongest: tougher against two, like its health. */
+export const fullShield = (state: BossState): number =>
+  BOSS.shieldHealth * (state.maxHealth > BOSS.health ? BOSS.togetherShield : 1);
+
+/**
+ * How many lumps of scrap its next spit is: more once it's angry, but not at
+ * something up high, where they'd all pass through the same spot. The arena's
+ * floor is at 0.
+ */
+export const lumpsInSpit = (state: BossState): number => {
+  const angry = state.health <= state.maxHealth / 2;
+  return angry && (state.aim?.y ?? 0) <= BOSS.body.height ? SPIT.moreLumps : SPIT.lumps;
+};
 
 export const SHIELD_ID = 'boss-shield';
 export const CORE_ID = 'boss-core';
@@ -99,7 +115,7 @@ export class Boss {
   ) {
     this.state = {
       phase: 'resting', attack: null, timer: BOSS.firstRest, x: place.x, facing: -1, speed: 0,
-      health: BOSS.health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0,
+      health: BOSS.health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0,
       aim: null, wave: null, attacks: 0, roared: false,
     };
     this.goalX = place.x;
@@ -271,11 +287,17 @@ export class Boss {
   private choose(target: Prey): BossAttack {
     const { state } = this;
     if (this.angry && !state.roared) return 'roar';
+    // Up there, nothing but scrap can reach it, and a charge would only stun itself.
+    if (this.isOverhead(target)) return 'spit';
     const near = Math.abs(target.x - state.x) < BOSS.nearM;
     const list = near ? NEAR_ATTACKS : FAR_ATTACKS;
     const attack = list[state.attacks % list.length]!;
     // It charges away from its own wall, never into it.
     return attack === 'charge' && target.x > state.x ? 'spit' : attack;
+  }
+
+  private isOverhead(target: Prey): boolean {
+    return target.y > BOSS.body.height;
   }
 
   private warn(attack: BossAttack, target: Prey): void {
@@ -298,7 +320,7 @@ export class Boss {
       return this.rest();
     }
     if (state.attack === 'spit') {
-      const lumps = throwLumps(this.point(BOSS.mouth), state.aim!);
+      const lumps = throwLumps(this.point(BOSS.mouth), state.aim!, lumpsInSpit(state));
       state.aim = null;
       this.lumps.push(...lumps);
       this.events.push({ type: 'bossSpat', lumps: lumps.map((lump) => ({ ...lump })) });
@@ -384,8 +406,12 @@ export class Boss {
     const { state } = this;
     if (state.openFor <= 0) return;
     state.openFor = Math.max(0, state.openFor - dt);
-    if (state.openFor > 0) return;
-    state.shield = BOSS.shieldHealth;
+    if (state.openFor <= 0) this.closeShield();
+  }
+
+  private closeShield(): void {
+    this.state.openFor = 0;
+    this.state.shield = fullShield(this.state);
     this.events.push({ type: 'shieldClosed' });
   }
 
@@ -401,6 +427,7 @@ export class Boss {
 
   private breakShield(): void {
     this.state.shield = 0;
+    this.state.lostThisOpening = 0;
     this.events.push({ type: 'shieldBroke', ...this.corePoint });
   }
 
@@ -409,7 +436,11 @@ export class Boss {
     if (this.defeated || state.openFor <= 0 || damage <= 0) return;
     state.health = Math.max(0, state.health - damage);
     this.events.push({ type: 'bossHurt', part: 'core', ...this.corePoint });
-    if (state.health > 0) return;
+    state.lostThisOpening += damage;
+    if (state.health > 0) {
+      if (state.lostThisOpening >= state.maxHealth * BOSS.mostPerOpening) this.closeShield();
+      return;
+    }
     this.enter('defeated');
     this.fall();
     this.events.push({ type: 'bossDefeated', x: state.x });
@@ -441,7 +472,9 @@ export class Boss {
     const full = BOSS.health * (players > 1 ? BOSS.togetherHealth : 1);
     if (Math.abs(state.maxHealth - full) < 0.01) return;
     state.health = (state.health / state.maxHealth) * full;
+    const shieldShare = state.shield / fullShield(state);
     state.maxHealth = full;
+    state.shield = shieldShare * fullShield(state);
   }
 
   // ---------------------------------------------------------------- where it is

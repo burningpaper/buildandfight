@@ -26,7 +26,7 @@ const POSES: { name: string; state: Partial<BossState>; lumps?: Lump[] }[] = [
 function posed(over: Partial<BossState>): BossState {
   return {
     phase: 'resting', attack: null, timer: 0, x: 0, facing: -1, speed: 0, health: BOSS.health, maxHealth: BOSS.health,
-    shield: BOSS.shieldHealth, openFor: 0, aim: null, wave: null, attacks: 0, roared: false, ...over,
+    shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0, aim: null, wave: null, attacks: 0, roared: false, ...over,
   };
 }
 

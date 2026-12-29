@@ -41,6 +41,10 @@ function attacked(run: ExploreRun, attack: BossAttack, play: (run: ExploreRun) =
   return { hurt, events };
 }
 
+const flyer = (parts: Build['parts']): Build => ({ parts: { middle: 'cabin', back: 'booster', ...parts }, springs: {}, body: 'helicopter' });
+const SHIELD_FLYER = flyer({ rearDeck: 'engine', bonnet: 'cannon', cabinRoof: 'wing', nose: 'shield', rotor: 'turbo' });
+const TWO_CANNON_FLYER = flyer({ rearDeck: 'cannon', cabinRoof: 'cannon', bonnet: 'engine', nose: 'drill' });
+
 const DIP = (ARENA_DIP.floor + ARENA_DIP.floorEnd) / 2;
 const has = (events: ExploreEvent[], type: ExploreEvent['type']) => events.some((e) => e.type === type);
 
@@ -51,7 +55,7 @@ describe('the shield and the core', () => {
     expect(boss.targets()[0]).toMatchObject({ id: SHIELD_ID, shellDamage: BOSS.shellOnShield });
     boss.hit(CORE_ID, 50);
     expect(boss.state.health).toBe(BOSS.health);
-    expect(boss.hit(SHIELD_ID, 100).map((e) => e.type)).toEqual(['bossHurt', 'shieldBroke']);
+    expect(boss.hit(SHIELD_ID, BOSS.shieldHealth).map((e) => e.type)).toEqual(['bossHurt', 'shieldBroke']);
     expect(boss.targets()[0]).toMatchObject({ id: CORE_ID, shellDamage: BOSS.shellOnCore });
     boss.hit(CORE_ID, 50);
     expect(boss.state.health).toBe(BOSS.health - 50);
@@ -62,7 +66,17 @@ describe('the shield and the core', () => {
     expect(boss.state.shield).toBe(BOSS.shieldHealth);
   });
 
-  it('a drill held to its front leg breaks the shield in about 2.5 seconds', () => {
+  it('slams shut once the core has lost enough, however fast the shells come', () => {
+    const { boss } = waitingAt(bare, 0);
+    boss!.hit(SHIELD_ID, BOSS.shieldHealth);
+    for (let i = 0; i < 40; i++) boss!.hit(CORE_ID, BOSS.shellOnCore);
+    const lost = BOSS.health - boss!.state.health;
+    expect(lost).toBeGreaterThanOrEqual(BOSS.health * BOSS.mostPerOpening);
+    expect(lost).toBeLessThan(BOSS.health * BOSS.mostPerOpening + BOSS.shellOnCore);
+    expect(boss!.state).toMatchObject({ openFor: 0, shield: BOSS.shieldHealth });
+  });
+
+  it('a drill held to its front leg breaks the shield in about 4 seconds', () => {
     const run = waitingAt(withNose('drill'), 21);
     let touching: number | null = null;
     for (let t = 0; t < 8; t += STEP) {
@@ -90,8 +104,19 @@ describe('its attacks', () => {
     expect(attacked(waitingAt(heli, 0, 2), 'spit', (r) => ({ ...hover(r, 2), right: r.car.pose().x < 8 })).hurt).toBe(0);
   });
 
-  it('scrap spit: a shield facing it stops it', () => {
-    expect(attacked(waitingAt(withNose('shield'), 0), 'spit').hurt).toBe(0);
+  it('scrap spit: a shield on the nose softens it, but no longer stops it', () => {
+    const behindShield = attacked(waitingAt(withNose('shield'), 0), 'spit').hurt;
+    expect(behindShield).toBeGreaterThan(0);
+    expect(behindShield).toBeLessThan(attacked(waitingAt(bare, 0), 'spit').hurt);
+  });
+
+  it('spits at a helicopter up high, and never wastes a charge on it', () => {
+    const run = arena(heli);
+    const kinds = new Set<string>();
+    for (let t = 0; t < 60; t += STEP) {
+      for (const e of run.step(hover(run, 7), STEP)) if (e.type === 'bossWarning' && t > 5) kinds.add(e.attack);
+    }
+    expect(kinds).toEqual(new Set(['spit']));
   });
 
   it('tail sweep: reaches cars behind it; the dip, distance and height are safe', () => {
@@ -167,13 +192,13 @@ describe('the fight', () => {
     expect(run.boss!.state).toMatchObject({ health: 400, x: CLANKOSAURUS_ARENA.boss!.x, phase: 'resting' });
   });
 
-  it.each([['car', starterFull], ['helicopter', heli]])('wrecks a starter %s that ignores the warnings 2 to 5 times, but it still wins', (_name, build) => {
+  it.each([['car', starterFull], ['helicopter', heli]])('wrecks a starter %s that ignores the warnings 5 times or more, but it still wins', (_name, build) => {
     const result = fight(arena(build), stander);
     expect(result.won).toBe(true);
-    expect(result.wrecks).toBeGreaterThanOrEqual(2);
-    expect(result.wrecks).toBeLessThanOrEqual(5);
-    expect(result.seconds).toBeGreaterThan(150);
-    expect(result.seconds).toBeLessThan(270);
+    expect(result.wrecks).toBeGreaterThanOrEqual(5);
+    expect(result.wrecks).toBeLessThanOrEqual(12);
+    expect(result.seconds).toBeGreaterThan(240);
+    expect(result.seconds).toBeLessThan(480);
   });
 
   it.each([['car', starterFull], ['helicopter', heli]])('is kinder to a starter %s that reads them', (_name, build) => {
@@ -182,6 +207,18 @@ describe('the fight', () => {
     expect(careful.won).toBe(true);
     expect(careful.wrecks).toBeLessThan(careless.wrecks);
     expect(careful.hurt).toBeLessThan(careless.hurt * 0.7);
+  });
+
+  /**
+   * What the first players really brought (2026-12-29), and beat it with ease:
+   * hovering up high behind a shield without a scratch, or with two cannons,
+   * in a minute.
+   */
+  it.each([['a shield', SHIELD_FLYER], ['two cannons', TWO_CANNON_FLYER]])('punishes a helicopter with %s for just hovering', (_name, build) => {
+    const result = fight(arena(build), (run) => ({ ...stander(run), lift: run.car.rotor!.heightAboveGround() < 7 }));
+    expect(result.won).toBe(true);
+    expect(result.wrecks).toBeGreaterThanOrEqual(5);
+    expect(result.seconds).toBeGreaterThan(120);
   });
 
   it('is clearly quicker with a drill', () => {
@@ -196,7 +233,7 @@ describe('the fight', () => {
 
   it('says the level is finished, once', () => {
     const run = arena(bare);
-    run.boss!.hit(SHIELD_ID, 100);
+    run.boss!.hit(SHIELD_ID, BOSS.shieldHealth);
     run.boss!.hit(CORE_ID, BOSS.health);
     const events: ExploreEvent[] = [];
     for (let t = 0; t < 2; t += STEP) events.push(...run.step(NO_CONTROLS, STEP));

@@ -11,6 +11,7 @@ import { Pair, type Device } from '../support/pair.ts';
 import { playTogether } from '../support/pairGame.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 
+const FULL_SHIELD = BOSS.shieldHealth * BOSS.togetherShield;
 const FULL = BOSS.health * BOSS.togetherHealth;
 
 /** Both in the arena, at x = 0 (flag 0) or right by the boss at x = 20 (flag 1). The boss waits. */
@@ -28,6 +29,14 @@ function inArena(flags: [number, number] = [0, 0], build: Build = starterFull): 
 const bossOf = (device: Device) => device.run.boss!;
 const both = (pair: Pair) => [pair.one, pair.two];
 
+/** In a few blows: no one message may carry more than 100. */
+function breakShield(pair: Pair, by: Device): void {
+  for (let left = FULL_SHIELD; left > 0; left -= 80) {
+    by.run.takeHit(SHIELD_ID, 80);
+    pair.play(0.1);
+  }
+}
+
 function attack(pair: Pair, kind: BossAttack): void {
   Object.assign(bossOf(pair.one).state, { phase: 'warning', attack: kind, timer: 0, facing: kind === 'sweep' ? 1 : -1, attacks: bossOf(pair.one).state.attacks + 1 });
 }
@@ -36,7 +45,7 @@ describe('one Clankosaurus on two devices', () => {
   it('both players see the same boss, tougher for two, and each hit from either counts', () => {
     const pair = inArena();
     expect(bossOf(pair.two).state.maxHealth).toBeCloseTo(FULL);
-    pair.two.run.takeHit(SHIELD_ID, BOSS.shieldHealth);
+    breakShield(pair, pair.two);
     pair.play(0.3);
     for (const device of both(pair)) {
       expect(bossOf(device).targets()[0]!.id).toBe(CORE_ID);
@@ -51,7 +60,7 @@ describe('one Clankosaurus on two devices', () => {
   it("the follower's drill grinds the shield", () => {
     const pair = inArena([0, 1], { ...starterFull, parts: { ...starterFull.parts, nose: 'drill' } });
     pair.two.play = () => ({ ...NO_CONTROLS, right: true });
-    pair.play(8, () => pair.two.saw('shieldBroke').length > 0);
+    pair.play(12, () => pair.two.saw('shieldBroke').length > 0);
     expect(pair.two.saw('shieldBroke')).toHaveLength(1);
     expect(pair.one.saw('shieldBroke')).toHaveLength(1);
   });
@@ -102,7 +111,7 @@ describe('one Clankosaurus on two devices', () => {
 
   it('keeps its health when the runner drops out, and when they come back', () => {
     const pair = inArena();
-    pair.one.run.takeHit(SHIELD_ID, BOSS.shieldHealth);
+    breakShield(pair, pair.one);
     pair.one.run.takeHit(CORE_ID, 400);
     pair.play(0.3);
     pair.one.asleep = true;
@@ -130,7 +139,7 @@ describe('one Clankosaurus on two devices', () => {
 
   it('is beaten once, for both, whoever lands the last hit', () => {
     const pair = inArena();
-    pair.two.run.takeHit(SHIELD_ID, BOSS.shieldHealth);
+    breakShield(pair, pair.two);
     pair.play(0.2);
     pair.one.run.robots.callIn();
     pair.play(0.3);
@@ -150,7 +159,8 @@ describe('one Clankosaurus on two devices', () => {
   it('two players can beat it, whether or not they dodge', () => {
     const result = playTogether(CLANKOSAURUS_ARENA, { build: starterFull, play: dodger }, { build: starterFull, play: stander }, 600);
     expect(result.finished).toEqual([true, true]);
-    expect(Math.max(...result.wrecks)).toBeLessThan(8);
+    expect(result.seconds).toBeGreaterThan(150);
+    expect(Math.max(...result.wrecks)).toBeLessThan(12);
   });
 });
 

@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-29 — Clankosaurus, second round
+
+The kids met Clankosaurus. Clankosaurus lost, badly.
+
+Our test pilots had sworn it was hard. They'd only ever brought a starter car with one cannon. The kids brought helicopters, one with a shield on its nose and one with two cannons, so we borrowed their vehicles from the save files and fought it their way. The first hovered at the ceiling and was never touched: everything passed under it except scrap, and the shield ate the scrap. The second won in 66 seconds, because twice the shells opened the shield twice as fast and then hit the core twice as hard.
+
+So scrap is now too heavy for a shield to stop. Anything overhead gets spat at, and never charged, since a charge that can't hit only stuns the boss for free. And the shield slams shut once the core has lost an eighth of its health, so better cannons still help, but can't end it in one rush. Everything hits harder too. The first version of that was cruel: five lumps thrown at a helicopter arrive one behind the other, and four of them hit. High flyers get three.
+
+Their two vehicles are test cases now. Balance tests are only as clever as the pilots in them, and children are cleverer.
+
+---
+
 ## 2026-12-29 — Stages 19a-20c: Clankosaurus
 
 At the far end of the map, past everything, something 4.8 metres tall is waiting.
