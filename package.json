@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "A two-player build-a-vehicle adventure for iPad and iPhone, played over home Wi-Fi.",
+  "description": "A build-a-vehicle adventure for one, two or three players, on iPad and iPhone, played over home Wi-Fi.",
   "engines": {
     "node": ">=22"
   },
