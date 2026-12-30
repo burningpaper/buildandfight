@@ -3,11 +3,10 @@
  * "Start the level again?", and the win. While one is up the car waits, with
  * no buttons held. Winning puts the other two away.
  */
-import type { PrizeId } from '../../../shared/parts.ts';
 import type { LevelInfo } from '../../../shared/level/levels.ts';
 import { BossWin, type Winner } from '../ui/bossWin.ts';
 import { ConfirmRestart } from '../ui/confirmRestart.ts';
-import { FoundPart } from '../ui/foundPart.ts';
+import { FoundPart, type Find } from '../ui/foundPart.ts';
 import { LevelComplete } from '../ui/levelComplete.ts';
 
 type Card = FoundPart | ConfirmRestart | LevelComplete | BossWin;
@@ -42,11 +41,11 @@ export class DriveCards {
     this.show(this.confirm);
   }
 
-  showFound(part: PrizeId, colour: string, onFitNow: () => void): void {
+  showFound(find: Find, onNow: () => void): void {
     if (this.found || this.win) return;
-    this.found = new FoundPart(part, colour, (choice) => {
+    this.found = new FoundPart(find, (choice) => {
       this.found = null;
-      if (choice === 'fitNow') onFitNow();
+      if (choice === 'fitNow') onNow();
     });
     this.show(this.found);
   }

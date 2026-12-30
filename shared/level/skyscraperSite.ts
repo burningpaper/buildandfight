@@ -91,6 +91,8 @@ function buildSkyscraperSite() {
   b.swarm(40.4).robot('buzzbolt', 44).robot('buzzbolt', 45).robot('buzzbolt', 46).robot('rumbleball', 47);
   b.fight('fifth-fence', 57);
   b.flag('lunch-break', 64);
+  // Turn round before the Blockhead, and it's up behind you.
+  b.cacheOnLedge('site-lookout', 'launcher-4', 72);
   b.robot('blockhead', 87).swarm(90, 3).robot('buzzbolt', 96);
   b.fight('sixth-fence', 108).lift(2);
 

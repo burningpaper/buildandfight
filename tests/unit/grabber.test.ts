@@ -31,7 +31,7 @@ function road(...robots: [RobotKind, number][]): LevelData {
   return {
     id: 'skyscraper-site',
     chains: [{ id: 'ground', points: [[-60, 0], [200, 0]] }],
-    strokes: [], earth: [], caves: [], rocks: [], chests: [], trees: [], walls: [],
+    strokes: [], earth: [], caves: [], rocks: [], chests: [], caches: [], trees: [], walls: [],
     robots: robots.map(([kind, x], i) => ({ id: `${kind}-${i}`, kind, x, y: 0 })),
     checkpoints: [{ id: 'start', x: 0, y: 0 }],
     gate: null,

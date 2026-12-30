@@ -1,5 +1,6 @@
 /** Three players in one room (Stage 98): who hears what, who runs the robots, and whose save is whose. */
 import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { CACHES } from '../../shared/level/caches.ts';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QUIET_RUNNER_MS } from '../../server/robotLedger.ts';
@@ -134,6 +135,13 @@ describe('a room of three', () => {
     await three.say({ t: 'openChest', chestId: 'hilltop' });
     for (const d of [one, two]) expect(d.last('foundSomething')).toEqual({ t: 'foundSomething', by: 'p3', name: 'Player 3' });
     expect(three.last('foundSomething')).toBeUndefined();
+  });
+
+  it('says a friend built a weapon, but not which', async () => {
+    const { one, two, three } = await roomOfThree();
+    for (const { id } of CACHES) await three.say({ t: 'openCache', cacheId: id });
+    await three.say({ t: 'buildWeapon', weapon: 'laser' });
+    for (const d of [one, two]) expect(d.last('foundSomething')).toEqual({ t: 'foundSomething', by: 'p3', name: 'Player 3', built: true });
   });
 
   it('opens a level for all of them once any one has opened it', async () => {

@@ -220,9 +220,9 @@ export class RoomClient {
     return this.connection.on('restartLevel', listener);
   }
 
-  /** Another player opened a chest with a new part in it (never says which). */
-  onFoundSomething(listener: (name: string) => void): () => void {
-    return this.connection.on('foundSomething', ({ name }) => listener(name));
+  /** Another player found a part or a piece, or built a weapon (never says which). */
+  onFoundSomething(listener: (name: string, built: boolean) => void): () => void {
+    return this.connection.on('foundSomething', ({ name, built }) => listener(name, built === true));
   }
 
   onChange(listener: (update: RoomUpdate) => void): () => void {

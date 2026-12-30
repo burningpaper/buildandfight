@@ -19,7 +19,7 @@ function road(kinds: RobotKind[]): LevelData {
   return {
     id: 'green-hills',
     chains: [{ id: 'ground', points: [[-100, 12], [-100, 0], [400, 0], [400, 12]] }],
-    strokes: [], earth: [], caves: [], rocks: [], chests: [], trees: [], walls: [],
+    strokes: [], earth: [], caves: [], rocks: [], chests: [], caches: [], trees: [], walls: [],
     checkpoints: [{ id: 'start', x: 0, y: 0 }, { id: 'before', x: 30, y: 0 }],
     robots,
     fights: [{ id: 'fence', x: 80, y: 0, robots: robots.map((r) => r.id), back: 30 }],

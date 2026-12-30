@@ -11,8 +11,8 @@
  * Everything here is deterministic, drops included, so tests can rely on it.
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
-import type { Target } from '../cannon.ts';
 import { forPlayers } from '../howMany.ts';
+import type { Target } from '../turrets.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { sameStorey, type LevelTower } from '../../level/tower.ts';
 import type { LevelFight } from '../../level/types.ts';
@@ -185,6 +185,12 @@ export class RobotSquad {
     }
     this.damage(robot, this.damageFor(robot, damage));
     return this.events;
+  }
+
+  /** Whether this robot's shield is up against something coming this way. */
+  shieldStops(id: string, way: { vx: number; vy: number }): boolean {
+    const robot = this.robots.find((r) => r.id === id);
+    return robot !== undefined && shieldStops(robot, way);
   }
 
   /** Any hit brings a rocket down. It bursts harmlessly where it was. */

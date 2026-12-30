@@ -88,6 +88,7 @@ function buildCloudIslands() {
   b.flag('puffing-wind', b.x - 2);
   const small = meadow(b, { length: 26, humps: 1, humpWidth: 16, humpHeight: 0.5 });
   tree(b, small.start + 6, 0.8);
+  b.cacheOnLedge('quiet-island', 'launcher-5', small.start + 17);
   cross({ id: 'first-puff', width: 16, puffs: { blow: 3.5, rest: 2 } });
 
   // ------------------------------------------------ 5: the long meadow

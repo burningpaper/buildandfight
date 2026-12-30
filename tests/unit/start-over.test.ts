@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GameServer } from '../../server/gameServer.ts';
 import { ProfileStore } from '../../server/profileStore.ts';
+import { CACHES } from '../../shared/level/caches.ts';
 import { demoBuild, type Build } from '../../shared/build.ts';
 import { defaultProfile, sanitiseProfile, startedOver, type Profile } from '../../shared/profile.ts';
 import { parseClient, type ServerMessage } from '../../shared/protocol.ts';
@@ -15,6 +16,7 @@ async function played(device: FakeDevice, profile: 'p1' | 'p2'): Promise<void> {
   await device.say({ t: 'hello', profile, device: profile });
   await device.say({ t: 'rename', profile, name: `Kid ${profile}` });
   await device.say({ t: 'openChest', chestId: 'hilltop' });
+  await device.say({ t: 'openCache', cacheId: CACHES[0]!.id });
   await device.say({ t: 'finishLevel', level: 'green-hills' });
   await device.say({ t: 'build', build: DRILLED });
 }
@@ -37,6 +39,7 @@ describe('starting the whole game again', () => {
     expect((await new ProfileStore(dir).load('p1'))).toEqual(fresh);
     const other = await new ProfileStore(dir).load('p2');
     expect(other.foundParts).toEqual(['drill']);
+    expect(other.foundPieces).toEqual([CACHES[0]!.piece]);
     expect(other.finishedLevels).toEqual(['green-hills']);
   });
 
@@ -83,6 +86,8 @@ describe('starting the whole game again', () => {
     await late.say({ t: 'hello', profile: 'p1', device: 'late' });
     const fresh = profileOf(late);
     await late.say({ t: 'openChest', chestId: 'hilltop', startedAt });
+    await late.say({ t: 'openCache', cacheId: CACHES[0]!.id, startedAt });
+    await late.say({ t: 'buildWeapon', weapon: 'laser', startedAt });
     await late.say({ t: 'finishLevel', level: 'green-hills', startedAt });
     await late.say({ t: 'build', build: { parts: {}, springs: {} }, startedAt });
     await late.say({ t: 'hello', profile: 'p1', device: 'late' });

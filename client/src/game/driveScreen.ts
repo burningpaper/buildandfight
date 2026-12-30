@@ -11,6 +11,7 @@ import { loadBlockLetters } from '../render/playroomToys.ts';
 import { Container, type Application, type Ticker } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
+import { hasEveryPiece, weaponOf, type PieceId, type WeaponId } from '../../../shared/pieces.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
@@ -22,7 +23,7 @@ import { TouchControls } from '../input/controls.ts';
 import { bossTextures, type BossTextures } from '../render/bossRig.ts';
 import { BossFall } from '../render/bossFall.ts';
 import { BossView } from '../render/bossView.ts';
-import type { ChestOpened } from '../net/profileClient.ts';
+import type { CacheOpened, ChestOpened } from '../net/profileClient.ts';
 import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
 import { LivingBackdrop } from '../render/living/livingBackdrop.ts';
 import { DustView } from '../render/dustView.ts';
@@ -39,6 +40,8 @@ import { LevelView } from '../render/levelView.ts';
 import { paintColours } from '../../../shared/paint.ts';
 import { partTextures, robotTextures, worldTextures } from '../render/textures.ts';
 import { RobotView } from '../render/robotView.ts';
+import { CacheView } from '../render/cacheView.ts';
+import { GunView } from '../render/gunView.ts';
 import { ShellView } from '../render/shellView.ts';
 import { VehicleView } from '../render/vehicleView.ts';
 import { onVisibilityChange, prefersReducedMotion } from '../shell/deviceShell.ts';
@@ -50,6 +53,7 @@ import { actionsFor, garageButton, mapButton, restartButton } from '../ui/driveB
 import { SharedRobots } from './sharedRobots.ts';
 import { DropoutBanner } from '../ui/dropoutBanner.ts';
 import { levelInfo, type LevelInfo } from '../../../shared/level/levels.ts';
+import { partFind, pieceFind } from '../ui/foundPart.ts';
 import { HealthPanel } from '../ui/healthPanel.ts';
 import { DriveCards } from './driveCards.ts';
 import { DriveSession } from './driveSession.ts';
@@ -60,7 +64,7 @@ import { PartnerCars } from './partnerCars.ts';
 
 /** Spec §9: each device sends its car's position 20 times a second. */
 const MOVE_INTERVAL = 1 / 20;
-/** The server turns away a move with more shells than this. */
+/** The server turns away a move with more shells, beams or rockets than this. */
 const MAX_SHOTS_TOLD = 16;
 
 /** A climbing helicopter blows dust off the ground when it's this close to it, metres. */
@@ -76,6 +80,18 @@ export interface ChestLink {
   /** Asks the server to open a chest; it answers through onOpened. */
   open(chestId: string): void;
   onOpened(listener: (result: ChestOpened) => void): () => void;
+}
+
+/** The same about the hidden caches. */
+export interface CacheLink {
+  /** Caches already open for this player when the drive starts. */
+  opened: readonly string[];
+  open(cacheId: string): void;
+  onOpened(listener: (result: CacheOpened) => void): () => void;
+  /** Every piece this player has. */
+  pieces(): readonly PieceId[];
+  /** "Build it now" on the last piece: off to the workbench. */
+  onBuildNow(weapon: WeaponId): void;
 }
 
 export interface DriveScreenOptions {
@@ -95,6 +111,7 @@ export interface DriveScreenOptions {
   /** Said as the level starts, such as who started it again. */
   notice?: string;
   chests?: ChestLink;
+  caches?: CacheLink;
   /** Playing together: the friends' cars, shared rocks, "found something!". */
   together?: RoomClient;
   /** Told each time a new checkpoint is reached. */
@@ -157,17 +174,21 @@ export class DriveScreen {
   /** The boss blowing apart, before the card says "You did it!". */
   private readonly bossFall: BossFall | null;
   private readonly shellView = new ShellView(prefersReducedMotion());
+  private readonly gunView = new GunView(prefersReducedMotion());
+  private readonly cacheView: CacheView;
   private readonly robotView: RobotView;
   private readonly healthPanel = new HealthPanel();
   private firing = false;
   private readonly notices: DriveNotices;
   private readonly cards: DriveCards;
-  private readonly stopChests: () => void;
+  private readonly stopFinds: (() => void)[];
   private readonly controls: TouchControls;
   private readonly friends: PartnerCars | null = null;
   private sharedRobots: SharedRobots | null = null;
   /** Shells fired since the last move was sent. */
   private readonly shotsToTell: MoveState['shots'] = [];
+  private readonly beamsToTell: NonNullable<MoveState['beams']> = [];
+  private readonly rocketsToTell: NonNullable<MoveState['rockets']> = [];
   private readonly shellsNoted = new WeakSet<object>();
   private dropout: DropoutBanner | null = null;
   private readonly stopTogether: (() => void)[] = [];
@@ -203,13 +224,16 @@ export class DriveScreen {
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
-    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened);
+    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened, options.caches?.opened);
     if (options.lives) this.session.run.lives = options.lives.left;
     const theme = themeFor(level.id);
     this.backdrop = new LivingBackdrop(level.id, prefersReducedMotion());
     this.camera = new Camera(theme.viewHeightM, theme.cameraPullsBack);
     this.levelView = new LevelView(level, worldArt, theme, prefersReducedMotion());
     this.placeView = placeViewFor(level, prefersReducedMotion(), this.levelView.ground.paint);
+    this.cacheView = new CacheView(level, worldArt, prefersReducedMotion());
+    this.levelView.dress(this.cacheView.ledges, this.cacheView.root);
+    for (const id of options.caches?.opened ?? []) this.cacheView.open(id, false);
     const dressing = this.placeView?.dressing;
     if (dressing) this.levelView.dress(dressing.under, dressing.over);
     this.fenceView = level.fights ? new FenceView(prefersReducedMotion(), level.tower) : null;
@@ -234,12 +258,12 @@ export class DriveScreen {
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
     if (this.placeView?.front) this.world.addChild(this.placeView.front);
-    this.world.addChild(this.shellView.root);
+    this.world.addChild(this.shellView.root, this.gunView.root);
     if (this.friends) this.world.addChild(this.friends.names);
     if (this.fenceView) this.world.addChild(this.fenceView.front);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);
-    this.stopChests = options.chests?.onOpened((result) => this.chestOpened(result)) ?? (() => {});
+    this.stopFinds = [options.chests?.onOpened((result) => this.chestOpened(result)), options.caches?.onOpened((result) => this.cacheOpened(result))].filter((stop) => stop !== undefined);
     app.stage.addChild(this.backdrop.back, this.world, this.backdrop.front);
 
     ui.appendChild(this.hitFlash.element);
@@ -301,10 +325,11 @@ export class DriveScreen {
       room.onMove((from, state) => {
         if (state.place !== 'level' || state.level !== this.options.level.id) return;
         run.addPartnerShells(state.shots);
+        run.addPartnerFire(state);
         this.hearFriend(from, state);
       }),
       room.onRockSmashed((id) => this.removeRock(id, true)),
-      room.onFoundSomething((name) => this.notices.say(`${name} found something!`, 2.4)),
+      room.onFoundSomething((name, built) => this.notices.say(built ? `${name} built a weapon!` : `${name} found something!`, 2.4)),
     );
   }
 
@@ -333,7 +358,7 @@ export class DriveScreen {
     if (this.moveTimer < MOVE_INTERVAL) return;
     this.moveTimer %= MOVE_INTERVAL;
     const run = this.session.run;
-    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...(this.options.lives ? { lives: run.lives } : {}), ...run.asSeen(), aims: [...run.cannons.aims], shots: this.shotsToTell.splice(0), sentAt: Date.now() });
+    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...(this.options.lives ? { lives: run.lives } : {}), ...run.asSeen(), aims: [...run.guns.aims], shots: this.shotsToTell.splice(0), beams: this.beamsToTell.splice(0), rockets: this.rocketsToTell.splice(0), sentAt: Date.now() });
   }
 
   private updateHealth(): void {
@@ -359,12 +384,14 @@ export class DriveScreen {
     this.carView.carry(run.grabber?.holding != null);
     this.carView.update(pose, dt);
     this.bubble?.update(pose, { wrecked: run.wrecked, health: run.health.value }, dt);
-    this.carView.aimTurrets(run.cannons.aims);
+    this.carView.aimTurrets(run.guns.aims);
     this.carView.root.y = run.sinkDepth * SINK_DRAWN_M;
     this.tips.sinking(run.sinkDepth, dt);
     this.kickUpDust(dt, pose);
     this.levelView.update(dt);
+    this.cacheView.update(dt);
     this.shellView.update(run.shellsInSight(), dt);
+    this.gunView.update(run.rocketsInSight(), dt);
     this.updateHealth();
     this.notices.wreckCountdown(run.wreckSecondsLeft, run.finished ? Infinity : run.lives);
     this.notices.showRescue(run.stuck);
@@ -427,12 +454,36 @@ export class DriveScreen {
     }
   }
 
+  /** Beams and rockets of mine: seen here, and told with the next move. */
+  private showGuns(event: ExploreEvent): void {
+    switch (event.type) {
+      case 'beamFired': {
+        const { x, y, toX, toY, friend } = event;
+        this.gunView.beam(event);
+        for (const hit of event.hits) this.shellView.burst('spark', hit.x, hit.y);
+        if (!friend && this.beamsToTell.length < MAX_SHOTS_TOLD) this.beamsToTell.push({ x, y, toX, toY });
+        break;
+      }
+      case 'rocketLaunched': {
+        const { x, y, vx, vy, target, friend } = event;
+        this.shellView.burst('flash', x, y);
+        if (!friend && this.rocketsToTell.length < MAX_SHOTS_TOLD) this.rocketsToTell.push({ x, y, vx, vy, target });
+        break;
+      }
+      case 'rocketBurst':
+        this.gunView.blast(event.x, event.y, event.armed);
+        if (event.armed && !event.friend) this.explosion.shakeScreen(0.08);
+        break;
+    }
+  }
+
   private handle(events: ExploreEvent[]): void {
     if (events.length === 0) return;
     const { level } = this.options;
     this.hear(cuesFor(events, (id) => this.session.run.robots.robots.find((robot) => robot.id === id)));
     for (const event of events) {
       this.showBossEvent(event);
+      this.showGuns(event);
       this.tips.note(event);
       this.placeView?.show?.(event);
       this.fightNotes.note(event);
@@ -451,6 +502,10 @@ export class DriveScreen {
         case 'chestTouched':
           this.levelView.openChest(event.id, true);
           this.options.chests?.open(event.id);
+          break;
+        case 'cacheTouched':
+          this.cacheView.open(event.id, true);
+          this.options.caches?.open(event.id);
           break;
         case 'rockSmashed':
           this.levelView.smashRock(event.id);
@@ -638,6 +693,7 @@ export class DriveScreen {
   /** The server's answer to a chest: a part to celebrate, or nothing new. */
   private chestOpened({ chestId, found, unknown }: ChestOpened): void {
     if (unknown) {
+      if (!this.options.level.chests.some((chest) => chest.id === chestId)) return; // It was a cache.
       // The game on the computer is older than this page. An empty chest would only be a puzzle.
       this.levelView.closeChest(chestId);
       this.notices.say('This chest is stuck! Stop the game on the computer, then start it again.', 6);
@@ -645,12 +701,29 @@ export class DriveScreen {
     }
     this.session.run.markChestOpen(chestId);
     this.levelView.openChest(chestId, false);
-    if (found) this.cards.showFound(found, this.options.colour, () => this.options.onFitNow?.(found));
+    if (found) this.cards.showFound(partFind(found, this.options.colour), () => this.options.onFitNow?.(found));
+  }
+
+  /** The same for a cache. */
+  private cacheOpened({ cacheId, piece, unknown }: CacheOpened): void {
+    const { caches } = this.options;
+    if (unknown) {
+      if (!this.options.level.caches.some((cache) => cache.id === cacheId)) return; // It was a chest.
+      this.cacheView.close(cacheId);
+      this.notices.say('This box is stuck! Stop the game on the computer, then start it again.', 6);
+      return;
+    }
+    this.session.run.markCacheOpen(cacheId);
+    this.cacheView.open(cacheId, false);
+    if (!piece || !caches) return;
+    const weapon = weaponOf(piece);
+    const pieces = caches.pieces();
+    this.cards.showFound(pieceFind(piece, pieces), () => hasEveryPiece(pieces, weapon) && caches.onBuildNow(weapon));
   }
 
   destroy(): void {
     this.fightNotes.stop();
-    this.stopChests();
+    for (const stop of this.stopFinds) stop();
     this.explosion.clear();
     for (const stop of this.stopTogether) stop();
     this.sharedRobots?.destroy();

@@ -111,6 +111,17 @@ export function groundBelow(world: World, x: number, fromY: number, depth: numbe
   return hitY;
 }
 
+/** How far along from→to (0 to 1) the first ground or rock is, or Infinity if the way is clear. */
+export function firstWall(world: World, from: { x: number; y: number }, to: { x: number; y: number }): number {
+  let nearest = Infinity;
+  world.rayCast(new Vec2(from.x, from.y), new Vec2(to.x, to.y), (fixture, _point, _normal, fraction) => {
+    if ((fixture.getFilterCategoryBits() & (CATEGORY.ground | CATEGORY.prop)) === 0) return -1;
+    nearest = Math.min(nearest, fraction);
+    return fraction;
+  });
+  return nearest;
+}
+
 /** Somewhere a vehicle can stand, and how fast it is moving. */
 export interface Footing {
   y: number;

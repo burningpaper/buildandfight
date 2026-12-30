@@ -53,11 +53,11 @@ test('the listening page plays every sound, from the very first tap', async ({ p
   const started = await countSounds(page);
   await page.goto('/?gallery=sounds');
   const cards = page.locator('[data-sound]');
-  await expect(cards).toHaveCount(18);
+  await expect(cards).toHaveCount(20);
   await cards.first().click();
   await expect.poll(started).toBe(1);
-  for (let i = 1; i < 18; i++) await cards.nth(i).click();
-  await expect.poll(started).toBe(18);
+  for (let i = 1; i < 20; i++) await cards.nth(i).click();
+  await expect.poll(started).toBe(20);
   await page.getByRole('button', { name: 'Play a fight' }).click();
   await expect.poll(started, { timeout: 12_000 }).toBeGreaterThan(40);
 });

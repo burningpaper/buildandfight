@@ -17,6 +17,10 @@ describe('parseClient', () => {
     const throwing = { ...move, magnet: true, carrying: false, shots: [{ x: 1, y: 2, vx: 3, vy: 4, rock: true }] };
     expect(parseClient(JSON.stringify({ t: 'move', state: throwing }))).toEqual({ t: 'move', state: throwing });
     expect(parseClient(JSON.stringify({ t: 'hitRobot', hit: { level: 'clankosaurus', id: 'boss-core', damage: 10, shell: null } }))?.t).toBe('hitRobot');
+    const shining = { ...move, beams: [{ x: 1, y: 2, toX: 20, toY: 3 }], rockets: [{ x: 1, y: 2, vx: 3, vy: 4, target: 'zipbug-1' }, { x: 1, y: 2, vx: 3, vy: 4, target: null }] };
+    expect(parseClient(JSON.stringify({ t: 'move', state: shining }))).toEqual({ t: 'move', state: shining });
+    expect(parseClient(JSON.stringify({ t: 'openCache', cacheId: 'under-the-road' }))).toEqual({ t: 'openCache', cacheId: 'under-the-road' });
+    expect(parseClient(JSON.stringify({ t: 'buildWeapon', weapon: 'laser' }))).toEqual({ t: 'buildWeapon', weapon: 'laser' });
     expect(parseClient(JSON.stringify({ t: 'finishLevel', level: 'green-hills' }))).toEqual({ t: 'finishLevel', level: 'green-hills' });
     expect(parseClient(JSON.stringify({ t: 'ready', ready: true, place: 'level', level: 'green-hills' }))?.t).toBe('ready');
   });
@@ -42,6 +46,14 @@ describe('parseClient', () => {
     JSON.stringify({ t: 'move', state: { ...move, shots: [{ x: 1, y: 2, vx: 3, vy: 4, rock: 1 }] } }),
     JSON.stringify({ t: 'move', state: { ...move, drillBox: { left: 1 } } }),
     JSON.stringify({ t: 'move', state: { ...move, shots: [{ x: 1 }] } }),
+    JSON.stringify({ t: 'move', state: { ...move, beams: [{ x: 1, y: 2, toX: 3 }] } }),
+    JSON.stringify({ t: 'move', state: { ...move, beams: Array(17).fill({ x: 1, y: 2, toX: 3, toY: 4 }) } }),
+    JSON.stringify({ t: 'move', state: { ...move, beams: 'pew' } }),
+    JSON.stringify({ t: 'move', state: { ...move, rockets: [{ x: 1, y: 2, vx: 3, vy: 4 }] } }),
+    JSON.stringify({ t: 'move', state: { ...move, rockets: [{ x: 1, y: 2, vx: 3, vy: 4, target: 'x'.repeat(100) }] } }),
+    '{"t":"openCache"}',
+    '{"t":"openCache","cacheId":' + JSON.stringify('x'.repeat(100)) + '}',
+    '{"t":"buildWeapon","weapon":"cannon"}',
     JSON.stringify({ t: 'move', state: { ...move, shots: Array(100).fill(move.shots[0]) } }),
   ])('rejects %s', (text) => {
     expect(parseClient(text)).toBeNull();

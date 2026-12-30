@@ -3,6 +3,7 @@ import './styles/turn-sideways.css';
 import './styles/ui.css';
 import './styles/start.css';
 import './styles/garage.css';
+import './styles/workbench.css';
 import './styles/controls.css';
 import './styles/debug.css';
 import './styles/found.css';

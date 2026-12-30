@@ -89,6 +89,8 @@ test("the other player's five explosions send you back, wherever you are", async
 
   // Player 2's device is swapped for a pretend one, which says its lives are gone.
   await two.close();
+  // Until the server has seen it go, its place is taken and the pretend one is turned away.
+  await expect(one.getByText(/^Waiting for Player 2/)).toBeVisible();
   const friend = await PretendPlayer.connect(baseURL!, 'p2');
   const gone = async () => {
     friend.say({ t: 'join', code });

@@ -19,7 +19,7 @@ function flatRoad(extra: Partial<LevelData> = {}): LevelData {
   return {
     ...QUIET_HILLS,
     chains: [{ id: 'main', points: [[-60, 10], [-60, 0], [300, 0], [300, 10]] }],
-    strokes: [], rocks: [], chests: [], trees: [], robots: [], fights: undefined,
+    strokes: [], rocks: [], chests: [], caches: [], trees: [], robots: [], fights: undefined,
     checkpoints: [{ id: 'start', x: 0, y: 0 }],
     gate: { x: 290, y: 0 },
     bounds: { left: -60, right: 300, bottom: -20 },

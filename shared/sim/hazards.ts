@@ -32,7 +32,7 @@
 import type { World } from 'planck';
 import type { LevelData, LevelIcicle, LevelLog, LevelMeteor, LevelSnowball } from '../level/types.ts';
 import { groundBelow } from './physicsWorld.ts';
-import type { Target } from './cannon.ts';
+import type { Target } from './turrets.ts';
 import type { Box, Prey } from './robots/index.ts';
 
 export const SNOWBALL = {

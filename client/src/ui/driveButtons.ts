@@ -1,12 +1,15 @@
 /** The buttons on a drive: which part buttons a build gets, and the row at the top centre. */
 import { countPart, isHelicopter, type Build } from '../../../shared/build.ts';
+import { isGun } from '../../../shared/parts.ts';
 import type { ActionButton } from '../input/controls.ts';
 
 /** Action buttons appear only for parts that are fitted (spec §6). */
 export function actionsFor(build: Build): ActionButton[] {
   const actions: ActionButton[] = [];
   if (build.parts.back === 'booster') actions.push({ control: 'boost', label: 'Boost', part: 'booster' });
-  if (Object.values(build.parts).includes('cannon')) actions.push({ control: 'fire', label: 'Fire', part: 'cannon' });
+  // One button fires every gun; it wears the picture of the first.
+  const gun = Object.values(build.parts).find(isGun);
+  if (gun) actions.push({ control: 'fire', label: 'Fire', part: gun });
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
   if (build.parts.nose === 'grab') actions.push({ control: 'grab', label: 'Grab', part: 'grab' });
   // Last, so it sits under the right thumb.

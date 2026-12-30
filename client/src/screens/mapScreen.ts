@@ -12,12 +12,15 @@
  * happens on a tap (alone or together), is decided by whoever made it.
  */
 import { LEVELS, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
+import type { PieceId } from '../../../shared/pieces.ts';
 import { openedBy } from '../../../shared/rules/levels.ts';
 import { listNames } from '../game/friends.ts';
 import type { SoundPlayer } from '../audio/soundPlayer.ts';
+import { CACHE_CLOSED_URL, CACHE_OPEN_URL } from '../ui/cacheArt.ts';
 import { escapeHtml, sentence } from '../ui/html.ts';
 import { prizeUrl } from '../ui/prizeArt.ts';
 import { soundButton } from '../ui/soundButton.ts';
+import { pieceHiddenIn } from '../ui/workbenchView.ts';
 
 /** Each stop's colour, from the design. */
 const STOP_COLOURS: Record<LevelId, string> = {
@@ -66,6 +69,8 @@ function viewKey(view: MapView): string {
 export interface MapScreenOptions {
   ui: HTMLElement;
   view: MapView;
+  /** Weapon pieces this player has: each level that hides one says whether it's found. */
+  foundPieces: readonly PieceId[];
   sounds: SoundPlayer;
   onPick(level: LevelId): void;
   onGarage(): void;
@@ -172,6 +177,7 @@ export class MapScreen {
         <span class="stop__number">${level.prize === null ? STAR : level.number}</span>
         ${finished ? `<span class="stop__badge stop__badge--done">${TICK}</span>` : ''}
         ${state !== 'open' ? `<span class="stop__badge stop__badge--lock">${PADLOCK}</span>` : ''}
+        ${this.pieceMarker(level.id)}
         ${here.length ? `<span class="stop__friends">${here.map(({ name, colour }) => `<span class="stop__friend" style="--partner:${colour}">${escapeHtml(name)}</span>`).join('')}</span>` : ''}
       </span>
       <span class="stop__label">
@@ -183,6 +189,14 @@ export class MapScreen {
     return item;
   }
 
+  /** A purple box: shut while the weapon piece is still in it, open with a tick once it's found. */
+  private pieceMarker(level: LevelId): string {
+    const piece = pieceHiddenIn(level, this.options.foundPieces);
+    if (!piece) return '';
+    const found = piece === 'found';
+    return `<span class="stop__piece${found ? ' is-found' : ''}"><img src="${found ? CACHE_OPEN_URL : CACHE_CLOSED_URL}" alt="">${found ? TICK : ''}</span>`;
+  }
+
   private label(level: LevelInfo, state: StopState, finished: boolean, friends: string, howMany: number): string {
     const parts = [
       level.prize === null
@@ -190,6 +204,8 @@ export class MapScreen {
         : `Level ${level.number}, ${level.name}. ${sentence(level.change)} Prize: ${level.prize.toLowerCase()}.`,
     ];
     if (finished) parts.push('Finished.');
+    const piece = pieceHiddenIn(level.id, this.options.foundPieces);
+    if (piece) parts.push(piece === 'found' ? 'You found the weapon piece here.' : 'A weapon piece is hidden here.');
     if (state === 'locked') parts.push(`Finish ${opener(level)} to open it.`);
     if (howMany > 0) parts.push(`${friends} ${howMany === 1 ? 'is' : 'are'} here.`);
     return parts.join(' ');

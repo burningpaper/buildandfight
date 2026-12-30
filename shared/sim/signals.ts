@@ -13,7 +13,7 @@
  * costs a little health and a push back along the train, never more.
  */
 import type { LevelSignal, LevelTunnel } from '../level/types.ts';
-import type { Target } from './cannon.ts';
+import type { Target } from './turrets.ts';
 import type { Prey } from './robots/index.ts';
 
 export const SIGNAL = {

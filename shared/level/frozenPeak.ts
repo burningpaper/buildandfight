@@ -144,6 +144,7 @@ function buildFrozenPeak() {
   const tunnel = iceTunnel(b, { id: 'icicle', length: 30, height: 4.4, icicles: 6 });
   const mouth = meadow(b, { length: 16, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('out-of-the-tunnel', mouth.start + 12);
+  b.cacheOnLedge('over-the-tunnel', 'laser-4', mouth.start + 15);
 
   // ------------------------------------------------ rolling ice, and a last snowy hill
   const rollingIce = iceSheet(b, { length: 56, humps: 3, humpWidth: 16, humpHeight: 0.6 });

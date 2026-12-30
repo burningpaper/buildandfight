@@ -7,10 +7,13 @@ import { parseFightRecord, type FightRecord } from './fightRecord.ts';
 import type { Build } from './build.ts';
 import { isLevelId, type LevelId } from './level/levels.ts';
 import type { PrizeId } from './parts.ts';
+import { isWeaponId, type PieceId, type WeaponId } from './pieces.ts';
 import { isProfileId, type Profile, type ProfileId } from './profile.ts';
 import type { Collection } from './rules/collection.ts';
 import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotHit, type RobotNews, type RobotsUpdate } from './robotMessages.ts';
 import type { Box } from './sim/robots/index.ts';
+import type { Beam } from './sim/laser.ts';
+import type { Missile } from './sim/launcher.ts';
 import type { VehiclePose } from './sim/vehicle.ts';
 
 /** Where in the game a player is, so others know whether to draw them. */
@@ -37,9 +40,12 @@ export interface MoveState extends VehiclePose {
   carrying?: boolean;
   /** How many times this car has come back at a flag: robots waiting there go home. */
   respawns: number;
-  /** Where each cannon points, and the shells fired since the last move: the other screen draws them. */
+  /** Where each gun points (Guns.aims), and the shells fired since the last move: the other screen draws them. */
   aims: number[];
   shots: { x: number; y: number; vx: number; vy: number; /** Thrown by a grabber. */ rock?: boolean }[];
+  /** The same for a laser's beams and a launcher's rockets: what the `beamFired` and `rocketLaunched` events said. Left out when there are none. */
+  beams?: Beam[];
+  rockets?: Omit<Missile, 'age'>[];
   /** Sender's clock, ms, for smoothing. */
   sentAt: number;
 }
@@ -85,6 +91,8 @@ export type ClientMessage =
   /** `startedAt`: which game this belongs to (Profile.startedAt), so one that arrives late can't put anything back. */
   | { t: 'build'; build: Build; startedAt?: number }
   | { t: 'openChest'; chestId: string; startedAt?: number }
+  | { t: 'openCache'; cacheId: string; startedAt?: number }
+  | { t: 'buildWeapon'; weapon: WeaponId; startedAt?: number }
   | { t: 'finishLevel'; level: LevelId; startedAt?: number }
   | { t: 'fightRecord'; record: FightRecord }
   | { t: 'pickLevel'; level: LevelId }
@@ -105,13 +113,14 @@ export type ServerMessage =
   | { t: 'players'; players: { id: ProfileId; name: string; colour: string }[] }
   /** To the one who asked. If it failed, somebody still has their old game. */
   | { t: 'startOverDone'; ok: boolean }
-  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null }
-  /** The page knows a chest this server doesn't: the server needs starting again. */
+  /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already. */
+  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string }
+  /** The page knows a chest or a cache this server doesn't: the server needs starting again. */
   | { t: 'unknownChest'; chestId: string }
   /** `now` is the server's clock, ms: what everyone's trains and lifts keep to. */
   | { t: 'room'; room: RoomState; you: ProfileId; now: number }
   | { t: 'roomGone'; reason: 'left' | 'notFound' | 'full' | 'sameProfile' }
-  | { t: 'foundSomething'; by: ProfileId; name: string }
+  | { t: 'foundSomething'; by: ProfileId; name: string; built?: true }
   | { t: 'move'; from: ProfileId; state: MoveState }
   | { t: 'build'; from: ProfileId; build: Build }
   | { t: 'rockSmashed'; rockId: string }
@@ -143,6 +152,12 @@ const isMaybe = (v: unknown) => v === undefined || typeof v === 'boolean';
 
 const isShot = (v: unknown) => isObject(v) && isMaybe(v.rock) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k]));
 
+const isBeam = (v: unknown) => isObject(v) && ['x', 'y', 'toX', 'toY'].every((k) => isFiniteNumber(v[k]));
+
+const isRocket = (v: unknown) => isObject(v) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k])) && (v.target === null || isShortString(v.target));
+
+const isShortListOf = (v: unknown, check: (item: unknown) => boolean) => v === undefined || (Array.isArray(v) && v.length <= 16 && v.every(check));
+
 const isFoot = (v: unknown) => isObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
 
 function isMoveState(v: unknown): v is MoveState {
@@ -156,6 +171,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (![v.saw, v.magnet, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
+  if (!isShortListOf(v.beams, isBeam) || !isShortListOf(v.rockets, isRocket)) return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;
   if (v.feet !== undefined && !(Array.isArray(v.feet) && v.feet.length <= 2 && v.feet.every(isFoot))) return false;
   return v.wheels.every(
@@ -195,6 +211,10 @@ export function parseClient(text: string): ClientMessage | null {
       return isBuildShape(m.build) && isGame(m.startedAt) ? { t: 'build', build: m.build, ...ofGame(m.startedAt) } : null;
     case 'openChest':
       return isShortString(m.chestId, 32) && isGame(m.startedAt) ? { t: 'openChest', chestId: m.chestId, ...ofGame(m.startedAt) } : null;
+    case 'openCache':
+      return isShortString(m.cacheId, 32) && isGame(m.startedAt) ? { t: 'openCache', cacheId: m.cacheId, ...ofGame(m.startedAt) } : null;
+    case 'buildWeapon':
+      return isWeaponId(m.weapon) && isGame(m.startedAt) ? { t: 'buildWeapon', weapon: m.weapon, ...ofGame(m.startedAt) } : null;
     case 'pickLevel':
       return isLevelId(m.level) ? { t: 'pickLevel', level: m.level } : null;
     case 'finishLevel':

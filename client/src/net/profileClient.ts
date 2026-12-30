@@ -8,6 +8,7 @@
 import type { FightRecord } from '../../../shared/fightRecord.ts';
 import type { Build } from '../../../shared/build.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
+import type { PieceId, WeaponId } from '../../../shared/pieces.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import { defaultProfile, isProfileId, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
 import { ownedParts } from '../../../shared/rules/collection.ts';
@@ -54,10 +55,19 @@ export interface ChestOpened {
   unknown?: boolean;
 }
 
+export interface CacheOpened {
+  cacheId: string;
+  /** Null if it was open already. */
+  piece: PieceId | null;
+  /** As for a chest. */
+  unknown?: boolean;
+}
+
 export class ProfileClient {
   profile: Profile;
   private readonly listeners = new Set<(p: Profile) => void>();
   private readonly chestListeners = new Set<(c: ChestOpened) => void>();
+  private readonly cacheListeners = new Set<(c: CacheOpened) => void>();
   private buildTimer: ReturnType<typeof setTimeout> | null = null;
   /** The build here has changes the server hasn't been sent. */
   private buildWaiting = false;
@@ -90,12 +100,15 @@ export class ProfileClient {
       connection.on('profile', ({ profile }) => {
         if (profile.id === id) this.hearProfile(profile);
       }),
-      connection.on('collection', ({ collection, found, chestId }) => {
+      connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId }) => {
         this.replace({ ...this.profile, ...collection });
         if (chestId) for (const listener of this.chestListeners) listener({ chestId, found });
+        if (cacheId) for (const listener of this.cacheListeners) listener({ cacheId, piece: foundPiece ?? null });
       }),
       connection.on('unknownChest', ({ chestId }) => {
         for (const listener of this.chestListeners) listener({ chestId, found: null, unknown: true });
+        // Caches are unheard of in the same words.
+        for (const listener of this.cacheListeners) listener({ cacheId: chestId, piece: null, unknown: true });
       }),
     );
   }
@@ -106,6 +119,7 @@ export class ProfileClient {
     for (const off of this.unsubscribe) off();
     this.listeners.clear();
     this.chestListeners.clear();
+    this.cacheListeners.clear();
   }
 
   /**
@@ -145,6 +159,11 @@ export class ProfileClient {
     return () => this.chestListeners.delete(listener);
   }
 
+  onCacheOpened(listener: (c: CacheOpened) => void): () => void {
+    this.cacheListeners.add(listener);
+    return () => this.cacheListeners.delete(listener);
+  }
+
   owned(): Set<PrizeId> {
     return ownedParts(this.profile);
   }
@@ -173,6 +192,15 @@ export class ProfileClient {
 
   openChest(chestId: string): void {
     this.connection.send({ t: 'openChest', chestId, startedAt: this.profile.startedAt });
+  }
+
+  openCache(cacheId: string): void {
+    this.connection.send({ t: 'openCache', cacheId, startedAt: this.profile.startedAt });
+  }
+
+  /** Puts a weapon together. It's in `owned()` once the server says so. False if it has to wait for the connection. */
+  buildWeapon(weapon: WeaponId): boolean {
+    return this.connection.send({ t: 'buildWeapon', weapon, startedAt: this.profile.startedAt });
   }
 
   /** How a fight went, for the server to write down. */

@@ -6,8 +6,10 @@
 import { FIRST_LEVEL, levelInfo, type LevelId } from '../../../shared/level/levels.ts';
 import { levelData } from '../../../shared/level/registry.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
+import type { WeaponId } from '../../../shared/pieces.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { Place } from '../../../shared/protocol.ts';
+import { openedCaches } from '../../../shared/rules/collection.ts';
 import { nextLevel } from '../../../shared/rules/levels.ts';
 import { LIVES } from '../../../shared/sim/exploreRun.ts';
 import type { App } from '../app.ts';
@@ -141,7 +143,8 @@ export class Journey {
     );
   }
 
-  private showGarage(id: ProfileId, newPart?: PrizeId): void {
+  /** The garage, with a part to fit marked New!, or straight at the workbench with a weapon to build. */
+  private showGarage(id: ProfileId, { newPart, workbench }: { newPart?: PrizeId; workbench?: WeaponId } = {}): void {
     const { app } = this;
     const player = app.choosePlayer(id);
     if (!app.room.room) {
@@ -152,6 +155,7 @@ export class Journey {
             sounds: app.sounds,
             player,
             newPart,
+            workbench,
             onGo: () => this.showMap(id),
             onBack: () => this.showStart(),
           }),
@@ -168,6 +172,7 @@ export class Journey {
         sounds: app.sounds,
         player,
         newPart,
+        workbench,
         partnerStrip: strip.element,
         onGo: () => ready?.tapGo(),
         onBuildChanged: () => ready?.buildChanged(),
@@ -201,6 +206,7 @@ export class Journey {
             ui: app.ui,
             sounds: app.sounds,
             view: mapView(player.profile.finishedLevels, []),
+            foundPieces: player.profile.foundPieces,
             onPick: go,
             onGarage: () => this.showGarage(id),
           }),
@@ -217,6 +223,7 @@ export class Journey {
         ui: app.ui,
         sounds: app.sounds,
         view: mapView(player.profile.finishedLevels, room.partners()),
+        foundPieces: player.profile.foundPieces,
         // The room may have closed while we looked at the map: then there's nobody to ask.
         onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
         onGarage: () => this.showGarage(id),
@@ -293,6 +300,13 @@ export class Journey {
         open: (chestId) => player.openChest(chestId),
         onOpened: (listener) => player.onChestOpened(listener),
       },
+      caches: {
+        opened: openedCaches(player.profile),
+        open: (cacheId) => player.openCache(cacheId),
+        onOpened: (listener) => player.onCacheOpened(listener),
+        pieces: () => player.profile.foundPieces,
+        onBuildNow: (weapon) => leave(() => this.showGarage(player.id, { workbench: weapon }))(),
+      },
       finish: {
         next: next ? levelInfo(next) : null,
         onFinished: () => {
@@ -305,7 +319,7 @@ export class Journey {
       },
       onFight: (record) => player.recordFight(record),
       together: app.room.room ? app.room : undefined,
-      onFitNow: (part) => leave(() => this.showGarage(player.id, part))(),
+      onFitNow: (part) => leave(() => this.showGarage(player.id, { newPart: part }))(),
       onGarage: leave(() => this.showGarage(player.id)),
       onMap: leave(() => this.showMap(player.id)),
       onRestart: () => {
