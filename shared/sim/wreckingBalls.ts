@@ -1,7 +1,7 @@
 /**
  * Skyscraper Site's wrecking balls, swinging at a steady beat (LEVELS.md).
  * They never speed up, slow down or aim: the trick is to go when they've
- * just gone by. They keep to the shared clock (movers.ts), so both players
+ * just gone by. They keep to the shared clock (movers.ts), so all players
  * see the same ball in the same place.
  *
  * At either end of its swing a ball is high enough to drive under. A hit

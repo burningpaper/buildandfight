@@ -76,7 +76,7 @@ export interface Robot {
   /** How far its body is lifted off the ground: a Boingo mid-leap, or a Buzzbolt climbing after a helicopter. */
   lift: number;
   health: number;
-  /** Health when whole: more with two players in the level. */
+  /** Health when whole: more the more players are in the level. */
   maxHealth: number;
   /** The player it is after, by id. */
   target: string | null;

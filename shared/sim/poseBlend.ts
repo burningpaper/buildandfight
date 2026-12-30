@@ -15,7 +15,7 @@ function blendFoot(from: FootPose | undefined, to: FootPose, t: number): FootPos
   return from ? { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) } : to;
 }
 
-/** A pose part-way between two poses. Used for smooth drawing and for the other player's car. */
+/** A pose part-way between two poses. Used for smooth drawing and for the other players' cars. */
 export function blendPose(a: VehiclePose, b: VehiclePose, t: number): VehiclePose {
   return {
     ...b,

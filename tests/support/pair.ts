@@ -1,5 +1,5 @@
 /**
- * Two real runs of a level on two pretend devices, joined by a pretend server
+ * Real runs of a level on two or more pretend devices, joined by a pretend server
  * that names the runner and passes messages on as JSON, each checked as the
  * real server checks it.
  */
@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 import { SharedRobots, type RobotLink } from '../../client/src/game/sharedRobots.ts';
 import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
-import type { ProfileId } from '../../shared/profile.ts';
+import { PROFILE_IDS, type ProfileId } from '../../shared/profile.ts';
 import type { MoveState } from '../../shared/protocol.ts';
 import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotCopy, type RobotHit, type RobotNews, type RobotsUpdate } from '../../shared/robotMessages.ts';
 import type { BossState } from '../../shared/sim/boss/index.ts';
@@ -34,7 +34,7 @@ export class Device {
     hit: new Set<(hit: RobotHit) => void>(),
   };
 
-  constructor(private readonly pair: Pair, readonly id: ProfileId, private readonly data: LevelData, private readonly build: Build, flag = 0) {
+  constructor(private readonly party: Party, readonly id: ProfileId, private readonly data: LevelData, private readonly build: Build, flag = 0) {
     [this.run, this.shared] = this.start(flag);
   }
 
@@ -56,27 +56,29 @@ export class Device {
       set.add(listener);
       return () => set.delete(listener);
     };
-    const other = () => this.pair.other(this);
+    const others = () => this.party.others(this);
     return {
-      runnerOf: () => this.pair.runner,
+      runnerOf: () => this.party.runner,
       robotsHeard: () => [...this.heard.values()],
       bossHeard: () => this.heardBoss,
       sendRobots: (update) => {
         const sent = overTheWire(update, isRobotsUpdate);
-        if (this.pair.runner !== this.id) return;
-        this.pair.sizes.push(JSON.stringify(update).length);
-        for (const robot of sent.robots) other().heard.set(robot.id, robot);
-        if (sent.boss) other().heardBoss = sent.boss;
-        for (const listener of other().on.robots) listener(sent, false);
+        if (this.party.runner !== this.id) return;
+        this.party.sizes.push(JSON.stringify(update).length);
+        for (const other of others()) {
+          for (const robot of sent.robots) other.heard.set(robot.id, robot);
+          if (sent.boss) other.heardBoss = sent.boss;
+          for (const listener of other.on.robots) listener(sent, false);
+        }
       },
       sendRobotNews: (news) => {
         const sent = overTheWire(news, isRobotNews);
-        if (this.pair.runner === this.id) for (const listener of other().on.news) listener(sent);
+        if (this.party.runner === this.id) for (const other of others()) for (const listener of other.on.news) listener(sent);
       },
       sendRobotHit: (hit) => {
         this.sentHits.push(hit);
         const sent = overTheWire(hit, isRobotHit);
-        if (this.pair.runner === other().id) for (const listener of other().on.hit) listener(sent);
+        for (const other of others()) if (this.party.runner === other.id) for (const listener of other.on.hit) listener(sent);
       },
       onMove: listen(this.on.move),
       onRobots: listen(this.on.robots),
@@ -92,7 +94,7 @@ export class Device {
     this.seen.push(...events);
     this.shared.afterStep(STEP, events);
     const move = { ...this.run.car.pose(), place: 'level', level: this.data.id, health: this.run.health.value, ...this.run.asSeen() } as MoveState;
-    for (const listener of this.pair.other(this).on.move) listener(this.id, move);
+    for (const other of this.party.others(this)) for (const listener of other.on.move) listener(this.id, move);
   }
 
   robot(id: string) {
@@ -110,25 +112,35 @@ function overTheWire<T>(message: T, isValid: (v: unknown) => boolean): T {
   return received as T;
 }
 
-export class Pair {
+/** Everyone in a level together: one device for each build. */
+export class Party {
   runner: ProfileId = 'p1';
   sizes: number[] = [];
-  readonly one: Device;
-  readonly two: Device;
+  readonly devices: readonly Device[];
 
-  constructor(data: LevelData, flags: [number, number] = [0, 0], builds: [Build, Build] = [bare, bare]) {
-    this.one = new Device(this, 'p1', data, builds[0], flags[0]);
-    this.two = new Device(this, 'p2', data, builds[1], flags[1]);
+  constructor(data: LevelData, builds: readonly Build[], flags: readonly number[] = []) {
+    this.devices = builds.map((build, i) => new Device(this, PROFILE_IDS[i]!, data, build, flags[i]));
   }
 
-  other(device: Device): Device {
-    return device === this.one ? this.two : this.one;
+  others(device: Device): Device[] {
+    return this.devices.filter((d) => d !== device);
   }
 
   play(seconds: number, until: () => boolean = () => false): void {
-    for (let t = 0; t < seconds && !until(); t += STEP) {
-      this.one.step();
-      this.two.step();
-    }
+    for (let t = 0; t < seconds && !until(); t += STEP) for (const device of this.devices) device.step();
+  }
+}
+
+export class Pair extends Party {
+  constructor(data: LevelData, flags: [number, number] = [0, 0], builds: [Build, Build] = [bare, bare]) {
+    super(data, builds, flags);
+  }
+
+  get one(): Device {
+    return this.devices[0]!;
+  }
+
+  get two(): Device {
+    return this.devices[1]!;
   }
 }

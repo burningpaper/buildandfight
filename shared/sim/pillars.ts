@@ -8,7 +8,7 @@
  * ever left with no way across.
  *
  * It cracks for either player. Each device works that out for itself, from
- * where it sees both of them.
+ * where it sees all of them.
  */
 import { Chain, Vec2, type Body, type World } from 'planck';
 import type { GroundPoint } from '../level/features.ts';

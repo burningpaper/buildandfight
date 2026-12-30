@@ -4,7 +4,7 @@
  *
  * - A signal arm hangs over the line. It flashes, drops across the tops of
  *   the wagons, and lifts again, over and over, by the same clock as the
- *   trains: both players see the same arm at the same moment. Hold back until
+ *   trains: all players see the same arm at the same moment. Hold back until
  *   it lifts, dash under before it drops, or knock it up with a shell.
  * - A low bridge clears a flat wagon, but not the containers, nor anyone
  *   flying high. It flashes at whoever is coming too tall: get down.

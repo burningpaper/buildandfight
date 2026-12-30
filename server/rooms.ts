@@ -1,14 +1,14 @@
 /**
- * Rooms: how two devices play together (spec §9).
+ * Rooms: how two or three devices play together (spec §9).
  *
- * A room has a four-letter code, up to two players (one per household
+ * A room has a four-letter code, up to three players (one per household
  * profile), a host, and the rocks smashed so far. The server only passes
  * messages along; each device runs its own car, and the host's device runs
  * the boss. Robots are shared level by level: see robotLedger.ts.
  *
  * Wi-Fi blinks and Safari sleeps, so a player whose connection drops stays
  * in the room for a minute. Their device rejoins with the same code and
- * picks up where it left off. If the host drops, the other player becomes
+ * picks up where it left off. If the host drops, another player becomes
  * host straight away so the boss keeps going.
  */
 import { DROP_GRACE_SECONDS } from '../shared/config.ts';
@@ -247,7 +247,7 @@ export class Rooms implements RoomHooks {
         this.toOthers(room, id, { t: 'move', from: id, state: message.state });
         return true;
       case 'pickLevel': {
-        // Only a level that's open for this room: open for either player.
+        // Only a level that's open for this room: open for anyone in it.
         const finished = [...room.members.values()].map((m) => m.finishedLevels);
         if (!openLevels(finished).has(message.level)) {
           console.warn(`[rooms] ${id} picked ${message.level}, which isn't open in ${room.code}`);

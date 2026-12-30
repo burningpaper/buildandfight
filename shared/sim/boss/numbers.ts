@@ -3,6 +3,7 @@
  * made harder: decided 2026-12-29). Metres, seconds, and health points out
  * of a player's 100.
  */
+import type { ForPlayers } from '../howMany.ts';
 
 /** Metres per unit of boss.svg (600 × 490): the drawing is 4.8 m tall. */
 const M = 4.8 / 490;
@@ -24,10 +25,10 @@ export const BOSS = {
   leg: { ahead: 1.5, behind: 0, height: 1.7 },
 
   health: 900,
-  /** Times the health against two: more than the robots get, or the fight is over in under two minutes. */
-  togetherHealth: 2.6,
-  /** And the shield: two players' shells land on it at once. */
-  togetherShield: 2,
+  /** Times the health against one, two and three: more than the robots get, or the fight is over in under two minutes. */
+  togetherHealth: [1, 2.6, 4.2] as ForPlayers,
+  /** And the shield: everyone's shells land on it at once. */
+  togetherShield: [1, 2, 3] as ForPlayers,
   shieldHealth: 160,
   coreOpenSeconds: 8,
   /**

@@ -5,13 +5,14 @@
  * being destroyed, the drill, bullets, rockets and pickups.
  *
  * The squad never touches a car directly. It's handed a `Prey` for each player
- * in the level each step, one or two of them (Stage 18a). With two, robots
+ * in the level each step, up to three of them (Stages 18a and 98). Together, robots
  * have more health, and each goes for the nearest player (targeting.ts).
  *
  * Everything here is deterministic, drops included, so tests can rely on it.
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { Target } from '../cannon.ts';
+import { forPlayers } from '../howMany.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { sameStorey, type LevelTower } from '../../level/tower.ts';
 import type { LevelFight } from '../../level/types.ts';
@@ -297,10 +298,10 @@ export class RobotSquad {
     return ROBOTS[kind].health * (kind === 'blockhead' && this.hunting ? FIGHTING.blockheadHealthTimes : 1);
   }
 
-  /** Robots are tougher with two players in the level. Joining or leaving keeps each one's share of health. */
+  /** Robots are tougher the more players are in the level. Joining or leaving keeps each one's share of health. */
   private toughenFor(players: number): void {
     for (const robot of this.living()) {
-      const full = this.usualHealth(robot.kind) * (players > 1 ? TOGETHER_HEALTH : 1);
+      const full = this.usualHealth(robot.kind) * forPlayers(TOGETHER_HEALTH, players);
       if (Math.abs(robot.maxHealth - full) < 0.01) continue;
       const share = robot.health / robot.maxHealth;
       robot.maxHealth = full;
@@ -616,7 +617,7 @@ function comingAt(rocket: Rocket, car: { x: number; y: number }): boolean {
 
 /**
  * A steady "random" number in 0..1 from a robot's id, so whether it drops a
- * pickup is the same every time (tests, and both players' screens later).
+ * pickup is the same every time (tests, and on every player's screen).
  */
 export function chanceRoll(id: string): number {
   let hash = 2166136261;
