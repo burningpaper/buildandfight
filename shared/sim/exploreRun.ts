@@ -18,7 +18,7 @@ import { SHELL_GRAVITY, moveShell, segmentHitsCircle, type Shell } from './canno
 import { Guns } from './guns.ts';
 import { shine, type Beam } from './laser.ts';
 import { flyMissile, type Burst, type Missile } from './launcher.ts';
-import type { Muzzle, Target } from './turrets.ts';
+import { ifQuick, type Muzzle, type Target } from './turrets.ts';
 import { Bridges, type Load } from './bridges.ts';
 import { Fences, type FenceEvent } from './fences.ts';
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
@@ -96,7 +96,7 @@ const SKY_CHEST_REACH_Y = 2.2;
 const CHEST_MIDDLE = 0.65;
 
 /** The car's controls plus the Fire button, which belongs to the run, not the car. */
-export type RunControls = Controls & { fire?: boolean; grab?: boolean };
+export type RunControls = Controls & { fire?: boolean; /** Fire was pressed since the last step, however briefly. */ fireTapped?: boolean; grab?: boolean };
 
 export type { Attack };
 
@@ -110,15 +110,15 @@ export interface GunHit {
 
 export type ExploreEvent =
   | { type: 'checkpoint'; index: number }
-  | { type: 'fired'; x: number; y: number }
+  | { type: 'fired'; x: number; y: number; power?: number }
   | { type: 'shellHit'; targetId: string; damage: number; x: number; y: number }
   | { type: 'shellLanded'; x: number; y: number }
   /** A laser's beam, from its barrel to where it stopped, and all it went through. `friend`: another player's, only to be seen and heard. */
   | ({ type: 'beamFired'; hits: GunHit[]; friend?: true } & Beam)
   /** `vx`, `vy` and `target` are all another device needs to fly it too (MoveState.rockets). */
-  | { type: 'rocketLaunched'; x: number; y: number; vx: number; vy: number; target: string | null; friend?: true }
+  | { type: 'rocketLaunched'; x: number; y: number; vx: number; vy: number; target: string | null; power?: number; friend?: true }
   /** Not `armed`: it hit something too close, with a thump instead of a blast. */
-  | { type: 'rocketBurst'; x: number; y: number; armed: boolean; hits: GunHit[]; friend?: true }
+  | { type: 'rocketBurst'; x: number; y: number; armed: boolean; power?: number; hits: GunHit[]; friend?: true }
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
   | GrabEvent
@@ -320,7 +320,7 @@ export class ExploreRun {
       return events;
     }
 
-    this.fire(dt, controls.fire === true, events);
+    this.fire(dt, controls, events);
     this.grab(dt, controls.grab === true, events);
     this.drill(dt, events);
     this.saw(events);
@@ -541,16 +541,16 @@ export class ExploreRun {
   }
 
   /** Another player fired these. */
-  addPartnerShells(shots: readonly { x: number; y: number; vx: number; vy: number; rock?: boolean }[]): void {
-    this.partnerShells.push(...shots.map(({ x, y, vx, vy, rock }) => ({ x, y, vx, vy, age: 0, ...(rock ? { rock } : {}) })));
+  addPartnerShells(shots: readonly { x: number; y: number; vx: number; vy: number; rock?: boolean; power?: number }[]): void {
+    this.partnerShells.push(...shots.map(({ x, y, vx, vy, rock, power }) => ({ x, y, vx, vy, age: 0, ...ifQuick(power), ...(rock ? { rock } : {}) })));
   }
 
   /** Another player fired these: they come back as events marked `friend`, and their own device decides what they hit. */
   addPartnerFire({ beams = [], rockets = [] }: { beams?: readonly Beam[]; rockets?: readonly Omit<Missile, 'age'>[] }): void {
-    this.partnerFire.push(...beams.map(({ x, y, toX, toY }): ExploreEvent => ({ type: 'beamFired', x, y, toX, toY, hits: [], friend: true })));
-    for (const { x, y, vx, vy, target } of rockets) {
-      this.partnerMissiles.push({ x, y, vx, vy, target, age: 0 });
-      this.partnerFire.push({ type: 'rocketLaunched', x, y, vx, vy, target, friend: true });
+    this.partnerFire.push(...beams.map(({ x, y, toX, toY, power }): ExploreEvent => ({ type: 'beamFired', x, y, toX, toY, ...ifQuick(power), hits: [], friend: true })));
+    for (const { x, y, vx, vy, target, power } of rockets) {
+      this.partnerMissiles.push({ x, y, vx, vy, target, age: 0, ...ifQuick(power) });
+      this.partnerFire.push({ type: 'rocketLaunched', x, y, vx, vy, target, ...ifQuick(power), friend: true });
     }
   }
 
@@ -567,8 +567,8 @@ export class ExploreRun {
       const to = { x: event.toX, y: event.toY };
       for (const signal of this.signals.targets()) if (segmentHitsCircle(event, to, signal) !== null) events.push(...(this.signals.hit(signal.id) ?? []));
     }
-    for (const { x, y, armed, hits } of this.fly(this.partnerMissiles, dt)) {
-      events.push({ type: 'rocketBurst', x, y, armed, hits: [], friend: true });
+    for (const { x, y, armed, power, hits } of this.fly(this.partnerMissiles, dt)) {
+      events.push({ type: 'rocketBurst', x, y, armed, ...ifQuick(power), hits: [], friend: true });
       for (const { target } of hits) events.push(...(this.signals.hit(target.id) ?? []));
     }
   }
@@ -597,17 +597,17 @@ export class ExploreRun {
     this.car.chassis.setAngularVelocity(-this.car.chassis.getAngle() * HOLD_STIFFNESS);
   }
 
-  private fire(dt: number, firing: boolean, events: ExploreEvent[]): void {
-    const { shells, beams, missiles } = this.guns.update(dt, firing, this.car.chassis, this.inTheOpen());
+  private fire(dt: number, { fire = false, fireTapped = false }: RunControls, events: ExploreEvent[]): void {
+    const { shells, beams, missiles } = this.guns.update(dt, fire, this.car.chassis, this.inTheOpen(), fireTapped);
     for (const shell of shells) {
       this.shells.push(shell);
-      events.push({ type: 'fired', x: shell.x, y: shell.y });
+      events.push({ type: 'fired', x: shell.x, y: shell.y, ...ifQuick(shell.power) });
     }
     for (const muzzle of beams) this.fireBeam(muzzle, events);
     for (const missile of missiles) {
       this.missiles.push(missile);
-      const { x, y, vx, vy, target } = missile;
-      events.push({ type: 'rocketLaunched', x, y, vx, vy, target });
+      const { x, y, vx, vy, target, power } = missile;
+      events.push({ type: 'rocketLaunched', x, y, vx, vy, target, ...ifQuick(power) });
     }
   }
 
@@ -616,15 +616,15 @@ export class ExploreRun {
     const stops = ({ id }: Target) => id === SHIELD_ID || this.robots.shieldStops(id, way);
     const { beam, hits } = shine(muzzle, this.world, this.targets(), stops);
     const told = hits.map(({ target, shells, x, y }) => ({ targetId: target.id, damage: target.shellDamage * shells, x, y }));
-    events.push({ type: 'beamFired', ...beam, hits: told });
+    events.push({ type: 'beamFired', ...beam, ...ifQuick(muzzle.power), hits: told });
     for (const { targetId, damage, x, y } of told) events.push(...this.takeHit(targetId, damage, { ...way, x, y }));
   }
 
   private moveMissiles(dt: number, events: ExploreEvent[]): void {
     for (const burst of this.fly(this.missiles, dt)) {
-      const { x, y, armed, hits } = burst;
+      const { x, y, armed, power, hits } = burst;
       const told = hits.map(({ target, shells }) => ({ targetId: target.id, damage: target.shellDamage * shells, x: target.x, y: target.y }));
-      events.push({ type: 'rocketBurst', x, y, armed, hits: told });
+      events.push({ type: 'rocketBurst', x, y, armed, ...ifQuick(power), hits: told });
       hits.forEach(({ vx, vy }, i) => events.push(...this.takeHit(told[i]!.targetId, told[i]!.damage, { vx, vy, x, y })));
     }
   }
@@ -669,7 +669,7 @@ export class ExploreRun {
       this.shells.splice(i, 1);
       if (outcome.type === 'hit') {
         const { target, x, y } = outcome;
-        const damage = target.shellDamage * (shell.rock ? GRAB.shells : 1);
+        const damage = target.shellDamage * (shell.rock ? GRAB.shells : (shell.power ?? 1));
         events.push({ type: 'shellHit', targetId: target.id, damage, x, y });
         // Which way it was going matters: Blockhead's shield only covers its front.
         events.push(...this.takeHit(target.id, damage, { vx: shell.vx, vy: shell.vy, x, y }));

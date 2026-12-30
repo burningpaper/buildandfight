@@ -9,9 +9,14 @@
  */
 import type { Body, World } from 'planck';
 import { firstWall } from './physicsWorld.ts';
-import { Turrets, type Mount, type Target } from './turrets.ts';
+import { Turrets, ifQuick, type Mount, type Target } from './turrets.ts';
 
 export const FIRE_INTERVAL_SECONDS = 0.6;
+/**
+ * Tapping Fire does this many times the damage of holding it (turrets.ts). At
+ * 1.1, two cannons tapped flat out rushed six levels of eleven, not two.
+ */
+export const CANNON_QUICK = 1;
 export const SHELL_SPEED = 24;
 /** A little drop, so shells arc slightly instead of flying like lasers. */
 export const SHELL_GRAVITY = 4;
@@ -25,6 +30,8 @@ export interface Shell {
   vx: number;
   vy: number;
   age: number;
+  /** A quick shot's share of a full one. */
+  power?: number;
   /** A rock or scrap, thrown by a grabber (grabber.ts): it's slower, and falls faster. */
   rock?: boolean;
 }
@@ -72,6 +79,7 @@ export class Cannons {
   constructor(mounts: readonly Mount[], freeAim = false, gravity = SHELL_GRAVITY) {
     this.turrets = new Turrets(mounts, {
       reload: FIRE_INTERVAL_SECONDS,
+      quick: CANNON_QUICK,
       freeAim,
       angleTo: (from, target, drift) => (drift ? leadAngle(from, target, drift, gravity) : aimAngle(from, target, gravity)),
     });
@@ -81,16 +89,21 @@ export class Cannons {
     return this.turrets.mounts.length;
   }
 
+  /** How far gun `i` has recharged, 0 to 1. */
+  charge(i: number): number {
+    return this.turrets.charge(i);
+  }
+
   get aims(): readonly number[] {
     return this.turrets.aims;
   }
 
   /** Aims, counts down, and fires every ready cannon if `firing`. Returns the new shells. */
-  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[]): Shell[] {
-    return this.turrets.update(dt, firing, chassis, targets).map(({ x, y, angle }) => {
+  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): Shell[] {
+    return this.turrets.update(dt, firing, chassis, targets, tapped).map(({ x, y, angle, power }) => {
       const carVelocity = chassis.getLinearVelocity();
       // Shells inherit the car's speed, so they never fall behind a speeding car.
-      return { x, y, vx: Math.cos(angle) * SHELL_SPEED + carVelocity.x, vy: Math.sin(angle) * SHELL_SPEED + carVelocity.y, age: 0 };
+      return { x, y, vx: Math.cos(angle) * SHELL_SPEED + carVelocity.x, vy: Math.sin(angle) * SHELL_SPEED + carVelocity.y, age: 0, ...ifQuick(power) };
     });
   }
 

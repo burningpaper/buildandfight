@@ -22,9 +22,14 @@ interface Burst {
   x: number;
   y: number;
   age: number;
+  /** 1 is usual; a quick shot's are smaller. */
+  size: number;
 }
 
 const BURST_LIFE: Record<BurstKind, number> = { flash: 0.1, puff: 0.35, spark: 0.25 };
+
+/** How big to draw a shot. Even the weakest is easy to see. */
+export const shotSize = (power = 1) => 0.45 + 0.55 * power;
 
 export class ShellView {
   readonly root = new Graphics();
@@ -32,8 +37,8 @@ export class ShellView {
 
   constructor(private readonly calm: boolean) {}
 
-  burst(kind: BurstKind, x: number, y: number): void {
-    this.bursts.push({ kind, x, y, age: 0 });
+  burst(kind: BurstKind, x: number, y: number, power = 1): void {
+    this.bursts.push({ kind, x, y, age: 0, size: shotSize(power) });
   }
 
   update(shells: readonly Shell[], dt: number): void {
@@ -43,10 +48,11 @@ export class ShellView {
         this.drawRock(g, shell);
         continue;
       }
+      const size = shotSize(shell.power);
       const tailX = shell.x - shell.vx * TRAIL_SECONDS;
       const tailY = shell.y - shell.vy * TRAIL_SECONDS;
-      g.moveTo(tailX, -tailY).lineTo(shell.x, -shell.y).stroke({ color: 0xff9a1f, width: 0.14, alpha: 0.8, cap: 'round' });
-      g.circle(shell.x, -shell.y, SHELL_RADIUS).fill(0xfff2a8);
+      g.moveTo(tailX, -tailY).lineTo(shell.x, -shell.y).stroke({ color: 0xff9a1f, width: 0.14 * size, alpha: 0.8, cap: 'round' });
+      g.circle(shell.x, -shell.y, SHELL_RADIUS * size).fill(0xfff2a8);
     }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const burst = this.bursts[i]!;
@@ -76,7 +82,7 @@ export class ShellView {
     // Reduce Motion: bursts stay small and don't grow.
     const grow = this.calm ? 0.5 : life;
     if (burst.kind === 'flash') {
-      g.circle(burst.x, -burst.y, 0.18 + 0.12 * grow).fill({ color: 0xffe066, alpha: fade });
+      g.circle(burst.x, -burst.y, (0.18 + 0.12 * grow) * burst.size).fill({ color: 0xffe066, alpha: fade });
     } else if (burst.kind === 'puff') {
       g.circle(burst.x, -burst.y, 0.15 + 0.35 * grow).fill({ color: 0xd9c7a6, alpha: 0.7 * fade });
     } else {

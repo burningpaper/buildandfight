@@ -59,23 +59,27 @@ function gunCues(event: ExploreEvent, blocked: boolean): Cue[] {
   switch (event.type) {
     case 'beamFired': {
       const hit = blocked ? undefined : event.hits[0];
-      return [{ sound: 'laser', at: event, ...quieter(event.friend) }, ...(hit ? [{ sound: 'clang' as const, at: hit, pitch: 1.3 }] : [])];
+      return [{ sound: 'laser', at: event, ...shotSound(event.power, event.friend && FRIEND_GAIN) }, ...(hit ? [{ sound: 'clang' as const, at: hit, pitch: 1.3 }] : [])];
     }
     case 'rocketLaunched':
-      return [{ sound: 'launch', at: event, ...quieter(event.friend) }];
+      return [{ sound: 'launch', at: event, ...shotSound(event.power, event.friend && FRIEND_GAIN) }];
     case 'rocketBurst':
-      return [{ sound: event.armed ? 'blast' : 'thud', at: event, ...quieter(event.friend) }];
+      return [{ sound: event.armed ? 'blast' : 'thud', at: event, ...shotSound(event.power, event.friend && FRIEND_GAIN) }];
     default:
       return [];
   }
 }
 
-const quieter = (friend: true | undefined) => (friend ? { gain: FRIEND_GAIN } : {});
+/** A quick shot is higher and quieter than a full one. `gain`: how loud a full one would be. */
+export function shotSound(power = 1, gain = 1): Pick<Cue, 'gain' | 'pitch'> {
+  const loud = gain * (0.6 + 0.4 * power);
+  return { ...(loud < 1 ? { gain: loud } : {}), ...(power < 1 ? { pitch: 1.35 - 0.35 * power } : {}) };
+}
 
 function cueFor(event: ExploreEvent, robotAt: (id: string) => Point | undefined): Cue | null {
   switch (event.type) {
     case 'fired':
-      return { sound: 'cannon', at: event };
+      return { sound: 'cannon', at: event, ...shotSound(event.power) };
     case 'shellHit':
       return { sound: 'clang', at: event };
     case 'shellLanded':

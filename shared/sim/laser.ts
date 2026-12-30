@@ -14,6 +14,8 @@ import { Turrets, straightAt, type Mount, type Muzzle, type Target } from './tur
 export const LASER = {
   /** Seconds to recharge. */
   reload: 1.3,
+  /** Tapping Fire does this many times the damage of holding it (turrets.ts). */
+  quick: 1.2,
   /**
    * A laser drinks a lot of power: every other gun on the vehicle slows it by
    * this much. Otherwise two lasers, or a laser and a cannon, clear the road
@@ -34,6 +36,8 @@ export interface Beam {
   y: number;
   toX: number;
   toY: number;
+  /** A quick shot's share of a full one: it's thinner. */
+  power?: number;
 }
 
 export interface BeamHit {
@@ -50,7 +54,12 @@ export class Lasers {
 
   /** `guns`: how many the vehicle has, of every kind. */
   constructor(mounts: readonly Mount[], freeAim: boolean, guns = mounts.length) {
-    this.turrets = new Turrets(mounts, { reload: rechargeSeconds(guns), freeAim, angleTo: straightAt });
+    this.turrets = new Turrets(mounts, { reload: rechargeSeconds(guns), quick: LASER.quick, freeAim, angleTo: straightAt });
+  }
+
+  /** How far gun `i` has recharged, 0 to 1. */
+  charge(i: number): number {
+    return this.turrets.charge(i);
   }
 
   get aims(): readonly number[] {
@@ -58,8 +67,8 @@ export class Lasers {
   }
 
   /** Aims, recharges, and fires every ready laser if `firing`. */
-  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[]): Muzzle[] {
-    return this.turrets.update(dt, firing, chassis, targets);
+  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): Muzzle[] {
+    return this.turrets.update(dt, firing, chassis, targets, tapped);
   }
 
   reset(): void {
@@ -81,7 +90,7 @@ export function shine(from: Muzzle, world: World, targets: readonly Target[], st
   let spent = false;
   for (const { target, share } of inLine(from, to, targets)) {
     if (share > end) break;
-    hits.push({ target, shells: spent ? LASER.shellsBeyond : LASER.shells, ...along(share) });
+    hits.push({ target, shells: (spent ? LASER.shellsBeyond : LASER.shells) * from.power, ...along(share) });
     // Robots' rockets and logs burst at a touch: they take nothing out of it.
     if (!target.urgent) spent = true;
     if (stops(target)) end = share;
@@ -90,7 +99,7 @@ export function shine(from: Muzzle, world: World, targets: readonly Target[], st
   return { beam: { x: from.x, y: from.y, toX: x, toY: y }, hits };
 }
 
-function inLine(from: Muzzle, to: { x: number; y: number }, targets: readonly Target[]): { target: Target; share: number }[] {
+function inLine(from: { x: number; y: number }, to: { x: number; y: number }, targets: readonly Target[]): { target: Target; share: number }[] {
   const crossed: { target: Target; share: number }[] = [];
   for (const target of targets) {
     const share = segmentHitsCircle(from, to, target);

@@ -42,7 +42,7 @@ export interface MoveState extends VehiclePose {
   respawns: number;
   /** Where each gun points (Guns.aims), and the shells fired since the last move: the other screen draws them. */
   aims: number[];
-  shots: { x: number; y: number; vx: number; vy: number; /** Thrown by a grabber. */ rock?: boolean }[];
+  shots: { x: number; y: number; vx: number; vy: number; /** Thrown by a grabber. */ rock?: boolean; /** A quick shot's share of a full one. */ power?: number }[];
   /** The same for a laser's beams and a launcher's rockets: what the `beamFired` and `rocketLaunched` events said. Left out when there are none. */
   beams?: Beam[];
   rockets?: Omit<Missile, 'age'>[];
@@ -150,11 +150,13 @@ const ofGame = (startedAt: number | undefined) => (startedAt === undefined ? {} 
 
 const isMaybe = (v: unknown) => v === undefined || typeof v === 'boolean';
 
-const isShot = (v: unknown) => isObject(v) && isMaybe(v.rock) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k]));
+const isMaybePower = (v: unknown) => v === undefined || (isFiniteNumber(v) && v > 0 && v <= 1);
 
-const isBeam = (v: unknown) => isObject(v) && ['x', 'y', 'toX', 'toY'].every((k) => isFiniteNumber(v[k]));
+const isShot = (v: unknown) => isObject(v) && isMaybe(v.rock) && isMaybePower(v.power) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k]));
 
-const isRocket = (v: unknown) => isObject(v) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k])) && (v.target === null || isShortString(v.target));
+const isBeam = (v: unknown) => isObject(v) && isMaybePower(v.power) && ['x', 'y', 'toX', 'toY'].every((k) => isFiniteNumber(v[k]));
+
+const isRocket = (v: unknown) => isObject(v) && isMaybePower(v.power) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k])) && (v.target === null || isShortString(v.target));
 
 const isShortListOf = (v: unknown, check: (item: unknown) => boolean) => v === undefined || (Array.isArray(v) && v.length <= 16 && v.every(check));
 

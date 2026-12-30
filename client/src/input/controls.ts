@@ -30,6 +30,9 @@ const KEYS: Record<string, ControlName> = {
   KeyG: 'grab',
 };
 
+/** After a hiccup, a pile of old taps doesn't all go off. */
+const MOST_TAPS_WAITING = 2;
+
 const ARROW = (d: string) =>
   `<svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -52,6 +55,8 @@ const actionButton = ({ control, label, part }: ActionButton, colours: PaintColo
 export class TouchControls {
   readonly element: HTMLElement;
   private readonly held: HeldControls = { ...NO_CONTROLS, fire: false, grab: false };
+  /** Presses of Fire the game hasn't used yet. Counted, so a tap quicker than a frame, or a second thumb, isn't lost. */
+  private fireTaps = 0;
   private readonly keyHeld = new Set<ControlName>();
   private readonly buttons = new Map<ControlName, HTMLButtonElement>();
   private readonly chargeShown = new Map<ControlName, number>();
@@ -88,7 +93,7 @@ export class TouchControls {
   private wire(button: HTMLButtonElement, control: ControlName): void {
     const press = (event: PointerEvent) => {
       event.preventDefault();
-      this.set(control, true);
+      this.press(control);
       try {
         button.setPointerCapture(event.pointerId);
       } catch {
@@ -103,7 +108,7 @@ export class TouchControls {
     // Keyboard users: Space/Enter on a focused button presses it briefly.
     button.addEventListener('click', (event) => {
       if (event.detail === 0) {
-        this.set(control, true);
+        this.press(control);
         setTimeout(() => this.set(control, false), 150);
       }
     });
@@ -119,6 +124,7 @@ export class TouchControls {
     } else {
       event.preventDefault();
     }
+    if (down && !event.repeat && control === 'fire') this.countTap();
     if (down) this.keyHeld.add(control);
     else this.keyHeld.delete(control);
     this.set(control, down || this.keyHeld.has(control));
@@ -131,6 +137,22 @@ export class TouchControls {
     return button != null && !this.element.contains(button);
   }
 
+  private press(control: ControlName): void {
+    if (control === 'fire') this.countTap();
+    this.set(control, true);
+  }
+
+  private countTap(): void {
+    this.fireTaps = Math.min(MOST_TAPS_WAITING, this.fireTaps + 1);
+  }
+
+  /** Whether Fire has been pressed since it last said so. Each press counts once. */
+  takeFireTap(): boolean {
+    if (this.fireTaps === 0) return false;
+    this.fireTaps--;
+    return true;
+  }
+
   private set(control: ControlName, down: boolean): void {
     this.held[control] = down;
     this.buttons.get(control)?.classList.toggle('is-held', down);
@@ -139,6 +161,7 @@ export class TouchControls {
   releaseAll(): void {
     for (const control of Object.keys(this.held) as ControlName[]) this.set(control, false);
     this.keyHeld.clear();
+    this.fireTaps = 0;
   }
 
   read(): HeldControls {

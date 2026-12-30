@@ -146,8 +146,10 @@ interface Point {
 }
 
 export interface TurretOptions {
-  /** Seconds between shots. */
+  /** Seconds between shots with Fire held. */
   reload: number;
+  /** How many times the damage tapping does, compared with holding. */
+  quick: number;
   /** A helicopter's turret (see the top of this file). */
   freeAim: boolean;
   /**
@@ -160,9 +162,27 @@ export interface TurretOptions {
 /** The end of a barrel that has just fired, and which way it points. */
 export interface Muzzle extends Point {
   angle: number;
+  /** 1 for a full shot, less for a quick one: see `powerAfter`. */
+  power: number;
 }
 
-/** Guns of one kind: where each turret points, their reloads, firing while the button is held. */
+/** However fast the taps come, a shot is worth at least this much of a full one. */
+export const LEAST_POWER = 0.1;
+
+/**
+ * Every tap of Fire fires at once, ready or not (Stage 108), but a shot is
+ * only as strong as the gun has recharged, times `quick`. So tapping does
+ * `quick` times the damage of holding, however fast the thumb is.
+ */
+export function powerAfter(charge: number, quick: number): number {
+  const power = Math.max(LEAST_POWER, Math.min(1, charge * quick));
+  return Math.round(power * 100) / 100;
+}
+
+/** To put on a shot that isn't a full one. Full ones go without, as most are. */
+export const ifQuick = (power: number | undefined): { power?: number } => (power !== undefined && power < 1 ? { power } : {});
+
+/** Guns of one kind: where each turret points, their reloads, firing while the button is held or as it's tapped. */
 export class Turrets {
   private readonly cooldowns: number[];
   /**
@@ -185,21 +205,28 @@ export class Turrets {
 
   /**
    * Swings each turret towards its target (or back to the front), counts
-   * down, and fires every ready gun if `firing`. Returns the barrels that fired.
+   * down, and fires every ready gun if `firing`. Gun number `tapped` fires
+   * whether it's ready or not. Returns the barrels that fired.
    */
-  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[]): Muzzle[] {
+  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): Muzzle[] {
     const fired: Muzzle[] = [];
     for (let i = 0; i < this.mounts.length; i++) {
       const pivot = chassis.getWorldPoint(this.mounts[i]!.pivot);
       const turn = this.options.freeAim ? this.freeTurn(i, pivot, chassis, targets, dt) : this.turnOnArc(i, pivot, chassis, targets);
       this.aims[i]! += Math.max(-TURN_SPEED * dt, Math.min(TURN_SPEED * dt, turn));
       this.cooldowns[i] = Math.max(0, this.cooldowns[i]! - dt);
-      if (!firing || this.cooldowns[i]! > 0) continue;
+      if (i !== tapped && (!firing || this.cooldowns[i]! > 0)) continue;
+      const power = powerAfter(this.charge(i), this.options.quick);
       this.cooldowns[i] = this.options.reload;
-      fired.push(this.muzzle(i, chassis));
+      fired.push({ ...this.muzzle(i, chassis), power });
     }
     if (this.options.freeAim) this.lastSeen = new Map(targets.map(({ id, x, y }) => [id, { x, y }]));
     return fired;
+  }
+
+  /** How far gun `i` has recharged, 0 to 1. */
+  charge(i: number): number {
+    return 1 - this.cooldowns[i]! / this.options.reload;
   }
 
   /** How far a car's turret has to turn, along its arc over the roof. */
@@ -234,7 +261,7 @@ export class Turrets {
   }
 
   /** The end of a barrel, wherever its turret points. */
-  private muzzle(i: number, chassis: Body): Muzzle {
+  private muzzle(i: number, chassis: Body): Omit<Muzzle, 'power'> {
     const { pivot: pivotLocal, barrel } = this.mounts[i]!;
     const pivot = chassis.getWorldPoint(pivotLocal);
     const angle = chassis.getAngle() + this.aims[i]!;

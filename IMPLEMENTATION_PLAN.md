@@ -192,6 +192,11 @@ Goal: A page at /releases saying what's new in each version, starting with the l
 Success Criteria: Tests: the address works with and without its last slash; every number and commit on the page matches Git; the page scrolls and reads well on a phone either way up and on an iPad.
 Status: Complete
 
+## Stage 108: Every tap fires
+Goal: Each tap of Fire is a shot that very moment, like any shooter. Holding Fire still pulses as before. A shot is as strong as its gun has recharged: full after a rest, small when mashed, and seen and heard to be small on every screen. With two guns, taps take turns.
+Success Criteria: Tests: every tap fires in the same step, even one shorter than a frame; a faster thumb gains little; no gun, tapped, rushes more than two of the eleven levels in three minutes, or beats Clankosaurus in under a minute and a half; friends' screens get the size of each shot.
+Status: Complete
+
 ---
 
 ## Decisions (agreed 2026-12-27)
@@ -222,3 +227,4 @@ Status: Complete
 24. **Clankosaurus stays hurt (2026-12-30).** Nobody was finishing him. Running out of lives no longer mends him: the next five lives start from the damage already done. Starting again by choice, or leaving, still does.
 25. **The helicopter stays where it's left (2026-12-30).** Lift takes it up, Down takes it down, and with neither it keeps its height, so nobody has to hold a button all level.
 26. **Version numbers (2026-12-30).** A release's number is how many commits Git has up to it (`git rev-list --count`). Commit the release first, then add its note to `client/releases/index.html` in a commit of its own, so numbers skip.
+27. **Every tap fires (2026-12-30).** Taps never wait for the gun. Full-strength taps would have let 8 to 10 levels of 11 be rushed and the rocket launcher beat Clankosaurus in 12 seconds, so a shot is as strong as its gun has recharged. The new guns gain the most from tapping (1.2 times holding).

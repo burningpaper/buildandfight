@@ -7,8 +7,9 @@
  * keeps it on screen just long enough to be seen.
  */
 import { Graphics } from 'pixi.js';
-import { LAUNCHER, type Missile } from '../../../shared/sim/launcher.ts';
+import { blastReach, type Missile } from '../../../shared/sim/launcher.ts';
 import type { Beam } from '../../../shared/sim/laser.ts';
+import { shotSize } from './shellView.ts';
 
 const BEAM_LIFE = 0.24;
 const BLAST_LIFE = 0.45;
@@ -25,19 +26,19 @@ interface Fading {
 export class GunView {
   readonly root = new Graphics();
   private readonly beams: (Beam & { age: number })[] = [];
-  private readonly blasts: (Fading & { armed: boolean })[] = [];
+  private readonly blasts: (Fading & { armed: boolean; power: number })[] = [];
   private readonly smoke: Fading[] = [];
   private untilSmoke = 0;
 
   constructor(private readonly calm: boolean) {}
 
-  beam({ x, y, toX, toY }: Beam): void {
-    this.beams.push({ x, y, toX, toY, age: 0 });
+  beam({ x, y, toX, toY, power = 1 }: Beam): void {
+    this.beams.push({ x, y, toX, toY, power, age: 0 });
   }
 
   /** An unarmed rocket only thumps. */
-  blast(x: number, y: number, armed: boolean): void {
-    this.blasts.push({ x, y, armed, age: 0 });
+  blast(x: number, y: number, armed: boolean, power = 1): void {
+    this.blasts.push({ x, y, armed, power, age: 0 });
   }
 
   update(rockets: readonly Missile[], dt: number): void {
@@ -55,14 +56,14 @@ export class GunView {
     keepYoung(this.blasts, dt, BLAST_LIFE, (blast, life) => this.drawBlast(g, blast, life));
   }
 
-  private drawBlast(g: Graphics, { x, y, armed }: { x: number; y: number; armed: boolean }, life: number): void {
+  private drawBlast(g: Graphics, { x, y, armed, power }: { x: number; y: number; armed: boolean; power: number }, life: number): void {
     const fade = 1 - life;
     if (!armed) {
-      g.circle(x, -y, 0.25 + 0.35 * life).fill({ color: 0xd9c7a6, alpha: 0.7 * fade });
+      g.circle(x, -y, (0.25 + 0.35 * life) * shotSize(power)).fill({ color: 0xd9c7a6, alpha: 0.7 * fade });
       return;
     }
     // The ring shows how far the blast really reaches.
-    const reach = LAUNCHER.blastM * (this.calm ? 1 : 1 - fade ** 3);
+    const reach = blastReach(power) * (this.calm ? 1 : 1 - fade ** 3);
     round(g, x, y, reach).fill({ color: 0xff7a1f, alpha: 0.35 * fade }).stroke({ color: 0xffe066, width: 0.14 * fade + 0.02, alpha: fade });
     round(g, x, y, reach * 0.6 * fade).fill({ color: 0xfff2a8, alpha: 0.9 * fade });
   }
@@ -84,20 +85,23 @@ function round(g: Graphics, x: number, y: number, radius: number): Graphics {
 }
 
 /** Thick and bright, then thinning to nothing. */
-function drawBeam(g: Graphics, { x, y, toX, toY }: Beam, life: number): void {
+function drawBeam(g: Graphics, { x, y, toX, toY, power }: Beam, life: number): void {
   const fade = 1 - life;
-  const line = (width: number, color: number, alpha: number) => g.moveTo(x, -y).lineTo(toX, -toY).stroke({ color, width, alpha, cap: 'round' });
+  const size = shotSize(power);
+  const line = (width: number, color: number, alpha: number) => g.moveTo(x, -y).lineTo(toX, -toY)
+    .stroke({ color, width: width * size, alpha, cap: 'round' });
   line(0.6 * fade, GLOW, 0.28);
   line(0.28 * fade, GLOW, 0.85);
   line(0.12 * fade, 0xffffff, 1);
-  g.circle(toX, -toY, 0.2 + 0.45 * life).fill({ color: GLOW, alpha: 0.5 * fade });
+  g.circle(toX, -toY, (0.2 + 0.45 * life) * size).fill({ color: GLOW, alpha: 0.5 * fade });
   g.circle(x, -y, 0.22 * fade + 0.08).fill({ color: 0xe9fdff, alpha: fade });
 }
 
 /** Nose first: red tip, steel body, red fins and a flame. */
-function drawRocket(g: Graphics, { x, y, vx, vy, age }: Missile): void {
+function drawRocket(g: Graphics, { x, y, vx, vy, age, power }: Missile): void {
   const way = Math.atan2(-vy, vx);
-  const [cos, sin] = [Math.cos(way), Math.sin(way)];
+  const size = shotSize(power);
+  const [cos, sin] = [Math.cos(way) * size, Math.sin(way) * size];
   const shape = (...points: [number, number][]) => g.poly(points.flatMap(([along, across]) => [x + along * cos - across * sin, -y + along * sin + across * cos]));
   const flame = 0.45 + 0.12 * Math.sin(age * 60);
   shape([-0.42, -0.1], [-0.42 - flame, 0], [-0.42, 0.1]).fill(0xffc928);

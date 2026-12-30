@@ -4,6 +4,20 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stage 108: Trigger finger
+
+Until now the Fire button was a tap you left running. Hold it and the cannon pulsed; mash it and, most of the time, nothing happened, because the gun was still counting to 0.6. Every shooter teaches you the opposite: press, bang.
+
+The obvious fix took a minute and broke the game. With every tap a full shot, Player 1's car could be driven flat out through eight of eleven levels, and ten with a laser. The rocket launcher beat Clankosaurus in twelve seconds. All that work on making children stop and fight, undone by a thumb.
+
+So every tap fires, but a shot is only as strong as the gun has recharged. Rest, and it's the full thing. Mash, and it's a rattle of little ones: smaller on screen, higher and quieter, with a smaller blast. The first try gave each quick shot a fixed least size, which paid whoever had the fastest thumbs, or two of them. Going by the charge doesn't.
+
+Tuning was touchier than expected. Letting tapped cannons do just 10% more than held ones took the rushed levels from two to six. So cannons do the same either way, and it's the feel that changes. The laser and the launcher do 20% more tapped, which suits guns somebody spent nine levels building.
+
+A tap can also be shorter than a frame, and a second thumb can land before the first lifts. Either would vanish if the game only looked at whether the button was down, so presses are counted instead.
+
+---
+
 ## 2026-12-30 — Stage 107: Which one have we got?
 
 "I don't see up and down buttons, do I need a hard refresh?" The buttons weren't in the game yet, and there was no way to tell from the sofa. Now there is: `/releases` lists each version and what changed, newest first. The page is built along with the game, so the version at the top is the one this Mac is serving.

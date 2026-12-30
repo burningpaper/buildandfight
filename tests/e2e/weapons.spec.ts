@@ -95,6 +95,25 @@ test("a laser cannon and a rocket launcher fire, and a friend's screen is told w
   await friend.hears((m) => m.t === 'move' && (m.state.beams?.length ?? 0) > 0);
   await friend.hears((m) => m.t === 'move' && (m.state.rockets?.length ?? 0) > 0);
   await page.keyboard.up('KeyF');
+
+  // Taps shorter than a frame, faster than either gun recharges: each is a shot at once, and the quick ones say so.
+  await page.waitForTimeout(3300);
+  const tapped = new Set<unknown>();
+  const from = Date.now();
+  await page.getByRole('button', { name: 'Fire' }).evaluate(async (button) => {
+    for (let i = 0; i < 5; i++) {
+      button.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9 }));
+      button.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9 }));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  });
+  await friend.hears((m) => {
+    if (m.t === 'move' && m.state.sentAt >= from) for (const shot of [...(m.state.beams ?? []), ...(m.state.rockets ?? [])]) tapped.add(shot);
+    return tapped.size >= 5;
+  }, 3);
+  await page.waitForTimeout(400);
+  expect(tapped.size).toBe(5);
+  expect([...tapped].filter((shot) => ((shot as { power?: number }).power ?? 1) < 1)).toHaveLength(3);
   expect(errors).toEqual([]);
   friend.leave();
 });

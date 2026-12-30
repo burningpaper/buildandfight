@@ -81,7 +81,7 @@ describe('where they go', () => {
 describe('the laser', () => {
   const world = createPhysicsWorld(defaultTuning());
   addGround(world, [[-10, 0], [15, 0], [15, 5], [60, 5]]);
-  const from = { x: 0, y: 1, angle: 0 };
+  const from = { power: 1, x: 0, y: 1, angle: 0 };
   const never = () => false;
 
   it.each(BODIES)('hits at once from a %s, further off than any shell gets in that time', (body) => {

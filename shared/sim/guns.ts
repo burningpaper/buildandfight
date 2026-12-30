@@ -1,6 +1,7 @@
 /**
- * Every gun on a vehicle. One Fire button fires them all, each in its own
- * time, and each kind picks its own targets.
+ * Every gun on a vehicle. Holding Fire fires them all, each in its own time.
+ * A tap fires one of them at once: whichever has recharged the most, so two
+ * guns take turns. Each kind picks its own targets.
  */
 import type { Body } from 'planck';
 import type { Build } from '../build.ts';
@@ -42,12 +43,19 @@ export class Guns {
     return this.order.map((gun) => aims[gun][next[gun]++]!);
   }
 
-  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[]): Fired {
+  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped = false): Fired {
+    const next = tapped ? this.mostCharged() : null;
+    const tappedOf = (kind: Cannons | Lasers | Launchers) => (next?.kind === kind ? next.gun : null);
     return {
-      shells: this.cannons.update(dt, firing, chassis, targets),
-      beams: this.lasers.update(dt, firing, chassis, targets),
-      missiles: this.launchers.update(dt, firing, chassis, targets),
+      shells: this.cannons.update(dt, firing, chassis, targets, tappedOf(this.cannons)),
+      beams: this.lasers.update(dt, firing, chassis, targets, tappedOf(this.lasers)),
+      missiles: this.launchers.update(dt, firing, chassis, targets, tappedOf(this.launchers)),
     };
+  }
+
+  private mostCharged(): { kind: Cannons | Lasers | Launchers; gun: number } | null {
+    const all = [this.cannons, this.lasers, this.launchers].flatMap((kind) => kind.aims.map((_, gun) => ({ kind, gun, charge: kind.charge(gun) })));
+    return all.reduce<(typeof all)[number] | null>((best, one) => (best && best.charge >= one.charge ? best : one), null);
   }
 
   /** As when the vehicle is new (after a respawn). */

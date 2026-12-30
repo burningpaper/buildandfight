@@ -13,11 +13,13 @@ import type { Body, World } from 'planck';
 import { wrapAngle } from './angles.ts';
 import { segmentHitsCircle } from './cannon.ts';
 import { firstWall } from './physicsWorld.ts';
-import { Turrets, straightAt, type Mount, type Muzzle, type Target } from './turrets.ts';
+import { Turrets, ifQuick, straightAt, type Mount, type Muzzle, type Target } from './turrets.ts';
 
 export const LAUNCHER = {
   /** Seconds between rockets. */
   reload: 2.9,
+  /** Tapping Fire does this many times the damage of holding it (turrets.ts). */
+  quick: 1.2,
   /** m/s: half a shell's speed. */
   speed: 13,
   /** Radians a second it can turn by. */
@@ -47,13 +49,19 @@ export interface Missile {
   age: number;
   /** What it is chasing. */
   target: string | null;
+  /** A quick shot's share of a full one: smaller, with a smaller blast. */
+  power?: number;
 }
+
+/** How far a rocket's blast reaches, metres. */
+export const blastReach = (power = 1) => LAUNCHER.blastM * (0.4 + 0.6 * power);
 
 /** Somewhere a rocket burst, and what it did there. */
 export interface Burst {
   x: number;
   y: number;
   armed: boolean;
+  power?: number;
   /** `vx`, `vy`: which way the hit came from, for shields. */
   hits: { target: Target; shells: number; vx: number; vy: number }[];
 }
@@ -63,7 +71,12 @@ export class Launchers {
   private readonly turrets: Turrets;
 
   constructor(mounts: readonly Mount[], freeAim: boolean) {
-    this.turrets = new Turrets(mounts, { reload: LAUNCHER.reload, freeAim, angleTo: straightAt });
+    this.turrets = new Turrets(mounts, { reload: LAUNCHER.reload, quick: LAUNCHER.quick, freeAim, angleTo: straightAt });
+  }
+
+  /** How far gun `i` has recharged, 0 to 1. */
+  charge(i: number): number {
+    return this.turrets.charge(i);
   }
 
   get aims(): readonly number[] {
@@ -71,14 +84,15 @@ export class Launchers {
   }
 
   /** Aims, reloads, and fires every ready launcher if `firing`. */
-  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[]): Missile[] {
-    return this.turrets.update(dt, firing, chassis, targets).map(({ x, y, angle }) => ({
+  update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): Missile[] {
+    return this.turrets.update(dt, firing, chassis, targets, tapped).map(({ x, y, angle, power }) => ({
       x,
       y,
       vx: Math.cos(angle) * LAUNCHER.speed,
       vy: Math.sin(angle) * LAUNCHER.speed,
       age: 0,
       target: aimedAt({ x, y, angle }, targets),
+      ...ifQuick(power),
     }));
   }
 
@@ -88,7 +102,7 @@ export class Launchers {
 }
 
 /** The target nearest to where the barrel points. */
-function aimedAt({ x, y, angle }: Muzzle, targets: readonly Target[]): string | null {
+function aimedAt({ x, y, angle }: Omit<Muzzle, 'power'>, targets: readonly Target[]): string | null {
   let best: string | null = null;
   let least = Infinity;
   for (const target of targets) {
@@ -126,13 +140,14 @@ export function flyMissile(missile: Missile, dt: number, world: World, targets: 
 
 function burstAt(at: { x: number; y: number }, missile: Missile, struck: Target | null, world: World, targets: readonly Target[]): Burst {
   const armed = isArmed(missile);
-  const hits: Burst['hits'] = struck ? [{ target: struck, shells: armed ? LAUNCHER.shells : LAUNCHER.thumpShells, vx: missile.vx, vy: missile.vy }] : [];
+  const power = missile.power ?? 1;
+  const hits: Burst['hits'] = struck ? [{ target: struck, shells: (armed ? LAUNCHER.shells : LAUNCHER.thumpShells) * power, vx: missile.vx, vy: missile.vy }] : [];
   for (const target of armed ? targets : []) {
-    if (target === struck || Math.hypot(target.x - at.x, target.y - at.y) - target.radius > LAUNCHER.blastM) continue;
+    if (target === struck || Math.hypot(target.x - at.x, target.y - at.y) - target.radius > blastReach(power)) continue;
     if (firstWall(world, at, target) < 1) continue;
-    hits.push({ target, shells: LAUNCHER.blastShells, vx: target.x - at.x, vy: target.y - at.y });
+    hits.push({ target, shells: LAUNCHER.blastShells * power, vx: target.x - at.x, vy: target.y - at.y });
   }
-  return { ...at, armed, hits };
+  return { ...at, armed, ...ifQuick(power), hits };
 }
 
 function steer(missile: Missile, dt: number, targets: readonly Target[]): void {

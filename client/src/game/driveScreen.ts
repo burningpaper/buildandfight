@@ -16,6 +16,7 @@ import type { LevelData } from '../../../shared/level/types.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import { LIVES, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
+import { ifQuick } from '../../../shared/sim/turrets.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
@@ -31,7 +32,7 @@ import { ExplosionView } from '../render/explosionView.ts';
 import { HazardView } from '../render/hazardView.ts';
 import { placeViewFor, type PlaceView } from '../render/placeViews.ts';
 import { themeFor } from '../render/themes.ts';
-import { FRIEND_GAIN, NewShots, cuesFor, type Cue } from '../audio/cues.ts';
+import { FRIEND_GAIN, NewShots, cuesFor, shotSound, type Cue } from '../audio/cues.ts';
 import type { SoundPlayer } from '../audio/soundPlayer.ts';
 import { soundButton } from '../ui/soundButton.ts';
 import { LevelCards } from '../ui/levelCards.ts';
@@ -337,7 +338,7 @@ export class DriveScreen {
 
   /** A friend's cannon, and their wreck. */
   private hearFriend(from: ProfileId, { shots, wrecked, x, y }: MoveState): void {
-    const cues: Cue[] = shots.map((shot) => ({ sound: 'cannon', at: { x: shot.x, y: shot.y }, gain: FRIEND_GAIN }));
+    const cues: Cue[] = shots.map((shot) => ({ sound: 'cannon', at: { x: shot.x, y: shot.y }, ...shotSound(shot.power, FRIEND_GAIN) }));
     if (wrecked && !this.friendsWrecked.has(from)) cues.push({ sound: 'explosion', at: { x, y }, gain: FRIEND_GAIN });
     if (wrecked) this.friendsWrecked.add(from);
     else this.friendsWrecked.delete(from);
@@ -379,7 +380,7 @@ export class DriveScreen {
     // While a card is up, the car waits with no buttons held.
     const held = this.cards.open ? { ...NO_CONTROLS, fire: false, grab: false } : this.controls.read();
     this.firing = held.fire;
-    const blend = this.loop.advance(dt, (step) => this.step(held, step));
+    const blend = this.loop.advance(dt, (step) => this.step({ ...held, fireTapped: this.controls.takeFireTap() && !this.cards.open }, step));
     const pose = this.session.pose(blend);
     const { run } = this.session;
     this.carView.root.visible = !run.wrecked;
@@ -452,7 +453,7 @@ export class DriveScreen {
       if (this.shellsNoted.has(shell)) continue;
       this.shellsNoted.add(shell);
       if (this.shotsToTell.length >= MAX_SHOTS_TOLD) continue;
-      this.shotsToTell.push({ x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy, ...(shell.rock ? { rock: true } : {}) });
+      this.shotsToTell.push({ x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy, ...(shell.rock ? { rock: true } : {}), ...ifQuick(shell.power) });
     }
   }
 
@@ -460,21 +461,21 @@ export class DriveScreen {
   private showGuns(event: ExploreEvent): void {
     switch (event.type) {
       case 'beamFired': {
-        const { x, y, toX, toY, friend } = event;
+        const { x, y, toX, toY, power, friend } = event;
         this.gunView.beam(event);
         for (const hit of event.hits) this.shellView.burst('spark', hit.x, hit.y);
-        if (!friend && this.beamsToTell.length < MAX_SHOTS_TOLD) this.beamsToTell.push({ x, y, toX, toY });
+        if (!friend && this.beamsToTell.length < MAX_SHOTS_TOLD) this.beamsToTell.push({ x, y, toX, toY, ...ifQuick(power) });
         break;
       }
       case 'rocketLaunched': {
-        const { x, y, vx, vy, target, friend } = event;
-        this.shellView.burst('flash', x, y);
-        if (!friend && this.rocketsToTell.length < MAX_SHOTS_TOLD) this.rocketsToTell.push({ x, y, vx, vy, target });
+        const { x, y, vx, vy, target, power, friend } = event;
+        this.shellView.burst('flash', x, y, power);
+        if (!friend && this.rocketsToTell.length < MAX_SHOTS_TOLD) this.rocketsToTell.push({ x, y, vx, vy, target, ...ifQuick(power) });
         break;
       }
       case 'rocketBurst':
-        this.gunView.blast(event.x, event.y, event.armed);
-        if (event.armed && !event.friend) this.explosion.shakeScreen(0.08);
+        this.gunView.blast(event.x, event.y, event.armed, event.power);
+        if (event.armed && !event.friend) this.explosion.shakeScreen(0.08 * (event.power ?? 1));
         break;
     }
   }
@@ -514,7 +515,7 @@ export class DriveScreen {
           this.options.together?.smashRock(event.id);
           break;
         case 'fired':
-          this.shellView.burst('flash', event.x, event.y);
+          this.shellView.burst('flash', event.x, event.y, event.power);
           break;
         case 'shellLanded':
           this.shellView.burst('puff', event.x, event.y);
