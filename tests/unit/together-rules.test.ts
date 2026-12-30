@@ -43,17 +43,24 @@ describe('what the partner strip says', () => {
 
 describe('remembering a game for a reload', () => {
   it('reads back a good save', () => {
-    expect(parseResume({ profile: 'p2', code: 'kqxf', place: 'level', level: 'green-hills', checkpoint: 2 })).toEqual({
+    expect(parseResume({ profile: 'p2', code: 'kqxf', place: 'level', level: 'green-hills', checkpoint: 2, lives: 3 })).toEqual({
       profile: 'p2',
       code: 'KQXF',
       place: 'level',
       level: 'green-hills',
       checkpoint: 2,
+      lives: 3,
     });
   });
 
   it('reads a save from before levels existed as Green Hills', () => {
     expect(parseResume({ profile: 'p2', code: 'KQXF', place: 'hills', checkpoint: 2 })).toMatchObject({ place: 'level', level: 'green-hills' });
+  });
+
+  it('has every life when it says nothing sensible about them', () => {
+    const lives = (saved: unknown) => parseResume({ profile: 'p1', code: 'KQXF', place: 'level', level: 'green-hills', checkpoint: 1, lives: saved })!.lives;
+    expect([undefined, 'lots', 99, -1, 2.5].map(lives)).toEqual([5, 5, 5, 5, 5]);
+    expect([0, 1, 5].map(lives)).toEqual([0, 1, 5]);
   });
 
   it('ignores anything odd', () => {

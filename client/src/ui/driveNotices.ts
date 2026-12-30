@@ -1,3 +1,9 @@
+export function wreckWords(seconds: number, lives: number): string {
+  if (lives <= 0) return `No lives left! Back to the start in ${seconds}…`;
+  if (lives === Infinity) return `Back in ${seconds}…`;
+  return lives === 1 ? `Last life! Back in ${seconds}…` : `${lives} lives left. Back in ${seconds}…`;
+}
+
 /**
  * The few words the drive screen says out loud: "Checkpoint!", the countdown
  * after a wreck, and the "Stuck?" button. One small element at the top centre,
@@ -36,11 +42,11 @@ export class DriveNotices {
     this.messageTimer = seconds;
   }
 
-  /** The countdown while a wrecked car is away. Pass 0 to clear it. */
-  wreckCountdown(secondsLeft: number): void {
+  /** The countdown while a wrecked car is away, and how many lives it has left. Pass 0 seconds to clear it. */
+  wreckCountdown(secondsLeft: number, lives: number): void {
     if (secondsLeft <= 0) return;
     const whole = Math.ceil(secondsLeft);
-    const text = `Back in ${whole}…`;
+    const text = wreckWords(whole, lives);
     if (this.message.textContent !== text || this.message.hidden) this.say(text, secondsLeft);
   }
 

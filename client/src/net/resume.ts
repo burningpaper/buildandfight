@@ -11,6 +11,7 @@ import { FIRST_LEVEL, isLevelId, type LevelId } from '../../../shared/level/leve
 import { isProfileId, type ProfileId } from '../../../shared/profile.ts';
 import type { Place } from '../../../shared/protocol.ts';
 import { normaliseRoomCode } from '../../../shared/roomCode.ts';
+import { LIVES } from '../../../shared/sim/exploreRun.ts';
 
 const KEY = 'bnf.resume';
 
@@ -21,6 +22,7 @@ export interface Resume {
   /** The level being driven (or last driven), and the last checkpoint reached in it. */
   level: LevelId;
   checkpoint: number;
+  lives: number;
 }
 
 export function saveResume(resume: Resume): void {
@@ -58,6 +60,8 @@ export function parseResume(raw: unknown): Resume | null {
   const place = r.place === 'hills' ? 'level' : r.place === 'garage' || r.place === 'map' || r.place === 'level' ? r.place : null;
   const level = isLevelId(r.level) ? r.level : FIRST_LEVEL;
   const checkpoint = typeof r.checkpoint === 'number' && Number.isInteger(r.checkpoint) && r.checkpoint >= 0 ? r.checkpoint : 0;
+  // Anything odd, or a tab from before there were lives, has them all.
+  const lives = typeof r.lives === 'number' && Number.isInteger(r.lives) && r.lives >= 0 && r.lives <= LIVES ? r.lives : LIVES;
   if (!isProfileId(r.profile) || !code || !place) return null;
-  return { profile: r.profile, code, place, level, checkpoint };
+  return { profile: r.profile, code, place, level, checkpoint, lives };
 }

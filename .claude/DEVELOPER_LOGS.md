@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stage 90: Five lives
+
+A wreck used to cost three seconds. You blew up, you came back at the last flag, and the robots you'd beaten stayed beaten, so enough wrecks would get anybody through anything. Now an explosion costs a heart. Lose five and the level starts again, for both of you.
+
+Most of it was already built: "Start the level again" knew how to bring back the robots and take two iPads to the first flag together. The new part is mostly about not being able to dodge it. The count lives outside the level, so a trip to the garage doesn't refill it. Leave during the last explosion and your friend is still sent back. Sit in the garage while your friend loses their last heart, and you find out why when you drive out. The one exception is a player already looking at the "You did it!" card. That's won, and they go to the map.
+
+The simulation asks to start again and keeps asking every three seconds, so one lost message can't leave a child looking at an empty road.
+
+The two-player pictures also caught something from the stage before. The new mute button had widened the row along the top, and the friend's health panel was sitting on the garage button. It had only been looked at with one player. There's a test for it now, on six sizes of screen.
+
+---
+
 ## 2026-12-30 — Stage 86: The first noise
 
 For three days this game was a silent film. Robots the size of vans blew up without a whisper. Then came the question: do you need me to find some sound files?

@@ -192,6 +192,11 @@
     top: calc(10px + var(--safe-top));
     gap: 8px;
   }
+  /* On a small phone there's no room in the middle beside two health pills, so the buttons move along. */
+  .drive-top--together {
+    left: max(calc(286px + var(--safe-left)), calc(50% - 108px));
+    transform: none;
+  }
   .garage-button {
     width: 48px;
     height: 48px;
@@ -205,6 +210,10 @@
   top: calc(98px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
+  /* As wide as its words, and over the level's name card. */
+  width: max-content;
+  max-width: 94vw;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -509,9 +518,10 @@
 }
 
 .health-pill {
-  /* Two of them fit left of the three buttons in the middle, even on a small iPad. */
-  width: min(236px, calc((50vw - 150px) / 2));
-  padding: 12px 16px 14px;
+  /* Two of them fit left of the four buttons in the middle, even on a small iPad. */
+  width: min(236px, calc((50vw - 194px - var(--safe-left)) / 2));
+  /* No taller than this: the level's name sits just below. */
+  padding: 9px 16px 10px;
   border-radius: var(--radius-m);
   background: rgba(20, 26, 51, 0.92);
   animation: dropout-in 300ms var(--ease-spring) both;
@@ -525,7 +535,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 5px;
   font-size: 17px;
   font-weight: 800;
 }
@@ -550,7 +560,7 @@
 }
 
 .health-pill__track {
-  height: 12px;
+  height: 10px;
   border-radius: 6px;
   background: var(--navy-track);
   overflow: hidden;
@@ -562,6 +572,27 @@
   border-radius: 6px;
   background: var(--player);
   transition: width 260ms var(--ease-out);
+}
+
+.health-pill__lives {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.health-pill__lives svg {
+  width: 15px;
+  height: 15px;
+  fill: #ff5b6e;
+  transition:
+    transform 320ms var(--ease-spring),
+    fill 320ms;
+}
+
+/* A lost life shrinks to a dark heart, so you can still count to five. */
+.health-pill__lives .is-lost {
+  fill: #46507f;
+  transform: scale(0.72);
 }
 
 .health-pill.is-low .health-pill__fill {
@@ -612,6 +643,14 @@
   }
   .health-pill__track {
     height: 8px;
+  }
+  .health-pill__lives {
+    margin-top: 5px;
+    gap: 4px;
+  }
+  .health-pill__lives svg {
+    width: 12px;
+    height: 12px;
   }
 }
 

@@ -15,7 +15,7 @@ import type { BossAttack, BossEvent } from '../../../shared/sim/boss/index.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
-import type { ExploreEvent, RunControls } from '../../../shared/sim/exploreRun.ts';
+import { LIVES, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
@@ -163,12 +163,23 @@ export interface DriveScreenOptions {
   together?: RoomClient;
   /** Told each time a new checkpoint is reached. */
   onCheckpoint?(index: number): void;
+  /** Lives in this level. Without it, there's no limit. */
+  lives?: LivesLink;
   /** "Fit it now" on a found part: off to the garage with it. */
   onFitNow?(part: PrizeId): void;
   /** Told how each fight at a fence went. */
   onFight?(record: FightRecord): void;
   /** Reaching the gate. Without it, the level just carries on. */
   finish?: FinishLink;
+}
+
+/** What happens as lives are lost. */
+export interface LivesLink {
+  left: number;
+  /** A wreck cost one. */
+  onLost(left: number): void;
+  /** None left, and the last explosion is over: start the level again. */
+  onGone(): void;
 }
 
 /** What happens when the gate is reached. */
@@ -289,6 +300,7 @@ export class DriveScreen {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
     this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened);
+    if (options.lives) this.session.run.lives = options.lives.left;
     const theme = themeFor(level.id);
     this.backdrop = new LivingBackdrop(level.id, prefersReducedMotion());
     this.camera = new Camera(theme.viewHeightM, theme.cameraPullsBack);
@@ -338,7 +350,7 @@ export class DriveScreen {
     this.controls = new TouchControls(actionsFor(build), paintColours(build, colour));
     ui.appendChild(this.controls.element);
     const top = document.createElement('div');
-    top.className = 'drive-top';
+    top.className = options.together ? 'drive-top drive-top--together' : 'drive-top';
     top.appendChild(garageButton(options.onGarage));
     if (options.onMap) top.appendChild(mapButton(options.onMap));
     if (options.onRestart) top.appendChild(restartButton(() => this.askRestart()));
@@ -348,8 +360,10 @@ export class DriveScreen {
     const prizeFound = level.chests.length > 0 && level.chests.every((chest) => opened.includes(chest.id));
     // In the arena, the boss's own panel says all the cards would.
     this.bossBar = level.boss ? new BossBar() : null;
-    this.cards = level.boss ? null : new LevelCards(levelInfo(level.id), prizeFound);
-    ui.appendChild((this.bossBar ?? this.cards)!.element);
+    // Starting again, why matters more than the level's name.
+    this.cards = level.boss || options.notice ? null : new LevelCards(levelInfo(level.id), prizeFound);
+    const panel = this.bossBar ?? this.cards;
+    if (panel) ui.appendChild(panel.element);
     this.notices = new DriveNotices(() => this.handle([this.session.backToCheckpoint()]));
     ui.appendChild(this.notices.element);
     if (level.boss) this.notices.element.classList.add('drive-notices--boss');
@@ -417,16 +431,16 @@ export class DriveScreen {
     if (this.moveTimer < MOVE_INTERVAL) return;
     this.moveTimer %= MOVE_INTERVAL;
     const run = this.session.run;
-    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...run.asSeen(), aims: [...run.cannons.aims], shots: this.shotsToTell.splice(0), sentAt: Date.now() });
+    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...(this.options.lives ? { lives: run.lives } : {}), ...run.asSeen(), aims: [...run.cannons.aims], shots: this.shotsToTell.splice(0), sentAt: Date.now() });
   }
 
   private updateHealth(): void {
     const { build, name, colour, together } = this.options;
     const partner = together?.partner();
     const partnerHealth = partner
-      ? { name: partner.name, colour: partner.colour, build: partner.build, health: this.partner?.latestHealth() ?? 100 }
+      ? { name: partner.name, colour: partner.colour, build: partner.build, health: this.partner?.latestHealth() ?? 100, lives: this.partner?.latestLives() ?? LIVES }
       : null;
-    this.healthPanel.update({ name, colour, build, health: this.session.run.health.value }, partnerHealth);
+    this.healthPanel.update({ name, colour, build, health: this.session.run.health.value, lives: Math.min(LIVES, this.session.run.lives) }, partnerHealth);
   }
 
   private layout(): void {
@@ -454,7 +468,7 @@ export class DriveScreen {
     this.robotView.update(run.robots, dt);
     this.shellView.update(run.shellsInSight(), dt);
     this.updateHealth();
-    this.notices.wreckCountdown(run.wreckSecondsLeft);
+    this.notices.wreckCountdown(run.wreckSecondsLeft, run.finished ? Infinity : run.lives);
     this.notices.showRescue(run.stuck);
     this.notices.update(dt);
     this.cards?.update(dt);
@@ -671,11 +685,17 @@ export class DriveScreen {
           if (!this.session.run.wrecked) this.notices.say('+25 health', 1);
           break;
         case 'wrecked': {
-          this.notices.wreckCountdown(this.session.run.wreckSecondsLeft);
+          const { run } = this.session;
+          if (!run.finished) this.options.lives?.onLost(run.lives);
+          this.notices.wreckCountdown(run.wreckSecondsLeft, run.finished ? Infinity : run.lives);
           const { x, y } = this.session.car.pose();
           this.explosion.blowUp(this.carView.pieces(), x, -y);
           break;
         }
+        case 'livesGone':
+          // This screen is about to be torn down, so let the frame finish first.
+          queueMicrotask(() => this.options.lives?.onGone());
+          break;
         case 'sunk':
           this.justSwallowed = true;
           this.notices.say('The sand swallowed you! Back to the flag.', 2);

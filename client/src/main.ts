@@ -16,8 +16,10 @@ import type { PrizeId } from '../../shared/parts.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import { normaliseRoomCode } from '../../shared/roomCode.ts';
 import type { Place } from '../../shared/protocol.ts';
+import { LIVES } from '../../shared/sim/exploreRun.ts';
 import { App } from './app.ts';
 import { DriveScreen } from './game/driveScreen.ts';
+import { LevelProgress } from './game/levelProgress.ts';
 import { GarageReady } from './game/garageReady.ts';
 import { mapView, newPick } from './game/mapTogether.ts';
 import { clearResume, loadResume, saveResume, type Resume } from './net/resume.ts';
@@ -73,26 +75,28 @@ function showTogether(app: App, id: ProfileId): void {
 /** The level being played, or last played: Go in the garage heads back to it. */
 let currentLevel: LevelId = FIRST_LEVEL;
 
-/**
- * The last checkpoint each player reached in each level on this device, so a
- * trip to the garage (say, to fit a part just found) doesn't send them back
- * to the start.
- */
-const lastCheckpoint = new Map<string, number>();
-const checkpointKey = (id: ProfileId, level: LevelId) => `${id}:${level}`;
+/** Each player's last flag and lives, so a trip to the garage (say, to fit a part just found) changes neither. */
+const progress = new LevelProgress();
+/** Where this device is, in a game together. The server's word on it can be a moment behind. */
+let here: Place = 'garage';
+/** The level on screen has been won, and its card is up. */
+let won = false;
+/** Why the next drive starts from the first flag, for someone who wasn't there to see. */
+let sentBack: { level: LevelId; why: string } | null = null;
 
 /** In a game together: remember it in this tab, so a reload drops straight back in. */
 function remember(app: App, id: ProfileId, place: Place): void {
+  here = place;
   const code = app.room.code;
-  const checkpoint = lastCheckpoint.get(checkpointKey(id, currentLevel)) ?? 0;
-  if (code) saveResume({ profile: id, code, place, level: currentLevel, checkpoint });
+  if (code) saveResume({ profile: id, code, place, level: currentLevel, ...progress.of(id, currentLevel) });
 }
 
 /** After a reload: back into the game together, where we were. */
 function rejoin(app: App, resume: Resume): void {
   app.choosePlayer(resume.profile);
   currentLevel = resume.level;
-  lastCheckpoint.set(checkpointKey(resume.profile, resume.level), resume.checkpoint);
+  // Reloading on the last wreck doesn't win a life back.
+  if (resume.lives > 0) progress.change(resume.profile, resume.level, { checkpoint: resume.checkpoint, lives: resume.lives });
   void app.show(() => {
     const root = document.createElement('section');
     root.className = 'boot';
@@ -158,6 +162,8 @@ function showGarage(app: App, id: ProfileId, newPart?: PrizeId): void {
   });
 }
 
+const OWN_LIVES_GONE = `${LIVES} explosions! Back to the start.`;
+
 /** How long "Sam picked Dusty Dunes!" shows before the drive starts. */
 const PICK_NOTICE_MS = 1100;
 
@@ -215,14 +221,43 @@ function showMap(app: App, id: ProfileId): void {
 
 /** Someone started the level again: a fresh drive from the first flag. */
 function restartDrive(app: App, level: LevelId, notice?: string): void {
-  lastCheckpoint.set(checkpointKey(app.requirePlayer().id, level), 0);
+  progress.startAfresh(app.requirePlayer().id, level);
   showDrive(app, notice);
+}
+
+/** Someone's lives ran out, so everyone goes back to the start, wherever they are. */
+function sendBack(app: App, level: LevelId, why: string): void {
+  if (here === 'level' && level === currentLevel && !won) {
+    restartDrive(app, level, why);
+    return;
+  }
+  const { id } = app.requirePlayer();
+  progress.startAfresh(id, level);
+  // Already won it: off to the map, and leave them to it.
+  if (here === 'level' && level === currentLevel) return showMap(app, id);
+  if (here !== 'level') sentBack = { level, why };
+  remember(app, id, here);
+}
+
+/** Leaving with no lives left: the level still starts again, for the other player too. */
+function payUp(app: App, level: LevelId): void {
+  const { id } = app.requirePlayer();
+  if (progress.of(id, level).lives > 0) return;
+  progress.startAfresh(id, level);
+  app.room.restartLevel(level, true);
 }
 
 function showDrive(app: App, notice?: string): void {
   const player = app.requirePlayer();
   const level = currentLevel;
-  const key = checkpointKey(player.id, level);
+  won = false;
+  const why = sentBack?.level === level ? sentBack.why : undefined;
+  sentBack = null;
+  const leave = (go: () => void) => () => {
+    payUp(app, level);
+    go();
+  };
+  const { checkpoint, lives } = progress.of(player.id, level);
   app.room.setReady(false, 'level', level);
   remember(app, player.id, 'level');
   const next = nextLevel(level);
@@ -235,10 +270,21 @@ function showDrive(app: App, notice?: string): void {
       name: player.profile.name,
       colour: player.profile.colour,
       level: levelData(level),
-      startCheckpoint: lastCheckpoint.get(key) ?? 0,
+      startCheckpoint: checkpoint,
       onCheckpoint: (index) => {
-        lastCheckpoint.set(key, index);
+        progress.change(player.id, level, { checkpoint: index });
         remember(app, player.id, 'level');
+      },
+      lives: {
+        left: lives,
+        onLost: (left) => {
+          progress.change(player.id, level, { lives: left });
+          remember(app, player.id, 'level');
+        },
+        onGone: () => {
+          // Together, the server sends us both back.
+          if (!app.room.restartLevel(level, true)) restartDrive(app, level, OWN_LIVES_GONE);
+        },
       },
       chests: {
         opened: player.profile.openedChests,
@@ -250,21 +296,22 @@ function showDrive(app: App, notice?: string): void {
         onFinished: () => {
           // Saved on the server; next time, the level starts from its first flag.
           player.finishLevel(level);
-          lastCheckpoint.set(key, 0);
+          progress.startAfresh(player.id, level);
+          won = true;
         },
         onContinue: () => showMap(app, player.id),
       },
       onFight: (record) => player.recordFight(record),
       together: app.room.room ? app.room : undefined,
-      onFitNow: (part) => showGarage(app, player.id, part),
-      onGarage: () => showGarage(app, player.id),
-      onMap: () => showMap(app, player.id),
+      onFitNow: (part) => leave(() => showGarage(app, player.id, part))(),
+      onGarage: leave(() => showGarage(app, player.id)),
+      onMap: leave(() => showMap(app, player.id)),
       onRestart: () => {
         // Found parts and opened chests are saved on the server, so they stay.
         // Together, the server tells us both to start again, me included.
         if (!app.room.restartLevel(level)) restartDrive(app, level);
       },
-      notice,
+      notice: notice ?? why,
     }),
   );
 }
@@ -296,8 +343,13 @@ async function boot(): Promise<void> {
   app.room.onChange(({ gone }) => {
     if (gone) clearResume();
   });
-  app.room.onRestart((level, by, name) => {
+  app.room.onRestart(({ level, by, name, livesGone }) => {
     const me = app.room.me();
+    if (livesGone) {
+      // If it was me and I've already left, that's settled.
+      if (by !== me?.profile || here === 'level') sendBack(app, level, by === me?.profile ? OWN_LIVES_GONE : `${name} exploded ${LIVES} times! Back to the start.`);
+      return;
+    }
     if (me?.place !== 'level' || me.level !== level || level !== currentLevel) return;
     restartDrive(app, level, by === me.profile ? undefined : `${name} started the level again`);
   });

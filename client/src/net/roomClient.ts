@@ -191,14 +191,14 @@ export class RoomClient {
   }
 
   /** Start the level again, for everyone in it. The server tells us both. False if it can't be asked. */
-  restartLevel(level: LevelId): boolean {
+  restartLevel(level: LevelId, livesGone = false): boolean {
     if (!this.room || this.connection.status !== 'open') return false;
-    this.connection.send({ t: 'restartLevel', level });
+    this.connection.send({ t: 'restartLevel', level, ...(livesGone ? { livesGone } : {}) });
     return true;
   }
 
-  onRestart(listener: (level: LevelId, by: ProfileId, name: string) => void): () => void {
-    return this.connection.on('restartLevel', ({ level, by, name }) => listener(level, by, name));
+  onRestart(listener: (restart: { level: LevelId; by: ProfileId; name: string; livesGone?: boolean }) => void): () => void {
+    return this.connection.on('restartLevel', listener);
   }
 
   /** The other player opened a chest with a new part in it (never says which). */

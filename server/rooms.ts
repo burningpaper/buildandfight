@@ -268,15 +268,19 @@ export class Rooms implements RoomHooks {
         room.robots.passOnHit(id, message.hit);
         return true;
       case 'restartLevel':
-        this.restartLevel(room, member, message.level);
+        this.restartLevel(room, member, message.level, message.livesGone === true);
         return true;
       default:
         return false;
     }
   }
 
-  /** The level starts again for everyone in it: robots back, rocks whole. */
-  private restartLevel(room: Room, by: Member, level: LevelId): void {
+  /**
+   * The level starts again for everyone in it: robots back, rocks whole. When
+   * it's because lives ran out, a player in the garage or on the map is told
+   * too, so popping out doesn't save their flag.
+   */
+  private restartLevel(room: Room, by: Member, level: LevelId, livesGone: boolean): void {
     const players = room.robots.connectedIn(level);
     if (!players.some((p) => p.profile === by.profile)) {
       console.warn(`[rooms] ${by.profile} tried to restart ${level} in ${room.code} without being in it`);
@@ -285,7 +289,10 @@ export class Rooms implements RoomHooks {
     room.robots.forgetRobots(level);
     for (const rock of LEVEL_DATA.get(level)?.rocks ?? []) room.smashedRocks.delete(rock.id);
     this.broadcast(room);
-    for (const player of players) send(player.session, { t: 'restartLevel', level, by: by.profile, name: by.name });
+    const told = livesGone ? [...room.members.values()] : players;
+    for (const player of told) {
+      if (player.session) send(player.session, { t: 'restartLevel', level, by: by.profile, name: by.name, ...(livesGone ? { livesGone } : {}) });
+    }
   }
 
   // ---------------------------------------------------------------- helpers

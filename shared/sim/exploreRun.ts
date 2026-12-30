@@ -39,6 +39,8 @@ import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 const HOLD_STIFFNESS = 8;
 /** How long a wrecked car is gone before it comes back (spec §7). */
 export const WRECK_SECONDS = 3;
+/** How many wrecks a player has in a level before it starts again. Falling in water or lava doesn't cost one. */
+export const LIVES = 5;
 /** Holding a drive button this long without getting anywhere counts as stuck. */
 export const STUCK_SECONDS = 5;
 /** "Getting anywhere" means moving at least this far, in metres. */
@@ -110,6 +112,8 @@ export type ExploreEvent =
   | { type: 'chestTouched'; id: string }
   | { type: 'levelFinished' }
   | { type: 'wrecked' }
+  /** The last wreck is over and there's no coming back at the flag: the level has to start again. */
+  | { type: 'livesGone' }
   | { type: 'sunk' }
   | { type: 'fell' }
   | { type: 'splashed'; x: number; y: number }
@@ -128,6 +132,8 @@ export class ExploreRun {
   private checkpointIndex = 0;
   private done = false;
   private wreckTimeLeft = 0;
+  /** Wrecks left before the level starts again. No limit unless the game sets one. */
+  lives = Infinity;
   private sinkTime = 0;
   private hangingTime = 0;
   private stuckSince = { x: 0, time: 0 };
@@ -256,7 +262,7 @@ export class ExploreRun {
     const events: ExploreEvent[] = [];
     if (this.wrecked) {
       this.wreckTimeLeft -= dt;
-      if (this.wreckTimeLeft <= 0) events.push(this.respawn());
+      if (this.wreckTimeLeft <= 0) events.push(this.lives > 0 || this.done ? this.respawn() : this.askToStartAgain());
     }
     // Held in a robot's claws, the car can't drive (it can still fire).
     const steered = this.sea.carrying ? { ...controls, left: false, right: false } : controls;
@@ -330,9 +336,17 @@ export class ExploreRun {
     return events;
   }
 
-  /** Pops the car apart; it comes back at the last checkpoint after 3 seconds. */
+  /** Out of lives, the car stays gone. Asked again every few seconds, in case nobody heard. */
+  private askToStartAgain(): ExploreEvent {
+    this.wreckTimeLeft = WRECK_SECONDS;
+    return { type: 'livesGone' };
+  }
+
+  /** Pops the car apart; it comes back at the last checkpoint after 3 seconds, if it has a life left. */
   wreck(): ExploreEvent {
     this.wreckTimeLeft = WRECK_SECONDS;
+    // Once the level is won, nothing can take it away.
+    if (!this.done) this.lives--;
     for (const body of this.car.bodies()) body.setActive(false);
     return { type: 'wrecked' };
   }

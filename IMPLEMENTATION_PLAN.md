@@ -1415,6 +1415,15 @@ Status: Not Started
 
 ---
 
+# Milestone 20: Five lives (asked for 2026-12-30)
+
+## Stage 90: Five explosions and the level starts again
+Goal: Each player has five lives in a level, shown as hearts. When either player's fifth goes, everyone goes back to the first flag; alone, just you.
+Success Criteria: Falling in water, lava or clouds costs no life; garage trips and reloads win none back; the other player is told why, even from the garage; parts and chests are kept; a level already won stays won.
+Status: Complete
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
@@ -1435,3 +1444,4 @@ Status: Not Started
 16. **Drive, stop, fight, go on (2026-12-29).** A pack holds the road with a glowing energy fence, which dies when its last robot falls. After a wreck, beaten robots stay beaten and the survivors of that fight are whole again. Robots hit about 1.5 times as hard. 6 to 8 fights a level, then Snapjaw. Green Hills first; the other six levels wait for the players' verdict. Clankosaurus is unchanged.
 17. **Paint (2026-12-29).** Twelve colours, on two coats: the body and the parts. Paint belongs to the build and follows the player to every body. Orange and blue stay the players' own colours for names, health and the arrow, even on a repainted car. Two players may pick the same paint.
 18. **Sound (2026-12-30).** Made in code first, with any sound replaceable by a recording in `sounds/`. Fighting sounds come first, then driving, then everything else, then each level's background. No music for now.
+19. **Five lives (2026-12-30).** A player's fifth explosion in a level sends both players back to its start, with robots back and five lives each. Each player has their own five. Only explosions count. Clankosaurus's arena follows the same rule, so he is whole again too.

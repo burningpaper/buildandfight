@@ -66,6 +66,11 @@ export class PartnerCar {
     return this.track.latest()?.health ?? null;
   }
 
+  /** Their lives, the same way. */
+  latestLives(): number | null {
+    return this.track.latest()?.lives ?? null;
+  }
+
   private matchLook(): void {
     const partner = this.room.partner();
     if (!partner) return;

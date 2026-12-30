@@ -329,6 +329,7 @@ describe('news and hits', () => {
       { t: 'robotEvents', news: { ...NEWS, blows: undefined } },
       { t: 'restartLevel', level: 'nowhere' },
       { t: 'restartLevel' },
+      { t: 'restartLevel', level: HILLS, livesGone: 'yes' },
     ];
     for (const message of bad) await one.say(JSON.stringify(message));
     await two.say(JSON.stringify({ t: 'hitRobot', hit: { ...HIT, damage: 1e9 } }));
@@ -445,6 +446,13 @@ describe('starting the level again', () => {
     await one.say({ t: 'restartLevel', level: HILLS });
     expect(all(one, 'restartLevel')).toHaveLength(1);
     expect(all(two, 'restartLevel')).toEqual([]);
+  });
+
+  it('tells a player in the garage too, when it is because lives ran out', async () => {
+    const { one, two } = await bothInHills();
+    await goTo(two, 'garage');
+    await one.say({ t: 'restartLevel', level: HILLS, livesGone: true });
+    for (const d of [one, two]) expect(d.last('restartLevel')).toEqual({ t: 'restartLevel', level: HILLS, by: 'p1', name: 'Player 1', livesGone: true });
   });
 
   it('can tell which level a rock is in: no two levels share a rock id', () => {

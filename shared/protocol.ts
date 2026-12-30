@@ -22,6 +22,8 @@ export interface MoveState extends VehiclePose {
   level: LevelId;
   firing: boolean;
   health: number;
+  /** How many more wrecks they can have before we both start again. */
+  lives?: number;
   /** For the device running the robots: what they need to know about this car. */
   wrecked: boolean;
   steer: -1 | 0 | 1;
@@ -92,7 +94,8 @@ export type ClientMessage =
   | { t: 'robots'; update: RobotsUpdate }
   | { t: 'robotEvents'; news: RobotNews }
   | { t: 'hitRobot'; hit: RobotHit }
-  | { t: 'restartLevel'; level: LevelId };
+  /** `livesGone`: not a choice, they ran out of lives. */
+  | { t: 'restartLevel'; level: LevelId; livesGone?: boolean };
 
 export type ServerMessage =
   | { t: 'profile'; profile: Profile }
@@ -111,8 +114,8 @@ export type ServerMessage =
   | { t: 'robots'; update: RobotsUpdate; full: boolean }
   | { t: 'robotEvents'; news: RobotNews }
   | { t: 'hitRobot'; from: ProfileId; hit: RobotHit }
-  /** Everyone in the level starts it again. Sent to both, the one who asked included. */
-  | { t: 'restartLevel'; level: LevelId; by: ProfileId; name: string }
+  /** Everyone in the level starts it again. Sent to both, the one who asked included. With `livesGone`, to a player who has gone to the garage or map too. */
+  | { t: 'restartLevel'; level: LevelId; by: ProfileId; name: string; livesGone?: boolean }
   | { t: 'error'; message: string };
 
 // ---------------------------------------------------------------- validation
@@ -137,6 +140,7 @@ function isMoveState(v: unknown): v is MoveState {
   const numbers = ['x', 'y', 'angle', 'vx', 'vy', 'boostCharge', 'health', 'height', 'respawns', 'sentAt'];
   if (!numbers.every((k) => isFiniteNumber(v[k]))) return false;
   if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
+  if (v.lives !== undefined && !isFiniteNumber(v.lives)) return false;
   if (typeof v.wrecked !== 'boolean' || (v.steer !== -1 && v.steer !== 0 && v.steer !== 1)) return false;
   if (v.drillBox !== null && !isBox(v.drillBox)) return false;
   if (![v.saw, v.magnet, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;
@@ -206,7 +210,7 @@ export function parseClient(text: string): ClientMessage | null {
     case 'hitRobot':
       return isRobotHit(m.hit) ? { t: 'hitRobot', hit: m.hit } : null;
     case 'restartLevel':
-      return isLevelId(m.level) ? { t: 'restartLevel', level: m.level } : null;
+      return isLevelId(m.level) && isMaybe(m.livesGone) ? { t: 'restartLevel', level: m.level, ...(m.livesGone ? { livesGone: true } : {}) } : null;
     default:
       return null;
   }
