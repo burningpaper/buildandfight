@@ -20,7 +20,7 @@ import { Vec2, type Body, type World } from 'planck';
 import type { Build } from '../build.ts';
 import { partPlacements } from '../placements.ts';
 import { CATEGORY } from './physicsWorld.ts';
-import { artToLocal } from './vehicle.ts';
+import { artToLocal } from './vehicleBody.ts';
 
 export const FIRE_INTERVAL_SECONDS = 0.6;
 export const AIM_CONE_DEGREES = 35;
@@ -268,6 +268,7 @@ export class Cannons {
   reset(): void {
     this.cooldowns.forEach((_, i) => (this.cooldowns[i] = (i * FIRE_INTERVAL_SECONDS) / this.cooldowns.length));
     this.aims.fill(0);
+    this.lastSeen.clear();
   }
 
   /** Fires along the barrel, wherever the turret points. */

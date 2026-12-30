@@ -193,13 +193,19 @@ describe('its attacks', () => {
     expect(run.targets().map((t) => t.id)).toEqual([SHIELD_ID]);
     Object.assign(run.boss!.state, { health: BOSS.health / 2, mendTo: BOSS.health / 2 });
     let roars = 0;
+    const woken = new Set<string>();
     for (let t = 0; t < 40; t += STEP) {
       run.health.reset();
-      for (const e of run.step(NO_CONTROLS, STEP)) if (e.type === 'bossRoared') roars++;
+      for (const e of run.step(NO_CONTROLS, STEP)) {
+        if (e.type === 'bossRoared') roars++;
+        if (e.type === 'robotWoke') woken.add(e.id);
+      }
       if (t < 4) continue;
       expect(run.robots.robots.some((r) => r.state === 'away')).toBe(roars === 0);
     }
     expect(roars).toBe(1);
+    // Each says it has woken, like any other robot.
+    expect([...woken].sort()).toEqual(run.robots.robots.map((r) => r.id).sort());
   });
 });
 

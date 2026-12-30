@@ -276,10 +276,12 @@ export class DriveScreen {
   private readonly debug: DebugPanel | null;
   private readonly stopVisibility: () => void;
   private readonly tick = (ticker: Ticker) => this.frame(ticker.deltaMS / 1000);
+  /** Listens to Pixi, not the window: the window says so a frame before the canvas has its new size. */
   private readonly resize = () => this.layout();
   private time = 0;
 
-  static async create(options: DriveScreenOptions): Promise<DriveScreen> {
+  /** Null if, by the time the art has loaded, the drive isn't `wanted` any more. */
+  static async create(options: DriveScreenOptions, wanted: () => boolean): Promise<DriveScreen | null> {
     const [parts, world, robots, boss] = await Promise.all([
       partTextures(paintColours(options.build, options.colour)),
       worldTextures(),
@@ -287,7 +289,7 @@ export class DriveScreen {
       options.level.boss ? bossTextures() : null,
       options.level.toys ? loadBlockLetters() : null,
     ]);
-    return new DriveScreen(options, parts, world, robots, boss);
+    return wanted() ? new DriveScreen(options, parts, world, robots, boss) : null;
   }
 
   private constructor(
@@ -376,8 +378,10 @@ export class DriveScreen {
     const spawn = this.session.run.spawnPoint();
     this.camera.snapTo(spawn.x, spawn.y);
     this.layout();
-    window.addEventListener('resize', this.resize);
+    app.renderer.on('resize', this.resize);
     app.ticker.add(this.tick);
+    // Stopped whenever a screen is left (App.show).
+    app.ticker.start();
     this.stopVisibility = onVisibilityChange((visible) => {
       this.controls.releaseAll();
       if (visible) {
@@ -417,6 +421,7 @@ export class DriveScreen {
   }
 
   private hear(cues: readonly Cue[]): void {
+    if (cues.length === 0) return;
     this.options.sounds.play(cues, { x: this.camera.x, y: this.camera.y, reach: this.camera.visibleWidth() / 2 });
   }
 
@@ -534,6 +539,7 @@ export class DriveScreen {
   }
 
   private handle(events: ExploreEvent[]): void {
+    if (events.length === 0) return;
     const { level } = this.options;
     this.hear(cuesFor(events, (id) => this.session.run.robots.robots.find((robot) => robot.id === id)));
     for (const event of events) {
@@ -940,7 +946,7 @@ export class DriveScreen {
     this.complete = null;
     const { app } = this.options;
     app.ticker.remove(this.tick);
-    window.removeEventListener('resize', this.resize);
+    app.renderer.off('resize', this.resize);
     this.stopVisibility();
     this.controls.destroy();
     this.debug?.element.remove();

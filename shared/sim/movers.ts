@@ -28,6 +28,8 @@ export const MOVER = {
   jumpS: 1,
   /** Less than that, it catches up by running this much faster or slower at most. */
   mostHurry: 0.1,
+  /** With no word from the shared clock for this long, it stops catching up, seconds. */
+  heedS: 1,
   /** The middle of a vehicle this close above a platform is riding it. */
   rideHeight: 2,
 } as const;
@@ -83,6 +85,8 @@ export class Movers {
   private readonly oneWay: OneWay;
   private now = 0;
   private hurry = 0;
+  /** Seconds since the shared clock last said anything. */
+  private unheard = 0;
 
   constructor(world: World, defs: readonly LevelMover[] = []) {
     this.movers = defs.map((def) => ({ def, ...motionAt(def.motion, 0), vx: 0, vy: 0 }));
@@ -103,6 +107,7 @@ export class Movers {
   follow(time: number): boolean {
     const out = time - this.now;
     this.hurry = 0;
+    this.unheard = 0;
     if (Math.abs(out) <= MOVER.jumpS) {
       this.hurry = Math.max(-MOVER.mostHurry, Math.min(MOVER.mostHurry, out));
       return false;
@@ -118,6 +123,8 @@ export class Movers {
 
   /** Call just before the world steps: it sets each platform moving to where it will be. */
   step(dt: number): void {
+    this.unheard += dt;
+    if (this.unheard > MOVER.heedS) this.hurry = 0;
     this.now += dt * (1 + this.hurry);
     this.oneWay.step();
     this.movers.forEach((mover, i) => {

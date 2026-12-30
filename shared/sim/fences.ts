@@ -14,6 +14,7 @@ import { sameStorey, type LevelTower } from '../level/tower.ts';
 import type { LevelFight } from '../level/types.ts';
 import { CATEGORY, type FixtureTag } from './physicsWorld.ts';
 import type { Robot } from './robots/index.ts';
+import { packFor } from './robots/packs.ts';
 
 export const FENCE = {
   halfWidth: 0.2,
@@ -44,27 +45,30 @@ export interface Fence {
 export class Fences {
   readonly fences: Fence[];
   private readonly walls = new Map<string, Body>();
+  private readonly packs = new Map<Fence, readonly Robot[]>();
 
   constructor(
     private readonly world: World,
+    robots: readonly Robot[],
     fights: readonly LevelFight[] = [],
     private readonly tower?: LevelTower,
   ) {
     this.fences = fights.map((fight) => ({ fight, open: false, started: false, left: fight.robots.length }));
-    for (const fight of fights) this.walls.set(fight.id, this.addWall(fight));
+    for (const fence of this.fences) {
+      this.walls.set(fence.fight.id, this.addWall(fence.fight));
+      this.packs.set(fence, packFor(fence.fight, robots));
+    }
   }
 
   /** Looks the packs over. Call once a step, after the robots have moved. */
-  step(robots: readonly Robot[]): FenceEvent[] {
+  step(): FenceEvent[] {
     const events: FenceEvent[] = [];
-    if (this.fences.every((fence) => fence.open)) return events;
-    const states = new Map(robots.map((robot) => [robot.id, robot.state]));
     for (const fence of this.fences) {
       if (fence.open) continue;
       const { id, x, y } = fence.fight;
-      const pack = fence.fight.robots.map((robot) => states.get(robot) ?? 'destroyed');
-      fence.left = pack.filter((state) => state !== 'destroyed').length;
-      if (!fence.started && pack.some((state) => state !== 'asleep' && state !== 'destroyed')) {
+      const left = this.packs.get(fence)!.filter((robot) => robot.state !== 'destroyed');
+      fence.left = left.length;
+      if (!fence.started && left.some((robot) => robot.state !== 'asleep')) {
         fence.started = true;
         events.push({ type: 'fightStarted', id });
       }

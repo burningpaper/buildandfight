@@ -1,8 +1,11 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { meet, closeDevices } from './devices.ts';
 import { pickLevel } from './map.ts';
+import { tapTheWire } from './wire.ts';
 
 const opened: BrowserContext[] = [];
 test.afterEach(async () => {
+  await closeDevices();
   await Promise.all(opened.splice(0).map((context) => context.close()));
 });
 
@@ -158,3 +161,34 @@ test('together: either player picks, and both go to that level', async ({ browse
   await one.reload();
   await expect(one.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
 });
+
+test('together: when the room has gone, a tap on the map still starts the level', async ({ browser }) => {
+  const { one, two, wire } = await bothOnTheMap(browser);
+  await two.close();
+  await wire.hears((m) => m.t === 'room' && m.room.members.some((member) => !member.connected));
+  // What the server says to someone back after their room has closed.
+  wire.tell({ t: 'roomGone', reason: 'notFound' });
+  await pickLevel(one);
+  await expect(one.getByRole('button', { name: 'Back to the map' })).toBeVisible();
+});
+
+test('together: a pick that never arrived can be made again', async ({ browser }) => {
+  const { one, two, wire } = await bothOnTheMap(browser);
+  wire.lose('pickLevel');
+  await pickLevel(one);
+  await expect.poll(() => wire.lost).toBe(1);
+  // Any news of the room: nothing on the map changes, but it can be tapped again.
+  wire.tellRoomAgain();
+  await pickLevel(one);
+  for (const page of [one, two]) await expect(page.getByRole('button', { name: 'Back to the map' })).toBeVisible();
+});
+
+/** Two players on the map, with a hand on Player 1's connection. */
+async function bothOnTheMap(browser: Browser) {
+  const { one, two } = await meet(browser);
+  const wire = await tapTheWire(one);
+  await one.reload();
+  for (const page of [one, two]) await page.getByRole('button', { name: 'Go and explore' }).click();
+  for (const page of [one, two]) await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  return { one, two, wire };
+}

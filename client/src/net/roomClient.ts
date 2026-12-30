@@ -5,6 +5,7 @@
  * After a reconnect the server has a fresh connection with no room, so we
  * join again with the same code. That has to wait until the server knows who
  * we are, so it happens when the server answers our hello with a profile.
+ * Until the room has us back, the connection holds what the room should hear.
  */
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState, Place, RoomMember, RoomState, ServerMessage } from '../../../shared/protocol.ts';
@@ -26,6 +27,8 @@ export class RoomClient {
   you: ProfileId | null = null;
   private readonly listeners = new Set<(update: RoomUpdate) => void>();
   private rejoinCode: string | null = null;
+  /** The connection dropped, and the server hasn't put us back in the room yet. */
+  private away = false;
   private lastPlace: Place = 'garage';
   private lastLevel: LevelId | null = null;
   private lastReady = false;
@@ -46,12 +49,12 @@ export class RoomClient {
       if (Number.isFinite(now)) this.clockAhead = Math.max(this.clockAhead ?? -Infinity, now - Date.now());
       this.room = room;
       this.you = you;
+      if (this.away) this.backInRoom();
       this.emit({ room });
     });
     connection.on('roomGone', ({ reason }) => {
       // A refused rejoin after a reconnect means the room closed while we were away.
-      this.room = null;
-      this.rejoinCode = null;
+      this.forgetRoom();
       this.emit({ room: null, gone: reason });
     });
     connection.on('robots', ({ update, full }) => {
@@ -65,15 +68,32 @@ export class RoomClient {
     });
     connection.onStatus((status) => {
       if (status !== 'closed') return;
-      if (this.room) this.rejoinCode = this.room.code;
       this.clockAhead = null;
+      if (!this.room) return;
+      this.rejoinCode = this.room.code;
+      this.away = true;
+      connection.waitForRoom();
     });
     connection.on('profile', () => {
       if (!this.rejoinCode) return;
       connection.send({ t: 'join', code: this.rejoinCode });
       this.rejoinCode = null;
-      if (this.lastReady || this.lastPlace !== 'garage') this.setReady(this.lastReady, this.lastPlace, this.lastLevel);
     });
+  }
+
+  /** The server took us back. It remembers where we were when the connection dropped, not where we are now. */
+  private backInRoom(): void {
+    this.away = false;
+    this.connection.roomSettled(true);
+    this.setReady(this.lastReady, this.lastPlace, this.lastLevel);
+  }
+
+  private forgetRoom(): void {
+    this.room = null;
+    this.rejoinCode = null;
+    if (!this.away) return;
+    this.away = false;
+    this.connection.roomSettled(false);
   }
 
   /** The time by the server's clock, seconds: the same on both devices. Null until the server has said. */
@@ -108,8 +128,7 @@ export class RoomClient {
 
   /** Out of the room now. Always tells the server, in case a join is still on its way. */
   leave(): void {
-    this.rejoinCode = null;
-    this.room = null;
+    this.forgetRoom();
     this.connection.send({ t: 'leaveRoom' });
   }
 
@@ -190,11 +209,10 @@ export class RoomClient {
     return this.connection.on('hitRobot', ({ hit }) => listener(hit));
   }
 
-  /** Start the level again, for everyone in it. The server tells us both. False if it can't be asked. */
+  /** Start the level again, for everyone in it. The server tells us both. False if it can't be asked just now. */
   restartLevel(level: LevelId, livesGone = false): boolean {
-    if (!this.room || this.connection.status !== 'open') return false;
-    this.connection.send({ t: 'restartLevel', level, ...(livesGone ? { livesGone } : {}) });
-    return true;
+    if (!this.room) return false;
+    return this.connection.send({ t: 'restartLevel', level, ...(livesGone ? { livesGone } : {}) });
   }
 
   onRestart(listener: (restart: { level: LevelId; by: ProfileId; name: string; livesGone?: boolean }) => void): () => void {

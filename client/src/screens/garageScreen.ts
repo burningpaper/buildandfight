@@ -61,6 +61,8 @@ export class GarageScreen implements Screen {
   private undoTimer: ReturnType<typeof setTimeout> | null = null;
   private drag: { part: PartId; ghost: HTMLImageElement | null; startX: number; startY: number; pointer: number } | null = null;
   private suppressClick = false;
+  /** The build is being changed here, and will be drawn once that's done. */
+  private changing = false;
   /** Set while this player is ready and waiting for the other one. */
   private waitingLabel: string | null = null;
   private readonly stopListening: () => void;
@@ -95,6 +97,7 @@ export class GarageScreen implements Screen {
     }
     // The server may send a fresher profile (say, a chest found on another screen).
     this.stopListening = player.onChange((profile) => {
+      if (this.changing) return;
       this.build = profile.build;
       this.root.querySelector('.garage__owner-name')!.textContent = `${profile.name}'s garage`;
       this.render();
@@ -285,16 +288,19 @@ export class GarageScreen implements Screen {
     car.classList.add('is-swapping');
   }
 
+  /** Whoever calls this draws the garage afterwards, once. */
   private change(build: Build): void {
     this.build = build;
+    this.changing = true;
     this.options.player.saveBuild(build);
     this.options.onBuildChanged?.();
+    this.changing = false;
   }
 
   /** Two players: shows "Waiting for …" on the Go button (tap it again to take it back). */
   setWaiting(label: string | null): void {
     this.waitingLabel = label;
-    this.render();
+    if (!this.changing) this.render();
   }
 
   private startAgain(): void {
@@ -346,7 +352,9 @@ export class GarageScreen implements Screen {
   // ------------------------------------------------------------ drag and drop
 
   private startDrag(event: PointerEvent, part: PartId): void {
-    if (!this.options.player.owned().has(part) || event.button > 0) return;
+    // One part at a time, with the first finger down.
+    if (!event.isPrimary || !this.options.player.owned().has(part) || event.button > 0) return;
+    this.drag?.ghost?.remove();
     this.drag = { part, ghost: null, startX: event.clientX, startY: event.clientY, pointer: event.pointerId };
   }
 
@@ -382,9 +390,12 @@ export class GarageScreen implements Screen {
     setTimeout(() => (this.suppressClick = false), 0);
   };
 
-  private readonly onPointerCancel = () => {
-    this.drag?.ghost?.remove();
+  private readonly onPointerCancel = (event: PointerEvent) => {
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.pointer) return;
     this.drag = null;
+    if (!drag.ghost) return; // most often the iPhone's tray being scrolled
+    drag.ghost.remove();
     this.render();
   };
 

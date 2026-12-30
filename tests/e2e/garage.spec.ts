@@ -339,3 +339,75 @@ for (const [width, height] of [[838, 319], [637, 220]] as const) {
     await context.close();
   });
 }
+
+/** What a finger does, told straight to the page: Playwright has only one. */
+const finger = (page: Page, part: string, type: string, pointerId: number, x = 200, y = 300) =>
+  page.locator(`.part-tile[data-part="${part}"]`).dispatchEvent(type, {
+    pointerId, isPrimary: pointerId === 1, pointerType: 'touch', bubbles: true, clientX: x, clientY: y,
+  });
+
+test('a second finger on the tray leaves no part stranded on screen', async ({ page }) => {
+  await openGarage(page);
+  const ghosts = page.locator('.drag-ghost');
+  await finger(page, 'wing', 'pointerdown', 1);
+  await finger(page, 'wing', 'pointermove', 1, 260);
+  await expect(ghosts).toHaveCount(1);
+  await finger(page, 'engine', 'pointerdown', 2);
+  await finger(page, 'engine', 'pointermove', 2, 300);
+  await expect(ghosts).toHaveCount(1);
+  // The other finger going is nothing to do with the part being dragged.
+  await finger(page, 'engine', 'pointercancel', 2);
+  await expect(ghosts).toHaveCount(1);
+  await finger(page, 'wing', 'pointerup', 1, 260);
+  await expect(ghosts).toHaveCount(0);
+});
+
+test('the vehicle is drawn once for each change, and not at all for a swipe of the tray', async ({ page }) => {
+  await openGarage(page);
+  await page.getByRole('button', { name: /^Wing:/ }).click();
+  await page.evaluate(() => {
+    const counted = window as unknown as { drawn: number };
+    counted.drawn = 0;
+    new MutationObserver((records) => (counted.drawn += records.length)).observe(document.querySelector('.garage__car')!, { childList: true });
+  });
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn: number }).drawn);
+  await finger(page, 'wing', 'pointerdown', 1);
+  await finger(page, 'wing', 'pointercancel', 1);
+  expect(await drawn()).toBe(0);
+  await page.getByRole('button', { name: 'Fit the wing to the bonnet' }).click();
+  await expect(page.locator('.part--wing')).toHaveCount(1);
+  expect(await drawn()).toBe(1);
+  await page.getByRole('button', { name: 'Take the wing off the bonnet' }).click();
+  await expect(page.locator('.part--wing')).toHaveCount(0);
+  await expectSaved(page, () => expect(page.locator('.part--wing')).toHaveCount(0, { timeout: 1000 }));
+});
+
+test('nothing is drawn behind the garage, and the next drive still runs', async ({ page }) => {
+  // Counts the canvas being wiped, which starts every drawing of it, even an
+  // empty one. Pixi asks for frames for its own chores too, so those don't count.
+  await page.addInitScript(() => {
+    const counted = window as unknown as { draws: number };
+    counted.draws = 0;
+    const gl = WebGL2RenderingContext.prototype;
+    const clear = gl.clear;
+    gl.clear = function (mask) {
+      counted.draws++;
+      clear.call(this, mask);
+    };
+  });
+  const drawsIn = async (ms: number) => {
+    const count = () => page.evaluate(() => (window as unknown as { draws: number }).draws);
+    const before = await count();
+    await page.waitForTimeout(ms);
+    return (await count()) - before;
+  };
+  await openGarage(page);
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
+  await expect.poll(() => drawsIn(300)).toBeGreaterThan(3);
+  await page.getByRole('button', { name: 'Back to the garage' }).click();
+  await expect.poll(() => drawsIn(300)).toBe(0);
+  await page.getByRole('button', { name: 'Go and explore' }).click();
+  await pickLevel(page);
+  await expect.poll(() => drawsIn(300)).toBeGreaterThan(3);
+});

@@ -1,4 +1,5 @@
 import { pickLevel } from './map.ts';
+import { tapTheWire } from './wire.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { closeDevices, meet, newDevice, openAs } from './devices.ts';
 
@@ -228,4 +229,85 @@ test('starting the level again asks first, then starts it for both', async ({ br
   await expect(one.getByRole('alertdialog')).toBeHidden();
   await expect(one.getByText('Player 1 started the level again')).toBeHidden();
   await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
+});
+
+test('a part fitted while the Wi-Fi is off is still there when it comes back, on every screen', async ({ browser }) => {
+  const { one, two } = await meet(browser);
+  const wire = await tapTheWire(two);
+  await two.reload();
+  await expect(one.getByRole('heading', { name: 'Player 2 is building too' })).toBeVisible();
+  await wire.cut();
+  await expect(one.getByRole('heading', { name: 'Player 2 dropped out' })).toBeVisible();
+
+  const engine = two.locator('.garage__car .part--engine[data-mount="bonnet"]');
+  await expect(engine).toHaveCount(0);
+  await two.getByRole('button', { name: /^Engine:/ }).click();
+  await two.getByRole('button', { name: 'Fit the engine to the bonnet' }).click();
+  await two.waitForTimeout(500); // the garage batches saves for a moment
+  wire.mend();
+  await expect(one.getByRole('heading', { name: 'Player 2 is building too' })).toBeVisible({ timeout: 15_000 });
+  await expect(one.locator('.partner-strip .part--engine[data-mount="bonnet"]')).toHaveCount(1);
+  await expect(engine).toHaveCount(1);
+
+  // And the server has it: a reload asks for nothing else.
+  await two.evaluate(() => localStorage.clear());
+  await two.reload();
+  await expect(engine).toHaveCount(1);
+  await two.getByRole('button', { name: /^Engine:/ }).click();
+  await two.getByRole('button', { name: 'Take the engine off the bonnet' }).click();
+  await expect(one.locator('.partner-strip .part--engine[data-mount="bonnet"]')).toHaveCount(0);
+});
+
+/** The iPad's screen goes off, and comes on again this many seconds later. */
+async function sleepFor(page: Page, seconds: number): Promise<void> {
+  await page.evaluate((ms) => {
+    const show = (state: string) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const now = Date.now;
+    Date.now = () => now() - ms;
+    show('hidden');
+    Date.now = now;
+    show('visible');
+  }, seconds * 1000);
+}
+
+test('an iPad that slept is back in the game at once, and its friend never sees it leave', async ({ browser }) => {
+  const { one, two } = await meet(browser);
+  const friend = await tapTheWire(one);
+  const sleeper = await tapTheWire(two);
+  await one.reload();
+  await two.reload();
+  await expect(one.getByRole('heading', { name: 'Player 2 is building too' })).toBeVisible();
+  await expect(two.getByRole('heading', { name: 'Player 1 is building too' })).toBeVisible();
+  const before = friend.allHeard().length;
+
+  sleeper.goQuiet();
+  await sleepFor(two, 25);
+  await expect(two.getByRole('heading', { name: 'Player 1 is building too' })).toBeVisible();
+  await two.getByRole('button', { name: 'Go and explore' }).click();
+  await expect(one.getByRole('heading', { name: 'Player 2 is ready!' })).toBeVisible();
+  await one.waitForTimeout(500); // the old connection has closed by now
+  const rooms = friend.allHeard().slice(before).flatMap((m) => (m.t === 'room' ? [m.room] : []));
+  expect(rooms.every((room) => room.members.length === 2 && room.members.every((member) => member.connected))).toBe(true);
+});
+
+test('with nothing happening, a drive leaves the page alone', async ({ browser }) => {
+  const { one, two } = await meet(browser);
+  await driveTogether(one, two);
+  await expect(one.locator('.level-cards')).toHaveCount(0, { timeout: 10_000 });
+  const touched = await one.evaluate(async () => {
+    const seen: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const { target, type, attributeName } of records) seen.push(`${(target as Element).className} ${attributeName ?? type}`);
+    });
+    for (const part of ['.health-panel', '.controls', '.partner-arrow']) {
+      observer.observe(document.querySelector(part)!, { subtree: true, childList: true, characterData: true, attributes: true });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    observer.disconnect();
+    return seen;
+  });
+  expect(touched).toEqual([]);
 });

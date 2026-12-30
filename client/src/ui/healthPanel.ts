@@ -26,6 +26,12 @@ export function partsFitted(build: Build): number {
 
 class Pill {
   readonly element = document.createElement('div');
+  private readonly name: HTMLElement;
+  private readonly parts: HTMLElement;
+  private readonly track: HTMLElement;
+  private readonly fill: HTMLElement;
+  private readonly hearts: HTMLElement;
+  private player: PlayerHealth | null = null;
   private shown = -1;
   private livesShown = -1;
 
@@ -35,13 +41,17 @@ class Pill {
       <div class="health-pill__top"><span class="dot"></span><span class="health-pill__name"></span><span class="health-pill__parts"></span></div>
       <div class="health-pill__track" role="meter" aria-valuemin="0" aria-valuemax="${MAX_HEALTH}"><div class="health-pill__fill"></div></div>
       <div class="health-pill__lives" role="img">${HEART.repeat(LIVES)}</div>`;
+    const find = (part: string) => this.element.querySelector<HTMLElement>(`.health-pill__${part}`)!;
+    this.name = find('name');
+    this.parts = find('parts');
+    this.track = find('track');
+    this.fill = find('fill');
+    this.hearts = find('lives');
   }
 
+  /** Called every frame, so the page is only touched when something changes. */
   show(player: PlayerHealth): void {
-    this.element.style.setProperty('--player', player.colour);
-    this.element.querySelector('.health-pill__name')!.textContent = player.name;
-    const parts = partsFitted(player.build);
-    this.element.querySelector('.health-pill__parts')!.textContent = `${parts} part${parts === 1 ? '' : 's'}`;
+    this.showWho(player);
     this.showLives(player);
     const health = Math.round(player.health);
     if (health === this.shown) return;
@@ -52,19 +62,27 @@ class Pill {
       this.element.classList.add('is-hit');
     }
     this.shown = health;
-    this.element.querySelector<HTMLElement>('.health-pill__fill')!.style.width = `${(health / MAX_HEALTH) * 100}%`;
+    this.fill.style.width = `${(health / MAX_HEALTH) * 100}%`;
     this.element.classList.toggle('is-low', health <= 30);
-    const track = this.element.querySelector('.health-pill__track')!;
-    track.setAttribute('aria-valuenow', String(health));
-    track.setAttribute('aria-label', `${player.name}'s health`);
+    this.track.setAttribute('aria-valuenow', String(health));
+  }
+
+  private showWho(player: PlayerHealth): void {
+    const before = this.player;
+    this.player = player;
+    if (before?.name === player.name && before.colour === player.colour && before.build === player.build) return;
+    this.element.style.setProperty('--player', player.colour);
+    this.name.textContent = player.name;
+    this.track.setAttribute('aria-label', `${player.name}'s health`);
+    const parts = partsFitted(player.build);
+    this.parts.textContent = `${parts} part${parts === 1 ? '' : 's'}`;
   }
 
   private showLives({ name, lives }: PlayerHealth): void {
     if (lives === this.livesShown) return;
     this.livesShown = lives;
-    const row = this.element.querySelector('.health-pill__lives')!;
-    row.setAttribute('aria-label', `${name}'s lives: ${lives}`);
-    [...row.children].forEach((heart, i) => heart.classList.toggle('is-lost', i >= lives));
+    this.hearts.setAttribute('aria-label', `${name}'s lives: ${lives}`);
+    [...this.hearts.children].forEach((heart, i) => heart.classList.toggle('is-lost', i >= lives));
   }
 }
 
@@ -81,7 +99,7 @@ export class HealthPanel {
 
   update(mine: PlayerHealth, partner: PlayerHealth | null): void {
     this.mine.show(mine);
-    this.partner.element.hidden = partner === null;
+    if (this.partner.element.hidden !== (partner === null)) this.partner.element.hidden = partner === null;
     if (partner) this.partner.show(partner);
   }
 }

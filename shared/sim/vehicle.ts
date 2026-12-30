@@ -13,68 +13,33 @@
  * A walking robot has none either: its hull is the only fixture, and Legs
  * (legs.ts) hold it up off the ground and walk it along.
  *
+ * Its shapes and pieces are put together in vehicleBody.ts.
+ *
  * Nothing here knows about drawing or input devices; the client reads
  * `pose()` to draw, and tests drive it with `setControls()`.
  */
-import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type Contact, type World } from 'planck';
+import { Vec2, type Body, type World } from 'planck';
 import { countPart, isHelicopter, isWalker, type Build } from '../build.ts';
-import { HELICOPTER_ART, MOUNTS, ORIGIN_ART_Y, WALKER_ART, UNITS_PER_METRE } from '../mounts.ts';
-import { partPlacements } from '../placements.ts';
-import { CHASSIS_MASS_KG, LEGS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, type PartId } from '../parts.ts';
+import { MOUNTS } from '../mounts.ts';
+import type { AxleMountId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
 import { GUST, type Wind } from './gusts.ts';
 import { FLIGHT, Rotor } from './flight.ts';
 import { LEGS, Legs, type FootPose } from './legs.ts';
-import { HoverPad } from './hover.ts';
 import { Bounce } from './bounce.ts';
 import { PROPELLER, Propeller } from './propeller.ts';
 import { WATER, drawnIn, swimAlong, type WaterPush } from './water.ts';
-import { CATEGORY, GROUND_FRICTION, footingBelow, isSandy, touchingSurface, type FixtureTag, type Tread } from './physicsWorld.ts';
+import { footingBelow, isSandy, touchingSurface, type FixtureTag } from './physicsWorld.ts';
+import { normalUnder, onMover, touchesWorld } from './touches.ts';
+import { addHull, addParts, addWheels, artToLocal, carFilter, clawOf, reachOf, skidsBottom, type Frame, type WheelRig } from './vehicleBody.ts';
 
-/** The chassis body's origin, in chassis art units. */
-export const ORIGIN_ART = { x: 320, y: ORIGIN_ART_Y };
-
-/** The buggy body outline from chassis.svg, simplified to a convex shape. */
-const CHASSIS_OUTLINE_ART: [number, number][] = [
-  [70, 204], [98, 178], [250, 172], [390, 172], [544, 204], [562, 236], [554, 262], [78, 262],
-];
-
-/**
- * The helicopter's shapes, traced from flyer.svg and placed as HELICOPTER_ART
- * draws it (1.3× and moved), so they match the picture: the hull, the tail
- * boom, and the skids it lands on.
- */
-function flyerToArt([x, y]: [number, number]): [number, number] {
-  const { body } = HELICOPTER_ART;
-  return [body.x + x * 1.3, body.y + y * 1.3];
-}
-const HULL_FLYER: [number, number][] = [[112, 146], [200, 98], [318, 92], [396, 156], [330, 204], [176, 204]];
-const TAIL_FLYER: [number, number][] = [[12, 72], [44, 66], [130, 112], [130, 150], [34, 126]];
-const SKIDS_FLYER: [number, number][] = [[84, 230], [336, 230], [336, 240], [84, 240]];
-const HULL_ART = HULL_FLYER.map(flyerToArt);
-const TAIL_ART = TAIL_FLYER.map(flyerToArt);
-const SKIDS_ART = SKIDS_FLYER.map(flyerToArt);
-/** Skids slide a little on the ground rather than gripping like tyres. */
-const SKID_FRICTION = 0.5;
-
-/** The walking robot's hull, traced from walker-hull.svg where WALKER_ART draws it. */
-const WALKER_HULL_ART: [number, number][] = [
-  [132, 149], [150, 106], [228, 77], [396, 77], [474, 106], [492, 149], [468, 235], [156, 235],
-];
-/** Slippery, so its hull slides up the face of a step instead of catching on it. */
-const WALKER_FRICTION = 0.1;
+export { CLAW_IN_ART, ORIGIN_ART } from './vehicleBody.ts';
 
 /** On its roof, a car's middle is no higher than this above what it lies on, metres. */
 const ROOF_REACH_M = 3;
 
 /** Parked on something that moves, a car can keep up with it speeding up this much, m/s². */
 const RIDING_BRAKE = 9;
-
-/** Between the jaws, in grab.svg. */
-export const CLAW_IN_ART = { x: 0.8, y: 0.48 };
-
-/** Parts' collision boxes are a little smaller than their art, so they don't snag. */
-const PART_BOX_SCALE = 0.85;
 
 export interface Controls {
   left: boolean;
@@ -115,49 +80,13 @@ export interface VehiclePose {
   feet?: FootPose[];
 }
 
-/** Converts a point in chassis art units to chassis-local metres (y up). */
-export function artToLocal(x: number, y: number): Vec2 {
-  return new Vec2((x - ORIGIN_ART.x) / UNITS_PER_METRE, (ORIGIN_ART.y - y) / UNITS_PER_METRE);
-}
-
-function polygonArea(points: Vec2[]): number {
-  let twice = 0;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i]!;
-    const b = points[(i + 1) % points.length]!;
-    twice += a.x * b.y - b.x * a.y;
-  }
-  return Math.abs(twice) / 2;
-}
-
 function normaliseAngle(angle: number): number {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
-interface WheelRig {
-  mount: AxleMountId;
-  tread: Tread;
-  body: Body;
-  joint: WheelJoint;
-  restLocalY: number;
-  /**
-   * The plain wheel's radius over this one's. A bigger paddle or spiked wheel spins
-   * this much slower, with this much more torque, so it drives at the same
-   * speed and pull as a wheel on ordinary ground.
-   */
-  gearing: number;
-  /** Set for a hover pad: what carries it over a gap. */
-  hover: HoverPad | null;
-}
-
-/** What an axle's part rolls on. */
-function treadOf(part: PartId | undefined): Tread {
-  return part === 'paddle' || part === 'spikes' || part === 'hover' || part === 'ball' ? part : 'wheel';
-}
-
 export class Vehicle {
   readonly chassis: Body;
-  private readonly wheels: WheelRig[] = [];
+  private readonly wheels: WheelRig[];
   private readonly engines: number;
   private readonly wings: number;
   private readonly hasBooster: boolean;
@@ -197,138 +126,18 @@ export class Vehicle {
     this.wings = countPart(build, 'wing');
     this.hasBooster = build.parts.back === 'booster';
     this.canHop = Object.values(build.springs).some(Boolean);
-    const grab = partPlacements(build).find((p) => p.part === 'grab')?.rect;
-    this.claw = grab ? artToLocal(grab.x + grab.w * CLAW_IN_ART.x, grab.y + grab.h * CLAW_IN_ART.y) : null;
-
-    const filter = {
-      filterGroupIndex: groupIndex,
-      filterCategoryBits: CATEGORY.car,
-      filterMaskBits: CATEGORY.ground | CATEGORY.prop | CATEGORY.boss | CATEGORY.mover,
-    };
+    this.claw = clawOf(build);
 
     this.chassis = world.createBody({ type: 'dynamic', position: new Vec2(spawn.x, spawn.y) });
-    if (isHelicopter(build)) {
-      this.addHelicopterBody(filter);
-      const skidsY = artToLocal(0, Math.max(...SKIDS_ART.map(([, y]) => y))).y;
-      this.rotor = new Rotor(this.chassis, world, tuning, this.engines, skidsY, build.parts.rotor === 'turbo');
-    } else {
-      const walker = isWalker(build);
-      const outline = (walker ? WALKER_HULL_ART : CHASSIS_OUTLINE_ART).map(([x, y]) => artToLocal(x, y));
-      this.chassis.createFixture(new Polygon(outline), {
-        ...filter,
-        density: (CHASSIS_MASS_KG + (walker ? LEGS_MASS_KG : 0)) / polygonArea(outline),
-        friction: walker ? WALKER_FRICTION : 0.6,
-        userData: { kind: 'car', owner, id: 'chassis' } satisfies FixtureTag,
-      });
-    }
-
-    for (const { part, rect, mount } of partPlacements(build)) {
-      if (isRolling(part)) continue;
-      const hw = (rect.w / 2 / UNITS_PER_METRE) * PART_BOX_SCALE;
-      const hh = (rect.h / 2 / UNITS_PER_METRE) * PART_BOX_SCALE;
-      const centre = artToLocal(rect.x + rect.w / 2, rect.y + rect.h / 2);
-      this.chassis.createFixture(new Box(hw, hh, centre), {
-        ...filter,
-        density: PARTS[part].massKg / (4 * hw * hh),
-        friction: isWalker(build) ? WALKER_FRICTION : 0.6,
-        userData: { kind: 'car', owner, id: `${part}@${mount}` } satisfies FixtureTag,
-      });
-      if (part === 'drill' || part === 'saw') this.addBiteSensor(part, hw, hh, centre, filter);
-    }
-
-    for (const mount of ['rearAxle', 'frontAxle'] as const) {
-      if (!isRolling(build.parts[mount])) continue;
-      this.wheels.push(this.addWheel(mount, filter));
-    }
+    const frame: Frame = { world, chassis: this.chassis, build, tuning, owner, filter: carFilter(groupIndex) };
+    addHull(frame);
+    if (isHelicopter(build)) this.rotor = new Rotor(this.chassis, world, tuning, this.engines, skidsBottom(), build.parts.rotor === 'turbo');
+    addParts(frame);
+    this.wheels = addWheels(frame, this.driveTorque());
     const balls = this.wheels.filter((w) => w.tread === 'ball').length;
     if (balls > 0) this.bounce = new Bounce(balls / 2, tuning);
     if (countPart(build, 'propeller') > 0) this.propeller = new Propeller(this.chassis, world, tuning);
-    if (isWalker(build)) this.legs = new Legs(this.chassis, world, tuning, this.engines, this.reach());
-  }
-
-  /** How far its hull and parts stick out from its middle, metres. */
-  private reach(): { back: number; front: number; below: number } {
-    const points = WALKER_HULL_ART.map(([x, y]) => artToLocal(x, y));
-    for (const { rect } of partPlacements(this.build)) points.push(artToLocal(rect.x, rect.y + rect.h), artToLocal(rect.x + rect.w, rect.y));
-    const hullBottom = artToLocal(0, WALKER_ART.hull.y + WALKER_ART.hull.h).y;
-    return {
-      back: -Math.min(...points.map((p) => p.x)),
-      front: Math.max(...points.map((p) => p.x)),
-      below: -Math.min(hullBottom, ...points.map((p) => p.y)),
-    };
-  }
-
-  /** The hull (with the rotor's weight), the tail boom and the skids. */
-  private addHelicopterBody(filter: object): void {
-    const turbo = this.build.parts.rotor === 'turbo' ? PARTS.turbo.massKg : 0;
-    const hull = HULL_ART.map(([x, y]) => artToLocal(x, y));
-    const tail = TAIL_ART.map(([x, y]) => artToLocal(x, y));
-    const skids = SKIDS_ART.map(([x, y]) => artToLocal(x, y));
-    const shapes: [string, Vec2[], number, number][] = [
-      ['chassis', hull, (CHASSIS_MASS_KG * 0.85 + ROTOR_MASS_KG + turbo) / polygonArea(hull), 0.6],
-      ['tail', tail, (CHASSIS_MASS_KG * 0.1) / polygonArea(tail), 0.6],
-      ['skids', skids, (CHASSIS_MASS_KG * 0.05) / polygonArea(skids), SKID_FRICTION],
-    ];
-    for (const [id, points, density, friction] of shapes) {
-      this.chassis.createFixture(new Polygon(points), {
-        ...filter,
-        density,
-        friction,
-        userData: { kind: 'car', owner: this.owner, id } satisfies FixtureTag,
-      });
-    }
-  }
-
-  /**
-   * The drill "works by itself on contact" (spec §6). Its box rarely presses
-   * into a gentle rock pile, so a sensor a little bigger than the drill, mostly
-   * forward and down, decides what it is touching. Sensors push nothing. A saw
-   * blade has one too, for robots, logs and vines.
-   */
-  private addBiteSensor(part: 'drill' | 'saw', hw: number, hh: number, centre: Vec2, filter: object): void {
-    const reach = DRILL_SENSOR_REACH;
-    const sensorCentre = new Vec2(centre.x + reach / 2, centre.y - reach / 2);
-    this.chassis.createFixture(new Box(hw + reach / 2, hh + reach / 2, sensorCentre), {
-      ...filter,
-      isSensor: true,
-      density: 0,
-      userData: { kind: 'car', owner: this.owner, id: `${part}-sensor` } satisfies FixtureTag,
-    });
-  }
-
-  private addWheel(mount: AxleMountId, filter: object): WheelRig {
-    const { tuning } = this;
-    const axle = MOUNTS.mounts[mount];
-    const local = artToLocal(axle.x, axle.y);
-    const position = this.chassis.getWorldPoint(local);
-    const body = this.world.createBody({ type: 'dynamic', position });
-    const tread = treadOf(this.build.parts[mount]);
-    const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM, ball: tuning.ballRadiusM }[tread];
-    const springMass = this.build.springs[mount] ? PARTS.spring.massKg : 0;
-    body.createFixture(new Circle(r), {
-      ...filter,
-      density: (PARTS[tread].massKg + springMass) / (Math.PI * r * r),
-      // Planck mixes friction as sqrt(a * b); this makes the mix equal tyreGrip.
-      friction: (tuning.tyreGrip * tuning.tyreGrip) / GROUND_FRICTION,
-      userData: { kind: 'wheel', owner: this.owner, id: mount, tread } satisfies FixtureTag,
-    });
-    const joint = this.world.createJoint(
-      new WheelJoint(
-        {
-          enableMotor: true,
-          motorSpeed: 0,
-          maxMotorTorque: this.driveTorque(),
-          frequencyHz: tuning.suspensionHz,
-          dampingRatio: tuning.suspensionDamping,
-        },
-        this.chassis,
-        body,
-        position,
-        new Vec2(0, 1),
-      ),
-    ) as WheelJoint;
-    const hover = tread === 'hover' ? new HoverPad(body, this.world, tuning) : null;
-    return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r, hover };
+    if (isWalker(build)) this.legs = new Legs(this.chassis, world, tuning, this.engines, reachOf(build));
   }
 
   /** Motor torque per wheel: more engines, more climbing power. */
@@ -401,6 +210,12 @@ export class Vehicle {
       return;
     }
     if (pressed && this.hasBooster) this.boostTimeLeft = this.tuning.boosterSeconds;
+  }
+
+  /** Not boosting, and charged: a boost doesn't carry on after coming back at a flag. */
+  freshBooster(): void {
+    this.boostTimeLeft = 0;
+    this.rechargeTimeLeft = 0;
   }
 
   isBoosting(): boolean {
@@ -673,6 +488,12 @@ export class Vehicle {
     this.legs?.reset();
   }
 
+  /** Just where its middle is. `pose()` works out a good deal more, so it's for drawing and for the other device. */
+  at(): { x: number; y: number } {
+    const { x, y } = this.chassis.getPosition();
+    return { x, y };
+  }
+
   pose(): VehiclePose {
     const p = this.chassis.getPosition();
     const v = this.chassis.getLinearVelocity();
@@ -763,44 +584,4 @@ export class Vehicle {
 
 function isSensor(tag: FixtureTag | undefined, owner: string, part: 'drill' | 'saw'): boolean {
   return tag?.kind === 'car' && tag.owner === owner && tag.id === `${part}-sensor`;
-}
-
-/** How far past its box the drill can feel, in metres. */
-const DRILL_SENSOR_REACH = 0.35;
-
-/** The body's touches with anything that isn't a car. */
-function* worldTouches(body: Body): Generator<Contact> {
-  for (let edge = body.getContactList(); edge; edge = edge.next) {
-    const contact = edge.contact;
-    // A platform being passed through from below isn't touched.
-    if (!contact.isTouching() || !contact.isEnabled()) continue;
-    const other = contact.getFixtureA().getBody() === body ? contact.getFixtureB() : contact.getFixtureA();
-    const tag = other.getUserData() as FixtureTag | undefined;
-    if (tag?.kind === 'ground' || tag?.kind === 'prop') yield contact;
-  }
-}
-
-function onMover(body: Body): boolean {
-  for (const contact of worldTouches(body)) {
-    if ([contact.getFixtureA(), contact.getFixtureB()].some((f) => (f.getUserData() as FixtureTag | null)?.deck)) return true;
-  }
-  return false;
-}
-
-function touchesWorld(body: Body): boolean {
-  return !worldTouches(body).next().done;
-}
-
-/** Which way the most level thing under a wheel faces, or null if it touches nothing. */
-function normalUnder(wheel: Body): Vec2 | null {
-  let best: Vec2 | null = null;
-  for (const contact of worldTouches(wheel)) {
-    const manifold = contact.getWorldManifold(null);
-    if (!manifold) continue;
-    // Planck's normal points from fixture A to fixture B; this one points at the wheel.
-    const towards = contact.getFixtureB().getBody() === wheel ? 1 : -1;
-    const normal = new Vec2(manifold.normal.x * towards, manifold.normal.y * towards);
-    if (!best || normal.y > best.y) best = normal;
-  }
-  return best;
 }

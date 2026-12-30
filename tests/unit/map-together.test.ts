@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapView, newPick } from '../../client/src/game/mapTogether.ts';
+import { mapView, newPick, restartReachesWinners } from '../../client/src/game/mapTogether.ts';
 import type { RoomMember } from '../../shared/protocol.ts';
 import { emptyBuild } from '../../shared/build.ts';
 
@@ -67,5 +67,20 @@ describe('following a pick', () => {
 
   it('has nothing to follow before anyone picks', () => {
     expect(newPick(null, 0)).toBeNull();
+  });
+});
+
+describe('the level started again while your win card is up', () => {
+  it("leaves you your win when it's the other player's doing", () => {
+    expect(restartReachesWinners('green-hills', false)).toBe(false);
+  });
+
+  it('takes you along when you asked for it', () => {
+    expect(restartReachesWinners('green-hills', true)).toBe(true);
+  });
+
+  it("is a new boss fight for both, whoever tapped Play again", () => {
+    expect(restartReachesWinners('clankosaurus', false)).toBe(true);
+    expect(restartReachesWinners('clankosaurus', true)).toBe(true);
   });
 });

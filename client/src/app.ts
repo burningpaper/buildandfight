@@ -21,6 +21,8 @@ export class App {
   readonly sounds = new SoundPlayer();
   player: ProfileClient | null = null;
   private screen: Screen | null = null;
+  /** Counts the screens asked for, so one that loads slowly can tell it's been overtaken. */
+  private asked = 0;
 
   constructor(
     readonly pixi: Application,
@@ -30,6 +32,7 @@ export class App {
     this.sounds.install();
     onVisibilityChange((visible) => {
       if (visible) this.connection.wake();
+      else this.connection.hidden();
     });
   }
 
@@ -46,15 +49,29 @@ export class App {
     return this.player;
   }
 
-  /** Swaps to a new screen. `make` builds it after the old one is gone. */
-  async show(make: () => Screen | Promise<Screen>): Promise<void> {
+  /**
+   * Swaps to a new screen. `make` builds it after the old one is gone. One
+   * that has to load first asks `wanted` before it builds anything: another
+   * screen may have been asked for meanwhile, and only the newest may stay.
+   */
+  async show(make: (wanted: () => boolean) => Screen | Promise<Screen | null>): Promise<void> {
+    const turn = ++this.asked;
+    const wanted = () => turn === this.asked;
     this.screen?.destroy();
     this.screen = null;
     this.ui.replaceChildren();
+    // Only a drive draws on the canvas, and it starts the ticker again itself.
     this.pixi.canvas.hidden = true;
+    this.pixi.ticker.stop();
     try {
-      this.screen = await make();
+      const screen = await make(wanted);
+      if (wanted()) this.screen = screen;
+      else screen?.destroy();
     } catch (error) {
+      if (!wanted()) {
+        console.warn('[app] a screen nobody was waiting for any more failed to open', error);
+        return;
+      }
       console.error('[app] a screen failed to open', error);
       this.ui.innerHTML = `<section class="boot"><h1 class="boot__title">Oops!</h1><p class="boot__line">Something went wrong. Try reloading the page.</p></section>`;
     }

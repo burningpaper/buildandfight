@@ -209,7 +209,7 @@ export class ExploreRun {
     this.wreckingBalls = new WreckingBalls(data.wreckingBalls);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower);
-    this.fences = new Fences(this.world, data.fights, data.tower);
+    this.fences = new Fences(this.world, this.robots.robots, data.fights, data.tower);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
     this.hazards = new Hazards(this.world, data.hazards);
     this.marbles = new Marbles(this.world, data.marbleRuns);
@@ -297,6 +297,8 @@ export class ExploreRun {
     this.passCheckpoints(events);
     this.reachGate(events);
     this.watchForStuck(controls);
+    // Blown up this very step, it's gone already: falling too would bring it straight back, or cost a second life.
+    if (this.wrecked) return events;
     this.sink(dt, events);
     this.fallIntoClouds(events);
     this.fallIntoWater(events);
@@ -304,14 +306,14 @@ export class ExploreRun {
     this.hangOffATrain(dt, events);
     this.riseLava(dt, events);
     this.liftOntoArena();
-    if (this.car.pose().y < this.data.bounds.bottom) events.push(this.wreck());
+    if (this.car.at().y < this.data.bounds.bottom) events.push(this.wreck());
     return events;
   }
 
   /** The robots and the boss take their turn, against everyone in the level. */
   private fight(dt: number, events: ExploreEvent[]): void {
     const preys = [this.prey(events), ...this.partners];
-    events.push(...(this.boss?.step(dt, preys) ?? []), ...this.robots.step(dt, preys), ...this.fences.step(this.robots.robots));
+    events.push(...(this.boss?.step(dt, preys) ?? []), ...this.robots.step(dt, preys), ...this.fences.step());
   }
 
   /** Beating the boss, whoever landed the last hit, finishes the arena. Happens once per run. */
@@ -392,13 +394,14 @@ export class ExploreRun {
     this.sea.letGo();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
+    this.car.freshBooster();
     this.resetStuck();
     return { type: 'respawned' };
   }
 
   /** Everything the cannon can aim at right now. */
   targets(): Target[] {
-    const car = this.car.pose();
+    const car = this.car.at();
     const robots = this.robots.targets(car);
     return [...this.practiceTargets, ...robots, ...(this.boss?.targets() ?? []), ...this.hazards.targets(), ...this.marbles.targets(car, robots), ...this.signals.targets()];
   }
@@ -406,13 +409,13 @@ export class ExploreRun {
   /** The same, but for what's on another floor of a tower: aiming at that only shoots the ceiling. */
   private inTheOpen(): Target[] {
     const { tower } = this.data;
-    const { y } = this.car.pose();
+    const { y } = this.car.at();
     return tower ? this.targets().filter((target) => sameStorey(tower, y, target.y)) : this.targets();
   }
 
   /** The car as the robots see it. Its hurts land in `events`. */
   private prey(events: ExploreEvent[]): Prey {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     const chassis = this.car.chassis;
     return {
       id: this.owner,
@@ -445,7 +448,7 @@ export class ExploreRun {
    */
   private liftOntoArena(): void {
     if (!this.boss || this.wrecked) return;
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     if (groundBelow(this.world, x, y, LOOK_DOWN_M) !== null) return;
     const floor = groundBelow(this.world, x, y + LOOK_DOWN_M, LOOK_DOWN_M);
     if (floor !== null) this.car.placeAt({ x, y: floor + LIFT_M });
@@ -462,7 +465,7 @@ export class ExploreRun {
    */
   heightOffGround(): number {
     if (this.car.rotor || !this.data.physics) return this.height();
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     const footing = footingBelow(this.world, x, y, LOOK_DOWN_M);
     return footing === null ? LOOK_DOWN_M : y - footing.y;
   }
@@ -596,7 +599,7 @@ export class ExploreRun {
 
   /** Chest rule 2: touching a chest you haven't opened opens it. Once only. */
   private touchChests(events: ExploreEvent[]): void {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     for (const chest of this.data.chests) {
       if (this.openedChests.has(chest.id)) continue;
       const above = y - chest.y;
@@ -609,7 +612,7 @@ export class ExploreRun {
   }
 
   private passCheckpoints(events: ExploreEvent[]): void {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     const checkpoints = this.data.checkpoints;
     for (let i = this.checkpointIndex + 1; i < checkpoints.length; i++) {
       const checkpoint = checkpoints[i]!;
@@ -631,7 +634,7 @@ export class ExploreRun {
   private reachGate(events: ExploreEvent[]): void {
     const { gate } = this.data;
     if (this.done || !gate) return;
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     if (x >= gate.x - GATE_REACH_X && y > gate.y - CHECKPOINT_BELOW_Y) {
       this.done = true;
       events.push({ type: 'levelFinished' });
@@ -651,7 +654,7 @@ export class ExploreRun {
 
   /** The wind carries the car along, if it is in a gust; so does the water. */
   private blow(dt: number): void {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     const wind = this.gusts.step(dt, x, y);
     if (wind) this.car.blow(wind);
     const water = this.sea.push(this.movers.time, x, y, this.steer !== 0);
@@ -664,13 +667,13 @@ export class ExploreRun {
    */
   private fallIntoClouds(events: ExploreEvent[]): void {
     const { cloudSeaY } = this.data;
-    if (cloudSeaY === undefined || this.car.pose().y > cloudSeaY) return;
+    if (cloudSeaY === undefined || this.car.at().y > cloudSeaY) return;
     events.push({ type: 'fell' }, this.respawn());
   }
 
   /** Whispering Woods' rivers do the same. */
   private fallIntoWater(events: ExploreEvent[]): void {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     const pool = this.data.water?.find(({ from, to }) => x > from && x < to);
     if (!pool || y > pool.y) return;
     events.push({ type: 'splashed', x, y: pool.y }, this.respawn());
@@ -678,7 +681,7 @@ export class ExploreRun {
 
   /** Between two trains, or off a tower: the same again. */
   private dropOff(events: ExploreEvent[]): void {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     const drop = this.data.drops?.find((d) => x > d.from && x < d.to && y < d.y && y > (d.low ?? -Infinity));
     if (drop) events.push({ type: 'dropped', x, y }, this.respawn());
   }
@@ -709,7 +712,7 @@ export class ExploreRun {
    * somewhere else altogether, and whoever was riding one is put back at the flag.
    */
   keepTime(sharedSeconds: number): ExploreEvent[] {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     const riding = !this.wrecked && this.movers.under(x, y) !== null;
     return this.movers.follow(sharedSeconds) && riding ? [this.backToCheckpoint()] : [];
   }
@@ -718,24 +721,24 @@ export class ExploreRun {
   private weights(): Load[] {
     const others = this.partners.filter((p) => p.alive()).map(({ x, y }) => ({ x, y, massKg: ORDINARY_CAR_KG }));
     if (this.wrecked) return others;
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     return [{ x, y, massKg: this.car.totalMass() }, ...others];
   }
 
   /** Pillars crack under either player's car. */
   private crumble(dt: number, events: ExploreEvent[]): void {
-    events.push(...this.pillars.step(dt, [this.car.pose(), ...this.partners.filter((p) => p.alive())]));
+    events.push(...this.pillars.step(dt, [this.car.at(), ...this.partners.filter((p) => p.alive())]));
   }
 
   /** Touching the lava: straight back at the last flag, as with the clouds. */
   private riseLava(dt: number, events: ExploreEvent[]): void {
-    const flows = this.lava.step(dt, this.car.pose());
+    const flows = this.lava.step(dt, this.car.at());
     events.push(...flows);
     if (flows.some((e) => e.type === 'lavaTouched')) events.push(this.respawn());
   }
 
   private watchForStuck(controls: Controls): void {
-    const { x, y } = this.car.pose();
+    const { x, y } = this.car.at();
     // Held up by a fence isn't stuck: there's a fight to finish.
     const atFence = controls.right && this.fences.holdingUp(x, y) !== null;
     const pushing = (controls.left || controls.right) && !atFence;
@@ -743,7 +746,7 @@ export class ExploreRun {
   }
 
   private resetStuck(): void {
-    this.stuckSince = { x: this.car.pose().x, time: this.time };
+    this.stuckSince = { x: this.car.at().x, time: this.time };
   }
 }
 

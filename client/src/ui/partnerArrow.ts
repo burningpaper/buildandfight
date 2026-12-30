@@ -34,6 +34,8 @@ const ARROW_TOP = 122;
 
 export class PartnerArrow {
   readonly element = document.createElement('div');
+  private readonly pointer: SVGElement;
+  private shown: EdgePoint | null = null;
 
   constructor() {
     this.element.className = 'partner-arrow';
@@ -42,6 +44,7 @@ export class PartnerArrow {
     this.element.innerHTML = `
       <svg class="partner-arrow__point" viewBox="0 0 40 40"><path d="M8 8L34 20L8 32L14 20Z" fill="currentColor" stroke="#141a33" stroke-width="3" stroke-linejoin="round"/></svg>
       <span class="partner-arrow__name"></span>`;
+    this.pointer = this.element.querySelector('.partner-arrow__point')!;
   }
 
   setPartner(name: string, colour: string): void {
@@ -49,12 +52,15 @@ export class PartnerArrow {
     this.element.querySelector('.partner-arrow__name')!.textContent = name;
   }
 
-  /** Points at the partner's screen position; hides when they're on screen (or `null`). */
+  /** Points at the partner's screen position; hides when they're on screen (or `null`). Called every frame. */
   update(screen: { x: number; y: number } | null, width: number, height: number): void {
     const point = screen ? edgePoint(screen.x, screen.y, width, height, ARROW_MARGIN, ARROW_TOP) : null;
+    const { shown } = this;
+    if (point?.x === shown?.x && point?.y === shown?.y && point?.angle === shown?.angle) return;
+    this.shown = point;
     this.element.hidden = point === null;
     if (!point) return;
     this.element.style.transform = `translate(${point.x}px, ${point.y}px)`;
-    this.element.querySelector<SVGElement>('.partner-arrow__point')!.style.transform = `rotate(${point.angle}rad)`;
+    this.pointer.style.transform = `rotate(${point.angle}rad)`;
   }
 }

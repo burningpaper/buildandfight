@@ -21,7 +21,7 @@ import { App } from './app.ts';
 import { DriveScreen } from './game/driveScreen.ts';
 import { LevelProgress } from './game/levelProgress.ts';
 import { GarageReady } from './game/garageReady.ts';
-import { mapView, newPick } from './game/mapTogether.ts';
+import { mapView, newPick, restartReachesWinners } from './game/mapTogether.ts';
 import { clearResume, loadResume, saveResume, type Resume } from './net/resume.ts';
 import { createPixiStage } from './render/pixiStage.ts';
 import { GarageScreen } from './screens/garageScreen.ts';
@@ -195,7 +195,8 @@ function showMap(app: App, id: ProfileId): void {
     const map = new MapScreen({
       ui: app.ui,
       view: mapView(player.profile.finishedLevels, room.partner()),
-      onPick: (level) => room.pickLevel(level),
+      // The room may have closed while we looked at the map: then there's nobody to ask.
+      onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
       onGarage: () => showGarage(app, id),
     });
     const refresh = () => map.update(mapView(player.profile.finishedLevels, room.partner()));
@@ -261,7 +262,7 @@ function showDrive(app: App, notice?: string): void {
   app.room.setReady(false, 'level', level);
   remember(app, player.id, 'level');
   const next = nextLevel(level);
-  void app.show(() =>
+  void app.show((wanted) =>
     DriveScreen.create({
       app: app.pixi,
       ui: app.ui,
@@ -312,7 +313,7 @@ function showDrive(app: App, notice?: string): void {
         if (!app.room.restartLevel(level)) restartDrive(app, level);
       },
       notice: notice ?? why,
-    }),
+    }, wanted),
   );
 }
 
@@ -351,6 +352,10 @@ async function boot(): Promise<void> {
       return;
     }
     if (me?.place !== 'level' || me.level !== level || level !== currentLevel) return;
+    if (won && !restartReachesWinners(level, by === me.profile)) {
+      showMap(app, me.profile);
+      return;
+    }
     restartDrive(app, level, by === me.profile ? undefined : `${name} started the level again`);
   });
   const resume = loadResume();

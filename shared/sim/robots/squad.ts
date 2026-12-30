@@ -18,9 +18,6 @@ import type { LevelFight } from '../../level/types.ts';
 import { FIGHTING } from './fighting.ts';
 import { moveBullets, type Bullet } from './bullets.ts';
 import { ROCKET, moveRockets, type Rocket } from './rockets.ts';
-
-/** After its launch, a rocket climbs for about this long before it turns on the car. */
-const ROCKET_CLIMB_SECONDS = 0.3;
 import { carBox, overlaps } from './boxes.ts';
 import { groundNear } from './ground.ts';
 import {
@@ -42,6 +39,7 @@ import {
 } from './kinds.ts';
 import { Magnets } from './magnet.ts';
 import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './medium.ts';
+import { Packs, isLiving } from './packs.ts';
 import { buzzbolt, zipbug } from './small.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
 import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
@@ -57,6 +55,9 @@ import {
   type RobotEvent,
   type RobotPlacement,
 } from './types.ts';
+
+/** After its launch, a rocket climbs for about this long before it turns on the car. */
+const ROCKET_CLIMB_SECONDS = 0.3;
 
 const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball, blockhead, snapjaw };
 
@@ -106,8 +107,9 @@ export class RobotSquad {
   private readonly blocks = new Map<string, Body>();
   private readonly magnets = new Magnets();
   private events: RobotEvent[] = [];
-  /** How often each fight has been lost, by its fence. */
-  private readonly fightsLost = new Map<string, number>();
+  /** Robots the boss has just called in, to be told of in the squad's next step. */
+  private calledIn: RobotEvent[] = [];
+  private readonly packs: Packs;
   /** Hunting: seconds until another robot may attack, or bite. */
   private readonly quietFor = { attack: 0, bite: 0 };
   /** Rockets' ids start with this: different on each device, so no two share an id. */
@@ -130,6 +132,7 @@ export class RobotSquad {
     private readonly tower?: LevelTower,
   ) {
     this.robots = placements.map((p) => this.place(p));
+    this.packs = new Packs(fights, this.robots, tower);
   }
 
   /**
@@ -201,16 +204,38 @@ export class RobotSquad {
 
   /** One step for everyone in the level: `cars` holds every player there, wrecked or not. */
   step(dt: number, cars: readonly Prey[]): RobotEvent[] {
-    this.events = [];
+    this.events = this.calledIn;
+    this.calledIn = [];
     if (cars.length === 0) return this.events;
     const preys = this.hunting ? cars.map(hitHarder) : cars;
     if (!this.leading) return this.followStep(dt, preys);
     this.toughenFor(preys.length);
-    this.wakePacks(preys);
+    this.packs.wakeTogether(preys, (robot) => this.wake(robot));
     this.quietFor.attack -= dt;
     this.quietFor.bite -= dt;
-    const shut = this.shutFences();
-    const shared: Omit<BrainContext, 'prey' | 'fences'> = {
+    const shut = this.packs.shutFences();
+    const context = this.contextFor(dt, preys);
+    for (const robot of this.living()) {
+      context.prey = this.watch(robot, preys);
+      context.fences = this.packs.roomFor(robot, shut);
+      if (!this.magnets.hold(robot, preys, context)) BRAINS[robot.kind](robot, context);
+      stayBetween(robot, context.fences);
+      boingoRecovers(robot);
+    }
+    for (const prey of preys) this.drill(dt, prey);
+    this.rams(dt, preys);
+    moveRockets(this.rockets, dt, this.world, preys, this.events);
+    moveBullets(this.bullets, dt, this.world, preys);
+    this.magnets.pull(this.pickups, preys, dt);
+    this.collectPickups(preys);
+    return this.events;
+  }
+
+  /** What the robots' brains are told this step. One is shared by them all: `prey` and `fences` are filled in for each robot in turn. */
+  private contextFor(dt: number, preys: readonly Prey[]): BrainContext {
+    return {
+      prey: preys[0]!,
+      fences: { left: -Infinity, right: Infinity },
       hunting: this.hunting,
       mayAttack: () => this.takeTurn('attack', FIGHTING.secondsBetweenAttacks),
       mayBite: () => this.takeTurn('bite', FIGHTING.secondsBetweenBites),
@@ -224,20 +249,6 @@ export class RobotSquad {
       bullets: this.bullets,
       damage: (robot, amount) => this.damage(robot, amount),
     };
-    for (const robot of this.living()) {
-      const prey = this.watch(robot, preys);
-      const fences = betweenFences(robot, shut, this.fights);
-      if (!this.magnets.hold(robot, preys, shared)) BRAINS[robot.kind](robot, { ...shared, prey, fences });
-      stayBetween(robot, fences);
-      boingoRecovers(robot);
-    }
-    for (const prey of preys) this.drill(dt, prey);
-    this.rams(dt, preys);
-    moveRockets(this.rockets, dt, this.world, preys, this.events);
-    moveBullets(this.bullets, dt, this.world, preys);
-    this.magnets.pull(this.pickups, preys, dt);
-    this.collectPickups(preys);
-    return this.events;
   }
 
   // ---------------------------------------------------------------- waking
@@ -282,23 +293,6 @@ export class RobotSquad {
     return true;
   }
 
-  /** Where the fences still shut are, left to right. */
-  private shutFences(): number[] {
-    if (!this.hunting) return [];
-    const standing = new Set(this.living().map((r) => r.id));
-    return this.fights.filter((fight) => fight.robots.some((id) => standing.has(id))).map((fight) => fight.x);
-  }
-
-  /** One of a pack awake wakes them all, and so does a car at their fence: nobody sleeps through a fight. */
-  private wakePacks(preys: readonly Prey[]): void {
-    for (const { x, y, robots } of this.fights) {
-      const pack = this.living().filter((r) => robots.includes(r.id));
-      if (!pack.some((r) => r.state === 'asleep')) continue;
-      const atFence = preys.some((p) => p.alive() && p.x < x && x - p.x < FIGHTING.wakeAtFence && sameStorey(this.tower, p.y, y));
-      if (atFence || pack.some((r) => r.state !== 'asleep')) for (const robot of pack) this.wake(robot);
-    }
-  }
-
   private usualHealth(kind: RobotKind): number {
     return ROBOTS[kind].health * (kind === 'blockhead' && this.hunting ? FIGHTING.blockheadHealthTimes : 1);
   }
@@ -314,9 +308,10 @@ export class RobotSquad {
     }
   }
 
-  /** The boss roars: every robot waiting for that comes in, wide awake. */
+  /** The boss roars, in its own turn: every robot waiting for that comes in, wide awake. */
   callIn(): void {
     if (!this.leading) return;
+    this.events = this.calledIn;
     for (const robot of this.robots) {
       if (robot.state !== 'away') continue;
       robot.state = 'asleep';
@@ -349,21 +344,13 @@ export class RobotSquad {
     // Someone else's device runs the robots, and sends them home there.
     if (!this.leading) return;
     // Which packs were in it, before they're all sent to sleep.
-    const fought = this.fights.filter(({ robots }) => this.living().some((r) => robots.includes(r.id) && (r.state !== 'asleep' || r.health < r.maxHealth)));
+    const fought = this.packs.fought();
     for (const robot of this.living()) {
       const clear = !byFlag(robot, ROBOTS[robot.kind].wakeRange + CHECKPOINT_MARGIN);
       if (clear && others.some((p) => !lost(robot, p))) continue;
       Object.assign(robot, atHome(robot));
     }
-    if (!fighting) for (const fight of fought) this.loseFight(fight);
-  }
-
-  /** The fight is lost, not half won: whoever is left of the pack is whole again, the first few times. */
-  private loseFight({ id, robots }: LevelFight): void {
-    const lost = (this.fightsLost.get(id) ?? 0) + 1;
-    this.fightsLost.set(id, lost);
-    if (!FIGHTING.survivorsHeal || lost > FIGHTING.healsPerFight) return;
-    for (const robot of this.living()) if (robots.includes(robot.id)) robot.health = robot.maxHealth;
+    if (!fighting) for (const pack of fought) this.packs.lose(pack);
   }
 
   /** The boss is beaten: every robot still about goes with it, and nothing is left flying. */
@@ -463,8 +450,6 @@ export class RobotSquad {
     this.events.push({ type: 'robotHurt', id: robot.id, health: robot.health });
     if (robot.health === 0) this.events.push(this.destroy(robot));
   }
-
-  // ---------------------------------------------------------------- attacks in flight
 
   // ---------------------------------------------------------------- drill and pickups
 
@@ -606,23 +591,13 @@ export class RobotSquad {
   }
 
   private living(): Robot[] {
-    return this.robots.filter((r) => r.state !== 'destroyed' && r.state !== 'away');
+    return this.robots.filter(isLiving);
   }
 }
 
 /** The same car, but everything the robots do to it hurts more. */
 function hitHarder(prey: Prey): Prey {
   return { ...prey, hurt: (attack) => prey.hurt({ ...attack, amount: attack.amount * FIGHTING.damageTimes }) };
-}
-
-/** How far a robot may go: to the shut fences either side of it, and a pack no further back than its flag. */
-function betweenFences(robot: Robot, shut: readonly number[], fights: readonly LevelFight[]): { left: number; right: number } {
-  const fight = fights.find(({ robots }) => robots.includes(robot.id));
-  return {
-    left: fight?.back ?? shut.filter((x) => x < robot.homeX).at(-1) ?? -Infinity,
-    // Its own fence is shut while it stands. In a tower, others may be nearer, on other floors.
-    right: fight?.x ?? shut.find((x) => x > robot.homeX) ?? Infinity,
-  };
 }
 
 /** Keeps a robot from chasing, or leaping, through a shut fence. */

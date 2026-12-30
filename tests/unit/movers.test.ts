@@ -185,6 +185,17 @@ describe('the shared clock', () => {
     expect(run.movers.under(run.car.pose().x, run.car.pose().y)).not.toBeNull();
   });
 
+  it('once the clock has gone quiet, keeps its own time again', () => {
+    const run = start(starterFull, place([platform(TRAIN)]), { x: 0, y: 1.2 });
+    hold(run, 1);
+    run.keepTime(run.movers.time + 0.5);
+    hold(run, MOVER.heedS + 0.1);
+    const { time } = run.movers;
+    let seconds = 0;
+    hold(run, 10, {}, () => (seconds += STEP));
+    expect(run.movers.time - time).toBeCloseTo(seconds, 5);
+  });
+
   it('after a long sleep, puts whoever was riding back at the flag', () => {
     const run = aboard(starterFull, place([platform({ ...TRAIN, start: 80 })]));
     hold(run, 1);

@@ -99,7 +99,7 @@ export const LOG = {
   shellDamage: 34,
 } as const;
 
-/** How far the car's box reaches from its centre (matches the robots' idea of the car). */
+/** How far the car's box reaches from its centre: a little further than the robots' idea of the car (robots/types.ts). */
 const CAR_HALF_LENGTH = 1.9;
 const CAR_TOP = 0.9;
 const CAR_BOTTOM = 0.7;

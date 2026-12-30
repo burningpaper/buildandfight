@@ -11,12 +11,39 @@ type Handler<T extends ServerMessage['t']> = (message: Extract<ServerMessage, { 
 
 const MAX_QUEUE = 50;
 
-/** Sent many times a second and only true for a moment: no use to anyone after a reconnect. */
-const STALE_IF_LATE: ReadonlySet<ClientMessage['t']> = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot']);
+type MessageTypes = ReadonlySet<ClientMessage['t']>;
+
+/**
+ * Hidden for longer than this, the server may have given up on us (it does
+ * after 20 to 30 seconds of silence), and a sleeping iPad doesn't notice.
+ */
+const LONG_SLEEP_MS = 20_000;
+
+/**
+ * No use after a reconnect. The first four are sent many times a second and
+ * only true for a moment. Starting a level again, or picking one, would by then
+ * interrupt whatever the other player has gone on to do. RoomClient says where
+ * we are again itself, and ProfileClient does the same with a build.
+ */
+const STALE_IF_LATE: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot', 'restartLevel', 'pickLevel', 'ready', 'build']);
+
+/** The server ignores these from someone who isn't in a room. */
+const ONLY_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot', 'restartLevel', 'pickLevel', 'ready', 'rockSmashed']);
+
+/**
+ * These count without a room, but are better in one: the other player hears
+ * about a find, and may be the one who has the level open.
+ */
+const BETTER_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['openChest', 'finishLevel']);
 
 export class Connection {
   private socket: WebSocket | null = null;
-  private readonly queue: ClientMessage[] = [];
+  /** The connection from before a long sleep, closed once the new one has taken its place. */
+  private oldSocket: WebSocket | null = null;
+  private queue: ClientMessage[] = [];
+  /** We were in a room when the connection dropped, and aren't back in it yet. */
+  private outOfRoom = false;
+  private hiddenAt: number | null = null;
   private readonly handlers = new Map<string, Set<(m: ServerMessage) => void>>();
   private readonly statusListeners = new Set<(s: ConnectionStatus) => void>();
   private readonly openListeners = new Set<() => void>();
@@ -38,13 +65,18 @@ export class Connection {
       return;
     }
     this.socket = socket;
+    // After a long sleep there's a new socket, and what the old one says no longer matters.
+    const isCurrent = () => this.socket === socket;
     socket.addEventListener('open', () => {
+      if (!isCurrent()) return;
       this.retryDelay = 500;
       this.setStatus('open');
       for (const listener of this.openListeners) listener();
-      for (const message of this.queue.splice(0)) socket.send(JSON.stringify(message));
+      this.sendQueue();
+      if (!this.outOfRoom) this.closeOldSocket();
     });
     socket.addEventListener('message', (event) => {
+      if (!isCurrent()) return;
       const message = parseServer(String(event.data));
       if (!message) {
         console.warn('[net] dropped an unreadable message from the server');
@@ -53,6 +85,7 @@ export class Connection {
       for (const handler of this.handlers.get(message.t) ?? []) handler(message);
     });
     socket.addEventListener('close', () => {
+      if (!isCurrent()) return;
       this.socket = null;
       this.setStatus('closed');
       this.scheduleRetry();
@@ -62,12 +95,59 @@ export class Connection {
     });
   }
 
-  /** Reconnect now, for example when Safari comes back to the front. */
+  /** Safari has gone to the background, or the iPad to sleep. */
+  hidden(): void {
+    this.hiddenAt = Date.now();
+  }
+
+  /** Safari is back at the front: reconnect now, unless the connection is sure to have lasted. */
   wake(): void {
+    const sleptFor = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
+    this.hiddenAt = null;
+    if (this.socket && sleptFor > LONG_SLEEP_MS) this.setSocketAside();
     if (this.socket) return;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
     this.start();
+  }
+
+  /**
+   * Done with this socket, but not closed yet. It may still work, and closing
+   * it before we're back in the room would tell the other player we'd left.
+   */
+  private setSocketAside(): void {
+    this.closeOldSocket();
+    this.oldSocket = this.socket;
+    this.socket = null;
+    this.setStatus('closed');
+  }
+
+  private closeOldSocket(): void {
+    this.oldSocket?.close();
+    this.oldSocket = null;
+  }
+
+  /** The connection dropped while we were in a room: what the room should hear waits until `roomSettled`. */
+  waitForRoom(): void {
+    this.outOfRoom = true;
+  }
+
+  /** We're back in the room, or it's gone, and there's nobody to tell. */
+  roomSettled(back: boolean): void {
+    this.outOfRoom = false;
+    if (!back) this.queue = this.queue.filter((message) => !ONLY_IN_ROOM.has(message.t));
+    this.sendQueue();
+    this.closeOldSocket();
+  }
+
+  private sendQueue(): void {
+    for (const message of this.queue.splice(0)) this.send(message);
+  }
+
+  /** Connected, and if this is for the room, in it. */
+  private canSend(type: ClientMessage['t']): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    return !this.outOfRoom || !(ONLY_IN_ROOM.has(type) || BETTER_IN_ROOM.has(type));
   }
 
   private scheduleRetry(): void {
@@ -79,19 +159,16 @@ export class Connection {
     this.retryDelay = Math.min(this.retryDelay * 2, 5000);
   }
 
-  send(message: ClientMessage): void {
-    if (this.socket?.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify(message));
-      return;
+  /** True if it went now; false if it's waiting for the connection or the room, or was no use late. */
+  send(message: ClientMessage): boolean {
+    if (this.canSend(message.t)) {
+      this.socket!.send(JSON.stringify(message));
+      return true;
     }
-    if (STALE_IF_LATE.has(message.t)) return;
-    // Only the newest build matters; drop older queued ones.
-    if (message.t === 'build') {
-      const index = this.queue.findIndex((m) => m.t === 'build');
-      if (index >= 0) this.queue.splice(index, 1);
-    }
+    if (STALE_IF_LATE.has(message.t)) return false;
     this.queue.push(message);
     if (this.queue.length > MAX_QUEUE) this.queue.shift();
+    return false;
   }
 
   on<T extends ServerMessage['t']>(type: T, handler: Handler<T>): () => void {

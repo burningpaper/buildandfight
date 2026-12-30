@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { QUIET_HILLS } from '../support/physicsHarness.ts';
 import { switchBody } from '../../shared/rules/build.ts';
-import { leadAngle, pickNearest, AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, URGENT_RANGE_M, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
+import { Cannons, leadAngle, pickNearest, AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, URGENT_RANGE_M, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
 import { Health, MAX_HEALTH, damageAfterParts } from '../../shared/sim/health.ts';
 import { addGround, createPhysicsWorld } from '../../shared/sim/physicsWorld.ts';
@@ -301,5 +301,19 @@ describe('a helicopter’s aim', () => {
       hits.push(...events.filter((e) => e.type === 'shellHit').map(() => 'hit'));
     }
     expect(hits.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('after coming back, does not lead a robot by how far it went while the helicopter was gone', () => {
+    const world = createPhysicsWorld(defaultTuning());
+    const chassis = world.createBody({ type: 'dynamic', position: { x: 0, y: 0 } });
+    const mounts = cannonMounts(switchBody(starterFull, 'helicopter'));
+    const robot = (y: number): Target => ({ id: 'robot', x: 12, y, radius: 0.5, shellDamage: 34 });
+    const back = new Cannons(mounts, true);
+    back.update(1 / 60, false, chassis, [robot(0)]);
+    back.reset();
+    back.update(1 / 60, false, chassis, [robot(-0.4)]);
+    const fresh = new Cannons(mounts, true);
+    fresh.update(1 / 60, false, chassis, [robot(-0.4)]);
+    expect(back.aims).toEqual(fresh.aims);
   });
 });

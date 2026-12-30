@@ -113,10 +113,10 @@ export class MapScreen {
 
   /** New facts (the other player finished a level, or moved): redraw the stops. */
   update(view: MapView): void {
+    // A pick the room didn't take up shouldn't leave the map stuck, even if nothing else changed.
+    this.picked = false;
     if (viewKey(view) === viewKey(this.view)) return;
     this.view = view;
-    // A pick the room didn't take up shouldn't leave the map stuck.
-    this.picked = false;
     this.renderStops();
     this.drawRoad();
   }

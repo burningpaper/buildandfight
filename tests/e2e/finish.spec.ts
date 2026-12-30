@@ -87,3 +87,29 @@ test('Dusty Dunes opens with its level cards, which slide away on their own', as
   await expect(cards).toContainText(/paddle wheels/i);
   await expect(cards).toHaveCount(0, { timeout: 8_000 });
 });
+
+/** A reload comes back to the last flag, so that's the quick way to the gate. */
+test("the other player starting the level again doesn't take your win away", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  const friend = await driveWithAFriend(page, baseURL!);
+  await page.evaluate((checkpoint) => {
+    const resume = JSON.parse(sessionStorage.getItem('bnf.resume')!) as object;
+    sessionStorage.setItem('bnf.resume', JSON.stringify({ ...resume, checkpoint }));
+  }, GREEN_HILLS.checkpoints.length - 1);
+  await page.reload();
+  // A key pressed before the drive is up goes unheard, and the car never moves.
+  await expect(page.getByRole('button', { name: 'Drive right' })).toBeVisible();
+  await page.keyboard.down('ArrowRight');
+  const done = page.getByRole('dialog', { name: 'Level complete!' });
+  await expect(async () => {
+    // Again until it's heard: the robots change hands for a moment during the reload.
+    beatEveryone(friend);
+    await expect(done).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+
+  friend.say({ t: 'restartLevel', level: 'green-hills' });
+  await friend.hears((m) => m.t === 'restartLevel');
+  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Level 1, Green Hills\..* Finished\./ })).toBeVisible();
+  friend.leave();
+});

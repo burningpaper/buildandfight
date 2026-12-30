@@ -43,6 +43,7 @@ export class TouchControls {
   private readonly held: HeldControls = { ...NO_CONTROLS, fire: false, grab: false };
   private readonly keyHeld = new Set<ControlName>();
   private readonly buttons = new Map<ControlName, HTMLButtonElement>();
+  private readonly chargeShown = new Map<ControlName, number>();
   private readonly onKeyDown = (e: KeyboardEvent) => this.key(e, true);
   private readonly onKeyUp = (e: KeyboardEvent) => this.key(e, false);
   private readonly onBlur = () => this.releaseAll();
@@ -139,10 +140,11 @@ export class TouchControls {
     return { ...this.held };
   }
 
-  /** Shows how charged a button is (the booster's recharge ring). */
+  /** Shows how charged a button is (the booster's recharge ring). Called every frame, so the page is only touched when it changes. */
   setCharge(control: ControlName, charge: number): void {
     const button = this.buttons.get(control);
-    if (!button) return;
+    if (!button || this.chargeShown.get(control) === charge) return;
+    this.chargeShown.set(control, charge);
     button.style.setProperty('--charge', String(charge));
     button.classList.toggle('is-charging', charge < 1);
   }

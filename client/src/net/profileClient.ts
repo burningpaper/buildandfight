@@ -59,6 +59,10 @@ export class ProfileClient {
   private readonly listeners = new Set<(p: Profile) => void>();
   private readonly chestListeners = new Set<(c: ChestOpened) => void>();
   private buildTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The build here has changes the server hasn't been sent. */
+  private buildWaiting = false;
+  /** The server has answered hello on this connection. A build sent sooner would miss the room. */
+  private greeted = false;
   private readonly unsubscribe: (() => void)[] = [];
 
   constructor(
@@ -74,9 +78,12 @@ export class ProfileClient {
     window.addEventListener('pagehide', sendNow);
     this.unsubscribe.push(
       () => window.removeEventListener('pagehide', sendNow),
-      connection.onOpen(() => connection.send({ t: 'hello', profile: id, device: deviceId() })),
+      connection.onOpen(() => {
+        this.greeted = false;
+        connection.send({ t: 'hello', profile: id, device: deviceId() });
+      }),
       connection.on('profile', ({ profile }) => {
-        if (profile.id === id) this.replace(profile);
+        if (profile.id === id) this.hearProfile(profile);
       }),
       connection.on('collection', ({ collection, found, chestId }) => {
         this.replace({ ...this.profile, ...collection });
@@ -94,6 +101,18 @@ export class ProfileClient {
     for (const off of this.unsubscribe) off();
     this.listeners.clear();
     this.chestListeners.clear();
+  }
+
+  /**
+   * The server's copy wins, except for a build changed here that it hasn't
+   * been sent (the Wi-Fi was off, say). That's kept, and sent now: RoomClient
+   * heard this first and has rejoined, so the other player sees it too.
+   */
+  private hearProfile(profile: Profile): void {
+    this.greeted = true;
+    if (!this.buildWaiting) return this.replace(profile);
+    this.replace({ ...profile, build: this.profile.build });
+    this.sendWaitingBuild();
   }
 
   private replace(profile: Profile): void {
@@ -118,20 +137,18 @@ export class ProfileClient {
 
   /** Saves a build. Quick changes in the garage are batched into one save. */
   saveBuild(build: Build): void {
+    this.buildWaiting = true;
     this.replace({ ...this.profile, build });
     if (this.buildTimer) clearTimeout(this.buildTimer);
-    this.buildTimer = setTimeout(() => {
-      this.buildTimer = null;
-      this.connection.send({ t: 'build', build: this.profile.build });
-    }, 250);
+    this.buildTimer = setTimeout(() => this.sendWaitingBuild(), 250);
   }
 
-  /** Sends a batched build now, if one is waiting. */
+  /** Sends the build now, if one is waiting. If we aren't connected it goes on waiting, until the server next says hello back. */
   private sendWaitingBuild(): void {
-    if (!this.buildTimer) return;
-    clearTimeout(this.buildTimer);
+    if (!this.buildWaiting || !this.greeted) return;
+    if (this.buildTimer) clearTimeout(this.buildTimer);
     this.buildTimer = null;
-    this.connection.send({ t: 'build', build: this.profile.build });
+    this.buildWaiting = !this.connection.send({ t: 'build', build: this.profile.build });
   }
 
   rename(name: string): void {
