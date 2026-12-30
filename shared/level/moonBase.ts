@@ -33,11 +33,6 @@ const MOON_PHYSICS: LevelPhysics = { gravity: 3.5, airTiltMaxDegrees: 12 };
 /** Helicopters stay this close to the ground: any higher and the robots barely touch them (balance tests). */
 const CEILING_M = 4;
 
-/** Zipbugs in a row, 1.3 m apart. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 function dome(b: LevelBuilder, x: number, scale = 1): void {
   b.scenery('dome', x, b.heightAt(x), scale);
 }
@@ -58,28 +53,28 @@ function buildMoonBase() {
   b.flag('start', 0);
   dome(b, -7, 1);
   dome(b, 9, 1.3);
-  swarm(b, base.start + 36);
+  b.swarm(base.start + 36);
   b.robot('buzzbolt', base.start + 43);
   b.fight('base-fence', base.start + 13, base.start + 52);
   const first = dig({ width: 18, depth: 1.2 });
-  swarm(b, first.floorStart + 1, 2);
+  b.swarm(first.floorStart + 1, 2);
 
   // ------------------------------------------------ the wide crater
   const second = meadow(b, { length: 76, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('over-the-first', second.start + 5);
   b.robot('buzzbolt', second.start + 26).robot('boingo', second.start + 31, 0.5);
-  swarm(b, second.start + 35);
+  b.swarm(second.start + 35);
   b.robot('buzzbolt', second.start + 43);
   b.fight('crater-fence', second.start + 6, second.start + 55);
   const wide = dig({ width: 25, depth: 2.6 });
-  swarm(b, wide.floorStart + 1);
+  b.swarm(wide.floorStart + 1);
 
   // ------------------------------------------------ up to the high ground, past the first meteors
   const foot = meadow(b, { length: 30, humps: 1, humpWidth: 16, humpHeight: 0.5 });
   b.flag('foot-of-the-slope', foot.start + 6);
   dome(b, foot.start + 14, 0.8);
   const up = longSlope(b, { rise: 7, length: 64 });
-  swarm(b, up.start + 30);
+  b.swarm(up.start + 30);
   b.meteor(up.start + 14).meteor(up.start + 38);
   const high = meadow(b, { length: 76, humps: 1, humpWidth: 20, humpHeight: 0.4 });
   b.flag('high-ground', high.start + 6);
@@ -95,7 +90,7 @@ function buildMoonBase() {
   b.chest({ id: 'beside-the-rocket', x: chestX, y: b.heightAt(chestX), part: 'hover' });
   b.scenery('rocket', chestX + 5, b.heightAt(chestX + 5), 1.4);
   b.robot('buzzbolt', rocketYard.start + 34);
-  swarm(b, rocketYard.start + 38);
+  b.swarm(rocketYard.start + 38);
   b.robot('rumbleball', rocketYard.start + 44).robot('buzzbolt', rocketYard.start + 47);
   b.fight('rocket-fence', rocketYard.start + 9, rocketYard.start + 56);
 
@@ -105,13 +100,13 @@ function buildMoonBase() {
   meadow(b, { length: 22, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('between-the-twins', twinOne.end + 5);
   const twinTwo = dig({ width: 22, depth: 1.8 });
-  swarm(b, twinTwo.floorEnd - 2, 2);
+  b.swarm(twinTwo.floorEnd - 2, 2);
 
   // ------------------------------------------------ the meteor plain
   const plain = meadow(b, { length: 104, humps: 4, humpWidth: 22, humpHeight: 0.8 });
   b.flag('meteor-plain', plain.start + 4);
   b.robot('buzzbolt', plain.start + 26).robot('boingo', plain.start + 31, 0.5);
-  swarm(b, plain.start + 34);
+  b.swarm(plain.start + 34);
   b.robot('buzzbolt', plain.start + 39).robot('rumbleball', plain.start + 43);
   b.fight('meteor-fence', plain.start + 5, plain.start + 54);
   b.flag('across-the-plain', plain.start + 60);
@@ -128,7 +123,7 @@ function buildMoonBase() {
   descend(b, { drop: 4 });
   const under = meadow(b, { length: 62, humps: 1, humpWidth: 18, humpHeight: 0.5 });
   b.flag('under-the-base', under.start + 4);
-  swarm(b, under.start + 24, 2);
+  b.swarm(under.start + 24, 2);
   b.robot('buzzbolt', under.start + 28).robot('rumbleball', under.start + 33).robot('boingo', under.start + 36, 0.5);
   b.robot('buzzbolt', under.start + 40);
   b.fight('hilltop-fence', under.start + 5, under.start + 50);
@@ -136,7 +131,7 @@ function buildMoonBase() {
   // ------------------------------------------------ three craters in a row
   const row1 = dig({ width: 20, depth: 1.4 });
   b.robot('buzzbolt', row1.floorStart + 2);
-  swarm(b, row1.floorStart + 3, 2);
+  b.swarm(row1.floorStart + 3, 2);
   meadow(b, { length: 18, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('crater-row', row1.end + 5);
   const row2 = dig({ width: 24, depth: 2.4 });
@@ -157,7 +152,7 @@ function buildMoonBase() {
   b.flag('last-plain', lastPlain.start + 4);
   // The Blockhead stands in front, where you can get at it: from the back it would shell you all through the fight.
   b.robot('blockhead', lastPlain.start + 27);
-  swarm(b, lastPlain.start + 38);
+  b.swarm(lastPlain.start + 38);
   b.robot('buzzbolt', lastPlain.start + 44);
   b.fight('last-fence', lastPlain.start + 5, lastPlain.start + 54);
 

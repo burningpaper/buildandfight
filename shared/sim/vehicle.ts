@@ -23,6 +23,7 @@ import { countPart, isHelicopter, isWalker, type Build } from '../build.ts';
 import { MOUNTS } from '../mounts.ts';
 import type { AxleMountId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
+import { levelOut, wrapAngle } from './angles.ts';
 import { GUST, type Wind } from './gusts.ts';
 import { FLIGHT, Rotor } from './flight.ts';
 import { LEGS, Legs, type FootPose } from './legs.ts';
@@ -78,10 +79,6 @@ export interface VehiclePose {
   lifting?: boolean;
   /** A walking robot's soles: back, then front. */
   feet?: FootPose[];
-}
-
-function normaliseAngle(angle: number): number {
-  return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
 export class Vehicle {
@@ -297,7 +294,7 @@ export class Vehicle {
     const swimming = toMiddle === undefined ? swimAlong(this.throttle(), v.x) : drawnIn(toMiddle, v.x);
     // A helicopter already steers itself.
     this.pushEverything(current + (this.rotor ? 0 : swimming), lift);
-    if (!this.rotor && !this.legs) this.levelOut(0, WATER.levelGain);
+    if (!this.rotor && !this.legs) levelOut(this.chassis, 0, WATER.levelGain);
   }
 
   /** What each m/s of a current does to this vehicle, m/s². Feet hold on when they're standing still. */
@@ -431,19 +428,12 @@ export class Vehicle {
     const furthest = bouncing ? Math.min(tuning.bounceTiltMaxDegrees, mostLean) : mostLean;
     const target = (lean * furthest * Math.PI) / 180;
     const gain = lean !== 0 || bouncing ? tuning.airTiltGain : tuning.airLevelGain + this.wings * tuning.wingLevelGain;
-    this.levelOut(target, gain);
-  }
-
-  /** A damped spring towards an angle. */
-  private levelOut(target: number, gain: number): void {
-    const angle = normaliseAngle(this.chassis.getAngle());
-    const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * this.chassis.getAngularVelocity();
-    this.chassis.applyTorque(this.chassis.getInertia() * accel, true);
+    levelOut(this.chassis, target, gain);
   }
 
   /** Upside down and nearly still for a while? Turn back over (spec §5). */
   private updateSelfRighting(dt: number): void {
-    const angle = Math.abs(normaliseAngle(this.chassis.getAngle()));
+    const angle = Math.abs(wrapAngle(this.chassis.getAngle()));
     const upsideDown = angle > (100 * Math.PI) / 180;
     if (!upsideDown) {
       this.upsideDownTime = 0;

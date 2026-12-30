@@ -14,8 +14,8 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { dodger, driller, fight, hangBack, stander } from '../support/bossPilots.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 import { SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, driver, heli } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const withNose = (nose: 'drill' | 'shield'): Build => ({ ...starterFull, parts: { ...starterFull.parts, nose } });
 const arena = (build: Build, data: LevelData = CLANKOSAURUS_ARENA) => new ExploreRun(build, data, defaultTuning(), 'me');
 

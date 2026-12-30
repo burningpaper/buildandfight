@@ -27,11 +27,6 @@ import { LevelBuilder } from './builder.ts';
 import { blocks, books, floor, gateFloor, marbleRun } from './sections/playroom.ts';
 import type { LevelData } from './types.ts';
 
-/** Zipbugs in a row, 1.3 m apart. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 const beachBall = (b: LevelBuilder, x: number, scale: number) => b.scenery('beachBall', x, b.heightAt(x), scale);
 
 function buildGiantsPlayroom() {
@@ -40,7 +35,7 @@ function buildGiantsPlayroom() {
   // ------------------------------------------------ the floorboards, and one book to try
   const start = floor(b, 58);
   b.flag('start', 0);
-  swarm(b, 22);
+  b.swarm(22);
   b.robot('buzzbolt', 34);
   beachBall(b, 10, 1);
   books(b, { shelves: [{ length: 12, height: 1.2 }] });
@@ -48,7 +43,7 @@ function buildGiantsPlayroom() {
   // ------------------------------------------------ the first fight
   const fight1 = floor(b, 52);
   b.flag('one-book', fight1.start + 4);
-  swarm(b, fight1.start + 24);
+  b.swarm(fight1.start + 24);
   b.robot('buzzbolt', fight1.start + 30).robot('boingo', fight1.start + 34, 0.5);
   b.fight('first-fence', fight1.start + 5, fight1.start + 44);
 
@@ -65,7 +60,7 @@ function buildGiantsPlayroom() {
   const fight2 = floor(b, 58);
   b.flag('off-the-shelf', fight2.start + 12);
   b.robot('buzzbolt', fight2.start + 28).robot('rumbleball', fight2.start + 34).robot('boingo', fight2.start + 38, 0.5);
-  swarm(b, fight2.start + 40, 2);
+  b.swarm(fight2.start + 40, 2);
   b.robot('buzzbolt', fight2.start + 42);
   b.fight('shelf-fence', fight2.start + 13, fight2.start + 51);
 
@@ -84,21 +79,21 @@ function buildGiantsPlayroom() {
   const switchRun = marbleRun(b, {
     id: 'switch-run', shape: 'S', at: play.start + 44, trigger: play.start + 4, until: play.start + 60, every: 4.5, leftEnd: play.start + 8, rightEnd: play.start + 84, withSwitch: true,
   });
-  swarm(b, play.start + 64);
+  b.swarm(play.start + 64);
   b.robot('rumbleball', play.start + 70).robot('buzzbolt', play.start + 76);
 
   // ------------------------------------------------ a fight on the tall books, and big stairs down
   const tall = books(b, { shelves: [{ length: 66, height: 4 }, { length: 9, height: 2.6 }, { length: 9, height: 1.3 }] });
   const plateau = tall.tops[0]!;
   b.flag('tall-books', plateau.start + 10);
-  swarm(b, plateau.start + 28);
+  b.swarm(plateau.start + 28);
   b.robot('buzzbolt', plateau.start + 36).robot('rumbleball', plateau.start + 44);
   b.fight('tall-fence', plateau.start + 11, plateau.start + 54, plateau.y);
 
   // ------------------------------------------------ a fight with marbles rolling through it
   const fight4 = floor(b, 74);
   b.flag('under-the-run', fight4.start + 8);
-  swarm(b, fight4.start + 32, 2);
+  b.swarm(fight4.start + 32, 2);
   b.robot('buzzbolt', fight4.start + 36).robot('buzzbolt', fight4.start + 40).robot('rumbleball', fight4.start + 44).robot('boingo', fight4.start + 48, 0.5);
   b.fight('marble-fence', fight4.start + 9, fight4.start + 62);
   const fightRun = marbleRun(b, {
@@ -116,7 +111,7 @@ function buildGiantsPlayroom() {
   const fight5 = floor(b, 62);
   b.flag('building-blocks', fight5.start + 14);
   b.robot('buzzbolt', fight5.start + 30).robot('rumbleball', fight5.start + 36);
-  swarm(b, fight5.start + 37, 2);
+  b.swarm(fight5.start + 37, 2);
   b.robot('buzzbolt', fight5.start + 40).robot('boingo', fight5.start + 42, 0.5);
   b.fight('block-fence', fight5.start + 15, fight5.start + 53);
   beachBall(b, fight5.start + 20, 0.9);
@@ -134,7 +129,7 @@ function buildGiantsPlayroom() {
   const fight6 = floor(b, 84);
   b.flag('second-switch', fight6.start + 10);
   b.robot('buzzbolt', fight6.start + 46).robot('boingo', fight6.start + 54, 0.5);
-  swarm(b, fight6.start + 58, 2);
+  b.swarm(fight6.start + 58, 2);
   b.robot('rumbleball', fight6.start + 63);
   b.fight('switch-fence', fight6.start + 11, fight6.start + 74);
   const switchFight = marbleRun(b, {
@@ -148,7 +143,7 @@ function buildGiantsPlayroom() {
   const fight7 = floor(b, 62);
   b.flag('last-stretch', fight7.start + 12);
   b.robot('buzzbolt', fight7.start + 28).robot('blockhead', fight7.start + 34);
-  swarm(b, fight7.start + 41, 2);
+  b.swarm(fight7.start + 41, 2);
   b.robot('buzzbolt', fight7.start + 44);
   b.fight('last-fence', fight7.start + 13, fight7.start + 54);
 

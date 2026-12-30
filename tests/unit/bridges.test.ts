@@ -13,8 +13,8 @@ import type { Prey } from '../../shared/sim/robots/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const FROM = 20;
 const TO = 36;
 const MIDDLE = (FROM + TO) / 2;

@@ -195,6 +195,12 @@ export class LevelBuilder {
     return this;
   }
 
+  /** Zipbugs in a row, 1.3 m apart: drive straight through them. */
+  swarm(x: number, count = 3, lift = 0): this {
+    for (let i = 0; i < count; i++) this.robot('zipbug', x + i * 1.3, lift);
+    return this;
+  }
+
   /** A robot that isn't there until the boss roars for it. */
   calledRobot(kind: RobotPlacement['kind'], x: number): this {
     this.robotList.push({ id: this.freeName(kind), kind, x, y: this.heightAt(x), called: true });

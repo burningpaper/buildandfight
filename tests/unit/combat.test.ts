@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { QUIET_HILLS } from '../support/physicsHarness.ts';
 import { switchBody } from '../../shared/rules/build.ts';
+import { damageAfterParts } from '../../shared/rules/damage.ts';
 import { Cannons, leadAngle, pickNearest, AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, URGENT_RANGE_M, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
-import { Health, MAX_HEALTH, damageAfterParts } from '../../shared/sim/health.ts';
+import { Health, MAX_HEALTH } from '../../shared/sim/health.ts';
 import { addGround, createPhysicsWorld } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const withShield: Build = { parts: { ...bare.parts, nose: 'shield' }, springs: {} };
 const withArmour: Build = { parts: { ...bare.parts, nose: 'armour' }, springs: {} };
 

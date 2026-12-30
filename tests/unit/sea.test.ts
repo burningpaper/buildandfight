@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { LevelData, LevelJelly, LevelJet } from '../../shared/level/types.ts';
 import type { Prey } from '../../shared/sim/robots/index.ts';
 import { JELLY, JET, Sea, isBlowing, jellyAt, jetStrength, type SeaEvent } from '../../shared/sim/sea.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 /** Alone the clock starts at 0. Together it's the server's, far along. */
 const CLOCKS = [0, 1.7, 1.8e9 + 3.3];
 const steady: LevelJet = { id: 'steady', x: 0, y: 0, top: 6, width: 6 };

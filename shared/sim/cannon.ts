@@ -20,6 +20,7 @@ import { Vec2, type Body, type World } from 'planck';
 import type { Build } from '../build.ts';
 import { partPlacements } from '../placements.ts';
 import { CATEGORY } from './physicsWorld.ts';
+import { wrapAngle } from './angles.ts';
 import { artToLocal } from './vehicleBody.ts';
 
 export const FIRE_INTERVAL_SECONDS = 0.6;
@@ -140,7 +141,7 @@ export function pickNearest(from: { x: number; y: number }, targets: readonly Ta
 
 /** The signed difference a − b, in −π..π. */
 export function angleBetween(a: number, b: number): number {
-  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  return wrapAngle(a - b);
 }
 
 /**

@@ -22,6 +22,7 @@
 import { Vec2, type Body, type World } from 'planck';
 import { ORIGIN_ART_Y, UNITS_PER_METRE, WALKER_ART } from '../mounts.ts';
 import type { Tuning } from '../tuning.ts';
+import { levelOut } from './angles.ts';
 import { footingBelow } from './physicsWorld.ts';
 import { waterPace } from './water.ts';
 
@@ -234,11 +235,7 @@ export class Legs {
   /** Keeps the hull level, leaning a little with the slope. */
   private level(slope: number): void {
     const most = (LEGS.mostLeanDegrees * Math.PI) / 180;
-    const target = Math.max(-most, Math.min(most, slope));
-    const angle = Math.atan2(Math.sin(this.chassis.getAngle()), Math.cos(this.chassis.getAngle()));
-    const gain = LEGS.levelGain;
-    const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * this.chassis.getAngularVelocity();
-    this.chassis.applyTorque(this.chassis.getInertia() * accel, true);
+    levelOut(this.chassis, Math.max(-most, Math.min(most, slope)), LEGS.levelGain);
   }
 
   // ---------------------------------------------------------------- the feet, for drawing

@@ -20,6 +20,7 @@
  */
 import { Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
+import { levelOut } from './angles.ts';
 import { footingBelow, type FixtureTag } from './physicsWorld.ts';
 import { waterPace } from './water.ts';
 
@@ -239,11 +240,6 @@ export class Rotor {
   /** Leans into the way it is going (nose down going right), and levels itself. */
   private level(vx: number): void {
     const lean = Math.max(-1, Math.min(1, vx / this.topSpeed()));
-    const target = (-lean * FLIGHT.leanDegrees * Math.PI) / 180;
-    const angle = Math.atan2(Math.sin(this.chassis.getAngle()), Math.cos(this.chassis.getAngle()));
-    const spin = this.chassis.getAngularVelocity();
-    const gain = FLIGHT.levelGain;
-    const accel = gain * (target - angle) - 2 * Math.sqrt(gain) * spin;
-    this.chassis.applyTorque(this.chassis.getInertia() * accel, true);
+    levelOut(this.chassis, (-lean * FLIGHT.leanDegrees * Math.PI) / 180, FLIGHT.levelGain);
   }
 }

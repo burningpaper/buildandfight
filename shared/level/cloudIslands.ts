@@ -31,11 +31,6 @@ const SKY_CHEST_M = 6.5;
 /** Tall enough that a helicopter can't leave by either end. */
 const END_WALL_M = 40;
 
-/** Zipbugs in a row, 1.3 m apart. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 function windmill(b: LevelBuilder, x: number, scale = 1): void {
   b.scenery('windmill', x, b.heightAt(x), scale);
 }
@@ -59,7 +54,7 @@ function buildCloudIslands() {
   tree(b, -7, 0.9);
   windmill(b, 12);
   b.chest({ id: 'first-island', x: 18, y: b.heightAt(18), part: 'drill' });
-  swarm(b, first.start + 38);
+  b.swarm(first.start + 38);
   b.robot('buzzbolt', first.start + 45);
   b.fight('first-island-fence', first.start + 13, first.start + 54);
   cross({ id: 'first-breeze', width: 14 });
@@ -69,7 +64,7 @@ function buildCloudIslands() {
   b.flag('second-island', second.start + 8);
   windmill(b, second.start + 8, 1.2);
   b.robot('buzzbolt', second.start + 28).robot('boingo', second.start + 33, 0.5);
-  swarm(b, second.start + 37);
+  b.swarm(second.start + 37);
   b.robot('buzzbolt', second.start + 44);
   b.fight('breeze-fence', second.start + 9, second.start + 57);
   tree(b, second.start + 62, 1);
@@ -78,12 +73,12 @@ function buildCloudIslands() {
   // ------------------------------------------------ 3: a hill, with a chest floating over it
   const third = hill(b, { height: 4, top: 16, flat: 16 });
   b.flag('third-island', third.start + 12);
-  swarm(b, third.topStart + 3, 2);
+  b.swarm(third.topStart + 3, 2);
   b.robot('buzzbolt', third.topEnd - 3);
   b.chest({ id: 'over-the-hill', x: third.topStart + 8, y: third.top + SKY_CHEST_M, part: 'spring', sky: true });
   const underHill = meadow(b, { length: 56, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('under-the-hill', underHill.start + 4);
-  swarm(b, underHill.start + 23);
+  b.swarm(underHill.start + 23);
   b.robot('buzzbolt', underHill.start + 29).robot('boingo', underHill.start + 33, 0.5).robot('rumbleball', underHill.start + 38);
   b.fight('hill-fence', underHill.start + 5, underHill.start + 48);
   windmill(b, underHill.end - 4, 0.9);
@@ -101,7 +96,7 @@ function buildCloudIslands() {
   windmill(b, long.start + 6, 1.3);
   // The Blockhead stands in front here, where you can get at it: from the back it would shell you all through the fight.
   b.robot('blockhead', long.start + 30);
-  swarm(b, long.start + 38);
+  b.swarm(long.start + 38);
   b.robot('buzzbolt', long.start + 44);
   b.fight('meadow-fence', long.start + 9, long.start + 56);
   b.flag('before-the-big-gust', long.start + 68);
@@ -120,7 +115,7 @@ function buildCloudIslands() {
   windmill(b, high.start + 4, 1.1);
   b.flag('high-island', high.start + 6);
   b.robot('buzzbolt', high.start + 26);
-  swarm(b, high.start + 29);
+  b.swarm(high.start + 29);
   b.robot('boingo', high.start + 35, 0.5).robot('buzzbolt', high.start + 38).robot('rumbleball', high.start + 42);
   b.fight('high-fence', high.start + 7, high.start + 52);
   cross({ id: 'down-the-wind', width: 22, rise: -4, arc: 3 });
@@ -142,11 +137,11 @@ function buildCloudIslands() {
   windmill(b, mills.start + 14, 1);
   const millHill = hill(b, { height: 3, top: 14, flat: 6 });
   b.robot('buzzbolt', millHill.topStart + 4);
-  swarm(b, millHill.topStart + 9);
+  b.swarm(millHill.topStart + 9);
   const behindMills = meadow(b, { length: 58, humps: 3, humpWidth: 16, humpHeight: 0.7 });
   b.flag('behind-the-mills', behindMills.start + 5);
   b.robot('rumbleball', behindMills.start + 26);
-  swarm(b, behindMills.start + 30);
+  b.swarm(behindMills.start + 30);
   b.robot('buzzbolt', behindMills.start + 35).robot('boingo', behindMills.start + 38, 0.5).robot('buzzbolt', behindMills.start + 42);
   b.fight('windmill-fence', behindMills.start + 6, behindMills.start + 52);
   tree(b, behindMills.end - 2, 1);
@@ -157,7 +152,7 @@ function buildCloudIslands() {
   b.flag('last-islands', ninth.start + 8);
   windmill(b, ninth.start + 12, 1);
   b.robot('buzzbolt', ninth.start + 29).robot('blockhead', ninth.start + 34);
-  swarm(b, ninth.start + 42, 2);
+  b.swarm(ninth.start + 42, 2);
   b.robot('buzzbolt', ninth.start + 48);
   b.fight('last-fence', ninth.start + 9, ninth.start + 59);
   b.flag('beyond-the-last-fence', ninth.start + 71);

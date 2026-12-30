@@ -13,8 +13,8 @@ import { ANTI_AIR, BOINGO, ROBOTS, ROCKET, launchRocket, steerRocket, type Robot
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const heli = switchBody(starterFull, 'helicopter');
 
 /** Flat ground with one robot on it, 40 m from the start. */

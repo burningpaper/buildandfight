@@ -21,8 +21,8 @@ import {
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 
 function level(robots: { id?: string; kind: RobotKind; x: number }[], flags = [0]): LevelData {
   return {

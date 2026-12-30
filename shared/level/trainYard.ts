@@ -22,11 +22,6 @@ import { LevelBuilder } from './builder.ts';
 import { highBridge, lastPlatform, line, platform, stage } from './sections/trains.ts';
 import type { LevelData } from './types.ts';
 
-/** Zipbugs in a row, 1.3 m apart. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 /** From the first flag of a station to its fence, and on to the edge where the trains are. */
 const TO_FENCE = 46;
 const TO_EDGE = 20;
@@ -51,7 +46,7 @@ function buildTrainYard() {
   // ------------------------------------------------ the yard, and a short slow train
   platform(b, 40);
   b.flag('start', 0);
-  swarm(b, 20);
+  b.swarm(20);
   stage(b, 6);
   b.robot('buzzbolt', 34);
   platform(b, 14);
@@ -59,14 +54,14 @@ function buildTrainYard() {
 
   // ------------------------------------------------ the first fight, and the first signal
   fightAt(b, 'platform-one', (x) => {
-    swarm(b, x + 22);
+    b.swarm(x + 22);
     b.robot('buzzbolt', x + 28).robot('boingo', x + 33, 0.5);
   });
   const signalled = line(b, { id: 'signalled', width: 60, speed: 6, train: ['engine', 'wagon', 'wagon', 'wagon', 'engine', 'wagon', 'wagon', 'wagon'], signals: [{ at: 36 }] });
 
   // ------------------------------------------------ a fight, then containers and a low bridge
   fightAt(b, 'platform-two', (x) => {
-    swarm(b, x + 22);
+    b.swarm(x + 22);
     b.robot('buzzbolt', x + 27).robot('rumbleball', x + 31).robot('boingo', x + 35, 0.5).robot('buzzbolt', x + 38);
   });
   const containers = line(b, {
@@ -75,14 +70,14 @@ function buildTrainYard() {
 
   // ------------------------------------------------ a fight, and up the hill to the mesa
   fightAt(b, 'goods-yard', (x) => {
-    swarm(b, x + 22, 2);
+    b.swarm(x + 22, 2);
     b.robot('buzzbolt', x + 25).robot('buzzbolt', x + 29).robot('boingo', x + 33, 0.5).robot('rumbleball', x + 37).robot('buzzbolt', x + 39.5);
   });
   const climb = line(b, { id: 'climb', width: 54, speed: 7, rise: 5, train: ['engine', 'wagon', 'wagon', 'wagon', 'wagon'] });
 
   // ------------------------------------------------ on top, the high bridge and the chest
   fightAt(b, 'mesa', (x) => {
-    swarm(b, x + 22);
+    b.swarm(x + 22);
     b.robot('buzzbolt', x + 28).robot('rumbleball', x + 33).robot('boingo', x + 37, 0.5);
   }, { edge: 34 });
   const bridge = highBridge(b, {
@@ -92,9 +87,9 @@ function buildTrainYard() {
   // ------------------------------------------------ a fight, and fast trains over the canyon
   fightAt(b, 'bridge-end', (x) => {
     b.robot('buzzbolt', x + 20);
-    swarm(b, x + 24, 2);
+    b.swarm(x + 24, 2);
     b.robot('blockhead', x + 32);
-    swarm(b, x + 35.5, 2);
+    b.swarm(x + 35.5, 2);
     b.robot('buzzbolt', x + 39.5);
   }, { before: 32 });
   const canyon = line(b, { id: 'canyon', width: 50, speed: 9, bed: 'canyon', train: ['greenEngine', 'wagon', 'wagon', 'wagon', 'wagon'], gap: 6 });
@@ -106,7 +101,7 @@ function buildTrainYard() {
 
   // ------------------------------------------------ a fight, and back down the hill
   fightAt(b, 'canyon-side', (x) => {
-    swarm(b, x + 22, 2);
+    b.swarm(x + 22, 2);
     b.robot('buzzbolt', x + 25).robot('buzzbolt', x + 29).robot('boingo', x + 33, 0.5).robot('rumbleball', x + 37).robot('buzzbolt', x + 39.5);
   });
   const downhill = line(b, {
@@ -116,7 +111,7 @@ function buildTrainYard() {
   // ------------------------------------------------ the last fight, and the last train
   fightAt(b, 'last-platform', (x) => {
     b.robot('buzzbolt', x + 20).robot('blockhead', x + 32);
-    swarm(b, x + 35.5);
+    b.swarm(x + 35.5);
     b.robot('buzzbolt', x + 39.5);
   });
   const last = line(b, {

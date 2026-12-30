@@ -15,8 +15,8 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { Pair } from '../support/pair.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 import { heli, walker } from '../support/pilots.ts';
+import { STEP, type Player } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const RIGHT: RunControls = { ...NO_CONTROLS, right: true };
 const FIRE: RunControls = { ...NO_CONTROLS, fire: true };
 const springy: Build = { ...bare, springs: { rearAxle: true, frontAxle: true } };
@@ -42,7 +42,6 @@ function newRun(level: LevelData, x = 25, build: Build = bare): ExploreRun {
   return run;
 }
 
-type Player = (run: ExploreRun) => RunControls;
 const still: Player = () => NO_CONTROLS;
 
 function play(run: ExploreRun, player: Player, seconds: number, until: (events: ExploreEvent[]) => boolean = () => false): ExploreEvent[] {

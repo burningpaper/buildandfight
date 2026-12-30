@@ -14,7 +14,7 @@
  * level puts the robots and scenery on top.
  */
 import type { LevelBuilder } from '../builder.ts';
-import type { GroundPoint } from '../features.ts';
+import { smoothSlope, type GroundPoint } from '../features.ts';
 import { rolling } from './hills.ts';
 
 const ICE = { surface: 'ice', style: 'ice' } as const;
@@ -52,13 +52,8 @@ export function iceSlope(b: LevelBuilder, options: { rise: number; length: numbe
   const [x0, y0] = b.end;
   const steepest = degreesOf(Math.atan((Math.abs(options.rise) * Math.PI) / (2 * options.length)));
   if (options.rise > 0 && steepest > ICE_CLIMB_LIMIT) throw new Error(`the icy slope at ${x0} climbs at ${steepest.toFixed(1)}°`);
-  const points: GroundPoint[] = [];
   const steps = Math.max(20, Math.ceil(options.length / 4));
-  for (let s = 1; s <= steps; s++) {
-    const t = s / steps;
-    points.push([x0 + t * options.length, y0 + (options.rise * (1 - Math.cos(Math.PI * t))) / 2]);
-  }
-  b.road(points, ICE);
+  b.road(smoothSlope([x0, y0], options.length, options.rise, steps), ICE);
   return { start: x0, end: x0 + options.length, top: Math.max(y0, y0 + options.rise), bottom: Math.min(y0, y0 + options.rise), steepest };
 }
 

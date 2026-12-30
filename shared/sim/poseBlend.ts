@@ -1,3 +1,4 @@
+import { wrapAngle } from './angles.ts';
 import type { FootPose } from './legs.ts';
 import type { VehiclePose } from './vehicle.ts';
 
@@ -7,8 +8,7 @@ function lerp(a: number, b: number, t: number): number {
 
 /** Blends angles the short way round, so 179° to -179° doesn't spin backwards. */
 export function lerpAngle(a: number, b: number, t: number): number {
-  const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-  return a + delta * t;
+  return a + wrapAngle(b - a) * t;
 }
 
 function blendFoot(from: FootPose | undefined, to: FootPose, t: number): FootPose {

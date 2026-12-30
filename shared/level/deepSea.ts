@@ -33,11 +33,6 @@ export const SEA_PHYSICS: LevelPhysics = { gravity: 4, tyreGrip: 1, drag: 60, ai
 /** The top of the water: far above anywhere anyone can get to. */
 const SURFACE_Y = 40;
 
-/** Zipbugs in a row, 1.3 m apart. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 /**
  * A Blockhead with two Buzzbolts close behind. Zipbugs and Rumbleballs can't
  * touch a helicopter, and on their own Buzzbolts and Boingos hardly trouble a
@@ -75,13 +70,13 @@ function buildDeepSea() {
   seabed(b, 12);
   b.flag('start', 0);
   const first = seabed(b, 34, { height: 0.9, every: 17 });
-  swarm(b, first.start + 18, 2);
+  b.swarm(first.start + 18, 2);
   rock(b, sea, { width: 7, height: DROP_M });
 
   // ------------------------------------------------ the first fight
   const fight1 = seabed(b, 48);
   b.flag('first-bubbles', fight1.start + FLAG_FROM_LEDGE_M);
-  swarm(b, fight1.start + 24);
+  b.swarm(fight1.start + 24);
   b.robot('buzzbolt', fight1.start + 30);
   b.fight('ledge-fence', fight1.start + 5, fight1.start + 42);
 
@@ -96,7 +91,7 @@ function buildDeepSea() {
   const fight2 = seabed(b, 52, { height: 0.5, every: 26 });
   b.flag('over-the-rock', fight2.start + FLAG_FROM_LEDGE_M);
   b.robot('buzzbolt', fight2.start + 22).robot('buzzbolt', fight2.start + 26).robot('rumbleball', fight2.start + 30);
-  swarm(b, fight2.start + 32, 2);
+  b.swarm(fight2.start + 32, 2);
   b.robot('boingo', fight2.start + 36);
   b.fight('sand-fence', fight2.start + 5, fight2.start + 43);
 

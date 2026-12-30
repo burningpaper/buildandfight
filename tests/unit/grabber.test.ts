@@ -22,8 +22,8 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { Pair } from '../support/pair.ts';
 import { bare } from '../support/physicsHarness.ts';
 import { heli, walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const claw: Build = { ...bare, parts: { ...bare.parts, nose: 'grab' } };
 const PRESS: RunControls = { ...NO_CONTROLS, grab: true };
 

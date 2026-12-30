@@ -10,7 +10,7 @@
  * across and climbs out of the far side. Flying over is the reward.
  */
 import type { LevelBuilder } from '../builder.ts';
-import { ramp, rampFoot, type GroundPoint } from '../features.ts';
+import { ramp, rampFoot, smoothSlope, type GroundPoint } from '../features.ts';
 
 const DEG = Math.PI / 180;
 export const RIM_DEGREES = 16;
@@ -66,12 +66,6 @@ export function crater(b: LevelBuilder, options: CraterOptions) {
 /** A long smooth slope up, or down with a negative `rise`: a moon hill, with no kinks to bounce off. */
 export function longSlope(b: LevelBuilder, options: { rise: number; length: number }) {
   const [x0, y0] = b.end;
-  const points: GroundPoint[] = [];
-  const steps = Math.ceil(options.length / 4);
-  for (let s = 1; s <= steps; s++) {
-    const t = s / steps;
-    points.push([x0 + t * options.length, y0 + (options.rise * (1 - Math.cos(Math.PI * t))) / 2]);
-  }
-  b.road(points);
+  b.road(smoothSlope([x0, y0], options.length, options.rise, Math.ceil(options.length / 4)));
   return { start: x0, end: x0 + options.length };
 }

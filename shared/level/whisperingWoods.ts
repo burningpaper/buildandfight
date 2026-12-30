@@ -27,11 +27,6 @@ import { bumpy, gateRun, hill, meadow } from './sections/hills.ts';
 import { bridge, leap, logHill } from './sections/woods.ts';
 import type { LevelData } from './types.ts';
 
-/** Zipbugs in a row, 1.3 m apart. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 /** Red spotted mushrooms by the road: x, and how big. */
 function mushrooms(b: LevelBuilder, ...places: [number, number][]): void {
   for (const [x, scale] of places) b.scenery('mushroom', x, b.heightAt(x), scale);
@@ -47,7 +42,7 @@ function buildWhisperingWoods() {
   const edge = meadow(b, { length: 66, humps: 2, humpWidth: 16, humpHeight: 0.7 });
   b.flag('start', 0);
   // A small pack, so the first fence explains itself.
-  swarm(b, 22);
+  b.swarm(22);
   b.robot('buzzbolt', 30);
   b.fight('edge-fence', 1, 41);
   mushrooms(b, [-5, 1.1], [13, 0.8], [48, 1.2]);
@@ -57,7 +52,7 @@ function buildWhisperingWoods() {
   const second = meadow(b, { length: 68, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('over-the-river', second.start + 14);
   b.robot('buzzbolt', second.start + 34).robot('boingo', second.start + 40, 0.5);
-  swarm(b, second.start + 44);
+  b.swarm(second.start + 44);
   // The log wakes 10 m before the meadow ends: past the fence, so not in the fight.
   b.fight('river-fence', second.start + 15, second.start + 54);
   mushrooms(b, [second.start + 8, 0.9], [second.start + 62, 1.3]);
@@ -78,7 +73,7 @@ function buildWhisperingWoods() {
   b.chest({ id: 'treehouse', x: grove.start + 22, y: b.heightAt(grove.start + 22), part: 'saw' });
   b.vine(grove.start + 32);
   // Few friends for a Blockhead: its shield makes for a long fight already.
-  swarm(b, grove.start + 44);
+  b.swarm(grove.start + 44);
   b.robot('blockhead', grove.start + 54);
   // The rest of the grove is the run-up to the leap.
   b.fight('treehouse-fence', grove.start + 6, grove.start + 64);
@@ -95,13 +90,13 @@ function buildWhisperingWoods() {
   const fourth = meadow(b, { length: 68, humps: 1, humpWidth: 18, humpHeight: 0.6 });
   b.flag('off-the-island', fourth.start + 6);
   b.robot('buzzbolt', fourth.start + 30).robot('boingo', fourth.start + 35, 0.5);
-  swarm(b, fourth.start + 38, 2);
+  b.swarm(fourth.start + 38, 2);
   b.robot('rumbleball', fourth.start + 43);
   b.fight('two-logs-fence', fourth.start + 7, fourth.start + 54);
   hills.push(logHill(b, { height: 6, top: 30, flat: 14, logs: 2 }));
   b.flag('two-logs', hills[1]!.topStart + 8);
   b.robot('buzzbolt', hills[1]!.topEnd - 5);
-  swarm(b, hills[1]!.topEnd - 4, 2);
+  b.swarm(hills[1]!.topEnd - 4, 2);
 
   // ------------------------------------------------ a calm glade, then bumps
   const glade = meadow(b, { length: 42, humps: 2, humpWidth: 18, humpHeight: 0.7 });
@@ -110,7 +105,7 @@ function buildWhisperingWoods() {
   mushrooms(b, [glade.start + 18, 1.4], [glade.start + 30, 0.8], [glade.start + 38, 1]);
   const bumps = bumpy(b);
   b.robot('buzzbolt', bumps.start + 6).robot('boingo', bumps.start + 14, 0.5);
-  swarm(b, bumps.start + 18, 2);
+  b.swarm(bumps.start + 18, 2);
 
   // ------------------------------------------------ the longest bridge
   const fifth = meadow(b, { length: 34, humps: 0, humpWidth: 1, humpHeight: 0 });
@@ -119,7 +114,7 @@ function buildWhisperingWoods() {
   const sixth = meadow(b, { length: 59, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('far-bank', sixth.start + 7);
   b.robot('buzzbolt', sixth.start + 30).robot('boingo', sixth.start + 35, 0.5);
-  swarm(b, sixth.start + 39);
+  b.swarm(sixth.start + 39);
   b.fight('far-bank-fence', sixth.start + 8, sixth.start + 54);
   mushrooms(b, [sixth.start + 4, 1.2], [sixth.start + 56, 1]);
 
@@ -128,13 +123,13 @@ function buildWhisperingWoods() {
   b.flag('big-hill', before.start + 4);
   hills.push(logHill(b, { height: 7, top: 34, flat: 14, logs: 3 }));
   b.robot('buzzbolt', hills[2]!.topEnd - 10);
-  swarm(b, hills[2]!.topEnd - 6, 2);
+  b.swarm(hills[2]!.topEnd - 6, 2);
 
   // ------------------------------------------------ two leaps in a row
   const seventh = meadow(b, { length: 70, humps: 0, humpWidth: 1, humpHeight: 0 });
   b.flag('two-leaps', seventh.start + 6);
   b.vine(seventh.start + 14);
-  swarm(b, seventh.start + 28);
+  b.swarm(seventh.start + 28);
   b.robot('blockhead', seventh.start + 40);
   b.fight('leaps-fence', seventh.start + 7, seventh.start + 52);
   leaps.push(leap(b, { id: 'second-leap', width: 3 }));
@@ -153,7 +148,7 @@ function buildWhisperingWoods() {
   b.flag('last-stretch', ninth.start + 6);
   b.vine(ninth.start + 13);
   b.robot('buzzbolt', ninth.start + 30);
-  swarm(b, ninth.start + 35);
+  b.swarm(ninth.start + 35);
   b.robot('boingo', ninth.start + 42, 0.5).robot('rumbleball', ninth.start + 48);
   b.fight('last-fence', ninth.start + 7, ninth.start + 59);
   mushrooms(b, [ninth.start + 20, 1], [ninth.start + 44, 1.3]);

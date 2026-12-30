@@ -11,8 +11,8 @@ import { ICICLE, SNOWBALL } from '../../shared/sim/hazards.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...FROZEN_PEAK, robots: [] };
 const flagIndex = (id: string) => FROZEN_PEAK.checkpoints.findIndex((c) => c.id === id);
 const flagX = (id: string) => FROZEN_PEAK.checkpoints[flagIndex(id)]!.x;

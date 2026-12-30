@@ -11,8 +11,8 @@ import { LOG } from '../../shared/sim/hazards.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
+import { play } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const right: RunControls = { ...NO_CONTROLS, right: true };
 
 const { level, top } = (() => {
@@ -27,12 +27,6 @@ const { level, top } = (() => {
 const newRun = (build: Build = bare) => new ExploreRun(build, level, defaultTuning(), 'me');
 const theLog = (run: ExploreRun) => run.hazards.logs[0]!;
 
-function play(run: ExploreRun, controls: (run: ExploreRun) => RunControls, seconds: number, until: (events: ExploreEvent[]) => boolean = () => false) {
-  const events: ExploreEvent[] = [];
-  let t = 0;
-  for (; t < seconds && !run.finished && !until(events); t += STEP) events.push(...run.step(controls(run), STEP));
-  return { events, seconds: t };
-}
 const seen = (type: ExploreEvent['type']) => (events: ExploreEvent[]) => events.some((e) => e.type === type);
 
 function standingAt(x: number, build: Build = bare): ExploreRun {

@@ -9,8 +9,8 @@ import { ExploreRun, LIVES, WRECK_SECONDS } from '../../shared/sim/exploreRun.ts
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { QUIET_HILLS, starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const FATAL = { amount: 1000, from: { x: 0, y: 0 }, shieldBlocks: false };
 const FLAG = { id: 'start', x: 0, y: 0 };
 

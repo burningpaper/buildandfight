@@ -11,7 +11,7 @@ import {
   switchBody,
   tapMount,
 } from '../../shared/rules/build.ts';
-import { damageTaken } from '../../shared/rules/damage.ts';
+import { damageAfterParts } from '../../shared/rules/damage.ts';
 import { buildStats, totalMassKg } from '../../shared/rules/stats.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 
@@ -195,11 +195,11 @@ describe('stats and damage', () => {
   });
 
   it('armour takes 40% off, the shield 25% and blocks scrap from the front', () => {
-    expect(damageTaken(fit(buggy(), 'armour', 'nose'), 20, { kind: 'stomp', fromFront: true })).toBe(12);
+    expect(damageAfterParts(fit(buggy(), 'armour', 'nose'), { amount: 20, shieldBlocks: false, fromFront: true })).toBe(12);
     const shielded = fit(buggy(), 'shield', 'nose');
-    expect(damageTaken(shielded, 20, { kind: 'stomp', fromFront: true })).toBe(15);
-    expect(damageTaken(shielded, 15, { kind: 'scrap', fromFront: true })).toBe(0);
-    expect(damageTaken(shielded, 16, { kind: 'scrap', fromFront: false })).toBe(12);
-    expect(damageTaken(buggy(), 15, { kind: 'scrap', fromFront: true })).toBe(15);
+    expect(damageAfterParts(shielded, { amount: 20, shieldBlocks: false, fromFront: true })).toBe(15);
+    expect(damageAfterParts(shielded, { amount: 15, shieldBlocks: true, fromFront: true })).toBe(0);
+    expect(damageAfterParts(shielded, { amount: 16, shieldBlocks: true, fromFront: false })).toBe(12);
+    expect(damageAfterParts(buggy(), { amount: 15, shieldBlocks: true, fromFront: true })).toBe(15);
   });
 });

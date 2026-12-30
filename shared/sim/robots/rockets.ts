@@ -16,6 +16,7 @@
  * doesn't stop it.
  */
 import type { World } from 'planck';
+import { wrapAngle } from '../angles.ts';
 import { groundBelow } from '../physicsWorld.ts';
 import { ANTI_AIR } from './kinds.ts';
 import { CAR_HALF_LENGTH, type Prey, type RobotEvent } from './types.ts';
@@ -58,7 +59,7 @@ export function launchRocket(id: string, from: { x: number; y: number }, angle: 
 export function steerRocket(rocket: Rocket, target: { x: number; y: number }, dt: number, turnRate = ROCKET.turnRate): void {
   const heading = Math.atan2(rocket.vy, rocket.vx);
   const wanted = Math.atan2(target.y - rocket.y, target.x - rocket.x);
-  const off = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
+  const off = wrapAngle(wanted - heading);
   const turn = Math.max(-turnRate * dt, Math.min(turnRate * dt, off));
   const angle = heading + turn;
   rocket.vx = Math.cos(angle) * ROCKET.speed;

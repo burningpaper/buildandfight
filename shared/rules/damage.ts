@@ -1,25 +1,29 @@
 /**
- * How much a hit hurts (spec §5, §8). Armour takes 40% off, the shield 25% and
- * blocks scrap that comes at the front. Both use the nose, so a car has at most one.
+ * How much a hit hurts (spec §5, §8). Armour takes 40% off. The shield takes
+ * 25% off, and stops scrap and bolts outright when they hit it from the front,
+ * so facing a robot with a shield is a real tactic. Both use the nose, so a
+ * car has at most one.
  */
-import type { Build } from '../build.ts';
+import { countPart, type Build } from '../build.ts';
 
-export const ARMOUR_REDUCTION = 0.4;
-export const SHIELD_REDUCTION = 0.25;
+const ARMOUR_FACTOR = 0.6;
+const SHIELD_FACTOR = 0.75;
 
-export function damageMultiplier(build: Build): number {
-  if (build.parts.nose === 'armour') return 1 - ARMOUR_REDUCTION;
-  if (build.parts.nose === 'shield') return 1 - SHIELD_REDUCTION;
-  return 1;
-}
-
-export interface HitInfo {
-  kind: 'stomp' | 'scrap';
-  /** True when the hit comes at the car's nose. */
+export interface Blow {
+  amount: number;
+  /** True for things a shield can stop: scrap and bolts, not stomps or bumps. */
+  shieldBlocks: boolean;
+  /** True when the blow comes from in front of the car. */
   fromFront: boolean;
 }
 
-export function damageTaken(build: Build, amount: number, hit: HitInfo): number {
-  if (hit.kind === 'scrap' && hit.fromFront && build.parts.nose === 'shield') return 0;
-  return Math.round(amount * damageMultiplier(build));
+/** The share of any blow that gets through this build's parts. */
+export function damageMultiplier(build: Build): number {
+  return ARMOUR_FACTOR ** countPart(build, 'armour') * SHIELD_FACTOR ** countPart(build, 'shield');
+}
+
+/** How much of a blow gets through this build's parts. */
+export function damageAfterParts(build: Build, blow: Blow): number {
+  if (blow.shieldBlocks && blow.fromFront && countPart(build, 'shield') > 0) return 0;
+  return blow.amount * damageMultiplier(build);
 }

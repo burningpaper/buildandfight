@@ -32,11 +32,6 @@ import { LevelBuilder } from './builder.ts';
 import { rock, rockShelf, sand, sandSlope, sinkingPit } from './sections/desert.ts';
 import type { LevelData } from './types.ts';
 
-/** Zipbugs in a row, 1.3 m apart: drive straight through them. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 function buildDustyDunes() {
   const b = new LevelBuilder('dusty-dunes', -12, 0, 'rock');
   // Robots are placed out of reach of every flag (checked by the tests), small to large.
@@ -51,7 +46,7 @@ function buildDustyDunes() {
   b.scenery('cactus', -6, 0, 1).scenery('cactus', 11, 0, 0.7);
   const flat = sand(b, { flat: 38, count: 2 });
   // A small pack, so the first fence explains itself.
-  swarm(b, flat.start + 14);
+  b.swarm(flat.start + 14);
   b.robot('buzzbolt', flat.start + 23);
   b.fight('first-sand-fence', 1, flat.start + 33);
   const shelf = rockShelf(b, { height: 1.2, length: 18 });
@@ -60,13 +55,13 @@ function buildDustyDunes() {
   pit(8);
   const dunes2 = sand(b, { flat: 6, count: 2 });
   b.robot('buzzbolt', dunes2.start + 14).robot('buzzbolt', dunes2.start + 26);
-  swarm(b, dunes2.start + 20, 2);
+  b.swarm(dunes2.start + 20, 2);
 
   // ------------------------------------------------ soft dunes
   const soft = sand(b, { flat: 10, count: 3, width: 18, height: 1.5 });
   b.flag('soft-dunes', soft.start + 4);
   b.robot('buzzbolt', soft.dunesStart + 26);
-  swarm(b, soft.dunesStart + 31);
+  b.swarm(soft.dunesStart + 31);
   b.robot('buzzbolt', soft.dunesStart + 40);
   b.fight('soft-dunes-fence', soft.start + 5, soft.end - 1);
   b.scenery('cactus', soft.dunesStart + 18, b.heightAt(soft.dunesStart + 18), 0.8);
@@ -84,7 +79,7 @@ function buildDustyDunes() {
   // Well clear of the pit, so there's room to back away from the fight.
   b.flag('before-the-climb', afterPits.start + 20);
   b.robot('buzzbolt', afterPits.dunesStart + 8);
-  swarm(b, afterPits.dunesStart + 13);
+  b.swarm(afterPits.dunesStart + 13);
   b.robot('rumbleball', afterPits.dunesStart + 20);
   b.fight('climb-fence', afterPits.start + 21, afterPits.dunesStart + 31);
 
@@ -104,7 +99,7 @@ function buildDustyDunes() {
   // ------------------------------------------------ rolling dunes under Buzzbolts
   const rolling = sand(b, { flat: 14, count: 4, width: 16, height: 2 });
   b.robot('buzzbolt', rolling.dunesStart + 16);
-  swarm(b, rolling.dunesStart + 24);
+  b.swarm(rolling.dunesStart + 24);
   b.robot('buzzbolt', rolling.dunesStart + 32).robot('rumbleball', rolling.dunesStart + 38);
   b.fight('rolling-dunes-fence', rolling.start, rolling.dunesStart + 48);
   const restRock = rock(b, 16);
@@ -125,14 +120,14 @@ function buildDustyDunes() {
   b.flag('last-shelf', shelf3.topStart + 6, shelf3.top);
   const pastShelves = sand(b, { flat: 50 });
   b.robot('buzzbolt', pastShelves.start + 20);
-  swarm(b, pastShelves.start + 23, 2);
+  b.swarm(pastShelves.start + 23, 2);
   b.robot('buzzbolt', pastShelves.start + 28).robot('rumbleball', pastShelves.start + 32);
   b.fight('shelves-fence', shelf3.topEnd, pastShelves.start + 42);
 
   // ------------------------------------------------ the dune sea, and a mesa to rest on
   const sea = sand(b, { count: 3, width: 18, height: 2.2 });
   b.robot('buzzbolt', sea.start + 27);
-  swarm(b, sea.start + 36);
+  b.swarm(sea.start + 36);
   const seaRock = rock(b, 16);
   b.flag('dune-sea', seaRock.start + 10);
   pit(8);
@@ -141,7 +136,7 @@ function buildDustyDunes() {
   const mesa = rock(b, 56);
   b.flag('mesa', mesa.start + 4);
   b.robot('buzzbolt', mesa.start + 30);
-  swarm(b, mesa.start + 34);
+  b.swarm(mesa.start + 34);
   b.robot('buzzbolt', mesa.start + 39).robot('rumbleball', mesa.start + 43);
   b.fight('mesa-fence', mesa.start + 5, mesa.start + 52);
   b.scenery('cactus', mesa.start + 12, b.y, 1);
@@ -163,7 +158,7 @@ function buildDustyDunes() {
   const blockRock = rock(b, 60);
   b.flag('blockhead-rock', blockRock.start + 4);
   // Few friends for the Blockhead: its shield makes for a long fight already.
-  swarm(b, blockRock.start + 31);
+  b.swarm(blockRock.start + 31);
   b.robot('blockhead', blockRock.start + 42, 0, 'blockhead-rock');
   b.fight('blockhead-rock-fence', blockRock.start + 5, blockRock.start + 54);
   b.scenery('cactus', blockRock.start + 34, b.y, 0.7);

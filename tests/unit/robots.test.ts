@@ -30,8 +30,8 @@ import {
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const withDrill: Build = { parts: { ...bare.parts, nose: 'drill' }, springs: {} };
 const withSpring: Build = { parts: { ...bare.parts }, springs: { rearAxle: true, frontAxle: true } };
 const withShield: Build = { parts: { ...bare.parts, nose: 'shield' }, springs: {} };

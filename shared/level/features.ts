@@ -58,3 +58,17 @@ export function ramp(startX: number, baseY: number, degrees: number = JUMP.rampD
 export function slope(from: GroundPoint, degrees: number, length: number): GroundPoint {
   return [from[0] + length * Math.cos(degrees * DEG), from[1] + length * Math.sin(degrees * DEG)];
 }
+
+/**
+ * A long slope eased in and out so it has no kinks, up (or down, with a
+ * negative `rise`) over `length`, in `steps` straight pieces. Its steepest
+ * point is `rise × π / (2 × length)`.
+ */
+export function smoothSlope([x, y]: GroundPoint, length: number, rise: number, steps: number): GroundPoint[] {
+  const points: GroundPoint[] = [];
+  for (let s = 1; s <= steps; s++) {
+    const t = s / steps;
+    points.push([x + t * length, y + (rise * (1 - Math.cos(Math.PI * t))) / 2]);
+  }
+  return points;
+}

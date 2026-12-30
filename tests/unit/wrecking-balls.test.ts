@@ -10,8 +10,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 import { heli, walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const AT = 40;
 const PERIOD = 6.4;
 /** One of the level's own, hung over x = 40 of a flat road. */

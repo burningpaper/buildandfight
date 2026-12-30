@@ -33,11 +33,6 @@ import { gateRun, hill, meadow } from './sections/hills.ts';
 import { hollow, stoneCrossing } from './sections/volcano.ts';
 import type { LevelData } from './types.ts';
 
-/** Zipbugs in a row, 1.3 m apart. */
-function swarm(b: LevelBuilder, x: number, count = 3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3);
-}
-
 function buildDinoVolcano() {
   // 'rock' would draw a cave's edge; 'grass' is the level's usual edge, which the volcano's theme draws as mauve rock.
   const b = new LevelBuilder('dino-volcano', -12, 0, 'grass');
@@ -51,7 +46,7 @@ function buildDinoVolcano() {
   // ------------------------------------------------ the foot of the volcano, and three stones that hold
   const foot = meadow(b, { length: 85, humps: 2, humpWidth: 16, humpHeight: 0.6 });
   b.flag('start', 0);
-  swarm(b, foot.start + 34);
+  b.swarm(foot.start + 34);
   b.robot('buzzbolt', foot.start + 42);
   b.fight('foot-fence', foot.start + 20, foot.start + 52);
   b.flag('first-stones', foot.start + 65);
@@ -65,7 +60,7 @@ function buildDinoVolcano() {
   const second = meadow(b, { length: 83, humps: 2, humpWidth: 18, humpHeight: 0.7 });
   b.flag('over-the-stones', second.start + 6);
   b.robot('buzzbolt', second.start + 24);
-  swarm(b, second.start + 29);
+  b.swarm(second.start + 29);
   b.robot('blockhead', second.start + 44);
   b.fight('stone-fence', second.start + 7, second.start + 54);
   b.lavaBomb(second.start + 28);
@@ -85,7 +80,7 @@ function buildDinoVolcano() {
   const third = hill(b, { height: 6, top: 42, flat: 14 });
   b.flag('foot-of-the-hill', third.start + 7);
   b.robot('buzzbolt', third.topStart + 6);
-  swarm(b, third.topStart + 14);
+  b.swarm(third.topStart + 14);
   b.robot('buzzbolt', third.topStart + 21).robot('rumbleball', third.topStart + 28);
   b.fight('hill-fence', third.topStart, third.topStart + 38, third.top);
   b.lavaBomb(third.foot + 4).lavaBomb(third.foot + 11);
@@ -96,13 +91,13 @@ function buildDinoVolcano() {
   // Nobody slow to beat: the lava won't wait, and whoever is left comes along to the next fight.
   const firstHollow = hollow(b, { id: 'hollow', depth: 5, floor: 34 });
   b.robot('buzzbolt', firstHollow.floorStart + 6);
-  swarm(b, firstHollow.floorStart + 18, 4);
+  b.swarm(firstHollow.floorStart + 18, 4);
 
   // ------------------------------------------------ the great valley, and the tallest pillar
   const shore = meadow(b, { length: 79, humps: 1, humpWidth: 18, humpHeight: 0.5 });
   b.flag('great-valley', shore.start + 6);
   b.robot('boingo', shore.start + 24, 0.5).robot('buzzbolt', shore.start + 29);
-  swarm(b, shore.start + 32, 2);
+  b.swarm(shore.start + 32, 2);
   b.robot('rumbleball', shore.start + 40);
   b.fight('shore-fence', shore.start + 7, shore.start + 50);
   b.lavaBomb(shore.start + 34);
@@ -127,7 +122,7 @@ function buildDinoVolcano() {
   const landing = meadow(b, { length: 83, humps: 3, humpWidth: 18, humpHeight: 0.7 });
   b.flag('over-the-valley', landing.start + 8);
   b.robot('buzzbolt', landing.start + 26);
-  swarm(b, landing.start + 30);
+  b.swarm(landing.start + 30);
   b.robot('boingo', landing.start + 36, 0.5).robot('buzzbolt', landing.start + 44);
   b.fight('valley-fence', landing.start + 9, landing.start + 54);
   b.lavaBomb(landing.start + 28).lavaBomb(landing.start + 46);
@@ -141,7 +136,7 @@ function buildDinoVolcano() {
   const fourth = hill(b, { height: 7, top: 42, flat: 18 });
   b.flag('second-hill', fourth.start + 10);
   b.robot('buzzbolt', fourth.topStart + 6).robot('rumbleball', fourth.topStart + 12);
-  swarm(b, fourth.topStart + 18);
+  b.swarm(fourth.topStart + 18);
   b.robot('buzzbolt', fourth.topStart + 28);
   b.fight('second-hill-fence', fourth.topStart, fourth.topStart + 38, fourth.top);
   b.lavaBomb(fourth.foot + 5).lavaBomb(fourth.foot + 16);
@@ -150,13 +145,13 @@ function buildDinoVolcano() {
   const deepHollow = hollow(b, { id: 'deep', depth: 7, floor: 40 });
   // Small ones only, as in the first hollow: the lava won't wait.
   b.robot('buzzbolt', deepHollow.floorStart + 8).robot('buzzbolt', deepHollow.floorStart + 14);
-  swarm(b, deepHollow.floorStart + 22, 4);
+  b.swarm(deepHollow.floorStart + 22, 4);
 
   // ------------------------------------------------ the last valley
   const fifth = meadow(b, { length: 79, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('last-valley', fifth.start + 6);
   b.robot('buzzbolt', fifth.start + 24);
-  swarm(b, fifth.start + 29);
+  b.swarm(fifth.start + 29);
   // Three shields to get past here, more than anywhere else: it's the last level.
   b.robot('blockhead', fifth.start + 38);
   b.fight('deep-fence', fifth.start + 7, fifth.start + 49);
@@ -178,7 +173,7 @@ function buildDinoVolcano() {
   const lastPlain = meadow(b, { length: 67, humps: 1, humpWidth: 18, humpHeight: 0.7 });
   b.flag('last-plateau', lastPlain.start + 6);
   b.robot('buzzbolt', lastPlain.start + 24);
-  swarm(b, lastPlain.start + 35);
+  b.swarm(lastPlain.start + 35);
   b.robot('blockhead', lastPlain.start + 47);
   b.fight('last-fence', lastPlain.start + 7, lastPlain.start + 57);
   b.lavaBomb(lastPlain.start + 60).lavaBomb(lastPlain.start + 66);

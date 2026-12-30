@@ -8,8 +8,8 @@ import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const METEORS = MOON_BASE.hazards!.meteors!;
 const PLAIN = MOON_BASE.checkpoints.findIndex((c) => c.id === 'meteor-plain');
 const first = METEORS.find((m) => m.x > MOON_BASE.checkpoints[PLAIN]!.x)!;

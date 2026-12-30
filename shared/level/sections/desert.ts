@@ -11,7 +11,7 @@
  * returns its places; the level puts the robots and scenery on top.
  */
 import type { LevelBuilder } from '../builder.ts';
-import type { GroundPoint } from '../features.ts';
+import { smoothSlope, type GroundPoint } from '../features.ts';
 
 const DEG = Math.PI / 180;
 
@@ -79,12 +79,7 @@ export function sinkingPit(b: LevelBuilder, options: { width: number; depth: num
  */
 export function sandSlope(b: LevelBuilder, options: { rise: number; length: number }) {
   const [x0, y0] = b.end;
-  const points: GroundPoint[] = [];
-  for (let s = 1; s <= 20; s++) {
-    const t = s / 20;
-    points.push([x0 + t * options.length, y0 + (options.rise * (1 - Math.cos(Math.PI * t))) / 2]);
-  }
-  b.road(points, { surface: 'sand', style: 'sand' });
+  b.road(smoothSlope([x0, y0], options.length, options.rise, 20), { surface: 'sand', style: 'sand' });
   const steepest = (Math.atan((options.rise * Math.PI) / (2 * options.length)) * 180) / Math.PI;
   return { start: x0, end: x0 + options.length, top: y0 + options.rise, steepest };
 }

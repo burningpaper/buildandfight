@@ -9,8 +9,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { P1_SAW_CAR, P2_SAW_FLYER, driver, fighter, flyingFighter, heli, rusher, walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const GO: RunControls = { ...NO_CONTROLS, right: true, boost: true };
 
 /** A long flat road, a flag at 0 and 30, and a fence at 80 held by these robots, from x = 60 on. */

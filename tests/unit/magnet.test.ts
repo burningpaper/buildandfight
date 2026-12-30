@@ -9,8 +9,8 @@ import { MAGNET } from '../../shared/sim/robots/magnet.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { QUIET_HILLS, bare, starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const withMagnet = (build: Build): Build => ({ ...build, parts: { ...build.parts, nose: 'magnet' } });
 const magnetCar = withMagnet(bare);
 const magnetFlyer = switchBody(withMagnet(starterFull), 'helicopter');

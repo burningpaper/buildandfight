@@ -16,8 +16,8 @@ import { NO_CONTROLS, type Controls } from '../../shared/sim/vehicle.ts';
 import { defaultTuning, type Tuning } from '../../shared/tuning.ts';
 import { bare, flatGround, makeLevelRig, makeRig, starterFull, type Point } from '../support/physicsHarness.ts';
 import { walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const onTop = (build: Build): Build => ({ ...build, parts: { ...build.parts, cabinRoof: 'propeller' } });
 const car = onTop(bare);
 const legs = onTop(walker);

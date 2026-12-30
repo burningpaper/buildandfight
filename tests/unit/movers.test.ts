@@ -11,8 +11,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { QUIET_HILLS, bare, starterFull } from '../support/physicsHarness.ts';
 import { P1_SAW_CAR, P2_SAW_FLYER, heli, walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const BODIES: [string, Build][] = [['a bare car', bare], ['a car', starterFull], ["Player 1's car", P1_SAW_CAR], ['a helicopter', heli], ["Player 2's helicopter", P2_SAW_FLYER], ['a walker', walker]];
 
 const flat = (half: number): LevelMover['top'] => [[-half, 0], [half, 0]];

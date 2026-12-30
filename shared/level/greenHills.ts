@@ -35,11 +35,11 @@ import { boosterGap, bumpy, cave, climb, gateRun, hill, meadow, startHill } from
 import type { LevelData } from './types.ts';
 
 /**
- * Zipbugs in a row, 1.3 m apart: drive straight through them. Three early
- * on; the later swarms are bigger.
+ * A swarm, set down from a little above the road. Three early on; the later
+ * swarms are bigger.
  */
-function swarm(b: LevelBuilder, x: number, count = 3, lift = 0.3): void {
-  for (let i = 0; i < count; i++) b.robot('zipbug', x + i * 1.3, lift);
+function swarm(b: LevelBuilder, x: number, count = 3): void {
+  b.swarm(x, count, 0.3);
 }
 
 function buildGreenHills() {

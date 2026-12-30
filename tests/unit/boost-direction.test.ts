@@ -15,8 +15,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { P1_SAW_CAR, driver, heli, rusher, walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const tower = SKYSCRAPER_SITE.tower!;
 const QUIET: LevelData = { ...SKYSCRAPER_SITE, robots: [], fights: undefined, wreckingBalls: undefined };
 const LEFT: RunControls = { ...NO_CONTROLS, left: true };
