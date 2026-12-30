@@ -17,7 +17,7 @@ import { ballReach } from '../../shared/sim/wreckingBalls.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
-import { P1_SAW_CAR, P2_SAW_FLYER, brawler, driver, heli, walker } from '../support/pilots.ts';
+import { P1_SAW_CAR, P2_SAW_FLYER, brawler, driver, heli, walker, fly } from '../support/pilots.ts';
 import { climbs } from '../support/towerPilots.ts';
 import { STEP, play, type Player } from '../support/play.ts';
 
@@ -30,7 +30,7 @@ const CLOCKS = [0, 1.7, 1_798_500_000.4, 1_798_500_003.9] as const;
 const RIGHT: RunControls = { ...NO_CONTROLS, right: true };
 const LEFT: RunControls = { ...NO_CONTROLS, left: true };
 
-const flying: Player = (run) => ({ ...driver(run), lift: climbs(run, 2) });
+const flying: Player = (run) => ({ ...driver(run), ...fly(climbs(run, 2)) });
 
 function start(build: Build, level: LevelData = QUIET, flag = 0, clock = 0): ExploreRun {
   const run = new ExploreRun(build, level, defaultTuning(), 'me', flag);

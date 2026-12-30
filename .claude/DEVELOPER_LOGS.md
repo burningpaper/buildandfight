@@ -16,6 +16,20 @@ With two friends driving close together, each has a name overhead. The first ver
 
 ---
 
+## 2026-12-30 — Stage 106: Thumbs off
+
+To fly the helicopter you held Lift. Not to climb: just to not come down. A level takes about two minutes, and that's a long time to press a thumb against an iPad.
+
+Now it stays where you leave it. Lift takes it up, a new Down button takes it down, and with neither it holds its height.
+
+"Holds its height" turned out to need an opinion. Its height above what? Above the ground, and it would dive into every gap between the Cloud Islands. Above nothing in particular, and it would fly into the first hill. So it remembers a height in the sky, climbs just enough to clear rising ground, looking half a second ahead, and settles back afterwards. Wind and bubble jets can carry it higher, and it stays where they leave it. Once landed, it stays landed.
+
+Down sinks at exactly the speed it used to sink when you let go. That was deliberate. All the fights and levels were balanced by practice pilots who flew by letting go of Lift. They press Down now, they fly the same as ever, and everything we'd worked out about how hard the game is still holds.
+
+The proof we liked best: press Lift once, then only ever hold right. With the robots away, it gets to the end of all ten levels we tried without a wreck.
+
+---
+
 ## 2026-12-30 — Stage 105: He remembers
 
 We'd made Clankosaurus twice as hard because the children were beating him with ease. Then we gave everyone five lives. Each was a fair idea, and nobody checked what they did to each other. The word from the sofa: nobody can finish the level.

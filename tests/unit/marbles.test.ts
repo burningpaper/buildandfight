@@ -14,7 +14,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { Pair } from '../support/pair.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
-import { heli, walker } from '../support/pilots.ts';
+import { heli, walker, fly } from '../support/pilots.ts';
 import { STEP, type Player } from '../support/play.ts';
 
 const RIGHT: RunControls = { ...NO_CONTROLS, right: true };
@@ -154,7 +154,7 @@ describe('a marble and a car', () => {
 
   it('is flown over by a helicopter', () => {
     const run = newRun(room(), 35, heli);
-    const events = play(run, (r) => ({ ...NO_CONTROLS, lift: r.car.rotor!.heightAboveGround() < 2 }), 14);
+    const events = play(run, (r) => ({ ...NO_CONTROLS, ...fly(r.car.rotor!.heightAboveGround() < 2) }), 14);
     expect(of(events, 'hurt')).toHaveLength(0);
   });
 

@@ -14,6 +14,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { STEP } from '../support/play.ts';
+import { fly } from '../support/pilots.ts';
 
 const heli = switchBody(starterFull, 'helicopter');
 
@@ -44,7 +45,7 @@ function hover(build: Build, kind: RobotKind, height: number, seconds: number, a
   const events: ExploreEvent[] = [];
   for (let t = 0; t < seconds; t += STEP) {
     const lift = (run.car.rotor?.heightAboveGround() ?? 0) < height;
-    events.push(...run.step({ ...NO_CONTROLS, lift, fire: false }, STEP));
+    events.push(...run.step({ ...NO_CONTROLS, ...fly(lift), fire: false }, STEP));
     after(run);
   }
   return { run, events, robot: run.robots.robots[0]! };

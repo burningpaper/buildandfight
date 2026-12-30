@@ -15,7 +15,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { VINE } from '../../shared/sim/vines.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
-import { heli, walker } from '../support/pilots.ts';
+import { heli, walker, fly } from '../support/pilots.ts';
 import { STEP } from '../support/play.ts';
 
 const QUIET: LevelData = { ...WHISPERING_WOODS, robots: [] };
@@ -57,7 +57,7 @@ describe('getting across', () => {
   it('a helicopter can fly it and pick up the chest', () => {
     const run = new ExploreRun(heli, QUIET, defaultTuning(), 'me');
     const events: ExploreEvent[] = [];
-    for (let t = 0; t < 260 && !run.finished; t += STEP) events.push(...run.step({ ...right, lift: run.car.rotor!.heightAboveGround() < 1 }, STEP));
+    for (let t = 0; t < 260 && !run.finished; t += STEP) events.push(...run.step({ ...right, ...fly(run.car.rotor!.heightAboveGround() < 1) }, STEP));
     expect(run.finished).toBe(true);
     expect(count(events, 'chestTouched')).toBe(1);
   });
@@ -148,7 +148,7 @@ describe('the saw blade', () => {
     for (const body of ['helicopter', 'walker'] as const) {
       const run = runAt(vine.x - 6, switchBody({ ...starterFull, parts: { ...starterFull.parts, nose: 'saw' } }, body));
       const events: ExploreEvent[] = [];
-      for (let t = 0; t < 6; t += STEP) events.push(...run.step({ ...right, lift: body === 'helicopter' && run.car.rotor!.heightAboveGround() < 2 }, STEP));
+      for (let t = 0; t < 6; t += STEP) events.push(...run.step({ ...right, ...fly(body === 'helicopter' && run.car.rotor!.heightAboveGround() < 2) }, STEP));
       expect(count(events, 'vineCut'), body).toBe(1);
     }
   });

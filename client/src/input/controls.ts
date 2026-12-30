@@ -24,6 +24,8 @@ const KEYS: Record<string, ControlName> = {
   KeyW: 'hop',
   KeyF: 'fire',
   Enter: 'fire',
+  ArrowDown: 'down',
+  KeyS: 'down',
   KeyE: 'lift',
   KeyG: 'grab',
 };
@@ -32,11 +34,20 @@ const ARROW = (d: string) =>
   `<svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export interface ActionButton {
-  control: 'boost' | 'fire' | 'hop' | 'lift' | 'grab';
+  control: 'boost' | 'fire' | 'hop' | 'lift' | 'down' | 'grab';
   label: string;
-  /** The picture on the button: a part, or the helicopter's rotor. */
-  part: PartId;
+  /** The picture on the button: a part, or the helicopter's rotor. Without one, an arrow down. */
+  part?: PartId;
 }
+
+/** Lift and Down go one above the other, so a thumb finds up and down where they should be. */
+const isClimb = (action: ActionButton) => action.control === 'down' || action.control === 'lift';
+
+const actionButton = ({ control, label, part }: ActionButton, colours: PaintColours): string => `
+  <button type="button" class="action-button action-button--${control}" data-control="${control}">
+    ${part ? `<img src="${paintedIconUrl(part, colours)}" alt="" draggable="false" />` : ARROW('M5 9L12 16L19 9')}
+    <span>${label}</span>
+  </button>`;
 
 export class TouchControls {
   readonly element: HTMLElement;
@@ -61,14 +72,8 @@ export class TouchControls {
         <button type="button" class="drive-button" data-control="right" aria-label="Drive right">${ARROW('M9 5L16 12L9 19')}</button>
       </div>
       <div class="controls__actions">
-        ${actions
-          .map(
-            (a) => `<button type="button" class="action-button action-button--${a.control}" data-control="${a.control}">
-              <img src="${paintedIconUrl(a.part, colours)}" alt="" draggable="false" />
-              <span>${a.label}</span>
-            </button>`,
-          )
-          .join('')}
+        ${actions.filter((a) => !isClimb(a)).map((a) => actionButton(a, colours)).join('')}
+        ${actions.some(isClimb) ? `<div class="controls__climb">${actions.filter(isClimb).map((a) => actionButton(a, colours)).join('')}</div>` : ''}
       </div>`;
     for (const button of this.element.querySelectorAll<HTMLButtonElement>('[data-control]')) {
       const control = button.dataset.control as ControlName;

@@ -12,6 +12,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
 import { STEP } from '../support/play.ts';
+import { fly } from '../support/pilots.ts';
 
 const withShield: Build = { parts: { ...bare.parts, nose: 'shield' }, springs: {} };
 const withArmour: Build = { parts: { ...bare.parts, nose: 'armour' }, springs: {} };
@@ -299,7 +300,7 @@ describe('a helicopter’s aim', () => {
       const { x, y } = r.car.pose();
       if (t > 2) r.practiceTargets = [target('robot', x + dx, y + dy)];
       const lift = r.car.rotor!.heightAboveGround() < 6;
-      const events = r.step({ ...NO_CONTROLS, right: true, lift, fire: t > 2.5 }, STEP);
+      const events = r.step({ ...NO_CONTROLS, right: true, ...fly(lift), fire: t > 2.5 }, STEP);
       hits.push(...events.filter((e) => e.type === 'shellHit').map(() => 'hit'));
     }
     expect(hits.length).toBeGreaterThanOrEqual(3);

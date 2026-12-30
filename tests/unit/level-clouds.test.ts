@@ -16,6 +16,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 import { STEP } from '../support/play.ts';
+import { fly } from '../support/pilots.ts';
 
 const QUIET: LevelData = { ...CLOUD_ISLANDS, robots: [] };
 const heli = switchBody(starterFull, 'helicopter');
@@ -131,7 +132,7 @@ describe('the sea of cloud', () => {
 describe('chests in the sky', () => {
   it.each(CLOUD_ISLANDS.chests.filter((c) => c.sky))('a helicopter can reach $id', (chest) => {
     const run = startAt(heli, chest.x - 12, chest.y - 3);
-    const events = drive(run, (r) => ({ ...NO_CONTROLS, right: true, lift: r.car.pose().y < chest.y + 0.6 }), 6, (r) => r.isChestOpen(chest.id));
+    const events = drive(run, (r) => ({ ...NO_CONTROLS, right: true, ...fly(r.car.pose().y < chest.y + 0.6) }), 6, (r) => r.isChestOpen(chest.id));
     expect(count(events, 'chestTouched')).toBe(1);
   });
 
@@ -146,6 +147,6 @@ describe('chests in the sky', () => {
 
 it('a helicopter flown low and firing gets to the gate through the robots', () => {
   const run = new ExploreRun(heli, CLOUD_ISLANDS, defaultTuning(), 'me');
-  drive(run, (r) => ({ ...right(), lift: (r.car.rotor!.groundClearance() ?? 0) < 2.5 }), 600);
+  drive(run, (r) => ({ ...right(), ...fly((r.car.rotor!.groundClearance() ?? 0) < 2.5) }), 600);
   expect(run.finished).toBe(true);
 }, 120_000);

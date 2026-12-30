@@ -14,7 +14,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { climbs, onwards } from '../support/towerPilots.ts';
-import { heli, walker } from '../support/pilots.ts';
+import { heli, walker, fly } from '../support/pilots.ts';
 import { play, STEP } from '../support/play.ts';
 
 const WITH_CACHES = LONG_LEVELS.filter((level) => level.caches.length > 0);
@@ -38,7 +38,7 @@ function turnBack(level: LevelData, turnAt: number) {
     if (x < cache.x - 6) turned = false;
     const easy = Math.abs(x - turnAt) < 14 && vx > 7;
     const way = !turned && easy ? {} : turned ? { left: x > cache.x, right: x < cache.x } : onwards(run);
-    return { ...NO_CONTROLS, ...way, fire: true, lift: run.car.rotor !== null && climbs(run, 1) };
+    return { ...NO_CONTROLS, ...way, fire: true, ...fly(run.car.rotor !== null && climbs(run, 1)) };
   };
 }
 

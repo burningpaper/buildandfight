@@ -16,7 +16,7 @@ import { LOW_BRIDGE, SIGNAL, armAt } from '../../shared/sim/signals.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
-import { FENCED, P1_SAW_CAR, P2_SAW_FLYER, brawler, flyingBrawler, heli, LOW_M, walker } from '../support/pilots.ts';
+import { FENCED, P1_SAW_CAR, P2_SAW_FLYER, brawler, flyingBrawler, heli, LOW_M, walker, fly } from '../support/pilots.ts';
 import { chestSeeker, patient } from '../support/trainPilot.ts';
 import { STEP } from '../support/play.ts';
 
@@ -112,7 +112,7 @@ describe.each(CLOCKS)('with the clock at %s', (clock) => {
 
   it.each([...WHEELS_AND_LEGS, ...FLYERS])('a %s that only ever holds right gets there too', (_name, build) => {
     const run = start(build, QUIET, clock);
-    const ride = play(run, () => ({ ...NO_CONTROLS, right: true, lift: run.car.rotor ? run.car.rotor.heightAboveGround() < LOW_M : false }), 400);
+    const ride = play(run, () => ({ ...NO_CONTROLS, right: true, ...fly(run.car.rotor ? run.car.rotor.heightAboveGround() < LOW_M : false) }), 400);
     expect(run.finished).toBe(true);
     expect(ride.stuck).toBe(0);
   });

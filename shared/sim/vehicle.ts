@@ -49,9 +49,11 @@ export interface Controls {
   hop: boolean;
   /** Helicopters: climb. With a propeller: float down, or swim up. Optional, so car code and tests can leave it out. */
   lift?: boolean;
+  /** Helicopters: sink. With neither, they stay at the height they were left at. */
+  down?: boolean;
 }
 
-export const NO_CONTROLS: Controls = { left: false, right: false, boost: false, hop: false, lift: false };
+export const NO_CONTROLS: Controls = { left: false, right: false, boost: false, hop: false, lift: false, down: false };
 
 export interface WheelPose {
   mount: AxleMountId;
@@ -171,7 +173,7 @@ export class Vehicle {
     this.updateDrag();
     this.updatePropeller();
     if (this.rotor) {
-      this.rotor.update({ left: this.controls.left, right: this.controls.right, lift: this.controls.lift ?? false }, dt);
+      this.rotor.update({ left: this.controls.left, right: this.controls.right, lift: this.controls.lift ?? false, down: this.controls.down ?? false }, dt);
       this.updateSelfRighting(dt);
       return;
     }
@@ -290,6 +292,7 @@ export class Vehicle {
     const v = this.chassis.getLinearVelocity();
     const current = along * this.currentGain();
     if (up === null) return this.pushEverything(current, 0);
+    this.rotor?.carriedUp();
     const lift = Math.max(0, Math.min(WATER.maxLift, this.tuning.gravity + WATER.liftGain * (up - v.y)));
     const swimming = toMiddle === undefined ? swimAlong(this.throttle(), v.x) : drawnIn(toMiddle, v.x);
     // A helicopter already steers itself.
@@ -369,6 +372,7 @@ export class Vehicle {
     const along = Math.max(0, Math.min(GUST.maxPush, GUST.gain * (wind.vx - v.x)));
     const rise = Math.min(GUST.maxLift, GUST.gain * (wind.vy - v.y));
     const lift = this.rotor ? (wind.vy > 0 ? Math.max(0, rise) : 0) : Math.max(0, gravity + rise);
+    if (lift > 0) this.rotor?.carriedUp();
     for (const body of this.bodies()) {
       const mass = body.getMass();
       body.applyForceToCenter(new Vec2(along * mass, lift * mass), true);

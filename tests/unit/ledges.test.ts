@@ -10,7 +10,7 @@ import { ExploreRun } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { QUIET_HILLS, starterFull } from '../support/physicsHarness.ts';
-import { heli, rusher, walker } from '../support/pilots.ts';
+import { heli, rusher, walker, fly } from '../support/pilots.ts';
 import { STEP, play } from '../support/play.ts';
 
 const FOOT = 40;
@@ -44,9 +44,9 @@ describe.each(BODIES)('a ledge and a %s', (_name, build) => {
   it('carries one that comes back to its foot, and lets it down again', () => {
     const run = start(withLedge, build, FOOT + 5);
     const over = () => run.car.rotor !== null && run.car.rotor.heightAboveGround() < 1;
-    play(run, () => ({ ...NO_CONTROLS, left: run.car.pose().x > cache[0], lift: over() }), 15, () => run.car.pose().x <= cache[0]);
+    play(run, () => ({ ...NO_CONTROLS, left: run.car.pose().x > cache[0], ...fly(over()) }), 15, () => run.car.pose().x <= cache[0]);
     expect(run.car.pose().y).toBeGreaterThan(cache[1]);
-    play(run, () => ({ ...NO_CONTROLS, right: true }), 15, () => run.car.pose().x > FOOT + 6);
+    play(run, () => ({ ...NO_CONTROLS, right: true, down: true }), 15, () => run.car.pose().x > FOOT + 6);
     expect(run.car.pose().x).toBeGreaterThan(FOOT + 6);
     expect(run.car.pose().y).toBeLessThan(2);
   });

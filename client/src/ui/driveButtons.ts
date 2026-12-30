@@ -13,7 +13,7 @@ export function actionsFor(build: Build): ActionButton[] {
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
   if (build.parts.nose === 'grab') actions.push({ control: 'grab', label: 'Grab', part: 'grab' });
   // Last, so it sits under the right thumb.
-  if (isHelicopter(build)) actions.push({ control: 'lift', label: 'Lift', part: 'propeller' });
+  if (isHelicopter(build)) actions.push({ control: 'lift', label: 'Lift', part: 'propeller' }, { control: 'down', label: 'Down' });
   else if (countPart(build, 'propeller') > 0) actions.push({ control: 'lift', label: 'Float', part: 'propeller' });
   return actions;
 }

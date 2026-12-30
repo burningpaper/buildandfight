@@ -13,7 +13,7 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { dodger, driller, fight, hangBack, stander } from '../support/bossPilots.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
-import { SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, driver, heli } from '../support/pilots.ts';
+import { SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, driver, heli, fly } from '../support/pilots.ts';
 import { STEP } from '../support/play.ts';
 
 const withNose = (nose: 'drill' | 'shield'): Build => ({ ...starterFull, parts: { ...starterFull.parts, nose } });
@@ -28,7 +28,7 @@ function waitingAt(build: Build, x: number, height = 0): ExploreRun {
   Object.assign(run.boss!.state, { x: CLANKOSAURUS_ARENA.boss!.x, facing: -1, timer: 1000, shield: BOSS.shieldHealth });
   return run;
 }
-const hover = (run: ExploreRun, height: number): RunControls => ({ ...NO_CONTROLS, lift: run.car.rotor !== null && run.car.rotor.heightAboveGround() < height });
+const hover = (run: ExploreRun, height: number): RunControls => ({ ...NO_CONTROLS, ...fly(run.car.rotor !== null && run.car.rotor.heightAboveGround() < height) });
 
 /** Makes the boss do one attack, and says how much it hurt. */
 function attacked(run: ExploreRun, attack: BossAttack, play: (run: ExploreRun) => RunControls = () => NO_CONTROLS): { hurt: number; events: ExploreEvent[] } {
@@ -304,7 +304,7 @@ describe('the fight', () => {
    * in a minute.
    */
   it.each([['a shield', SHIELD_FLYER], ['two cannons', TWO_CANNON_FLYER]])('punishes a helicopter with %s for just hovering', (_name, build) => {
-    const result = fight(arena(build), (run) => ({ ...stander(run), lift: run.car.rotor!.heightAboveGround() < 7 }), 200);
+    const result = fight(arena(build), (run) => ({ ...stander(run), ...fly(run.car.rotor!.heightAboveGround() < 7) }), 200);
     expect(result.wrecks).toBeGreaterThanOrEqual(5);
     // It took one of them 66 seconds, once.
     expect(result.seconds).toBeGreaterThan(120);

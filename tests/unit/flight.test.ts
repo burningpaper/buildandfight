@@ -1,6 +1,6 @@
 /**
  * Flying (Stage 46): the helicopter climbs while Lift is held, sinks gently
- * when let go, hovers when nothing is pressed, leans into the way it goes
+ * while Down is, stays at its height with neither (Stage 106), leans into the way it goes
  * without ever flipping, and can't fly above the level's ceiling.
  */
 import { describe, expect, it } from 'vitest';
@@ -79,16 +79,18 @@ describe('climbing and sinking', () => {
     expect(turbo.weight - plain.weight).toBeCloseTo(PARTS.turbo.massKg, 1);
   });
 
-  it('sinks gently when let go, and lands on its skids', () => {
+  it('sinks gently while Down is held, and lands on its skids and stays landed', () => {
     const rig = makeRig(heli, flatGround(), { x: 0, y: 1.5 });
     rig.run(1);
     rig.run(3, { lift: true });
     let fastestFall = 0;
-    rig.run(5, {}, () => {
+    rig.run(5, { down: true }, () => {
       fastestFall = Math.min(fastestFall, rig.car.pose().vy);
       return false;
     });
     expect(fastestFall).toBeGreaterThan(-FLIGHT.sinkSpeed - 0.5);
+    expect(rig.car.pose().grounded).toBe(true);
+    rig.run(2);
     expect(rig.car.pose().grounded).toBe(true);
   });
 
@@ -102,6 +104,79 @@ describe('climbing and sinking', () => {
     expect(rate(twoEngines)).toBeGreaterThan(rate(heli));
     expect(rate(heavy)).toBeLessThan(rate(heli));
     expect(rate(heavy)).toBeGreaterThan(0.2);
+  });
+});
+
+describe('left at a height', () => {
+  /** Settled, then lifted for a while. */
+  const lifted = (build: Build, seconds: number, ground = flatGround(-50, 2000)) => {
+    const rig = makeRig(build, ground, { x: 0, y: 1.5 });
+    rig.run(1);
+    rig.run(seconds, { lift: true });
+    return rig;
+  };
+  const SLOPES: [number, number][] = [[-50, 0], [20, 0], [40, 6], [50, 6], [70, 0], [400, 0]];
+
+  it.each([['the starter helicopter', heli], ['two engines', twoEngines], ['a heavy one', heavy], ['a turbo rotor', fit(heli, 'turbo', 'rotor')]])('%s stays there, still or flying along', (_name, build) => {
+    const rig = lifted(build, 0.7);
+    rig.run(3);
+    const left = skidsHeight(rig);
+    expect(left).toBeGreaterThan(0.5);
+    rig.run(30);
+    expect(skidsHeight(rig)).toBeCloseTo(left, 1);
+    rig.run(10, { right: true }, () => void expect(Math.abs(skidsHeight(rig) - left)).toBeLessThan(0.15));
+  });
+
+  it('stops soon after either button is let go, without bouncing about', () => {
+    const rig = lifted(heli, 3);
+    for (const held of [{ down: true }, { lift: true }]) {
+      rig.run(0.6, held);
+      const before = skidsHeight(rig);
+      rig.run(1);
+      const settled = skidsHeight(rig);
+      expect(Math.abs(settled - before)).toBeLessThan(1);
+      rig.run(1, {}, () => void expect(Math.abs(skidsHeight(rig) - settled)).toBeLessThan(0.1));
+    }
+  });
+
+  it('clears a hill in its way, then goes back down to where it was left', () => {
+    const rig = lifted(heli, 0.9, SLOPES);
+    rig.run(1);
+    const y = rig.car.pose().y;
+    let touched = false;
+    let highest = 0;
+    rig.run(14, { right: true }, () => {
+      const pose = rig.car.pose();
+      touched ||= pose.grounded;
+      highest = Math.max(highest, pose.y);
+      return false;
+    });
+    expect(touched).toBe(false);
+    expect(highest).toBeGreaterThan(6.5);
+    expect(rig.car.pose().x).toBeGreaterThan(90);
+    expect(rig.car.pose().y).toBeCloseTo(y, 0);
+  });
+
+  it('does not sink into a gap', () => {
+    const rig = lifted(heli, 0.9, [[-50, 0], [20, 0], [20.01, -50], [40, -50], [40.01, 0], [400, 0]]);
+    rig.run(1);
+    const y = rig.car.pose().y;
+    rig.run(8, { right: true });
+    expect(rig.car.pose().x).toBeGreaterThan(50);
+    expect(rig.car.pose().y).toBeCloseTo(y, 0);
+  });
+
+  it('never stays above the ceiling, whatever the ground does', () => {
+    const rig = lifted(heli, 5, [[-50, 0], [20, 0], [60, -12], [400, -12]]);
+    rig.run(14, { right: true });
+    expect(skidsHeight(rig)).toBeLessThan(DEFAULT_FLIGHT_CEILING_M + 0.3);
+  });
+
+  it('forgets it when it is put back at a flag', () => {
+    const rig = lifted(heli, 2);
+    rig.car.placeAt({ x: 0, y: 1.5 });
+    rig.run(3);
+    expect(rig.car.pose().grounded).toBe(true);
   });
 });
 
@@ -143,7 +218,7 @@ describe('flying along', () => {
 it('climbs over the end of Frozen Peak’s icicle roof when Right and Lift are held against it', () => {
   const flag = FROZEN_PEAK.checkpoints.findIndex((c) => c.id === 'ice-bridge');
   const run = new ExploreRun(heli, { ...FROZEN_PEAK, robots: [] }, defaultTuning(), 'me', flag);
-  const hold = (lift: boolean) => run.step({ ...NO_CONTROLS, right: true, lift, fire: false }, 1 / 60);
+  const hold = (lift: boolean) => run.step({ ...NO_CONTROLS, right: true, lift, down: !lift, fire: false }, 1 / 60);
   // Fly in 3 m up, which puts its nose against the roof's end...
   for (let t = 0; t < 8; t += 1 / 60) hold(run.car.rotor!.heightAboveGround() < 3);
   expect(run.car.pose().x).toBeLessThan(PEAK.tunnel.start);

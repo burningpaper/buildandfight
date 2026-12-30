@@ -3,7 +3,7 @@
  * firing gets to the gate; Snapjaw can't be flown over; and a wrecked
  * helicopter comes back at the flag, standing on its skids.
  */
-import { FENCED, flyingFighter } from '../support/pilots.ts';
+import { FENCED, flyingFighter, fly } from '../support/pilots.ts';
 import { describe, expect, it } from 'vitest';
 import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 import { switchBody } from '../../shared/rules/build.ts';
@@ -30,13 +30,13 @@ function clearanceAhead(run: ExploreRun): number {
 const lowPilot = (fire: boolean) => (run: ExploreRun): RunControls => ({
   ...NO_CONTROLS,
   right: true,
-  lift: clearanceAhead(run) < 1.2,
+  ...fly(clearanceAhead(run) < 1.2),
   fire,
 });
 /** Holds Lift all the way: flies along at the ceiling. */
 const highPilot = (fire: boolean) => (): RunControls => ({ ...NO_CONTROLS, right: true, lift: true, fire });
 
-function fly(player: (run: ExploreRun) => RunControls, seconds = 400) {
+function flight(player: (run: ExploreRun) => RunControls, seconds = 400) {
   const run = new ExploreRun(heli, GREEN_HILLS, defaultTuning(), 'me');
   let wrecks = 0;
   /**
@@ -59,13 +59,13 @@ function fly(player: (run: ExploreRun) => RunControls, seconds = 400) {
 
 describe('a helicopter in Green Hills', () => {
   it('stopping to fight, gets to the gate', () => {
-    const { run, wrecks } = fly(flyingFighter, FENCED.seconds);
+    const { run, wrecks } = flight(flyingFighter, FENCED.seconds);
     expect(run.finished).toBe(true);
     expect(wrecks).toBeLessThanOrEqual(FENCED.wrecks);
   }, 120_000);
 
   it('can’t fly over Snapjaw: without firing it never gets to the gate', () => {
-    const { run, climbedOverCeiling } = fly(highPilot(false), 300);
+    const { run, climbedOverCeiling } = flight(highPilot(false), 300);
     expect(run.finished).toBe(false);
     expect(climbedOverCeiling).toBe(0);
   }, 120_000);

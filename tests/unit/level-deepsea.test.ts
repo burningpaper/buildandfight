@@ -14,7 +14,7 @@ import { JELLY, jellyAt } from '../../shared/sim/sea.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
-import { P1_SAW_CAR, P2_SAW_FLYER, heli, walker } from '../support/pilots.ts';
+import { P1_SAW_CAR, P2_SAW_FLYER, heli, walker, fly } from '../support/pilots.ts';
 import { STEP } from '../support/play.ts';
 
 const QUIET: LevelData = { ...DEEP_SEA, robots: [], fights: undefined };
@@ -28,7 +28,7 @@ const BODIES: [string, Build][] = [['bare car', bare], ['starter car', starterFu
 function onward(run: ExploreRun): RunControls {
   const { x, y } = run.car.pose();
   const ahead = Math.max(...[0, 2, 4].map((d) => groundBelow(run.world, x + d, y + 4, 40) ?? -99));
-  return { ...NO_CONTROLS, right: true, lift: run.car.rotor !== null && y - ahead < 1.8 };
+  return { ...NO_CONTROLS, right: true, ...fly(run.car.rotor !== null && y - ahead < 1.8) };
 }
 
 /** Lets go in the bubbles under the ship until they've carried it up. */

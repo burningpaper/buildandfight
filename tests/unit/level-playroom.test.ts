@@ -16,7 +16,7 @@ import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
-import { FENCED, P1_SAW_CAR, P2_SAW_FLYER, brawler, flyingBrawler, heli, LOW_M, rusher, walker } from '../support/pilots.ts';
+import { FENCED, P1_SAW_CAR, P2_SAW_FLYER, brawler, flyingBrawler, heli, LOW_M, rusher, walker, fly } from '../support/pilots.ts';
 import { STEP, play, type Player } from '../support/play.ts';
 
 const LEVEL = GIANTS_PLAYROOM;
@@ -31,7 +31,7 @@ const hold = (controls: RunControls): Player => () => controls;
 const skim: Player = (run) => {
   const { x, y } = run.car.pose();
   const ahead = Math.max(...[0, 2, 4].map((dx) => groundBelow(run.world, x + dx, y + 4, 30) ?? 0));
-  return { ...RIGHT, lift: y - ahead < 1.8 };
+  return { ...RIGHT, ...fly(y - ahead < 1.8) };
 };
 
 const count = (events: ExploreEvent[], type: ExploreEvent['type']) => events.filter((e) => e.type === type).length;

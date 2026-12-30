@@ -17,6 +17,15 @@
 
 .controls__actions {
   gap: 16px;
+  align-items: flex-end;
+}
+
+/* A helicopter's Lift over its Down. */
+.controls__climb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
 }
 
 .drive-button {
@@ -75,6 +84,11 @@
 
 .action-button--lift img {
   width: 72px;
+}
+
+.action-button--down {
+  background: var(--yellow);
+  box-shadow: 0 6px 0 var(--yellow-shadow);
 }
 
 /* The recharge ring: a yellow arc that fills back up after a boost. */
@@ -141,6 +155,36 @@
   }
   .action-button--lift img {
     width: 52px;
+  }
+  .controls__climb {
+    gap: 10px;
+  }
+  .action-button--down {
+    width: 76px;
+    height: 76px;
+  }
+  .action-button--down svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Too low for one above the other: side by side, and everything smaller so that both fit. */
+@media (max-height: 300px) {
+  .controls__climb {
+    flex-direction: row-reverse;
+    align-items: flex-end;
+  }
+  .controls:has(.controls__climb) :is(.drive-button, .action-button) {
+    width: 64px;
+    height: 64px;
+  }
+  .controls:has(.controls__climb) .action-button--lift {
+    width: 76px;
+    height: 76px;
+  }
+  .controls__climb img {
+    height: 28px;
   }
 }
 

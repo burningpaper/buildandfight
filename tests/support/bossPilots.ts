@@ -3,6 +3,7 @@ import { ARENA_DIP } from '../../shared/level/clankosaurus.ts';
 import { SPIT, WARNING } from '../../shared/sim/boss/index.ts';
 import type { ExploreRun, RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
+import { fly } from './pilots.ts';
 
 const DIP_MIDDLE = (ARENA_DIP.floor + ARENA_DIP.floorEnd) / 2;
 
@@ -15,7 +16,7 @@ function goTo(run: ExploreRun, x: number, slack = 0.7): Partial<RunControls> {
 
 /** Holds a height, in a helicopter. */
 function flyAt(run: ExploreRun, height: number): Partial<RunControls> {
-  return run.car.rotor ? { lift: run.car.rotor.heightAboveGround() < height } : {};
+  return run.car.rotor ? { ...fly(run.car.rotor.heightAboveGround() < height) } : {};
 }
 
 /** Parks where it can see the core, and shoots. Never dodges. */

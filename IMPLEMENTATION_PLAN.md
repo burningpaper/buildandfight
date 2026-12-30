@@ -182,6 +182,11 @@ Goal: Nobody has finished the arena. When a player's fifth life goes, everyone s
 Success Criteria: Tests: alone, together, and when someone leaves with no lives left. Simulated players who can't win on five lives do win after a few goes.
 Status: Complete
 
+## Stage 106: The helicopter stays where you leave it
+Goal: Let go of Lift and the helicopter holds its height, so a thumb needn't stay on the button. A Down button lowers it, at the speed it used to sink. It climbs just enough to clear rising ground, then goes back to the height it was left at. Landed, it stays landed until Lift.
+Success Criteria: Tests: holds height still and moving, over hills, gaps, wind and jets; lands; never above the level's ceiling. The fights and levels balanced for helicopters give the same results. Both buttons fit on every screen, with every other button.
+Status: Complete
+
 ---
 
 ## Decisions (agreed 2026-12-27)
@@ -210,3 +215,4 @@ Status: Complete
 22. **Player 3 (2026-12-30).** Green.
 23. **Weapons built from pieces (2026-12-30).** The laser cannon needs four pieces (Green Hills to Frozen Peak) and the rocket launcher five (Train Yard to Cloud Islands), one in each level, in caches that look different from chests. Each player finds their own. Each weapon goes where a cannon would. The names can change if the players have better ones.
 24. **Clankosaurus stays hurt (2026-12-30).** Nobody was finishing him. Running out of lives no longer mends him: the next five lives start from the damage already done. Starting again by choice, or leaving, still does.
+25. **The helicopter stays where it's left (2026-12-30).** Lift takes it up, Down takes it down, and with neither it keeps its height, so nobody has to hold a button all level.

@@ -2,6 +2,7 @@
 import { YARD } from '../../shared/level/trainYard.ts';
 import type { ExploreRun, RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
+import { fly } from './pilots.ts';
 
 /** Slows down this far before the edge, and stops this close to it, metres. */
 const SLOW_FROM_M = 26;
@@ -50,7 +51,7 @@ export function chestSeeker(run: ExploreRun): RunControls {
   const { liftX, top } = YARD.lines.bridge;
   const { x, y } = run.car.pose();
   const lift = run.movers.movers.find((mover) => mover.def.id.endsWith('-lift'))!;
-  const low = (speed: number) => ({ ...at(run, speed), lift: run.car.rotor ? run.car.rotor.heightAboveGround() < 1.2 : false });
+  const low = (speed: number) => ({ ...at(run, speed), ...fly(run.car.rotor ? run.car.rotor.heightAboveGround() < 1.2 : false) });
   if (y > top - 0.5) return low(x < liftX + 3.5 && lift.y < top - 0.15 ? 0 : 7);
   if (x < liftX - 5.5) return low(4);
   if (x < liftX - 3.9) return low(lift.y < top - 5.8 ? 6 : 0);

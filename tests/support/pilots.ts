@@ -41,13 +41,16 @@ export const TWO_CANNON_CAR: Build = {
   springs: {},
 };
 
+/** A helicopter's two buttons: up, or else down. It holds its height only with neither, and these pilots never let go. */
+export const fly = (up: boolean) => ({ lift: up, down: !up });
+
 /** Flies this high above the ground, and comes down low to fight Snapjaw. */
 export function pilot(height: number, fire: boolean) {
   return (run: ExploreRun): RunControls => {
     const boss = run.robots.robots.find((r) => r.kind === 'snapjaw')!;
     const nearBoss = boss.state !== 'destroyed' && boss.x - run.car.pose().x < 22;
     const wanted = nearBoss ? 1 : height;
-    return { ...NO_CONTROLS, ...onwards(run), fire, lift: climbs(run, wanted) };
+    return { ...NO_CONTROLS, ...onwards(run), fire, ...fly(climbs(run, wanted)) };
   };
 }
 export const HIGH_M = 20;
@@ -114,7 +117,7 @@ export function fighter(run: ExploreRun): RunControls {
 }
 
 /** The same, in a helicopter: it fights from just off the ground. */
-export const flyingFighter = (run: ExploreRun): RunControls => ({ ...fighter(run), lift: climbs(run, LOW_M) });
+export const flyingFighter = (run: ExploreRun): RunControls => ({ ...fighter(run), ...fly(climbs(run, LOW_M)) });
 
 /** The players' own vehicles after they won the saw, as saved on 2026-12-29. */
 export const P1_SAW_CAR: Build = {

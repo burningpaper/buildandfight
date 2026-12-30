@@ -3,8 +3,10 @@
  * its chassis to a Rotor, and the Rotor pushes it about each step.
  *
  * It is built to be easy for a child, not realistic:
- * - Hold Lift and it climbs at a steady speed; let go and it sinks gently,
- *   never drops like a stone.
+ * - Hold Lift and it climbs at a steady speed, hold Down and it sinks gently;
+ *   let go and it stays at that height. Rising ground takes it up just enough
+ *   to clear it, and afterwards it goes back to where it was left.
+ * - Landed, it stays landed until Lift.
  * - Left and right push it towards a top speed. With neither pressed it
  *   slows down and hovers in place.
  * - It leans a little into the way it is going, and always levels itself, so
@@ -28,6 +30,7 @@ export interface FlightControls {
   left: boolean;
   right: boolean;
   lift: boolean;
+  down: boolean;
 }
 
 /** How high above the ground a helicopter may fly when a level doesn't say. */
@@ -36,10 +39,17 @@ export const DEFAULT_FLIGHT_CEILING_M = 4;
 export const FLIGHT = {
   /** Climbing speed while Lift is held, m/s. */
   climbSpeed: 4.5,
-  /** Sinking speed after letting go, m/s. */
+  /** Sinking speed while Down is held, or before it has first been flown anywhere, m/s. */
   sinkSpeed: 2.5,
   /** How quickly the vertical speed follows its target (per second). */
   verticalGain: 4,
+  /** Left at a height, how quickly it goes back to it (m/s for each metre off). */
+  holdGain: 2,
+  /** It keeps this far off rising ground, metres, or as far as it was left if that's less... */
+  clearanceM: 1,
+  /** ...looking this far ahead, seconds, at ground up to this much higher than the skids, metres. */
+  lookAheadS: 0.5,
+  lookUpM: 1.5,
   /** Climbing push for one engine on a 250 kg helicopter, m/s² over hovering. */
   climbAccel: 5,
   /** Extra climbing push for each engine after the first. */
@@ -93,6 +103,10 @@ export class Rotor {
   /** How high above the ground the level lets helicopters fly, metres. */
   ceilingM = DEFAULT_FLIGHT_CEILING_M;
   private lifting = false;
+  /** The height the skids were left at, and how far off the ground that was. Null while a button moves it, or landed. */
+  private left: { y: number; clearance: number } | null = null;
+  /** Lift or Down was held in the last step. */
+  private moved = false;
   /** How far the ceiling has given way so it can climb over what's in front of it. */
   private climbOver = 0;
   /** The real ground under the skids, as last measured. */
@@ -182,6 +196,13 @@ export class Rotor {
     this.ceilingGroundY = null;
     this.climbOver = 0;
     this.lifting = false;
+    this.left = null;
+    this.moved = false;
+  }
+
+  /** Wind or bubbles are taking it up: where they leave it is where it stays. */
+  carriedUp(): void {
+    if (this.left) this.left.y = Math.max(this.left.y, this.skidsY());
   }
 
   update(controls: FlightControls, dt: number): void {
@@ -190,7 +211,8 @@ export class Rotor {
     const mass = this.chassis.getMass();
     const velocity = this.chassis.getLinearVelocity();
     this.easeCeiling(controls, velocity.x, dt);
-    this.pushUpAndDown(controls, mass, velocity.y - this.carriedAt.vy);
+    this.noteHeight(controls, velocity.y);
+    this.pushUpAndDown(this.climbWanted(controls, velocity.x), mass, velocity.y - this.carriedAt.vy);
     this.pushAlong(controls, mass, velocity.x - this.carriedAt.vx);
     this.level(velocity.x - this.carriedAt.vx);
   }
@@ -213,18 +235,44 @@ export class Rotor {
     return false;
   }
 
-  private pushUpAndDown(controls: FlightControls, mass: number, vy: number): void {
-    const height = this.heightAboveGround();
-    const roomAbove = this.highestM() + this.climbOver - height;
+  /** When Lift or Down is let go, that's the height to stay at, allowing for the way it still has on. */
+  private noteHeight(controls: FlightControls, vy: number): void {
+    const moving = controls.lift || controls.down;
+    if (this.moved && !moving) {
+      const clearance = this.groundClearance() ?? Infinity;
+      const landed = clearance < LANDED_M;
+      this.left = landed ? null : { y: this.skidsY() + vy / FLIGHT.verticalGain, clearance: Math.min(clearance, FLIGHT.clearanceM) };
+    } else if (moving) {
+      this.left = null;
+    }
+    this.moved = moving;
+  }
+
+  /** The vertical speed to aim for, m/s. */
+  private climbWanted(controls: FlightControls, vx: number): number {
+    const roomAbove = this.highestM() + this.climbOver - this.heightAboveGround();
+    const climbSpeed = FLIGHT.climbSpeed * (this.turbo ? FLIGHT.turboClimb : 1);
+    this.lifting = controls.lift && roomAbove > 0;
     // The climb fades out over the last metre and a half, so it glides up to
     // the ceiling instead of overshooting; above it (after a cliff, or going
     // downhill), it sinks.
-    const climbSpeed = FLIGHT.climbSpeed * (this.turbo ? FLIGHT.turboClimb : 1);
-    const climb = controls.lift ? climbSpeed * Math.max(0, Math.min(1, roomAbove / CEILING_EASE_M)) : 0;
-    const target = controls.lift && roomAbove > 0 ? climb : -FLIGHT.sinkSpeed;
-    this.lifting = controls.lift && roomAbove > 0;
+    if (this.lifting) return climbSpeed * Math.min(1, roomAbove / CEILING_EASE_M);
+    if (!this.left) return -FLIGHT.sinkSpeed;
+    const above = Math.max(this.left.y - this.skidsY(), this.left.clearance - this.clearanceAhead(vx));
+    return Math.max(-FLIGHT.sinkSpeed, Math.min(climbSpeed, FLIGHT.holdGain * Math.min(above, roomAbove)));
+  }
+
+  /** Metres from the skids to the ground under them, or to the ground it's about to be over if that's higher. */
+  private clearanceAhead(vx: number): number {
+    const x = this.chassis.getPosition().x + vx * FLIGHT.lookAheadS;
+    const y = this.skidsY();
+    const ahead = footingBelow(this.world, x, y + FLIGHT.lookUpM, FLIGHT.groundSearchM);
+    return Math.min(this.groundClearance() ?? Infinity, ahead ? y - ahead.y : Infinity);
+  }
+
+  private pushUpAndDown(target: number, mass: number, vy: number): void {
     const accel = Math.min(this.climbAccel(), FLIGHT.verticalGain * (target - vy));
-    // Never pull it down harder than gravity: letting go means sinking, not diving.
+    // Never pull it down harder than gravity: Down means sinking, not diving.
     const force = Math.max(0, mass * (this.tuning.gravity + accel));
     this.chassis.applyForceToCenter(new Vec2(0, force), true);
   }
