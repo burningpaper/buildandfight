@@ -5,7 +5,7 @@
  *
  * Getting free never depends on anyone else: swap left and right a few
  * times, or hurt it enough, or simply wait, because it never holds on for
- * long. The other player's shells count too: they can shoot you free.
+ * long. Other players' shells count too: they can shoot you free.
  */
 import { ROBOTS, SNAPJAW } from './kinds.ts';
 import { CAR_HALF_LENGTH, type BrainContext, type Prey, type Robot } from './types.ts';

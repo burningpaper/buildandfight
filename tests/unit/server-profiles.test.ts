@@ -195,10 +195,10 @@ describe('GameServer saving', () => {
     warn.mockRestore();
   });
 
-  it('lists both players before anyone says hello', async () => {
+  it('lists every player before anyone says hello', async () => {
     const { device } = await makeServer();
     const ipad = device();
     await ipad.say({ t: 'listPlayers' });
-    expect(ipad.last('players')?.players.map((p) => p.name)).toEqual(['Player 1', 'Player 2']);
+    expect(ipad.last('players')?.players.map((p) => p.name)).toEqual(['Player 1', 'Player 2', 'Player 3']);
   });
 });

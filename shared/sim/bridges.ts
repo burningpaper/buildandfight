@@ -8,7 +8,7 @@
  * The planks then follow the rope exactly. They push the car about and
  * nothing pushes them, so a bridge can sway but never tangle, tip or break.
  *
- * Each device moves its own bridges, from where it sees both players.
+ * Each device moves its own bridges, from where it sees every player.
  *
  * Metres, x right, y up.
  */

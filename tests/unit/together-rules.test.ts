@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { partnerLetsUsGo } from '../../client/src/game/garageReady.ts';
-import { partnerLines } from '../../client/src/ui/partnerStrip.ts';
+import { friendsIn, listNames } from '../../client/src/game/friends.ts';
+import { GarageReady, stillBuilding } from '../../client/src/game/garageReady.ts';
+import type { RoomClient } from '../../client/src/net/roomClient.ts';
+import { freePlace, partnerLines } from '../../client/src/ui/partnerStrip.ts';
 import { defaultProfile } from '../../shared/profile.ts';
 import type { RoomMember } from '../../shared/protocol.ts';
 import { ownedParts } from '../../shared/rules/collection.ts';
@@ -13,16 +15,63 @@ function partner(changes: Partial<RoomMember> = {}): RoomMember {
 
 const mine = ownedParts(defaultProfile('p1'));
 
-describe('leaving a two-player garage', () => {
-  it('waits for a partner who is still building', () => {
-    expect(partnerLetsUsGo(partner())).toBe(false);
+describe('leaving the garage together', () => {
+  const third = (changes: Partial<RoomMember> = {}) => partner({ profile: 'p3', name: 'Robin', ...changes });
+  const waitingFor = (...friends: RoomMember[]) => stillBuilding(friends).map((friend) => friend.name);
+
+  it('waits for a friend who is still building', () => {
+    expect(waitingFor(partner())).toEqual(['Sam']);
   });
 
-  it('goes when the partner is ready, away exploring, dropped out, or gone', () => {
-    expect(partnerLetsUsGo(partner({ ready: true }))).toBe(true);
-    expect(partnerLetsUsGo(partner({ place: 'level', level: 'green-hills' }))).toBe(true);
-    expect(partnerLetsUsGo(partner({ connected: false }))).toBe(true);
-    expect(partnerLetsUsGo(null)).toBe(true);
+  it('goes when the friend is ready, away exploring, dropped out, or gone', () => {
+    expect(waitingFor(partner({ ready: true }))).toEqual([]);
+    expect(waitingFor(partner({ place: 'level', level: 'green-hills' }))).toEqual([]);
+    expect(waitingFor(partner({ connected: false }))).toEqual([]);
+    expect(waitingFor()).toEqual([]);
+  });
+
+  it('waits for both of two friends, then only for the slow one', () => {
+    expect(waitingFor(partner(), third())).toEqual(['Sam', 'Robin']);
+    expect(waitingFor(partner({ ready: true }), third())).toEqual(['Robin']);
+    expect(waitingFor(partner({ ready: true }), third({ connected: false }))).toEqual([]);
+  });
+
+  /** A garage with this player, whose friends change as told. */
+  function garage(...first: RoomMember[]) {
+    let friends = first;
+    let changed = () => {};
+    const said: (string | null)[] = [];
+    const ready: boolean[] = [];
+    let gone = 0;
+    const room = { partners: () => friends, setReady: (r: boolean) => ready.push(r), onChange: (l: () => void) => ((changed = l), () => {}) };
+    const go = new GarageReady(room as unknown as RoomClient, { setWaiting: (label) => said.push(label) }, () => gone++);
+    return { go, said, ready, gone: () => gone, now: (...next: RoomMember[]) => ((friends = next), changed()) };
+  }
+
+  it('says who it is waiting for, and goes when the last is ready', () => {
+    const { go, said, ready, gone, now } = garage(partner(), third());
+    go.tapGo();
+    expect(said.at(-1)).toBe('Waiting for Sam and Robin…');
+    now(partner({ ready: true }), third());
+    expect(said.at(-1)).toBe('Waiting for Robin…');
+    expect(gone()).toBe(0);
+    now(partner({ ready: true }), third({ ready: true }));
+    expect(gone()).toBe(1);
+    expect(ready).toEqual([false, true]);
+  });
+
+  it('waits for a third player who joins while we wait', () => {
+    const { go, said, now } = garage(partner());
+    go.tapGo();
+    now(partner({ ready: true }), third());
+    expect(said.at(-1)).toBe('Waiting for Robin…');
+  });
+
+  it('goes at once with nobody to wait for, and never says it was ready', () => {
+    const { go, ready, gone } = garage(partner({ ready: true }));
+    go.tapGo();
+    expect(gone()).toBe(1);
+    expect(ready).toEqual([false]);
   });
 });
 
@@ -37,7 +86,27 @@ describe('what the partner strip says', () => {
     expect(partnerLines(partner({ ready: true }), mine).title).toBe('Sam is ready!');
     expect(partnerLines(partner({ place: 'level', level: 'green-hills' }), mine).title).toBe('Sam is out exploring');
     expect(partnerLines(partner({ connected: false }), mine).title).toBe('Sam dropped out');
-    expect(partnerLines(null, mine).title).toBe('Playing on your own');
+  });
+
+  it('offers a free place until there are three players', () => {
+    expect(freePlace(0)).toBe('2 more can join:');
+    expect(freePlace(1)).toBe('One more can join:');
+    expect(freePlace(2)).toBeNull();
+  });
+});
+
+describe('naming friends', () => {
+  it('reads like a sentence for one, two or three', () => {
+    expect(listNames(['Sam'])).toBe('Sam');
+    expect(listNames(['You', 'Sam'])).toBe('You and Sam');
+    expect(listNames(['You', 'Sam', 'Robin'])).toBe('You, Sam and Robin');
+  });
+
+  it('counts only connected friends in this level', () => {
+    const here = partner({ place: 'level', level: 'green-hills' });
+    const elsewhere = partner({ profile: 'p3', place: 'level', level: 'dusty-dunes' });
+    expect(friendsIn('green-hills', [here, elsewhere])).toEqual([here]);
+    expect(friendsIn('green-hills', [{ ...here, connected: false }])).toEqual([]);
   });
 });
 
@@ -65,7 +134,7 @@ describe('remembering a game for a reload', () => {
 
   it('ignores anything odd', () => {
     expect(parseResume(null)).toBeNull();
-    expect(parseResume({ profile: 'p3', code: 'KQXF', place: 'hills', checkpoint: 0 })).toBeNull();
+    expect(parseResume({ profile: 'p4', code: 'KQXF', place: 'hills', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KO', place: 'hills', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'moon', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'garage', checkpoint: -4 })!.checkpoint).toBe(0);

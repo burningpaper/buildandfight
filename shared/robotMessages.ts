@@ -7,8 +7,8 @@
  *   changed. The server adds them up, so it can hand a full copy to someone
  *   who joins, comes back, or takes over as runner.
  * - `robotEvents`: things that happen once: shots fired, explosions, and
- *   what the robots did to the other player's car.
- * The other device sends `hitRobot` for its own hits, and nothing else.
+ *   what the robots did to the other players' cars.
+ * The other devices send `hitRobot` for their own hits, and nothing else.
  *
  * In the arena, the boss (Stage 20b) travels the same way: its state in
  * `robots`, what it does in `robotEvents`, hits on it in `hitRobot`.
@@ -36,7 +36,7 @@ export interface RobotsUpdate {
   sentAt: number;
 }
 
-/** Something the robots did to the other player's car. Their own device carries it out. */
+/** Something the robots did to another player's car. Their own device carries it out. */
 export type Blow =
   | { kind: 'hurt'; attack: Attack }
   | { kind: 'heal'; amount: number }

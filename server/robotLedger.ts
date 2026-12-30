@@ -6,8 +6,8 @@
  * to anyone who needs it: someone who joins, comes back, or takes over.
  *
  * An iPad in the background can stay connected and send nothing, which would
- * freeze every robot for the other player. So while two players share a level,
- * a runner that goes quiet loses the job to the one still driving.
+ * freeze every robot for the others. So while players share a level, a runner
+ * that goes quiet loses the job to one who is still driving.
  */
 import type { LevelId } from '../shared/level/levels.ts';
 import { LEVEL_DATA } from '../shared/level/registry.ts';
@@ -102,7 +102,7 @@ export class RobotLedger {
     if (this.levelRunBy(from, news.level, 'robotEvents')) this.toOthersIn(news.level, from, { t: 'robotEvents', news });
   }
 
-  /** Only the runner's robots are real, so that's where the other player's hits go. */
+  /** Only the runner's robots are real, so that's where everyone else's hits go. */
   passOnHit(from: ProfileId, hit: RobotHit): void {
     const runner = this.levels.get(hit.level)?.runner;
     const present = this.connectedIn(hit.level);

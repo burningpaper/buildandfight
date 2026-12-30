@@ -38,7 +38,7 @@ describe('one set of robots on two devices', () => {
   it('makes robots tougher for two on both screens', () => {
     const pair = new Pair(level([{ kind: 'snapjaw', x: 200 }]));
     pair.play(1);
-    for (const device of [pair.one, pair.two]) expect(device.robot('snapjaw').maxHealth).toBeCloseTo(ROBOTS.snapjaw.health * TOGETHER_HEALTH);
+    for (const device of [pair.one, pair.two]) expect(device.robot('snapjaw').maxHealth).toBeCloseTo(ROBOTS.snapjaw.health * TOGETHER_HEALTH[1]);
   });
 
   it("the follower's hits land, and a robot it destroys is gone from both", () => {

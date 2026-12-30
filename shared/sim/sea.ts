@@ -5,7 +5,7 @@
  * How slow and floaty driving is comes from the level's own numbers
  * (LevelPhysics), and how the water pushes a vehicle from water.ts: this is
  * only what's in the water, and where. Everything keeps to the shared clock
- * (movers.ts), so both players see the same jellyfish and the same bubbles.
+ * (movers.ts), so all players see the same jellyfish and the same bubbles.
  */
 import type { LevelCurrent, LevelData, LevelJelly, LevelJet } from '../level/types.ts';
 import { motionAt } from './movers.ts';

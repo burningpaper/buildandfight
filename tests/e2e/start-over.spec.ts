@@ -17,6 +17,9 @@ async function hold(page: Page, ms: number): Promise<void> {
 
 test('one player starts the whole game again, while they are out in a level on another device', async ({ browser, baseURL }) => {
   const helper = await PretendPlayer.connect(baseURL!, 'p1');
+  // Chests found by the tests before this one would spoil the count.
+  helper.say({ t: 'startOver', players: ['p1'] });
+  await helper.hears((m) => m.t === 'startOverDone' && m.ok);
   helper.say({ t: 'openChest', chestId: 'hilltop' });
   helper.say({ t: 'finishLevel', level: 'green-hills' });
   await helper.hears((m) => m.t === 'collection' && m.collection.finishedLevels.includes('green-hills'));

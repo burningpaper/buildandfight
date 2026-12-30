@@ -1,5 +1,5 @@
 /**
- * Smooths the other player's car (spec §9: "draws that vehicle about 100 ms
+ * Smooths a friend's car (spec §9: "draws that vehicle about 100 ms
  * behind and smooths between updates").
  *
  * Updates arrive 20 times a second, give or take Wi-Fi hiccups. Drawing the

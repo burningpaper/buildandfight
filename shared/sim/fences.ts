@@ -2,7 +2,7 @@
  * The energy fences that hold the road until a pack of robots is beaten.
  *
  * A fence is nothing but a question: is anyone in its pack still standing?
- * Both players' devices already know that about every robot, so each works
+ * Every player's device already knows that about every robot, so each works
  * its own fences out, and there's nothing more to send. Once open, a fence
  * stays open.
  *

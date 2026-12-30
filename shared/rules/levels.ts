@@ -9,7 +9,7 @@
  * Frozen Peak still opens Giant's Playroom and Cloud Islands as well as Train
  * Yard, and Giant's Playroom still opens Cloud Islands as well as Skyscraper Site.
  *
- * Playing together, a level is open if either player has opened it, so
+ * Playing together, a level is open if anyone in the room has opened it, so
  * nobody is left behind.
  */
 import { FIRST_LEVEL, LEVELS, isLevelId, type LevelId } from '../level/levels.ts';

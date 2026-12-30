@@ -7,7 +7,7 @@
  * robot, in an arc that comes down over a Blockhead's shield. Then the claw
  * needs a short rest.
  *
- * The robots may be running on the other player's device, so the claw never
+ * The robots may be running on another player's device, so the claw never
  * touches one itself: it says what it hit, and the run passes that on the way
  * a shell's hit goes. What it holds is its own from then on.
  */

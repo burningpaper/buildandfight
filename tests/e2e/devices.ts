@@ -13,10 +13,20 @@ export async function newDevice(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-export async function openAs(browser: Browser, player: 'Player 1' | 'Player 2'): Promise<Page> {
+export async function openAs(browser: Browser, player: 'Player 1' | 'Player 2' | 'Player 3'): Promise<Page> {
   const page = await newDevice(browser);
   await page.goto('/');
   await page.getByRole('radio', { name: player }).click();
+  return page;
+}
+
+/** On another device: types the code, and lands in the garage. */
+export async function joinAs(browser: Browser, player: 'Player 2' | 'Player 3', code: string): Promise<Page> {
+  const page = await openAs(browser, player);
+  await page.getByRole('button', { name: 'Play together' }).click();
+  await page.getByLabel(/Game code/).fill(code.toLowerCase());
+  await page.getByRole('button', { name: 'Join' }).click();
+  await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
   return page;
 }
 
@@ -29,13 +39,18 @@ export async function meet(browser: Browser): Promise<{ one: Page; two: Page; co
   await expect(codeBox).toBeVisible();
   const code = (await codeBox.getAttribute('aria-label'))!.replace('Game code ', '').replace(/ /g, '');
   expect(code).toMatch(/^[A-Z]{4}$/);
-  await expect(one.getByText('Waiting for Player 2…')).toBeVisible();
+  await expect(one.getByText('Waiting for a friend…')).toBeVisible();
 
-  const two = await openAs(browser, 'Player 2');
-  await two.getByRole('button', { name: 'Play together' }).click();
-  await two.getByLabel(/Game code/).fill(code.toLowerCase());
-  await two.getByRole('button', { name: 'Join' }).click();
+  const two = await joinAs(browser, 'Player 2', code);
   await expect(one.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
   await expect(two.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
   return { one, two, code };
+}
+
+/** All three in their garages. */
+export async function meetThree(browser: Browser): Promise<{ one: Page; two: Page; three: Page; code: string }> {
+  const { one, two, code } = await meet(browser);
+  const three = await joinAs(browser, 'Player 3', code);
+  await expect(one.getByRole('heading', { name: 'Player 3 is building too' })).toBeVisible();
+  return { one, two, three, code };
 }
