@@ -56,8 +56,8 @@ export const MARBLE = {
 
 /**
  * What a marble does to a robot. Small ones are gone, even with two players'
- * health; bigger ones are dented; Snapjaw hardly notices. No more than 100,
- * the most the server lets one hit do.
+ * health (with three players' a sliver is left); bigger ones are dented;
+ * Snapjaw hardly notices. No more than 100, the most the server lets one hit do.
  */
 export const MARBLE_DAMAGE: Record<RobotKind, number> = { zipbug: 100, buzzbolt: 100, boingo: 90, rumbleball: 90, blockhead: 90, snapjaw: 15 };
 

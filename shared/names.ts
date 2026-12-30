@@ -19,5 +19,9 @@ export const BOSS_WIN_LINE = `${BOSS_NAME} is in bits!`;
 /** The part waiting in the hardest chest (the one up the cave step). */
 export const HARDEST_CHEST_PART: PartId = 'shield';
 
-export const PLAYER_COLOURS = { p1: '#ff7a1a', p2: '#3d8bff' } as const;
-export const DEFAULT_PLAYER_NAMES = { p1: 'Player 1', p2: 'Player 2' } as const;
+/**
+ * Orange, blue and green. The green leans to yellow so it can't be taken for a
+ * health pickup, and stands out from grass and from the navy behind the menus.
+ */
+export const PLAYER_COLOURS = { p1: '#ff7a1a', p2: '#3d8bff', p3: '#8be000' } as const;
+export const DEFAULT_PLAYER_NAMES = { p1: 'Player 1', p2: 'Player 2', p3: 'Player 3' } as const;

@@ -12,7 +12,7 @@
  * a fight without winning it for you.
  *
  * Robots and pickups are run by one device, and so is this. `Robot.gripped`
- * goes across with the rest of a robot, so both players see who is held.
+ * goes across with the rest of a robot, so all players see who is held.
  */
 import type { World } from 'planck';
 import { groundNear, rollAlong } from './ground.ts';

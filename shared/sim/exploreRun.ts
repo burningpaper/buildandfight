@@ -4,7 +4,7 @@
  *
  * No DOM here, so the headless tests drive exactly the code the iPad runs.
  * The screen reads the events each step returns and turns them into sound,
- * effects and messages for the other player.
+ * effects and messages for the other players.
  */
 import { Vec2, type World } from 'planck';
 import type { Build } from '../build.ts';
@@ -175,7 +175,7 @@ export class ExploreRun {
    * when playing alone, or when another device runs the robots.
    */
   partners: readonly Prey[] = [];
-  /** The other player's shells, flown here only to be seen: their own device decides what they hit. */
+  /** The other players' shells, flown here only to be seen: their own devices decide what they hit. */
   private readonly partnerShells: Shell[] = [];
   private readonly shellGravity: number;
   private steer: -1 | 0 | 1 = 0;
@@ -370,7 +370,7 @@ export class ExploreRun {
     this.openedChests.add(id);
   }
 
-  /** The other player smashed a rock: it goes for me too (spec §9). */
+  /** Another player smashed a rock: it goes for me too (spec §9). */
   removeRock(id: string): boolean {
     return this.level.smashRock(id);
   }
@@ -487,18 +487,19 @@ export class ExploreRun {
     return [];
   }
 
-  /** The other player has come back at a flag: robots waiting there go home. */
-  partnerCameBack(flag: { x: number; y: number }): void {
-    this.robots.sendHome(flag, [this.prey([])]);
-    this.boss?.playerReturns(!this.wrecked);
+  /** Player `who` has come back at a flag: robots waiting there go home, but not the ones fighting somebody else. */
+  partnerCameBack(who: string, flag: { x: number; y: number }): void {
+    const others = [this.prey([]), ...this.partners.filter((p) => p.id !== who)];
+    this.robots.sendHome(flag, others);
+    this.boss?.playerReturns(others.some((p) => p.alive()));
   }
 
-  /** The other player fired these. */
+  /** Another player fired these. */
   addPartnerShells(shots: readonly { x: number; y: number; vx: number; vy: number; rock?: boolean }[]): void {
     this.partnerShells.push(...shots.map(({ x, y, vx, vy, rock }) => ({ x, y, vx, vy, age: 0, ...(rock ? { rock } : {}) })));
   }
 
-  /** Every shell to draw: this car's, and the other player's. */
+  /** Every shell to draw: this car's, and the other players'. */
   shellsInSight(): readonly Shell[] {
     return this.partnerShells.length > 0 ? [...this.shells, ...this.partnerShells] : this.shells;
   }
@@ -509,7 +510,7 @@ export class ExploreRun {
       if (outcome.type === 'flying') continue;
       this.partnerShells.splice(i, 1);
       events.push({ type: 'shellLanded', x: outcome.x, y: outcome.y });
-      // A signal arm it knocks up is up for both of us.
+      // A signal arm it knocks up is up for all of us.
       if (outcome.type === 'hit') events.push(...(this.signals.hit(outcome.target.id) ?? []));
     }
   }
@@ -567,7 +568,7 @@ export class ExploreRun {
     }
   }
 
-  /** A hit on a robot or the boss, from this car or the other player's. A shell says which way it was going. */
+  /** A hit on a robot or the boss, from this car or another player's. A shell says which way it was going. */
   takeHit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }): ExploreEvent[] {
     if (this.boss && (id === SHIELD_ID || id === CORE_ID)) return this.boss.hit(id, damage);
     return this.hazards.hitLog(id) ?? this.marbles.hit(id) ?? this.signals.hit(id) ?? this.robots.hit(id, damage, shell);
@@ -709,7 +710,7 @@ export class ExploreRun {
 
   /**
    * What the shared clock says, seconds: the trains and lifts keep to it, so
-   * they're in the same place on both screens. After a long sleep they're
+   * they're in the same place on every screen. After a long sleep they're
    * somewhere else altogether, and whoever was riding one is put back at the flag.
    */
   keepTime(sharedSeconds: number): ExploreEvent[] {
@@ -726,7 +727,7 @@ export class ExploreRun {
     return [{ x, y, massKg: this.car.totalMass() }, ...others];
   }
 
-  /** Pillars crack under either player's car. */
+  /** Pillars crack under any player's car. */
   private crumble(dt: number, events: ExploreEvent[]): void {
     events.push(...this.pillars.step(dt, [this.car.at(), ...this.partners.filter((p) => p.alive())]));
   }

@@ -1,6 +1,6 @@
 /**
- * Who a robot goes for when two players are in the level: the nearest one
- * still driving. It sticks with that player until the other is clearly
+ * Who a robot goes for when more than one player is in the level: the nearest one
+ * still driving. It sticks with that player until another is clearly
  * closer, and never changes its mind in the middle of an attack.
  */
 import { ANTI_AIR, GIVE_UP_DISTANCE, ROBOT_SIGHT_UP_DOWN, ROBOTS, SWITCH_TARGET_M } from './kinds.ts';

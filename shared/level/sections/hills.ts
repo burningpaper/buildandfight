@@ -196,7 +196,7 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
    */
   const bevel = 0.5;
   const caveLeft = hole0 - 2;
-  // The step stands 10 m past the hole. If the other player has already
+  // The step stands 10 m past the hole. If another player has already
   // smashed the rocks, a car at full speed flies across the open hole; any
   // nearer and it landed on the step's corner and bounced up it without a
   // spring. At 10 m it lands on the floor and meets the step on its wheels.

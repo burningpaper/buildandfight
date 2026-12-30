@@ -22,7 +22,7 @@ export interface MoveState extends VehiclePose {
   level: LevelId;
   firing: boolean;
   health: number;
-  /** How many more wrecks they can have before we both start again. */
+  /** How many more wrecks they can have before everyone starts again. */
   lives?: number;
   /** For the device running the robots: what they need to know about this car. */
   wrecked: boolean;
@@ -108,7 +108,7 @@ export type ServerMessage =
   | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null }
   /** The page knows a chest this server doesn't: the server needs starting again. */
   | { t: 'unknownChest'; chestId: string }
-  /** `now` is the server's clock, ms: what both players' trains and lifts keep to. */
+  /** `now` is the server's clock, ms: what everyone's trains and lifts keep to. */
   | { t: 'room'; room: RoomState; you: ProfileId; now: number }
   | { t: 'roomGone'; reason: 'left' | 'notFound' | 'full' | 'sameProfile' }
   | { t: 'foundSomething'; by: ProfileId; name: string }
@@ -119,7 +119,7 @@ export type ServerMessage =
   | { t: 'robots'; update: RobotsUpdate; full: boolean }
   | { t: 'robotEvents'; news: RobotNews }
   | { t: 'hitRobot'; from: ProfileId; hit: RobotHit }
-  /** Everyone in the level starts it again. Sent to both, the one who asked included. With `livesGone`, to a player who has gone to the garage or map too. */
+  /** Everyone in the level starts it again. Sent to them all, the one who asked included. With `livesGone`, to anyone who has gone to the garage or map too. */
   | { t: 'restartLevel'; level: LevelId; by: ProfileId; name: string; livesGone?: boolean }
   | { t: 'error'; message: string };
 

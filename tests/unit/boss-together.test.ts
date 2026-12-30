@@ -12,8 +12,8 @@ import { playTogether } from '../support/pairGame.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 import { heli, walker } from '../support/pilots.ts';
 
-const FULL_SHIELD = BOSS.shieldHealth * BOSS.togetherShield;
-const FULL = BOSS.health * BOSS.togetherHealth;
+const FULL_SHIELD = BOSS.shieldHealth * BOSS.togetherShield[1];
+const FULL = BOSS.health * BOSS.togetherHealth[1];
 
 /** Both in the arena, at x = 0 (flag 0) or right by the boss at x = 20 (flag 1). The boss waits. */
 function inArena(flags: [number, number] = [0, 0], build: Build = starterFull): Pair {

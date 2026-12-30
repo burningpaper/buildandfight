@@ -229,7 +229,7 @@ describe('a marble and a robot', () => {
   });
 
   it('is enough for the small ones with two players, and never more than the server lets through', () => {
-    for (const kind of ['zipbug', 'buzzbolt'] as const) expect(MARBLE_DAMAGE[kind]).toBeGreaterThanOrEqual(ROBOTS[kind].health * TOGETHER_HEALTH);
+    for (const kind of ['zipbug', 'buzzbolt'] as const) expect(MARBLE_DAMAGE[kind]).toBeGreaterThanOrEqual(ROBOTS[kind].health * TOGETHER_HEALTH[1]);
     for (const damage of Object.values(MARBLE_DAMAGE)) expect(damage).toBeLessThanOrEqual(100);
   });
 

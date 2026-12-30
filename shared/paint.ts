@@ -14,7 +14,7 @@ export const PAINTS = {
   red: { name: 'Red', hex: '#ff3b4b' },
   orange: { name: 'Orange', hex: PLAYER_COLOURS.p1 },
   yellow: { name: 'Yellow', hex: '#ffd21f' },
-  lime: { name: 'Lime', hex: '#93db2e' },
+  lime: { name: 'Lime', hex: PLAYER_COLOURS.p3 },
   green: { name: 'Green', hex: '#1f9e4d' },
   teal: { name: 'Teal', hex: '#19c9bb' },
   blue: { name: 'Blue', hex: PLAYER_COLOURS.p2 },

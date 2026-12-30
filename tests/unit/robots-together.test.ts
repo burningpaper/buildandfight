@@ -163,7 +163,7 @@ describe('health with two players', () => {
     run.robots.hit('blockhead', ROBOTS.blockhead.health / 2);
     run.partners = [friendAt(-50)];
     wait(run, STEP);
-    expect(head.maxHealth).toBeCloseTo(ROBOTS.blockhead.health * TOGETHER_HEALTH);
+    expect(head.maxHealth).toBeCloseTo(ROBOTS.blockhead.health * TOGETHER_HEALTH[1]);
     expect(head.health / head.maxHealth).toBeCloseTo(0.5);
     run.partners = [];
     wait(run, STEP);
