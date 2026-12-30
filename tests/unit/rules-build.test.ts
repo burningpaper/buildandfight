@@ -20,12 +20,12 @@ const buggy = (): Build => ({
   springs: {},
 });
 
-/** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels, written out independently of shared/parts.ts. */
+/** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels and Milestone 24's two weapons, written out independently of shared/parts.ts. */
 const SPEC_TABLE: Record<MountId, PartId[]> = {
-  rearDeck: ['cabin', 'engine', 'cannon', 'wing', 'propeller'],
-  middle: ['cabin', 'engine', 'cannon', 'wing', 'propeller'],
-  bonnet: ['cabin', 'engine', 'cannon', 'wing', 'propeller'],
-  cabinRoof: ['engine', 'cannon', 'wing', 'propeller'],
+  rearDeck: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
+  middle: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
+  bonnet: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
+  cabinRoof: ['engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
   nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab'],
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],

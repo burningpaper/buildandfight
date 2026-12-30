@@ -12,8 +12,13 @@ import { VINE, Vines, type VineEvent } from './vines.ts';
 import { sameStorey } from '../level/tower.ts';
 import type { LevelData } from '../level/types.ts';
 import { damageAfterParts } from '../rules/damage.ts';
+import type { PieceId } from '../pieces.ts';
 import type { Tuning } from '../tuning.ts';
-import { Cannons, SHELL_GRAVITY, cannonMounts, moveShell, type Shell, type Target } from './cannon.ts';
+import { SHELL_GRAVITY, moveShell, segmentHitsCircle, type Shell } from './cannon.ts';
+import { Guns } from './guns.ts';
+import { shine, type Beam } from './laser.ts';
+import { flyMissile, type Burst, type Missile } from './launcher.ts';
+import type { Muzzle, Target } from './turrets.ts';
 import { Bridges, type Load } from './bridges.ts';
 import { Fences, type FenceEvent } from './fences.ts';
 import { DEFAULT_FLIGHT_CEILING_M } from './flight.ts';
@@ -21,6 +26,7 @@ import { GRAB, Grabber, type GrabEvent } from './grabber.ts';
 import { Gusts } from './gusts.ts';
 import { Boss, CORE_ID, SHIELD_ID, type BossEvent } from './boss/index.ts';
 import { Hazards, type HazardEvent } from './hazards.ts';
+import { Ledges } from './ledges.ts';
 import { LAVA, Lava, type LavaEvent } from './lava.ts';
 import { Marbles, type MarbleEvent } from './marbles.ts';
 import { Pillars, type PillarEvent } from './pillars.ts';
@@ -94,11 +100,25 @@ export type RunControls = Controls & { fire?: boolean; grab?: boolean };
 
 export type { Attack };
 
+/** One thing a beam or a blast did damage to, and where it is. */
+export interface GunHit {
+  targetId: string;
+  damage: number;
+  x: number;
+  y: number;
+}
+
 export type ExploreEvent =
   | { type: 'checkpoint'; index: number }
   | { type: 'fired'; x: number; y: number }
   | { type: 'shellHit'; targetId: string; damage: number; x: number; y: number }
   | { type: 'shellLanded'; x: number; y: number }
+  /** A laser's beam, from its barrel to where it stopped, and all it went through. `friend`: another player's, only to be seen and heard. */
+  | ({ type: 'beamFired'; hits: GunHit[]; friend?: true } & Beam)
+  /** `vx`, `vy` and `target` are all another device needs to fly it too (MoveState.rockets). */
+  | { type: 'rocketLaunched'; x: number; y: number; vx: number; vy: number; target: string | null; friend?: true }
+  /** Not `armed`: it hit something too close, with a thump instead of a blast. */
+  | { type: 'rocketBurst'; x: number; y: number; armed: boolean; hits: GunHit[]; friend?: true }
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
   | GrabEvent
@@ -111,6 +131,7 @@ export type ExploreEvent =
   | BossEvent
   | { type: 'rockSmashed'; id: string }
   | { type: 'chestTouched'; id: string }
+  | { type: 'cacheTouched'; id: string; piece: PieceId }
   | { type: 'levelFinished' }
   | { type: 'wrecked' }
   /** The last wreck is over and there's no coming back at the flag: the level has to start again. */
@@ -139,14 +160,18 @@ export class ExploreRun {
   private hangingTime = 0;
   private stuckSince = { x: 0, time: 0 };
   private time = 0;
-  /** Chests already open for this player, or touched and waiting on the server. */
+  /** Chests already open for this player, or touched and waiting on the server. Caches too. */
   private readonly openedChests: Set<string>;
+  private readonly openedCaches: Set<string>;
+  private readonly ledges: Ledges;
   readonly health = new Health();
-  readonly cannons: Cannons;
+  readonly guns: Guns;
   /** The claw on the nose, if there is one. */
   readonly grabber: Grabber | null;
   /** Shells in flight, for drawing. */
   readonly shells: Shell[] = [];
+  /** Rockets from this vehicle's launchers. */
+  private readonly missiles: Missile[] = [];
   /** The level's robots. */
   readonly robots: RobotSquad;
   /** The energy fences across the road, one for each fight. */
@@ -177,6 +202,9 @@ export class ExploreRun {
   partners: readonly Prey[] = [];
   /** The other players' shells, flown here only to be seen: their own devices decide what they hit. */
   private readonly partnerShells: Shell[] = [];
+  private readonly partnerMissiles: Missile[] = [];
+  /** Other players' beams and launches, to be told in the next step's events. */
+  private partnerFire: ExploreEvent[] = [];
   private readonly shellGravity: number;
   private steer: -1 | 0 | 1 = 0;
   /** A magnet has hold of the wagon it's riding. */
@@ -192,8 +220,10 @@ export class ExploreRun {
     private readonly owner: string,
     startCheckpoint = 0,
     openedChests: readonly string[] = [],
+    openedCaches: readonly string[] = [],
   ) {
     this.openedChests = new Set(openedChests);
+    this.openedCaches = new Set(openedCaches);
     const tuning = tuningFor(usual, data);
     this.tuning = tuning;
     // On the moon, everything falls as slowly as the car does.
@@ -218,8 +248,9 @@ export class ExploreRun {
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1, data.tower !== undefined);
     this.lava = new Lava(data.lava, this.car.legs ? LAVA.walkerPace : 1);
     if (this.car.rotor) this.car.rotor.ceilingM = data.flightCeilingM ?? DEFAULT_FLIGHT_CEILING_M;
-    this.cannons = new Cannons(cannonMounts(build), this.car.rotor !== null, this.shellGravity);
+    this.guns = new Guns(build, this.car.rotor !== null, this.shellGravity);
     this.grabber = this.car.clawAt() ? new Grabber() : null;
+    this.ledges = new Ledges(this.world, data.ledges);
     this.resetStuck();
   }
 
@@ -273,9 +304,12 @@ export class ExploreRun {
     this.bridges.step(dt, this.weights());
     this.movers.step(dt);
     this.gripsTrain = !this.wrecked && gripTrain(this.car, this.movers, this.steer !== 0, dt);
+    if (!this.wrecked) this.ledges.step(this.car, this.steer);
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
     this.movePartnerShells(dt, events);
+    this.moveMissiles(dt, events);
+    this.showPartnerFire(dt, events);
     if (this.wrecked) {
       // The robots fight on if someone else is still in the level.
       if (this.partners.length > 0) this.fight(dt, events);
@@ -295,6 +329,7 @@ export class ExploreRun {
     this.rollMarbles(dt, events);
     this.crumble(dt, events);
     this.touchChests(events);
+    this.touchCaches(events);
     this.passCheckpoints(events);
     this.reachGate(events);
     this.watchForStuck(controls);
@@ -370,6 +405,14 @@ export class ExploreRun {
     this.openedChests.add(id);
   }
 
+  isCacheOpen(id: string): boolean {
+    return this.openedCaches.has(id);
+  }
+
+  markCacheOpen(id: string): void {
+    this.openedCaches.add(id);
+  }
+
   /** Another player smashed a rock: it goes for me too (spec §9). */
   removeRock(id: string): boolean {
     return this.level.smashRock(id);
@@ -381,7 +424,7 @@ export class ExploreRun {
     this.sinkTime = 0;
     this.hangingTime = 0;
     this.health.reset();
-    this.cannons.reset();
+    this.guns.reset();
     this.grabber?.reset();
     this.robots.sendHome(this.spawnPoint(), this.partners);
     this.boss?.playerReturns(this.partners.some((p) => p.alive()));
@@ -393,6 +436,7 @@ export class ExploreRun {
     this.vines.reset();
     this.gusts.letGo();
     this.sea.letGo();
+    this.ledges.reset();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
     this.car.freshBooster();
@@ -499,6 +543,34 @@ export class ExploreRun {
     this.partnerShells.push(...shots.map(({ x, y, vx, vy, rock }) => ({ x, y, vx, vy, age: 0, ...(rock ? { rock } : {}) })));
   }
 
+  /** Another player fired these: they come back as events marked `friend`, and their own device decides what they hit. */
+  addPartnerFire({ beams = [], rockets = [] }: { beams?: readonly Beam[]; rockets?: readonly Omit<Missile, 'age'>[] }): void {
+    this.partnerFire.push(...beams.map(({ x, y, toX, toY }): ExploreEvent => ({ type: 'beamFired', x, y, toX, toY, hits: [], friend: true })));
+    for (const { x, y, vx, vy, target } of rockets) {
+      this.partnerMissiles.push({ x, y, vx, vy, target, age: 0 });
+      this.partnerFire.push({ type: 'rocketLaunched', x, y, vx, vy, target, friend: true });
+    }
+  }
+
+  /** Every launcher's rocket to draw: this vehicle's, and the other players'. */
+  rocketsInSight(): readonly Missile[] {
+    return this.partnerMissiles.length > 0 ? [...this.missiles, ...this.partnerMissiles] : this.missiles;
+  }
+
+  /** As with their shells, a signal arm they knock up is up for all of us. */
+  private showPartnerFire(dt: number, events: ExploreEvent[]): void {
+    for (const event of this.partnerFire.splice(0)) {
+      events.push(event);
+      if (event.type !== 'beamFired') continue;
+      const to = { x: event.toX, y: event.toY };
+      for (const signal of this.signals.targets()) if (segmentHitsCircle(event, to, signal) !== null) events.push(...(this.signals.hit(signal.id) ?? []));
+    }
+    for (const { x, y, armed, hits } of this.fly(this.partnerMissiles, dt)) {
+      events.push({ type: 'rocketBurst', x, y, armed, hits: [], friend: true });
+      for (const { target } of hits) events.push(...(this.signals.hit(target.id) ?? []));
+    }
+  }
+
   /** Every shell to draw: this car's, and the other players'. */
   shellsInSight(): readonly Shell[] {
     return this.partnerShells.length > 0 ? [...this.shells, ...this.partnerShells] : this.shells;
@@ -524,10 +596,47 @@ export class ExploreRun {
   }
 
   private fire(dt: number, firing: boolean, events: ExploreEvent[]): void {
-    for (const shell of this.cannons.update(dt, firing, this.car.chassis, this.inTheOpen())) {
+    const { shells, beams, missiles } = this.guns.update(dt, firing, this.car.chassis, this.inTheOpen());
+    for (const shell of shells) {
       this.shells.push(shell);
       events.push({ type: 'fired', x: shell.x, y: shell.y });
     }
+    for (const muzzle of beams) this.fireBeam(muzzle, events);
+    for (const missile of missiles) {
+      this.missiles.push(missile);
+      const { x, y, vx, vy, target } = missile;
+      events.push({ type: 'rocketLaunched', x, y, vx, vy, target });
+    }
+  }
+
+  private fireBeam(muzzle: Muzzle, events: ExploreEvent[]): void {
+    const way = { vx: Math.cos(muzzle.angle), vy: Math.sin(muzzle.angle) };
+    const stops = ({ id }: Target) => id === SHIELD_ID || this.robots.shieldStops(id, way);
+    const { beam, hits } = shine(muzzle, this.world, this.targets(), stops);
+    const told = hits.map(({ target, shells, x, y }) => ({ targetId: target.id, damage: target.shellDamage * shells, x, y }));
+    events.push({ type: 'beamFired', ...beam, hits: told });
+    for (const { targetId, damage, x, y } of told) events.push(...this.takeHit(targetId, damage, { ...way, x, y }));
+  }
+
+  private moveMissiles(dt: number, events: ExploreEvent[]): void {
+    for (const burst of this.fly(this.missiles, dt)) {
+      const { x, y, armed, hits } = burst;
+      const told = hits.map(({ target, shells }) => ({ targetId: target.id, damage: target.shellDamage * shells, x: target.x, y: target.y }));
+      events.push({ type: 'rocketBurst', x, y, armed, hits: told });
+      hits.forEach(({ vx, vy }, i) => events.push(...this.takeHit(told[i]!.targetId, told[i]!.damage, { vx, vy, x, y })));
+    }
+  }
+
+  /** Moves rockets one step, and takes out the ones that burst. */
+  private fly(missiles: Missile[], dt: number): Burst[] {
+    const bursts: Burst[] = [];
+    for (let i = missiles.length - 1; i >= 0; i--) {
+      const burst = flyMissile(missiles[i]!, dt, this.world, this.targets());
+      if (!burst) continue;
+      missiles.splice(i, 1);
+      bursts.push(burst);
+    }
+    return bursts;
   }
 
   /** The claw picks up a small robot or a rock, or throws what it holds. A crumpled robot is a hit like any other, so it counts whoever runs the robots. */
@@ -610,6 +719,16 @@ export class ExploreRun {
         this.openedChests.add(chest.id);
         events.push({ type: 'chestTouched', id: chest.id });
       }
+    }
+  }
+
+  /** A hidden cache opens as a chest does. */
+  private touchCaches(events: ExploreEvent[]): void {
+    const { x, y } = this.car.at();
+    for (const { id, piece, x: cacheX, y: cacheY } of this.data.caches) {
+      if (this.openedCaches.has(id) || Math.abs(x - cacheX) >= CHEST_REACH_X || y < cacheY || y > cacheY + CHEST_REACH_ABOVE) continue;
+      this.openedCaches.add(id);
+      events.push({ type: 'cacheTouched', id, piece });
     }
   }
 

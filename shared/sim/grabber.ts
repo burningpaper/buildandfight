@@ -12,7 +12,8 @@
  * a shell's hit goes. What it holds is its own from then on.
  */
 import type { RobotKind } from './robots/kinds.ts';
-import type { Shell, Target } from './cannon.ts';
+import type { Shell } from './cannon.ts';
+import type { Target } from './turrets.ts';
 
 export const GRAB = {
   /** From the middle of the claw, metres: far enough for a Buzzbolt hovering over the bonnet. */

@@ -35,7 +35,7 @@ const ONLY_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots'
  * These count without a room, but are better in one: the other player hears
  * about a find, and may be the one who has the level open.
  */
-const BETTER_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['openChest', 'finishLevel']);
+const BETTER_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['openChest', 'openCache', 'buildWeapon', 'finishLevel']);
 
 export class Connection {
   private socket: WebSocket | null = null;

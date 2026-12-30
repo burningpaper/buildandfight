@@ -24,7 +24,8 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
-import type { LevelBridge, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRailway, LevelRock, LevelSignal, LevelSnowball, LevelStroke, LevelToy, LevelTunnel, LevelWater } from './types.ts';
+import { ledgeAt } from './sections/ledges.ts';
+import type { LevelBridge, LevelCache, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLedge, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRailway, LevelRock, LevelSignal, LevelSnowball, LevelStroke, LevelToy, LevelTunnel, LevelWater } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -58,6 +59,8 @@ export class LevelBuilder {
   private readonly caveList: GroundPoint[][] = [];
   private readonly rockList: LevelRock[] = [];
   private readonly chestList: LevelChest[] = [];
+  private readonly cacheList: LevelCache[] = [];
+  private readonly ledgeList: LevelLedge[] = [];
   private readonly flagList: LevelMarker[] = [];
   private readonly robotList: RobotPlacement[] = [];
   private readonly fightList: LevelFight[] = [];
@@ -180,6 +183,19 @@ export class LevelBuilder {
   chest(chest: LevelChest): this {
     this.chestList.push(chest);
     return this;
+  }
+
+  cache(cache: LevelCache): this {
+    this.cacheList.push(cache);
+    return this;
+  }
+
+  /** A cache on a ledge beside the road. The ledge's foot is on the road at `footX`, and you drive back up it. */
+  cacheOnLedge(id: string, piece: LevelCache['piece'], footX: number): this {
+    const { ledge, cache } = ledgeAt(`${id}-ledge`, [footX, this.heightAt(footX)]);
+    this.ledgeList.push(ledge);
+    this.strokeList.push({ style: this.defaultStyle, points: ledge.points });
+    return this.cache({ id, piece, x: cache[0], y: cache[1] });
   }
 
   /** A flag at `x`, on the road unless given a height (a flag on an arch, say). */
@@ -429,6 +445,8 @@ export class LevelBuilder {
       caves: this.caveList,
       rocks: this.rockList,
       chests: this.chestList,
+      caches: this.cacheList,
+      ...(this.ledgeList.length ? { ledges: this.ledgeList } : {}),
       checkpoints: this.flagList,
       robots: this.robotList,
       ...(this.fightList.length ? { fights: this.fightList } : {}),

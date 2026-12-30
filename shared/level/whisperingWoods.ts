@@ -102,6 +102,7 @@ function buildWhisperingWoods() {
   const glade = meadow(b, { length: 42, humps: 2, humpWidth: 18, humpHeight: 0.7 });
   b.flag('glade', glade.start + 12);
   b.vine(glade.start + 24);
+  b.cacheOnLedge('over-the-glade', 'laser-2', glade.start + 21);
   mushrooms(b, [glade.start + 18, 1.4], [glade.start + 30, 0.8], [glade.start + 38, 1]);
   const bumps = bumpy(b);
   b.robot('buzzbolt', bumps.start + 6).robot('boingo', bumps.start + 14, 0.5);

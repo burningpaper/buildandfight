@@ -72,6 +72,7 @@ function buildGiantsPlayroom() {
   const chestX = abc.end + 6;
   b.chest({ id: 'alphabet-blocks', x: chestX, y: b.heightAt(chestX), part: 'ball' });
   beachBall(b, beside.start + 16, 1.3);
+  b.cacheOnLedge('ruler-shelf', 'launcher-3', beside.start + 27);
 
   // ------------------------------------------------ a switch to play with
   const play = floor(b, 86);

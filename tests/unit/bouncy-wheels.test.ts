@@ -100,7 +100,7 @@ describe('winning bouncy wheels', () => {
 
   it('a save from before they existed still loads, without them', () => {
     const old = { foundParts: ['drill', 'saw'], openedChests: ['hilltop', 'treehouse'], finishedLevels: ['green-hills'] };
-    expect(sanitiseCollection(old)).toEqual(old);
+    expect(sanitiseCollection(old)).toEqual({ ...old, foundPieces: [] });
     expect(ownedParts(sanitiseCollection(old)).has('ball')).toBe(false);
   });
 });

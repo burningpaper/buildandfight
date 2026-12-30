@@ -3,7 +3,8 @@ import type { Build } from '../../shared/build.ts';
 import { QUIET_HILLS } from '../support/physicsHarness.ts';
 import { switchBody } from '../../shared/rules/build.ts';
 import { damageAfterParts } from '../../shared/rules/damage.ts';
-import { Cannons, leadAngle, pickNearest, AIM_CONE_DEGREES, AIM_RANGE_M, FIRE_INTERVAL_SECONDS, moveShell, URGENT_RANGE_M, cannonMounts, MIN_ELEVATION, pickTarget, turretAngleFor, segmentHitsCircle, type Target } from '../../shared/sim/cannon.ts';
+import { Cannons, leadAngle, FIRE_INTERVAL_SECONDS, moveShell, segmentHitsCircle } from '../../shared/sim/cannon.ts';
+import { pickNearest, AIM_CONE_DEGREES, AIM_RANGE_M, URGENT_RANGE_M, gunMounts, MIN_ELEVATION, pickTarget, turretAngleFor, type Target } from '../../shared/sim/turrets.ts';
 import { ExploreRun, WRECK_SECONDS, type ExploreEvent } from '../../shared/sim/exploreRun.ts';
 import { Health, MAX_HEALTH } from '../../shared/sim/health.ts';
 import { addGround, createPhysicsWorld } from '../../shared/sim/physicsWorld.ts';
@@ -145,9 +146,9 @@ describe('auto-aim', () => {
 
 describe('the cannon', () => {
   it('has a muzzle for each cannon fitted, and none without one', () => {
-    expect(cannonMounts(bare)).toHaveLength(0);
-    expect(cannonMounts(starterFull)).toHaveLength(1);
-    expect(cannonMounts(heavyOneEngine)).toHaveLength(2);
+    expect(gunMounts(bare, 'cannon')).toHaveLength(0);
+    expect(gunMounts(starterFull, 'cannon')).toHaveLength(1);
+    expect(gunMounts(heavyOneEngine, 'cannon')).toHaveLength(2);
   });
 
   // The first shell leaves the moment Fire is pressed, then one every 0.6 s:
@@ -182,7 +183,7 @@ describe('the cannon', () => {
       r.practiceTargets = [target('chaser', r.spawnPoint().x - 9, r.spawnPoint().y + 1.2)];
     });
     expect(events.find((e) => e.type === 'shellHit')).toMatchObject({ targetId: 'chaser' });
-    expect(Math.cos(r.cannons.aims[0]!)).toBeLessThan(0);
+    expect(Math.cos(r.guns.cannons.aims[0]!)).toBeLessThan(0);
   });
 
   it('swings over the top, never down through the car, when a robot passes underneath', () => {
@@ -194,7 +195,7 @@ describe('the cannon', () => {
     for (let t = 0; t < 1.5; t += STEP) {
       r.practiceTargets = [target('under', x + 3 - 6 * Math.min(1, t / 0.5), y - 0.3)];
       r.step(NO_CONTROLS, STEP);
-      seen.push(r.cannons.aims[0]!);
+      seen.push(r.guns.cannons.aims[0]!);
     }
     expect(Math.min(...seen)).toBeGreaterThanOrEqual(MIN_ELEVATION - 1e-9);
     expect(Math.max(...seen)).toBeLessThanOrEqual(Math.PI - MIN_ELEVATION + 1e-9);
@@ -205,10 +206,10 @@ describe('the cannon', () => {
     const { r } = run(starterFull, 1, false, (r) => {
       r.practiceTargets = [target('chaser', r.spawnPoint().x - 9, r.spawnPoint().y + 1.2)];
     });
-    expect(Math.cos(r.cannons.aims[0]!)).toBeLessThan(0);
+    expect(Math.cos(r.guns.cannons.aims[0]!)).toBeLessThan(0);
     r.practiceTargets = [];
     for (let t = 0; t < 1; t += STEP) r.step(NO_CONTROLS, STEP);
-    expect(r.cannons.aims[0]).toBeCloseTo(0, 3);
+    expect(r.guns.cannons.aims[0]).toBeCloseTo(0, 3);
   });
 
   it('shells stop at the ground and never pass through it', () => {
@@ -307,7 +308,7 @@ describe('a helicopter’s aim', () => {
   it('after coming back, does not lead a robot by how far it went while the helicopter was gone', () => {
     const world = createPhysicsWorld(defaultTuning());
     const chassis = world.createBody({ type: 'dynamic', position: { x: 0, y: 0 } });
-    const mounts = cannonMounts(switchBody(starterFull, 'helicopter'));
+    const mounts = gunMounts(switchBody(starterFull, 'helicopter'), 'cannon');
     const robot = (y: number): Target => ({ id: 'robot', x: 12, y, radius: 0.5, shellDamage: 34 });
     const back = new Cannons(mounts, true);
     back.update(1 / 60, false, chassis, [robot(0)]);

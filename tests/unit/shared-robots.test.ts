@@ -13,7 +13,7 @@ function level(robots: { id?: string; kind: RobotKind; x: number }[], flags = [0
     earth: [],
     caves: [],
     rocks: [],
-    chests: [],
+    chests: [], caches: [],
     checkpoints: flags.map((x, i) => ({ id: `flag-${i}`, x, y: 0 })),
     robots: robots.map(({ id, kind, x }) => ({ id: id ?? kind, kind, x, y: 0.5 })),
     gate: { x: 390, y: 0 },

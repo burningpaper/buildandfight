@@ -21,7 +21,7 @@ const RIGHT: RunControls = { ...NO_CONTROLS, right: true };
 const road = (balls?: LevelWreckingBall[]): LevelData => ({
   id: 'skyscraper-site',
   chains: [{ id: 'ground', points: [[-60, 0], [200, 0]] }],
-  strokes: [], earth: [], caves: [], rocks: [], chests: [], trees: [], walls: [], robots: [],
+  strokes: [], earth: [], caves: [], rocks: [], chests: [], caches: [], trees: [], walls: [], robots: [],
   checkpoints: [{ id: 'start', x: 0, y: 0 }],
   wreckingBalls: balls,
   gate: null,

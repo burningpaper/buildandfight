@@ -24,8 +24,8 @@
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { LevelBoss } from '../../level/types.ts';
-import type { Target } from '../cannon.ts';
 import { forPlayers } from '../howMany.ts';
+import type { Target } from '../turrets.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { carBox, overlaps } from '../robots/boxes.ts';
 import type { Box, Claim, Prey } from '../robots/types.ts';

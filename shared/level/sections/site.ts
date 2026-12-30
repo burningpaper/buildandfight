@@ -16,7 +16,8 @@
 import type { RobotKind } from '../../sim/robots/index.ts';
 import type { GroundPoint } from '../features.ts';
 import type { LevelTower } from '../tower.ts';
-import type { LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelMarker, LevelMover, LevelWreckingBall } from '../types.ts';
+import { ledgeAt } from './ledges.ts';
+import type { LevelCache, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelLedge, LevelMarker, LevelMover, LevelWreckingBall } from '../types.ts';
 import type { RobotPlacement } from '../../sim/robots/index.ts';
 
 export const SITE = {
@@ -89,6 +90,8 @@ export class SiteBuilder {
   private readonly drops: LevelDrop[] = [];
   private readonly balls: LevelWreckingBall[] = [];
   private readonly chests: LevelChest[] = [];
+  private readonly caches: LevelCache[] = [];
+  private readonly ledges: LevelLedge[] = [];
   private readonly ways: (1 | -1)[] = [];
   private readonly stops: [GroundPoint, GroundPoint][] = [];
   private readonly tower: Pick<LevelTower, 'cones' | 'cranes'> = { cones: [], cranes: [] };
@@ -214,6 +217,14 @@ export class SiteBuilder {
     return this;
   }
 
+  /** A cache on a ledge beside this floor's road. Its foot is at `footX`, and you drive back up it. */
+  cacheOnLedge(id: string, piece: LevelCache['piece'], footX: number): this {
+    const { ledge, cache } = ledgeAt(`${id}-ledge`, [footX, this.base], this.ways[this.ways.length - 1]);
+    this.ledges.push(ledge);
+    this.caches.push({ id, piece, x: cache[0], y: cache[1] });
+    return this;
+  }
+
   cones(...xs: number[]): this {
     this.tower.cones.push(...xs.map((x): GroundPoint => [x, this.base]));
     return this;
@@ -237,12 +248,14 @@ export class SiteBuilder {
     return {
       id: 'skyscraper-site',
       chains: [...this.chains, ...[...walls, ...this.stops].map((points, i) => ({ id: `wall-${i + 1}`, points }))],
-      strokes: [{ style: 'rock', points: [[streetLeft, 0], [streetRight, 0]] }],
+      strokes: [{ style: 'rock', points: [[streetLeft, 0], [streetRight, 0]] }, ...this.ledges.map(({ points }) => ({ style: 'rock' as const, points }))],
       // The street it stands on.
       earth: [[[streetLeft, 0], [streetRight, 0], [streetRight, STREET_DEEP], [streetLeft, STREET_DEEP]]],
       caves: [],
       rocks: [],
       chests: this.chests,
+      caches: this.caches,
+      ledges: this.ledges,
       checkpoints: this.checkpoints,
       robots: this.robots,
       fights: this.fights,

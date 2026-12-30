@@ -6,11 +6,12 @@
  * server without a network.
  */
 import type { FightLog } from './fightLog.ts';
+import { cacheById } from '../shared/level/caches.ts';
 import { CHESTS } from '../shared/level/chests.ts';
 import { PROFILE_IDS, cleanName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
-import { openChest, ownedParts, type Collection } from '../shared/rules/collection.ts';
+import { buildWeapon, openCache, openChest, ownedParts, type Collection } from '../shared/rules/collection.ts';
 import { finishLevel, openLevels } from '../shared/rules/levels.ts';
 import type { ProfileStore } from './profileStore.ts';
 
@@ -146,6 +147,12 @@ export class GameServer {
       case 'openChest':
         await this.openChest(session, id, message);
         return;
+      case 'openCache':
+        await this.openCache(session, id, message);
+        return;
+      case 'buildWeapon':
+        await this.buildWeapon(session, id, message);
+        return;
       case 'finishLevel':
         await this.finishLevel(session, id, message);
         return;
@@ -180,11 +187,45 @@ export class GameServer {
       found: part,
       chestId,
     });
-    if (part) {
-      for (const other of this.rooms.othersInRoom(session)) {
-        send(other, { t: 'foundSomething', by: id, name: profile.name });
-      }
+    if (part) this.tellOthersOfAFind(session, profile);
+  }
+
+  /** The same for a cache: a weapon's piece for whoever opened it, and for nobody else. */
+  private async openCache(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'openCache' }>): Promise<void> {
+    const { cacheId } = message;
+    if (!cacheById(cacheId)) {
+      console.warn(`[server] ${id} tried to open unknown cache ${cacheId}. The page is newer than this server: stop it and run npm run play again.`);
+      send(session, { t: 'unknownChest', chestId: cacheId });
+      return;
     }
+    const [profile, result] = await this.profiles.transact(id, (p) => {
+      if (!isThisGame(p, message)) return [p, null];
+      const opened = openCache(p, cacheId);
+      return [{ ...p, ...opened.collection }, opened];
+    });
+    if (!result) return;
+    const foundPiece = result.kind === 'found' ? result.piece : null;
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null, foundPiece, cacheId });
+    if (foundPiece) this.tellOthersOfAFind(session, profile);
+  }
+
+  /** Pieces into a weapon, if every one is there. Asked twice, the second changes nothing. */
+  private async buildWeapon(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'buildWeapon' }>): Promise<void> {
+    const { weapon } = message;
+    const [profile, built] = await this.profiles.transact(id, (p) => {
+      if (!isThisGame(p, message)) return [p, null];
+      const result = buildWeapon(p, weapon);
+      return [{ ...p, ...result.collection }, result.built];
+    });
+    if (built === null) return;
+    if (!built) console.warn(`[server] ${id} can't build a ${weapon}: pieces are missing, or it's built already`);
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: built ? weapon : null, chestId: null });
+    if (built) this.tellOthersOfAFind(session, profile);
+  }
+
+  /** Only who: what they found is theirs to tell. */
+  private tellOthersOfAFind(session: Session, { id, name }: Profile): void {
+    for (const other of this.rooms.othersInRoom(session)) send(other, { t: 'foundSomething', by: id, name });
   }
 
   /**
@@ -242,5 +283,5 @@ function isThisGame(profile: Profile, { startedAt }: { startedAt?: number }): bo
 }
 
 function collectionOf(profile: Profile): Collection {
-  return { foundParts: profile.foundParts, openedChests: profile.openedChests, finishedLevels: profile.finishedLevels };
+  return { foundParts: profile.foundParts, openedChests: profile.openedChests, foundPieces: profile.foundPieces, finishedLevels: profile.finishedLevels };
 }
