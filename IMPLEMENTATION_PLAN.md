@@ -158,22 +158,22 @@ Status: Complete
 ## Stage 101: Pieces, and the workbench
 Goal: A new kind of thing to find: a piece of a weapon. Pieces are in caches that look different from chests, and each player finds their own. The garage has a workbench with an outline of each weapon, filled in piece by piece. With the last one the player taps "Build it", and owns the part.
 Success Criteria: Tests: a piece counts once for each player; a full set makes the part, exactly once; Stage 97's reset clears them; old saves load.
-Status: Not Started
+Status: Complete
 
 ## Stage 102: The laser cannon
 Goal: A top-mounted weapon that fires a straight beam. It hits at once, goes through a line of robots, then recharges. Good against fast and flying robots. Seen and heard on every device.
 Success Criteria: Works on car, helicopter and walker. Balance tests: better than a cannon at its own job, but no level can be won by holding Fire and driving.
-Status: Not Started
+Status: Complete, but for one thing the family has to decide: a full set of lasers or of launchers can't rush a level, but some mixes of three guns still can, in just under three minutes. Three ordinary cannons already could on four levels. Leave it, or limit the guns on one vehicle?
 
 ## Stage 103: The rocket launcher
 Goal: A top-mounted weapon that fires slow homing rockets with a wide blast. Good against packs and big robots, poor up close.
 Success Criteria: As Stage 102. A blast never hurts a player.
-Status: Not Started
+Status: Complete
 
 ## Stage 104: Hide the caches
 Goal: Nine caches, one in each of the first nine or so levels, off the easy road. The map shows how many of a level's are found.
 Success Criteria: Every cache reached and opened in a test, by each body or with parts the player must already have by then. Existing chests, robots and level ends stay where they are.
-Status: Not Started
+Status: Complete
 
 ---
 

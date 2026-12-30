@@ -16,6 +16,22 @@ With two friends driving close together, each has a name overhead. The first ver
 
 ---
 
+## 2026-12-30 — Stages 101 to 104: Some assembly required
+
+Until today everything in the game came whole. You drove into a chest and out came a drill. The laser cannon and the rocket launcher don't work like that: they're scattered over nine levels in nine purple boxes, a battery here, a set of fins there, and nobody hands you anything until you've got the lot.
+
+A box is never on the easy road. One is down a hollow under Green Hills. Most are up on ledges, and you have to drive past, turn round and come back. A practice car, helicopter and walker each had to open all nine before we believed it could be done. Each player finds their own, because nothing starts a fight in a family like one lens between three.
+
+The workbench in the garage shows an outline of each weapon, filled in as the pieces arrive, with the name of the level where each missing one is hiding. Find the last piece and the card in the level says "Build it now", and takes you straight to the bench. Pressing the button is the child's job. We could have built it for them. It would have been much less fun.
+
+The two weapons are meant to be different, not better. The laser hits the instant you fire, goes through a whole line of robots, then has to recharge. It's lovely against things that fly and poor against a Blockhead. The rocket is slow, turns to follow, and goes off with a bang that hurts everything near it except your friends. It's lovely against a crowd, and no use at your own front bumper: it doesn't arm until it's gone four metres.
+
+We tested whether they'd broken the game by holding Fire and driving. Mostly, that loses. A few builds with three guns can still rush some levels in just under three minutes, but three ordinary cannons could already do that on four of them. Whether that needs a limit is a question for the children. So is the rocket on a helicopter, which is a bit feeble.
+
+One small thing about friends: when somebody finds a part, the others hear only that they "found something". A built weapon would have said the same, so it says "built a weapon!" now, and still keeps the secret of which.
+
+---
+
 ## 2026-12-30 — Stages 98 to 100: Room for one more
 
 The server had always kept its players in a list, as if it knew. The screens hadn't. All over the game was a function called `partner()`, and it gave you *the* friend, because there was only ever going to be one. It's `partners()` now, and every place that said "Sam" has had to learn to say "Sam and Robin".
