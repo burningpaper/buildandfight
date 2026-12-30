@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1f2a55" />
+    <title>What's new · Build and Fight</title>
+    <link rel="stylesheet" href="../src/styles/tokens.css" />
+    <link rel="stylesheet" href="../src/styles/releases.css" />
+  </head>
+  <body>
+    <!--
+      To add a release: commit it, then copy an <article> to the top of the list.
+      data-commit is `git rev-parse --short HEAD`, and the version is `git rev-list --count HEAD`.
+    -->
+    <header class="top">
+      <h1>What's new</h1>
+      <a class="play" href="/">Play</a>
+    </header>
+    <p class="intro">The version at the top is the one you're playing now.</p>
+    <main>
+      <article class="release" data-version="104" data-commit="9e8ad4e">
+        <h2>Version 104</h2>
+        <p class="release__when"><time datetime="2026-12-30">30 December 2026</time> · Git commit 9e8ad4e</p>
+        <h3>The helicopter stays where you leave it</h3>
+        <ul>
+          <li>Let go of Lift and the helicopter keeps its height. No more holding the button all level.</li>
+          <li>A new Down button lowers it. On a keyboard, use the up and down arrows.</li>
+          <li>It climbs over hills by itself, then goes back to its old height.</li>
+          <li>Once it lands, it stays down until you press Lift.</li>
+        </ul>
+      </article>
+
+      <article class="release" data-version="103" data-commit="25682d6">
+        <h2>Version 103</h2>
+        <p class="release__when"><time datetime="2026-12-30">30 December 2026</time> · Git commit 25682d6</p>
+        <h3>Clankosaurus stays hurt</h3>
+        <ul>
+          <li>When someone loses their fifth life, everyone goes back to the start with five new lives, but Clankosaurus keeps the damage you've done.</li>
+          <li>His shield comes back up each time.</li>
+          <li>Choosing to start the level again, or leaving it, still mends him.</li>
+        </ul>
+      </article>
+
+      <article class="release" data-version="102" data-commit="42b6375">
+        <h2>Version 102</h2>
+        <p class="release__when"><time datetime="2026-12-30">30 December 2026</time> · Git commit 42b6375</p>
+        <h3>Two new weapons to build</h3>
+        <ul>
+          <li>Purple boxes hide weapon pieces, one in each of nine levels. The map shows which levels have one.</li>
+          <li>Four pieces make the laser cannon. It hits a whole line of robots at once, then has to recharge.</li>
+          <li>Five pieces make the rocket launcher. Its rockets chase robots and explode, hurting everything close by except your friends.</li>
+          <li>Build them at the new workbench in the garage. It shows which pieces are missing and where to look.</li>
+          <li>Every player finds their own pieces.</li>
+        </ul>
+      </article>
+    </main>
+  </body>
+</html>

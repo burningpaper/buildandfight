@@ -31,6 +31,7 @@ Add these to the end of the game's address:
 
 | Address | What it's for |
 |---|---|
+| `/releases` | What's new in each version |
 | `/?gallery=sounds` | Listen to every sound. To use your own, see [sounds/README.md](sounds/README.md) |
 | `/?gallery=robots` | Every robot, in every mood |
 | `/?gallery=boss` | Clankosaurus, doing everything he does |

@@ -14,6 +14,8 @@ export default defineConfig({
     // Pixi, Planck, the levels and the art make one bundle of about 1.1 MB, or 320 kB once
     // the server has gzipped it; fine on home Wi-Fi.
     chunkSizeWarningLimit: 1200,
+    // Two pages: the game, and the release notes at /releases.
+    rolldownOptions: { input: ['client/index.html', 'client/releases/index.html'] },
   },
   server: {
     host: true,

@@ -187,6 +187,11 @@ Goal: Let go of Lift and the helicopter holds its height, so a thumb needn't sta
 Success Criteria: Tests: holds height still and moving, over hills, gaps, wind and jets; lands; never above the level's ceiling. The fights and levels balanced for helicopters give the same results. Both buttons fit on every screen, with every other button.
 Status: Complete
 
+## Stage 107: Release notes
+Goal: A page at /releases saying what's new in each version, starting with the last three. A version's number is Git's count of commits up to it.
+Success Criteria: Tests: the address works with and without its last slash; every number and commit on the page matches Git; the page scrolls and reads well on a phone either way up and on an iPad.
+Status: Complete
+
 ---
 
 ## Decisions (agreed 2026-12-27)
@@ -216,3 +221,4 @@ Status: Complete
 23. **Weapons built from pieces (2026-12-30).** The laser cannon needs four pieces (Green Hills to Frozen Peak) and the rocket launcher five (Train Yard to Cloud Islands), one in each level, in caches that look different from chests. Each player finds their own. Each weapon goes where a cannon would. The names can change if the players have better ones.
 24. **Clankosaurus stays hurt (2026-12-30).** Nobody was finishing him. Running out of lives no longer mends him: the next five lives start from the damage already done. Starting again by choice, or leaving, still does.
 25. **The helicopter stays where it's left (2026-12-30).** Lift takes it up, Down takes it down, and with neither it keeps its height, so nobody has to hold a button all level.
+26. **Version numbers (2026-12-30).** A release's number is how many commits Git has up to it (`git rev-list --count`). Commit the release first, then add its note to `client/releases/index.html` in a commit of its own, so numbers skip.

@@ -4,6 +4,16 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stage 107: Which one have we got?
+
+"I don't see up and down buttons, do I need a hard refresh?" The buttons weren't in the game yet, and there was no way to tell from the sofa. Now there is: `/releases` lists each version and what changed, newest first. The page is built along with the game, so the version at the top is the one this Mac is serving.
+
+The numbers come from Git, which was already counting. Version 104 is the 104th commit. A note can't know the number of the commit it's part of, so a release is committed first and its note straight after. That's why the numbers skip. A test asks Git whether every number on the page is true.
+
+It's plain HTML with no script. The game locks its page so it can't scroll or zoom, and a page for reading needs both, so the colours and fonts moved into `tokens.css`, which the two share, and the locking stayed behind. The server also learned that `/releases` means `/releases/`.
+
+---
+
 ## 2026-12-30 — Stage 99: Room for one more
 
 The game had a word for the other player: "the partner". One word, one person, written into every screen. With three playing, the third child would have been in the room, in the level and in the fight, and on nobody's screen. Worse, if the first friend's Wi-Fi blinked, a device decided there was no one left to talk to and stopped telling the third anything.

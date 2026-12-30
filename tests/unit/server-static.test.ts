@@ -108,6 +108,17 @@ describe('serving files', () => {
     for (const url of ['/nope.js', '/assets', '/index.html/more']) expect((await ask(url)).statusCode).toBe(404);
   });
 
+  it('adds the slash to a folder with a page, and stays on this site', async () => {
+    await mkdir(path.join(dir, 'releases'));
+    await writeFile(path.join(dir, 'releases/index.html'), '<!doctype html>');
+    for (const url of ['/releases', '//releases', '/releases?a=1']) {
+      const res = await ask(url);
+      expect(res.statusCode).toBe(302);
+      expect(res.headers.location).toBe('/releases/');
+    }
+    expect((await ask('/releases/')).statusCode).toBe(200);
+  });
+
   it("survives a file that can't be read, and logs it", async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     await chmod(path.join(dir, 'assets/app.js'), 0o000);

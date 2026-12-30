@@ -1,4 +1,4 @@
-import type { Stats } from 'node:fs';
+import { existsSync, type Stats } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
@@ -97,6 +97,7 @@ export function createStaticHandler(root: string) {
 
   async function sendFile(req: IncomingMessage, res: ServerResponse, filePath: string, file: FileHandle): Promise<void> {
     const info = await file.stat();
+    if (info.isDirectory()) return sendToFolder(res, filePath);
     if (!info.isFile()) return notFound(res);
     const tag = tagFor(info);
     const shrinks = SHRINKS.has(path.extname(filePath).toLowerCase());
@@ -115,6 +116,13 @@ export function createStaticHandler(root: string) {
     }
     res.writeHead(200, { 'Content-Length': info.size });
     await pipeline(file.createReadStream({ autoClose: false }), res);
+  }
+
+  /** `/releases` means `/releases/`, if that folder has a page. The address is rebuilt from the folder, so it can't lead to another site. */
+  function sendToFolder(res: ServerResponse, folder: string): void {
+    if (!existsSync(path.join(folder, 'index.html'))) return notFound(res);
+    const inside = path.relative(path.resolve(root), folder).split(path.sep).map(encodeURIComponent).join('/');
+    res.writeHead(302, { Location: `/${inside}/` }).end();
   }
 
   return async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<void> {
