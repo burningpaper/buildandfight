@@ -5,7 +5,7 @@
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball', 'magnet', 'propeller', 'grab',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball', 'magnet', 'propeller', 'grab', 'laser', 'launcher',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -19,8 +19,8 @@ export interface PartDef {
   id: PartId;
   name: string;
   massKg: number;
-  /** Starter parts are always owned; chest parts must be found. */
-  source: 'start' | 'chest';
+  /** Starter parts are always owned; chest parts must be found; built parts are made from pieces (pieces.ts). */
+  source: 'start' | 'chest' | 'built';
   /** Shown under the part in the tray and read out by screen readers. */
   does: string;
 }
@@ -45,6 +45,8 @@ export const PARTS: Record<PartId, PartDef> = {
   magnet: { id: 'magnet', name: 'Magnet', massKg: 18, source: 'chest', does: 'Pulls in health and small robots, and grips trains' },
   propeller: { id: 'propeller', name: 'Propeller', massKg: 10, source: 'chest', does: 'Hold Float to come down slowly, or to swim up' },
   grab: { id: 'grab', name: 'Grabber', massKg: 22, source: 'chest', does: 'Grabs rocks and small robots, and throws them' },
+  laser: { id: 'laser', name: 'Laser cannon', massKg: 15, source: 'built', does: 'A beam that never misses, and goes through every robot in line' },
+  launcher: { id: 'launcher', name: 'Rocket launcher', massKg: 22, source: 'built', does: 'Slow rockets with a big blast. Keep your distance' },
 };
 
 /**
@@ -71,14 +73,22 @@ export const ROTOR_MASS_KG = 20;
 /** The walking robot's two legs, which come with its body. */
 export const LEGS_MASS_KG = 30;
 
-const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', 'cannon', 'wing', 'propeller'];
+/** What fires when you hold Fire. Each goes wherever a cannon does. */
+export const GUNS = ['cannon', 'laser', 'launcher'] as const satisfies readonly PartId[];
+export type GunId = (typeof GUNS)[number];
+
+export function isGun(part: PartId | undefined): part is GunId {
+  return part !== undefined && (GUNS as readonly PartId[]).includes(part);
+}
+
+const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', ...GUNS, 'wing', 'propeller'];
 
 /** Which parts each mount accepts. Springs ride on axles in their own slot. */
 export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   rearDeck: TOP_PARTS,
   middle: TOP_PARTS,
   bonnet: TOP_PARTS,
-  cabinRoof: ['engine', 'cannon', 'wing', 'propeller'],
+  cabinRoof: ['engine', ...GUNS, 'wing', 'propeller'],
   nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab'],
   back: ['booster'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],

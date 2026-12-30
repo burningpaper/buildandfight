@@ -3,21 +3,25 @@
  * Every player has their own collection; opening a chest only ever touches
  * the opener's collection, and opening it again gives nothing more.
  */
+import { cacheById, CACHES } from '../level/caches.ts';
 import { CHESTS, chestById } from '../level/chests.ts';
 import type { LevelId } from '../level/levels.ts';
 import { CHEST_PRIZES, STARTER_PARTS, type PrizeId } from '../parts.ts';
+import { hasEveryPiece, isPieceId, isWeaponId, type PieceId, type WeaponId } from '../pieces.ts';
 import { sanitiseFinished } from './levels.ts';
 
 export interface Collection {
-  /** What this player has found in chests: parts, and the walking robot's body. Starter parts are always owned. */
+  /** What this player has found in chests, or built: parts, and the walking robot's body. Starter parts are always owned. */
   foundParts: PrizeId[];
   openedChests: string[];
+  /** Weapon pieces found in caches. They stay here once the weapon is built: they say which caches are open. */
+  foundPieces: PieceId[];
   /** Levels this player has finished: they decide which levels are open (rules/levels.ts). */
   finishedLevels: LevelId[];
 }
 
 export function emptyCollection(): Collection {
-  return { foundParts: [], openedChests: [], finishedLevels: [] };
+  return { foundParts: [], openedChests: [], foundPieces: [], finishedLevels: [] };
 }
 
 export function ownedParts(collection: Collection): Set<PrizeId> {
@@ -48,15 +52,46 @@ export function openChest(collection: Collection, chestId: string): OpenResult {
   };
 }
 
-/** Cleans a collection read from disk or the network. */
+export type OpenCacheResult =
+  | { kind: 'found'; piece: PieceId; collection: Collection }
+  | { kind: 'alreadyOpen'; collection: Collection }
+  | { kind: 'noSuchCache'; collection: Collection };
+
+/** Opens a cache for one player. A piece counts once. */
+export function openCache(collection: Collection, cacheId: string): OpenCacheResult {
+  const cache = cacheById(cacheId);
+  if (!cache) return { kind: 'noSuchCache', collection };
+  if (collection.foundPieces.includes(cache.piece)) return { kind: 'alreadyOpen', collection };
+  return { kind: 'found', piece: cache.piece, collection: { ...collection, foundPieces: [...collection.foundPieces, cache.piece] } };
+}
+
+/** The caches this player has opened, for the level they're about to drive. */
+export function openedCaches(collection: Collection): string[] {
+  return CACHES.filter((cache) => collection.foundPieces.includes(cache.piece)).map((cache) => cache.id);
+}
+
+export function canBuild(collection: Collection, weapon: WeaponId): boolean {
+  return hasEveryPiece(collection.foundPieces, weapon) && !collection.foundParts.includes(weapon);
+}
+
+/** Makes a weapon from its pieces. With a piece missing, or a second time, nothing changes. */
+export function buildWeapon(collection: Collection, weapon: WeaponId): { built: boolean; collection: Collection } {
+  if (!canBuild(collection, weapon)) return { built: false, collection };
+  return { built: true, collection: { ...collection, foundParts: [...collection.foundParts, weapon] } };
+}
+
+/** Cleans a collection read from disk or the network. Saves from before the caches have no pieces. */
 export function sanitiseCollection(input: unknown): Collection {
   if (!input || typeof input !== 'object') return emptyCollection();
-  const raw = input as { foundParts?: unknown; openedChests?: unknown; finishedLevels?: unknown };
+  const raw = input as { foundParts?: unknown; openedChests?: unknown; foundPieces?: unknown; finishedLevels?: unknown };
+  const foundPieces = Array.isArray(raw.foundPieces) ? [...new Set(raw.foundPieces.filter(isPieceId))] : [];
+  // A weapon counts only with every piece of it found.
+  const canHave = (part: unknown): part is PrizeId => (isWeaponId(part) ? hasEveryPiece(foundPieces, part) : CHEST_PRIZES.includes(part as PrizeId));
   const foundParts = Array.isArray(raw.foundParts)
-    ? [...new Set(raw.foundParts.filter((p): p is PrizeId => CHEST_PRIZES.includes(p as PrizeId)))]
+    ? [...new Set(raw.foundParts.filter(canHave))]
     : [];
   const openedChests = Array.isArray(raw.openedChests)
     ? [...new Set(raw.openedChests.filter((c): c is string => typeof c === 'string' && CHESTS.some((k) => k.id === c)))]
     : [];
-  return { foundParts, openedChests, finishedLevels: sanitiseFinished(raw.finishedLevels) };
+  return { foundParts, openedChests, foundPieces, finishedLevels: sanitiseFinished(raw.finishedLevels) };
 }

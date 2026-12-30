@@ -19,7 +19,7 @@ import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
 import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE, WALKER_ART, type Rect } from '../../../shared/mounts.ts';
 import { isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements, type Placement } from '../../../shared/placements.ts';
-import { PIVOT_IN_ART } from '../../../shared/sim/cannon.ts';
+import { PIVOT_IN_ART } from '../../../shared/sim/turrets.ts';
 import { CLAW_IN_ART, ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { LEG_BOXES, STANDING_FEET, legPieces, type LegPiece, type Point } from './walkerLegs.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';

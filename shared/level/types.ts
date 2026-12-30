@@ -1,5 +1,6 @@
 /** The shape of a level, as data: every level is built from these. Metres, x right, y up. */
 import type { PrizeId } from '../parts.ts';
+import type { PieceId } from '../pieces.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
@@ -40,6 +41,24 @@ export interface LevelChest extends LevelMarker {
   part: PrizeId;
   /** It floats in the sky (Cloud Islands) instead of standing on the ground. */
   sky?: boolean;
+}
+
+/** A hidden cache and the weapon piece inside it. Its id, too, is unique across every level. */
+export interface LevelCache extends LevelMarker {
+  piece: PieceId;
+}
+
+/**
+ * A ledge beside the road, for a cache to stand on. It runs from its far end
+ * down to its foot on the road, against the way the road goes: whoever drives
+ * on passes in front of it, and whoever turns round drives up it (sim/ledges.ts).
+ */
+export interface LevelLedge {
+  id: string;
+  /** Its top, left to right. */
+  points: GroundPoint[];
+  /** The end that meets the road. */
+  foot: 'left' | 'right';
 }
 
 /**
@@ -336,6 +355,10 @@ export interface LevelData {
   caves: GroundPoint[][];
   rocks: LevelRock[];
   chests: LevelChest[];
+  /** Where weapon pieces are hidden. */
+  caches: LevelCache[];
+  /** Ledges beside the road, up to some of the caches. */
+  ledges?: LevelLedge[];
   checkpoints: LevelMarker[];
   /** Robots to fight, from small to large (Milestone 4). */
   robots: RobotPlacement[];

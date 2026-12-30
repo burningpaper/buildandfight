@@ -19,7 +19,7 @@ function level(extra: Partial<LevelData>): LevelData {
   return {
     ...QUIET_HILLS,
     chains: [{ id: 'by-the-flag', points: [[-20, 0], [20, 0]] }],
-    strokes: [], rocks: [], chests: [], trees: [],
+    strokes: [], rocks: [], chests: [], caches: [], trees: [],
     fights: undefined,
     checkpoints: [FLAG],
     gate: null,

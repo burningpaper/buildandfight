@@ -46,7 +46,7 @@ function flatLevel(robots: RobotPlacement[], chain?: [number, number][]): LevelD
     earth: [],
     caves: [],
     rocks: [],
-    chests: [],
+    chests: [], caches: [],
     checkpoints: [{ id: 'start', x: 0, y: 0 }],
     robots,
     gate: { x: 290, y: 0 },

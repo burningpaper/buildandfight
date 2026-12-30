@@ -20,7 +20,7 @@
 import type { World } from 'planck';
 import type { GroundPoint } from '../level/features.ts';
 import type { LevelMarbleRun } from '../level/types.ts';
-import type { Target } from './cannon.ts';
+import type { Target } from './turrets.ts';
 import { groundBelow } from './physicsWorld.ts';
 import { carBox, overlaps } from './robots/boxes.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, ROBOTS, type Prey, type Robot, type RobotKind } from './robots/index.ts';

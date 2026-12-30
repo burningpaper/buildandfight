@@ -101,6 +101,8 @@ function buildDeepSea() {
   const hull = ship(b, sea, { from: wreck.start + 18, length: 21, height: 6.6 });
   const chestX = hull.left + 13;
   b.chest({ id: 'sunken-ship', x: chestX, y: hull.y, part: 'propeller' });
+  // On a shelf outside the ship's door, looking back the way you came.
+  b.cacheOnLedge('by-the-wreck', 'launcher-2', wreck.start + 16);
   jelly(b, sea, wreck.start + 44, { low: 1.6, high: 7, colour: 'pale', start: 1 });
 
   // ------------------------------------------------ a current pushing back

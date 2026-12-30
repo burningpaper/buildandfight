@@ -104,6 +104,7 @@ function buildDustyDunes() {
   b.fight('rolling-dunes-fence', rolling.start, rolling.dunesStart + 48);
   const restRock = rock(b, 16);
   b.flag('rolling-dunes', restRock.start + 8);
+  b.cacheOnLedge('desert-shelf', 'laser-3', restRock.start + 15);
 
   // ------------------------------------------------ rock shelves with pits between
   sand(b, { flat: 12 });

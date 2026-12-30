@@ -126,6 +126,16 @@
     "turbo": {
       "w": 468,
       "h": 151
+    },
+    "laser": {
+      "w": 196,
+      "h": 82,
+      "anchorX": 56
+    },
+    "launcher": {
+      "w": 196,
+      "h": 82,
+      "anchorX": 56
     }
   },
   "spring": {

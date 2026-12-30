@@ -329,7 +329,7 @@ export class DriveScreen {
     if (this.moveTimer < MOVE_INTERVAL) return;
     this.moveTimer %= MOVE_INTERVAL;
     const run = this.session.run;
-    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...(this.options.lives ? { lives: run.lives } : {}), ...run.asSeen(), aims: [...run.cannons.aims], shots: this.shotsToTell.splice(0), sentAt: Date.now() });
+    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...(this.options.lives ? { lives: run.lives } : {}), ...run.asSeen(), aims: [...run.guns.aims], shots: this.shotsToTell.splice(0), sentAt: Date.now() });
   }
 
   private updateHealth(): void {
@@ -359,7 +359,7 @@ export class DriveScreen {
     this.carView.carry(run.grabber?.holding != null);
     this.carView.update(pose, dt);
     this.bubble?.update(pose, { wrecked: run.wrecked, health: run.health.value }, dt);
-    this.carView.aimTurrets(run.cannons.aims);
+    this.carView.aimTurrets(run.guns.aims);
     this.carView.root.y = run.sinkDepth * SINK_DRAWN_M;
     this.tips.sinking(run.sinkDepth, dt);
     this.kickUpDust(dt, pose);

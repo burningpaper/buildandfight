@@ -26,7 +26,7 @@ function arena(kind: RobotKind): LevelData {
     earth: [],
     caves: [],
     rocks: [],
-    chests: [],
+    chests: [], caches: [],
     checkpoints: [{ id: 'start', x: 0, y: 0 }],
     robots: [{ id: kind, kind, x: 40, y: 0.5 }],
     gate: { x: 290, y: 0 },

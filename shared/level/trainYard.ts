@@ -95,6 +95,7 @@ function buildTrainYard() {
   const canyon = line(b, { id: 'canyon', width: 50, speed: 9, bed: 'canyon', train: ['greenEngine', 'wagon', 'wagon', 'wagon', 'wagon'], gap: 6 });
   platform(b, 24);
   b.flag('signal-box', canyon.to + 8);
+  b.cacheOnLedge('signal-box-roof', 'launcher-1', canyon.to + 20);
   const express = line(b, {
     id: 'express', width: 60, speed: 9, bed: 'canyon', train: ['greenEngine', 'rampDown', 'goodsWagon', 'rampUp', 'wagon', 'wagon'], gap: 6, signals: [{ at: 38, start: 3 }],
   });
