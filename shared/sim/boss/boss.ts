@@ -17,14 +17,15 @@
  * Which attack comes next depends only on what it has done so far and how far
  * off the player is, so every fight can be replayed in a test.
  *
- * With two players, one device runs it, the one that runs the robots. On the
- * other it only follows: it does as it's told, and its hits are sent off as
+ * With more than one player, one device runs it, the one that runs the robots. On the
+ * others it only follows: it does as it's told, and its hits are sent off as
  * claims. Whoever runs it, each device decides whether its own car is hit, so
  * what you dodged on your screen stays dodged.
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { LevelBoss } from '../../level/types.ts';
 import type { Target } from '../cannon.ts';
+import { forPlayers } from '../howMany.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { carBox, overlaps } from '../robots/boxes.ts';
 import type { Box, Claim, Prey } from '../robots/types.ts';
@@ -79,9 +80,11 @@ export type BossEvent =
   | { type: 'bossDefeated'; x: number }
   | LumpLanding;
 
-/** The shield at its strongest: tougher against two, like its health. */
-export const fullShield = (state: BossState): number =>
-  BOSS.shieldHealth * (state.maxHealth > BOSS.health ? BOSS.togetherShield : 1);
+/** The shield at its strongest: tougher against more players, like its health, which says how many it was last fighting. */
+export const fullShield = (state: BossState): number => {
+  const players = BOSS.togetherHealth.filter((times) => state.maxHealth > BOSS.health * times - 0.01).length;
+  return BOSS.shieldHealth * forPlayers(BOSS.togetherShield, players);
+};
 
 /**
  * How many lumps of scrap its next spit is: more once it's angry, but not at
@@ -573,7 +576,7 @@ export class Boss {
     this.solid.setActive(false);
   }
 
-  /** The drill works on its front leg, for as long as it's held there. The other player's device says when theirs does. */
+  /** The drill works on its front leg, for as long as it's held there. Another player's device says when theirs does. */
   private drill(dt: number, preys: readonly Prey[]): void {
     const { x, facing } = this.state;
     const ends = [x + facing * BOSS.leg.ahead, x - facing * BOSS.leg.behind];
@@ -586,10 +589,10 @@ export class Boss {
     }
   }
 
-  /** Tougher with two players. Joining or leaving keeps its share of health. */
+  /** Tougher the more players there are. Joining or leaving keeps its share of health. */
   private toughenFor(players: number): void {
     const { state } = this;
-    const full = BOSS.health * (players > 1 ? BOSS.togetherHealth : 1);
+    const full = BOSS.health * forPlayers(BOSS.togetherHealth, players);
     if (Math.abs(state.maxHealth - full) < 0.01) return;
     state.health = (state.health / state.maxHealth) * full;
     state.mendTo = (state.mendTo / state.maxHealth) * full;

@@ -1,15 +1,15 @@
 /**
- * One set of robots on two screens (Stage 18).
+ * One set of robots on every screen (Stages 18 and 98).
  *
  * The server names one device in the level the "runner". Its squad fights
- * both cars; this class tells the other device how the robots are, ten times
- * a second, and what they did. On the other device the squad only follows:
+ * every car; this class tells the other devices how the robots are, ten times
+ * a second, and what they did. On those the squad only follows:
  * robots ease to where they're said to be, and its hits go to the runner.
  *
  * Each device flies the bullets and rockets itself and decides whether its
  * own car is hit, so what you dodged on your screen stays dodged.
  *
- * If the runner goes away, the server names the other device, which carries
+ * If the runner goes away, the server names another device, which carries
  * on from the last it heard. If the connection itself is lost, a follower
  * that hears nothing for a few seconds runs the robots alone until it does.
  *
@@ -25,13 +25,13 @@ import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts
 
 const ROBOTS_EVERY_S = 0.1;
 const NEWS_EVERY_S = 0.05;
-/** With no word from the other car for this long, the robots forget it (its iPad is asleep). */
+/** With no word from another car for this long, the robots forget it (its iPad is asleep). */
 const PARTNER_SILENT_S = 3;
 /** With no word from the runner for this long, a follower runs the robots itself. */
 const RUNNER_SILENT_S = 4;
 /** Coming into a level, how long to listen before saying how its robots are. */
 const ARRIVING_S = 0.4;
-/** The other car is drawn on from its last word by at most this long. */
+/** Another car is drawn on from its last word by at most this long. */
 const MOST_AHEAD_S = 0.2;
 
 /** What sharing needs from the room (a RoomClient fits). */
@@ -58,14 +58,14 @@ const NEWS_EVENTS: ReadonlySet<string> = new Set<(RobotEvent | BossEvent)['type'
   'bossRoared', 'bossHurt', 'shieldBroke', 'shieldClosed', 'bossDefeated',
 ]);
 
-/** Worth telling the other device. It sees rockets burst and scrap land by itself, unless a rocket was shot down. */
+/** Worth telling the other devices. They see rockets burst and scrap land by themselves, unless a rocket was shot down. */
 function isNews(event: ExploreEvent): event is RobotEvent | BossEvent {
   return NEWS_EVENTS.has(event.type) && (event.type !== 'rocketExploded' || event.shotDown);
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
-/** Both devices know these from the level, so they aren't sent. */
+/** Every device knows these from the level, so they aren't sent. */
 const FROM_THE_LEVEL: ReadonlySet<string> = new Set<keyof Robot>(['kind', 'homeX', 'homeY']);
 
 function copyOf(robot: Robot): RobotCopy {
@@ -76,9 +76,16 @@ function copyOf(robot: Robot): RobotCopy {
 const roundedBoss = (state: BossState): BossState =>
   JSON.parse(JSON.stringify(state, (_name, v: unknown) => (typeof v === 'number' ? round(v) : v))) as BossState;
 
+/** Another player in this level, as they last said they were, and how long ago in seconds. */
+interface Partner {
+  id: ProfileId;
+  state: MoveState;
+  age: number;
+}
+
 export class SharedRobots {
   private readonly stops: (() => void)[];
-  private partner: { id: ProfileId; state: MoveState; age: number } | null = null;
+  private readonly partners = new Map<ProfileId, Partner>();
   private runnerSilence = 0;
   /** Null until the first look at who runs the robots. */
   private running: boolean | null = null;
@@ -117,12 +124,13 @@ export class SharedRobots {
   /** Just before each physics step: who's in the level, and who runs the robots. */
   beforeStep(dt: number): void {
     this.runnerSilence += dt;
-    if (this.partner) this.partner.age += dt;
+    const partners = [...this.partners.values()];
+    for (const partner of partners) partner.age += dt;
     this.chooseRole();
-    this.run.partners = this.partner && this.partner.age < PARTNER_SILENT_S ? [this.partnerPrey(this.partner)] : [];
+    this.run.partners = partners.filter(({ age }) => age < PARTNER_SILENT_S).map((partner) => this.partnerPrey(partner));
   }
 
-  /** Just after it: note what happened, and tell the other device when it's time. */
+  /** Just after it: note what happened, and tell the other devices when it's time. */
   afterStep(dt: number, events: readonly ExploreEvent[]): void {
     const { robots, boss } = this.run;
     this.newsTimer += dt;
@@ -157,7 +165,7 @@ export class SharedRobots {
     this.sayEverythingAgain();
     // Just arrived, wait a moment: how the robots were left may still be on its way.
     this.robotsTimer = justArrived ? -ARRIVING_S : ROBOTS_EVERY_S;
-    // Shots already in the air were fired by the last runner, and are on both screens.
+    // Shots already in the air were fired by the last runner, and are on every screen.
     for (const shot of [...this.run.robots.bullets, ...this.run.robots.rockets]) this.shotsSent.add(shot);
     this.news = { events: [], bullets: [], rockets: [], blows: [] };
   }
@@ -259,20 +267,20 @@ export class SharedRobots {
     this.show(events);
   }
 
-  // ---------------------------------------------------------------- the other car
+  // ---------------------------------------------------------------- the other cars
 
   private partnerMoved(from: ProfileId, state: MoveState): void {
     if (state.place !== 'level' || state.level !== this.level) {
-      this.partner = null;
+      this.partners.delete(from);
       return;
     }
-    const cameBack = this.partner !== null && state.respawns > this.partner.state.respawns;
-    this.partner = { id: from, state, age: 0 };
-    if (cameBack && this.running) this.run.partnerCameBack(state);
+    const before = this.partners.get(from);
+    this.partners.set(from, { id: from, state, age: 0 });
+    if (before && state.respawns > before.state.respawns && this.running) this.run.partnerCameBack(from, state);
   }
 
-  /** The other car as the robots see it. What they do to it is sent, and carried out over there. */
-  private partnerPrey({ id, state, age }: { id: ProfileId; state: MoveState; age: number }): Prey {
+  /** Another car as the robots see it. What they do to it is sent, and carried out over there. */
+  private partnerPrey({ id, state, age }: Partner): Prey {
     const ahead = Math.min(age, MOST_AHEAD_S);
     const blow = (b: Blow) => this.news.blows.push({ to: id, blow: b });
     return {

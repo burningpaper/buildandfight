@@ -189,8 +189,8 @@ export class GameServer {
 
   /**
    * A level was finished. Only an open level can be finished: open for this
-   * player, or for someone in their room (a level is open if either player
-   * has opened it).
+   * player, or for someone in their room (a level is open if anyone in
+   * it has opened it).
    */
   private async finishLevel(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'finishLevel' }>): Promise<void> {
     const { level } = message;
@@ -203,7 +203,7 @@ export class GameServer {
       isThisGame(p, message) ? { ...p, finishedLevels: finishLevel(p.finishedLevels, level) } : p,
     );
     this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null });
-    // The other player's map opens the next level too.
+    // The other players' maps open the next level too.
     this.rooms.onProfileChanged(profile);
   }
 

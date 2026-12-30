@@ -4,7 +4,7 @@ import { DEFAULT_PLAYER_NAMES, PLAYER_COLOURS } from './names.ts';
 import { sanitiseBuild } from './rules/build.ts';
 import { emptyCollection, ownedParts, sanitiseCollection, type Collection } from './rules/collection.ts';
 
-export const PROFILE_IDS = ['p1', 'p2'] as const;
+export const PROFILE_IDS = ['p1', 'p2', 'p3'] as const;
 export type ProfileId = (typeof PROFILE_IDS)[number];
 
 export const MAX_NAME_LENGTH = 16;
@@ -19,7 +19,7 @@ export interface Profile extends Collection {
 }
 
 export function isProfileId(value: unknown): value is ProfileId {
-  return value === 'p1' || value === 'p2';
+  return (PROFILE_IDS as readonly unknown[]).includes(value);
 }
 
 export function defaultProfile(id: ProfileId): Profile {

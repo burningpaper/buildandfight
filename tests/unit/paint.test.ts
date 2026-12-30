@@ -12,7 +12,7 @@ const starters = new Set(STARTER_PARTS);
 const painted = () => repaint(repaint(demoBuild(), 'body', 'purple'), 'parts', 'lime');
 
 describe('the palette', () => {
-  it('has twelve different colours, the two players’ own among them', () => {
+  it('has twelve different colours, the three players’ own among them', () => {
     const hexes = PAINT_IDS.map((id) => PAINTS[id].hex);
     expect(new Set(hexes).size).toBe(12);
     expect(hexes).toEqual(expect.arrayContaining(Object.values(PLAYER_COLOURS)));
