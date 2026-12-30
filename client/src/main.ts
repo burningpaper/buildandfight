@@ -230,6 +230,7 @@ function showDrive(app: App, notice?: string): void {
     DriveScreen.create({
       app: app.pixi,
       ui: app.ui,
+      sounds: app.sounds,
       build: player.profile.build,
       name: player.profile.name,
       colour: player.profile.colour,
@@ -281,6 +282,13 @@ async function boot(): Promise<void> {
     // A look at every robot's art and states; loaded only when asked for.
     const { RobotGallery } = await import('./dev/robotGallery.ts');
     await RobotGallery.create(await createPixiStage(stage), ui);
+    return;
+  }
+  if (new URLSearchParams(location.search).get('gallery') === 'sounds') {
+    const [{ showSoundGallery }, { SoundPlayer }] = await Promise.all([import('./dev/soundGallery.ts'), import('./audio/soundPlayer.ts')]);
+    const sounds = new SoundPlayer();
+    sounds.install();
+    showSoundGallery(ui, sounds);
     return;
   }
   const app = new App(await createPixiStage(stage), ui);

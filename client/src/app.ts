@@ -5,6 +5,7 @@
  */
 import type { Application } from 'pixi.js';
 import type { ProfileId } from '../../shared/profile.ts';
+import { SoundPlayer } from './audio/soundPlayer.ts';
 import { Connection } from './net/connection.ts';
 import { ProfileClient } from './net/profileClient.ts';
 import { RoomClient } from './net/roomClient.ts';
@@ -17,6 +18,7 @@ export interface Screen {
 export class App {
   readonly connection = new Connection();
   readonly room = new RoomClient(this.connection);
+  readonly sounds = new SoundPlayer();
   player: ProfileClient | null = null;
   private screen: Screen | null = null;
 
@@ -25,6 +27,7 @@ export class App {
     readonly ui: HTMLElement,
   ) {
     this.connection.start();
+    this.sounds.install();
     onVisibilityChange((visible) => {
       if (visible) this.connection.wake();
     });

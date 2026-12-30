@@ -37,6 +37,9 @@ import { TrainView } from '../render/trainView.ts';
 import { VINE } from '../../../shared/sim/vines.ts';
 import { VolcanoView } from '../render/volcanoView.ts';
 import { themeFor } from '../render/themes.ts';
+import { FRIEND_GAIN, NewShots, cuesFor, type Cue } from '../audio/cues.ts';
+import type { SoundPlayer } from '../audio/soundPlayer.ts';
+import { soundButton } from '../ui/soundButton.ts';
 import { LevelCards } from '../ui/levelCards.ts';
 import { Camera } from '../render/camera.ts';
 import { LevelView } from '../render/levelView.ts';
@@ -142,6 +145,7 @@ export interface ChestLink {
 export interface DriveScreenOptions {
   app: Application;
   ui: HTMLElement;
+  sounds: SoundPlayer;
   build: Build;
   name: string;
   colour: string;
@@ -254,6 +258,8 @@ export class DriveScreen {
   private readonly shellsNoted = new WeakSet<object>();
   private dropout: DropoutBanner | null = null;
   private readonly stopTogether: (() => void)[] = [];
+  private readonly robotShots = new NewShots();
+  private friendWrecked = false;
   private moveTimer = 0;
   private readonly loop = new FixedStep(() => tuning.step);
   private readonly debug: DebugPanel | null;
@@ -336,6 +342,7 @@ export class DriveScreen {
     top.appendChild(garageButton(options.onGarage));
     if (options.onMap) top.appendChild(mapButton(options.onMap));
     if (options.onRestart) top.appendChild(restartButton(() => this.askRestart()));
+    top.appendChild(soundButton(options.sounds));
     ui.appendChild(top);
     ui.appendChild(this.healthPanel.element);
     const prizeFound = level.chests.length > 0 && level.chests.every((chest) => opened.includes(chest.id));
@@ -378,11 +385,25 @@ export class DriveScreen {
     if (room.you) this.sharedRobots = new SharedRobots(room, run, this.options.level.id, room.you, (events) => this.handle(events));
     this.stopTogether.push(
       room.onMove((_from, state) => {
-        if (state.place === 'level' && state.level === this.options.level.id) run.addPartnerShells(state.shots);
+        if (state.place !== 'level' || state.level !== this.options.level.id) return;
+        run.addPartnerShells(state.shots);
+        this.hearFriend(state);
       }),
       room.onRockSmashed((id) => this.removeRock(id, true)),
       room.onFoundSomething((name) => this.notices.say(`${name} found something!`, 2.4)),
     );
+  }
+
+  /** The other player's cannon, and their wreck. */
+  private hearFriend({ shots, wrecked, x, y }: MoveState): void {
+    const cues: Cue[] = shots.map((shot) => ({ sound: 'cannon', at: { x: shot.x, y: shot.y }, gain: FRIEND_GAIN }));
+    if (wrecked && !this.friendWrecked) cues.push({ sound: 'explosion', at: { x, y }, gain: FRIEND_GAIN });
+    this.friendWrecked = wrecked;
+    this.hear(cues);
+  }
+
+  private hear(cues: readonly Cue[]): void {
+    this.options.sounds.play(cues, { x: this.camera.x, y: this.camera.y, reach: this.camera.visibleWidth() / 2 });
   }
 
   private removeRock(id: string, celebrate: boolean): void {
@@ -476,6 +497,7 @@ export class DriveScreen {
     this.keepTime();
     const events = this.session.step(held, dt);
     this.sharedRobots?.afterStep(dt, events);
+    this.hear(this.robotShots.listen(this.session.run.robots.bullets, this.session.run.robots.rockets));
     this.fightNotes.step(dt);
     if (this.options.together) this.noteShots();
     this.handle(events);
@@ -499,6 +521,7 @@ export class DriveScreen {
 
   private handle(events: ExploreEvent[]): void {
     const { level } = this.options;
+    this.hear(cuesFor(events, (id) => this.session.run.robots.robots.find((robot) => robot.id === id)));
     for (const event of events) {
       this.showBossEvent(event);
       this.placeView?.show(event);

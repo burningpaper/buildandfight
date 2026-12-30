@@ -1385,6 +1385,36 @@ Status: Complete
 
 ---
 
+# Milestone 19: Sound (agreed 2026-12-30)
+
+Every sound is made in code, so there is nothing to download and nothing to licence. A recording dropped into `sounds/` with the right name (`explosion.m4a`) is used instead. Claude can measure a sound but can't hear it, so a listening page (`/?gallery=sounds`) lets the family judge them.
+
+- **Silent until the first tap**, as iPads require. Silent mode is respected.
+- **Where it happens matters:** sounds fade and move left or right with distance. The other player's cannon and wreck are quieter than your own.
+- **The mute button** is remembered on each device.
+
+## Stage 86: The sound maker, and fighting sounds
+Goal: Cannons, blasters, rockets, hits, explosions, robots destroyed, fences; the mute button; swapping in recordings; the listening page.
+Success Criteria: Every sound is measured (starts at once, ends in silence, never clips, can be heard on an iPad's small speaker); a busy fight can't pile up; mute is remembered; a recording is trimmed, matched in volume, and falls back to the made sound if it can't be read.
+Status: Complete (whether they sound good is for the family to say)
+
+## Stage 87: Driving sounds
+Goal: Engine that rises with speed, helicopter, walker, boost, drill, saw, springs, landings, rocks.
+Success Criteria: Loops start and stop without clicks; silent while paused, wrecked or out of the level.
+Status: Not Started
+
+## Stage 88: Everything else
+Goal: Chests, flags, garage, paint, buttons, winning, and Clankosaurus's own voice.
+Success Criteria: Every action in the game has a sound (spec section 7).
+Status: Not Started
+
+## Stage 89: Each level's background sound
+Goal: Wind, bubbles, volcano rumble and so on, one for each level.
+Success Criteria: Quiet enough to fight over; loops without a seam. Music is decided later.
+Status: Not Started
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
@@ -1404,3 +1434,4 @@ Status: Complete
 15. **Whispering Woods (2026-12-29).** A bit harder than Green Hills, easier than Dusty Dunes. Bridges sag and sway but never break; falling in the water puts you back at the last flag. The saw blade grinds robots harder than the drill, and only the drill breaks rocks. Green Hills opens both the Woods and Dusty Dunes. Snapjaw guards the gate; Chompbeetle comes later.
 16. **Drive, stop, fight, go on (2026-12-29).** A pack holds the road with a glowing energy fence, which dies when its last robot falls. After a wreck, beaten robots stay beaten and the survivors of that fight are whole again. Robots hit about 1.5 times as hard. 6 to 8 fights a level, then Snapjaw. Green Hills first; the other six levels wait for the players' verdict. Clankosaurus is unchanged.
 17. **Paint (2026-12-29).** Twelve colours, on two coats: the body and the parts. Paint belongs to the build and follows the player to every body. Orange and blue stay the players' own colours for names, health and the arrow, even on a repainted car. Two players may pick the same paint.
+18. **Sound (2026-12-30).** Made in code first, with any sound replaceable by a recording in `sounds/`. Fighting sounds come first, then driving, then everything else, then each level's background. No music for now.

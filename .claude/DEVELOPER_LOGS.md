@@ -4,6 +4,24 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stage 86: The first noise
+
+For three days this game was a silent film. Robots the size of vans blew up without a whisper. Then came the question: do you need me to find some sound files?
+
+No. A cannon is a note that falls off a cliff with a puff of hiss on top, and that is arithmetic. `sketch.ts` lays tones, noise, struck metal and falling debris over a stretch of silence, and `recipes.ts` has eighteen sounds made that way. It is plain maths with no browser in it, which matters for an awkward reason: the one writing it can't hear. So the tests measure instead. Does it start at once? Does it die away before it ends? Is there anything left once a tiny speaker has thrown away the bass? An iPad can't play a deep boom, so every boom here has a crack and a crunch on top.
+
+Loudness was the other trap. Two sounds with the same peak can be nothing like as loud as each other. Every sound is now set to the same loudness as a small speaker would play it, and one number says how loud it should be in the game.
+
+That paid off twice. A Voice Memo gets the same treatment: silence trimmed, volume matched. So a child can roar into a phone, name the file `chomp.m4a`, drop it in `sounds/`, and be a robot. If the file can't be read, the made sound stays and the listening page says so.
+
+The simulation still knows nothing about sound. It says a rocket went off, and `cues.ts` says what that's like. Bullets are heard as they appear and not from the robot's "I attacked" message, because a burst is four shots and one message. On the other player's iPad, the robots' shots arrive as bullets too, so it works there for nothing.
+
+An iPad allows no sound before the first tap, so that's when the sounds are made, one at a time, about a quarter of a second in all on the Mac. Clankosaurus borrows the robots' noises for now, played deeper. His own voice is Stage 88.
+
+What we can't tell from here is whether any of it sounds good. That's what `/?gallery=sounds` is for.
+
+---
+
 ## 2026-12-29 — Stages 83-85: The paint shop
 
 Every car in this game has been orange or blue since the first day, because that's what the players are. Then came the request any garage gets in the end: can we paint it?
