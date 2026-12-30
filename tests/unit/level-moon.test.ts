@@ -15,8 +15,8 @@ import { ROBOTS, RobotSquad, BOINGO } from '../../shared/sim/robots/index.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...MOON_BASE, robots: [], hazards: undefined };
 
 describe('the shape of Moon Base', () => {

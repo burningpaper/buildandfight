@@ -9,30 +9,20 @@ import type { Build } from '../../shared/build.ts';
 import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import { alongTheWay, sameStorey } from '../../shared/level/tower.ts';
 import type { LevelData, LevelFight } from '../../shared/level/types.ts';
-import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { ExploreRun } from '../../shared/sim/exploreRun.ts';
 import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { ballReach } from '../../shared/sim/wreckingBalls.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { FENCED, P1_SAW_CAR, P2_SAW_FLYER, driver, fighter, flyingFighter, rusher } from '../support/pilots.ts';
+import { playLevel } from '../support/play.ts';
 
-const STEP = 1 / 60;
 /** How far a flag may be from a fence, before it and after it, metres. The furthest is Green Hills' last gauntlet, past the bumps. */
 const FLAG_WITHIN_M = 100;
 /** A dip or a rise a fight may be held across, metres. More, and robots lose their car. */
 const MOST_UP_AND_DOWN_M = 8;
 
 const start = (build: Build, level: LevelData) => new ExploreRun(build, level, defaultTuning(), 'me');
-
-function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunControls, seconds: number) {
-  const run = start(build, level);
-  let wrecks = 0;
-  for (let t = 0; t < seconds && !run.finished; t += STEP) {
-    if (run.stuck) run.backToCheckpoint();
-    for (const e of run.step(player(run), STEP)) if (e.type === 'wrecked') wrecks++;
-  }
-  return { run, wrecks };
-}
 
 /** The flag you come back to in this fight: the last one before its robots, on its own floor. */
 function flagBefore(level: LevelData, fight: LevelFight): number {
@@ -100,7 +90,7 @@ describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('the fence
   });
 
   it.each([['the starter car', starterFull, rusher], ["Player 1's car", P1_SAW_CAR, rusher], ['a car that never fires', starterFull, driver]])('%s cannot get through on speed', (_name, build, player) => {
-    const { run } = play(build, level, player, rushSeconds(level));
+    const { run } = playLevel(build, level, player, rushSeconds(level));
     expect(run.finished).toBe(false);
     // Whoever is past a fence has beaten everyone who held it.
     const got = alongTheWay(level.tower, run.car.pose());
@@ -109,7 +99,7 @@ describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('the fence
   }, 120_000);
 
   it.each([["Player 1's car", P1_SAW_CAR, fighter], ["Player 2's helicopter", P2_SAW_FLYER, flyingFighter]])('%s gets through by stopping to fight', (_name, build, player) => {
-    const { run, wrecks } = play(build, level, player, FENCED.seconds);
+    const { run, wrecks } = playLevel(build, level, player, FENCED.seconds);
     expect(run.finished).toBe(true);
     // The test players never dodge: a real one should do better.
     expect(wrecks).toBeLessThanOrEqual(10);

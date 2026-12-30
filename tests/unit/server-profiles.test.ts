@@ -1,6 +1,6 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { ProfileStore } from '../../server/profileStore.ts';
 import { defaultProfile } from '../../shared/profile.ts';
 import { makeServer, tempDir } from '../support/fakeServer.ts';
@@ -54,6 +54,55 @@ describe('ProfileStore', () => {
     expect(profile.name).toBe('bSam/b');
     expect(profile.foundParts).toEqual(['drill']);
     expect(profile.openedChests).toEqual(['hilltop']);
+  });
+});
+
+describe('damaged saves and copies', () => {
+  const BROKEN = '{ this is not json';
+  let errors: MockInstance;
+  beforeEach(() => {
+    errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => errors.mockRestore());
+
+  const read = (dir: string, file: string) => readFile(path.join(dir, file), 'utf8');
+
+  it('copies each save when the game starts, and does without the ones not made yet', async () => {
+    const dir = await tempDir();
+    await new ProfileStore(dir).update('p1', (p) => ({ ...p, name: 'Sam' }));
+    await new ProfileStore(dir).backUp();
+    expect(await read(dir, 'p1.json.bak')).toBe(await read(dir, 'p1.json'));
+    expect((await readdir(dir)).sort()).toEqual(['p1.json', 'p1.json.bak']);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it.each([BROKEN, '', 'null', '[]'])('never replaces a good copy with a damaged save: %j', async (damaged) => {
+    const dir = await tempDir();
+    await new ProfileStore(dir).update('p1', (p) => ({ ...p, name: 'Sam' }));
+    await new ProfileStore(dir).backUp();
+    const good = await read(dir, 'p1.json.bak');
+    await writeFile(path.join(dir, 'p1.json'), damaged);
+    await new ProfileStore(dir).backUp();
+    expect(await read(dir, 'p1.json.bak')).toBe(good);
+    // And the damaged one isn't taken for a brand-new player's.
+    await new ProfileStore(dir).load('p1');
+    expect((await readdir(dir)).some((f) => f.startsWith('p1.unreadable-'))).toBe(true);
+  });
+
+  it("won't write over a damaged save it can't move aside, but still lets them play", async () => {
+    const dir = await tempDir();
+    await writeFile(path.join(dir, 'p1.json'), BROKEN);
+    let canMove = false;
+    const store = new ProfileStore(dir, { rename: (from, to) => (canMove ? rename(from, to) : Promise.reject(new Error('stuck'))) });
+    expect(await store.load('p1')).toEqual(defaultProfile('p1'));
+    await expect(store.update('p1', (p) => ({ ...p, name: 'Sam' }))).rejects.toThrow('stuck');
+    expect(await read(dir, 'p1.json')).toBe(BROKEN);
+
+    canMove = true;
+    await store.update('p1', (p) => ({ ...p, name: 'Sam' }));
+    expect((await new ProfileStore(dir).load('p1')).name).toBe('Sam');
+    const kept = (await readdir(dir)).find((f) => f.startsWith('p1.unreadable-'))!;
+    expect(await read(dir, kept)).toBe(BROKEN);
   });
 });
 

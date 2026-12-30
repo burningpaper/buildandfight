@@ -18,8 +18,8 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
 import { FENCED, P1_SAW_CAR, P2_SAW_FLYER, brawler, flyingBrawler, heli, LOW_M, walker } from '../support/pilots.ts';
 import { chestSeeker, patient } from '../support/trainPilot.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const LEVEL = TRAIN_YARD;
 /** Just the road, the trains and what hangs over them. */
 const QUIET: LevelData = { ...LEVEL, robots: [], fights: undefined };

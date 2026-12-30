@@ -5,10 +5,13 @@
  * the real file. A rename is all-or-nothing, so a crash or power cut leaves
  * either the old save or the new one, never half of each. Writes for the same
  * player are queued so two quick changes can't interleave.
+ *
+ * Each start also copies every good save to `p1.json.bak`. To go back to it,
+ * stop the game and rename it to `p1.json`.
  */
 import { mkdir, open, readFile, rename as renameFile } from 'node:fs/promises';
 import path from 'node:path';
-import { defaultProfile, sanitiseProfile, type Profile, type ProfileId } from '../shared/profile.ts';
+import { PROFILE_IDS, defaultProfile, sanitiseProfile, type Profile, type ProfileId } from '../shared/profile.ts';
 
 export interface ProfileStoreOptions {
   /** Swappable for tests that simulate a crash between write and rename. */
@@ -19,6 +22,8 @@ export class ProfileStore {
   private readonly cache = new Map<ProfileId, Profile>();
   private readonly queues = new Map<ProfileId, Promise<unknown>>();
   private readonly rename: (from: string, to: string) => Promise<void>;
+  /** Players whose damaged save is still in the way: nothing may be written over it. */
+  private readonly inTheWay = new Set<ProfileId>();
   private tempCounter = 0;
 
   constructor(
@@ -30,6 +35,20 @@ export class ProfileStore {
 
   private file(id: ProfileId): string {
     return path.join(this.dir, `${id}.json`);
+  }
+
+  /** Copies each save that can be read. A damaged one never replaces a good copy. */
+  async backUp(): Promise<void> {
+    for (const id of PROFILE_IDS) {
+      try {
+        const text = await readFile(this.file(id), 'utf8');
+        parseSave(text);
+        await this.replace(`${this.file(id)}.bak`, text);
+      } catch (error) {
+        if (isMissing(error)) continue;
+        console.error(`[profiles] could not back up the save for ${id}; any older copy is still there:`, error);
+      }
+    }
   }
 
   async load(id: ProfileId): Promise<Profile> {
@@ -45,18 +64,30 @@ export class ProfileStore {
     try {
       text = await readFile(this.file(id), 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaultProfile(id);
+      if (isMissing(error)) return defaultProfile(id);
       throw new Error(`could not read the save for ${id}`, { cause: error });
     }
     try {
-      return sanitiseProfile(JSON.parse(text), id);
+      return sanitiseProfile(parseSave(text), id);
     } catch (error) {
-      // Keep the broken file for a grown-up to look at; never delete a save.
-      const kept = path.join(this.dir, `${id}.unreadable-${Date.now()}.json`);
-      await this.rename(this.file(id), kept).catch(() => {});
-      console.error(`[profiles] the save for ${id} could not be read, kept it as ${kept}:`, error);
+      console.error(`[profiles] the save for ${id} could not be read. If there's a good copy, it's in ${this.file(id)}.bak:`, error);
+      this.inTheWay.add(id);
+      await this.moveAside(id).catch((why: unknown) => console.error(`[profiles] nothing will be saved for ${id} until it can be moved aside:`, why));
       return defaultProfile(id);
     }
+  }
+
+  /** Keeps the broken file for a grown-up to look at; never deletes a save. */
+  private async moveAside(id: ProfileId): Promise<void> {
+    const kept = path.join(this.dir, `${id}.unreadable-${Date.now()}.json`);
+    try {
+      await this.rename(this.file(id), kept);
+      console.error(`[profiles] kept it as ${kept}`);
+    } catch (error) {
+      // Somebody may have moved it by hand since.
+      if (!isMissing(error)) throw error;
+    }
+    this.inTheWay.delete(id);
   }
 
   /** Changes a profile and saves it. Resolves once it is safely on disk. */
@@ -84,16 +115,29 @@ export class ProfileStore {
   }
 
   private async write(profile: Profile): Promise<void> {
+    if (this.inTheWay.has(profile.id)) await this.moveAside(profile.id);
     await mkdir(this.dir, { recursive: true });
-    const target = this.file(profile.id);
+    await this.replace(this.file(profile.id), `${JSON.stringify(profile, null, 2)}\n`);
+  }
+
+  private async replace(target: string, text: string): Promise<void> {
     const temp = `${target}.tmp-${process.pid}-${this.tempCounter++}`;
     const handle = await open(temp, 'w');
     try {
-      await handle.writeFile(`${JSON.stringify(profile, null, 2)}\n`, 'utf8');
+      await handle.writeFile(text, 'utf8');
       await handle.sync();
     } finally {
       await handle.close();
     }
     await this.rename(temp, target);
   }
+}
+
+const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+
+/** Throws unless it's an object, as every save is: `null` and `7` are JSON too. */
+function parseSave(text: string): object {
+  const save: unknown = JSON.parse(text);
+  if (typeof save !== 'object' || save === null || Array.isArray(save)) throw new Error('not a save');
+  return save;
 }

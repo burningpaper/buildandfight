@@ -14,8 +14,7 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { dodger, fight, stander } from '../support/bossPilots.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { TWO_CANNON_FLYER, FENCED, brawler, driver, walker } from '../support/pilots.ts';
-
-const STEP = 1 / 60;
+import { STEP } from '../support/play.ts';
 
 function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunControls, seconds = 400) {
   const run = new ExploreRun(build, level, defaultTuning(), 'me');

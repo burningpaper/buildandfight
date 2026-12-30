@@ -13,8 +13,8 @@ import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const heli = switchBody(starterFull, 'helicopter');
 
 /** The skids' height over the highest ground in the next few metres, as a pilot looking ahead sees it. */

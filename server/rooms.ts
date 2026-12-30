@@ -24,6 +24,8 @@ import { RobotLedger, type Clock, type LedgerPlayer } from './robotLedger.ts';
 
 export const DROP_GRACE_MS = DROP_GRACE_SECONDS * 1000;
 
+const isRock = (id: string): boolean => [...LEVEL_DATA.values()].some((level) => level.rocks.some((rock) => rock.id === id));
+
 interface Member extends LedgerPlayer {
   name: string;
   colour: string;
@@ -131,11 +133,12 @@ export class Rooms implements RoomHooks {
   private async create(session: Session): Promise<void> {
     const id = session.profile;
     if (!id) return;
+    const member = await this.newMember(id, session);
     this.leave(session, false);
     const code = newRoomCode(new Set(this.rooms.keys()), this.deps.random);
     const room = this.newRoom(code, id);
     this.rooms.set(code, room);
-    room.members.set(id, await this.newMember(id, session));
+    room.members.set(id, member);
     this.bySession.set(session, room);
     console.log(`[rooms] ${id} made room ${code}`);
     this.broadcast(room);
@@ -255,6 +258,10 @@ export class Rooms implements RoomHooks {
         return true;
       }
       case 'rockSmashed':
+        if (!isRock(message.rockId)) {
+          console.warn(`[rooms] ${id} smashed ${message.rockId}, a rock this server doesn't know`);
+          return true;
+        }
         room.smashedRocks.add(message.rockId);
         this.toOthers(room, id, { t: 'rockSmashed', rockId: message.rockId });
         return true;

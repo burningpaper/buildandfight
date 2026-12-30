@@ -12,8 +12,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 import { FENCED, brawler } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...DUSTY_DUNES, robots: [] };
 const withPaddles = (build: Build): Build => ({ parts: { ...build.parts, rearAxle: 'paddle', frontAxle: 'paddle' }, springs: {} });
 

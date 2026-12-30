@@ -24,6 +24,8 @@ export interface Session {
   peer: Peer;
   profile: ProfileId | null;
   device: string | null;
+  /** Done when everything this device has asked for so far is done. */
+  work: Promise<void>;
 }
 
 /** Hooks the room logic (server/rooms.ts) plugs into. */
@@ -64,17 +66,32 @@ export class GameServer {
   ) {}
 
   connect(peer: Peer): Session {
-    const session: Session = { peer, profile: null, device: null };
+    const session: Session = { peer, profile: null, device: null, work: Promise.resolve() };
     this.sessions.add(session);
     return session;
   }
 
-  disconnect(session: Session): void {
+  /** What they asked for before they went is finished first: a chest opened just in time still counts. */
+  disconnect(session: Session): Promise<void> {
     this.sessions.delete(session);
-    this.rooms.onLeave(session);
+    return this.inTurn(session, () => this.rooms.onLeave(session));
   }
 
-  async receive(session: Session, text: string): Promise<void> {
+  receive(session: Session, text: string): Promise<void> {
+    return this.inTurn(session, () => this.read(session, text));
+  }
+
+  /**
+   * One thing at a time for each device, in the order it asked. Otherwise a
+   * "ready" can overtake the "join" it belongs to, and two quick taps on "New
+   * game" make two rooms.
+   */
+  private inTurn(session: Session, job: () => void | Promise<void>): Promise<void> {
+    session.work = session.work.then(job).catch((error: unknown) => console.error('[server] something went wrong:', error));
+    return session.work;
+  }
+
+  private async read(session: Session, text: string): Promise<void> {
     const message = parseClient(text);
     if (!message) {
       console.warn('[server] dropped a malformed message:', text.slice(0, 120));

@@ -15,9 +15,8 @@ import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
-import { FENCED, brawler } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...FROZEN_PEAK, robots: [], fights: undefined };
 const withSpikes = (build: Build): Build => ({ parts: { ...build.parts, rearAxle: 'spikes', frontAxle: 'spikes' }, springs: {} });
 const boosting = (run: ExploreRun) => PEAK.gaps.some((gap) => run.car.pose().x > gap.rampStart + 1 && run.car.pose().x < gap.lip);
@@ -97,23 +96,6 @@ describe('driving Frozen Peak', () => {
       expect(secondsToSetOff(withSpikes(starterFull), x - 20), id).toBeLessThan(secondsToSetOff(starterFull, x - 20) * 0.95);
     }
   });
-
-  // One fight can go either way, so this is the sum of several runs.
-  it('at the fences, spiked wheels mean fewer wrecks', () => {
-    const wrecksIn = (build: Build, waitSteps: number) => {
-      const run = new ExploreRun(build, FROZEN_PEAK, defaultTuning(), 'me');
-      let wrecks = 0;
-      for (let i = 0; i < waitSteps; i++) run.step(NO_CONTROLS, STEP);
-      for (let t = 0; t < FENCED.seconds && !run.finished; t += STEP) {
-        if (run.stuck) run.backToCheckpoint();
-        for (const e of run.step(brawler(run), STEP)) if (e.type === 'wrecked') wrecks++;
-      }
-      expect(run.finished).toBe(true);
-      return wrecks;
-    };
-    const allWrecks = (build: Build) => [0, 11, 22, 33, 44, 55, 66, 77].reduce((sum, wait) => sum + wrecksIn(build, wait), 0);
-    expect(allWrecks(withSpikes(starterFull))).toBeLessThan(allWrecks(starterFull));
-  }, 240_000);
 
   it('the starter build on plain tyres drives the whole road', () => {
     expect(secondsToGate(QUIET, starterFull)).toBeLessThan(300);

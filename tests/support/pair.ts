@@ -15,8 +15,7 @@ import { ExploreRun, type ExploreEvent, type RunControls } from '../../shared/si
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare } from './physicsHarness.ts';
-
-const STEP = 1 / 60;
+import { STEP } from './play.ts';
 
 export class Device {
   /** What this player holds, each step. */

@@ -17,8 +17,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 import { P1_SAW_CAR, heli } from '../support/pilots.ts';
+import { STEP, play } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...DINO_VOLCANO, robots: [], fights: undefined };
 const right = (): RunControls => ({ ...NO_CONTROLS, right: true });
 const still = (): RunControls => NO_CONTROLS;
@@ -31,13 +31,6 @@ function runAt(x: number, y: number, build: Build = bare): ExploreRun {
   const run = new ExploreRun(build, QUIET, defaultTuning(), 'me');
   run.car.placeAt({ x, y });
   return run;
-}
-
-function play(run: ExploreRun, controls: () => RunControls, seconds: number, until: (events: ExploreEvent[]) => boolean = () => false) {
-  const events: ExploreEvent[] = [];
-  let t = 0;
-  for (; t < seconds && !run.finished && !until(events); t += STEP) events.push(...run.step(controls(), STEP));
-  return { events, seconds: t };
 }
 
 describe('getting across', () => {

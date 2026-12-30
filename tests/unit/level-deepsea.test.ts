@@ -15,8 +15,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
 import { P1_SAW_CAR, P2_SAW_FLYER, heli, walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...DEEP_SEA, robots: [], fights: undefined };
 const sea = DEEP_SEA.sea!;
 const shipJet = sea.jets.find((jet) => jet.stopToRide)!;

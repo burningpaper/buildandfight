@@ -12,6 +12,7 @@ import { fakeTimers, makeServer, type FakeDevice } from '../support/fakeServer.t
 const HILLS: LevelId = 'green-hills';
 const DUNES: LevelId = 'dusty-dunes';
 const [FIRST, SECOND] = levelData(HILLS).robots.map((r) => r.id) as [string, string];
+const ROCK_ELSEWHERE = 'rock-in-another-level';
 const [DUNES_ROBOT] = levelData(DUNES).robots.map((r) => r.id) as [string];
 
 const robot = (id: string, changes: Partial<RobotCopy> = {}): RobotCopy => ({
@@ -177,7 +178,7 @@ describe('who runs the robots', () => {
     expect(runners(left.two)).toEqual({ [HILLS]: 'p2' });
 
     const dropped = await bothInHills();
-    dropped.server.disconnect(dropped.one.session);
+    await dropped.server.disconnect(dropped.one.session);
     expect(runners(dropped.two)).toEqual({ [HILLS]: 'p2' });
   });
 });
@@ -234,7 +235,7 @@ describe('the full copy', () => {
   it('is sent to someone who drops out and comes back, once', async () => {
     const { one, two, server, player, code } = await bothInHills();
     await sendRobots(one, [destroyed(FIRST)]);
-    server.disconnect(two.session);
+    await server.disconnect(two.session);
     const back = await player('p2');
     await back.say({ t: 'join', code });
     expect(fullCopies(back).map((m) => m.update.robots)).toEqual([[destroyed(FIRST)]]);
@@ -276,14 +277,14 @@ describe('the full copy', () => {
     const { one, two, server, timers, player, code } = await bothInHills();
     await sendRobots(one, [destroyed(FIRST)]);
     await goTo(two, 'garage');
-    server.disconnect(one.session);
+    await server.disconnect(one.session);
     expect(runners(two)).toEqual({});
     timers.advance(DROP_GRACE_MS - 1);
     const back = await player('p1');
     await back.say({ t: 'join', code });
     expect(fullCopies(back)).toHaveLength(1);
 
-    server.disconnect(back.session);
+    await server.disconnect(back.session);
     timers.advance(DROP_GRACE_MS);
     two.inbox.length = 0;
     await enter(two);
@@ -418,21 +419,25 @@ describe('a runner that goes quiet', () => {
 });
 
 describe('starting the level again', () => {
+  // Only Green Hills has a rock so far, so the desert borrows one.
+  beforeEach(() => void levelData(DUNES).rocks.push({ ...levelData(HILLS).rocks[0]!, id: ROCK_ELSEWHERE }));
+  afterEach(() => void levelData(DUNES).rocks.pop());
+
   it("brings back that level's robots and rocks, and tells both players who asked", async () => {
     const { one, two, player, server, code } = await bothInHills();
     await sendRobots(one, [destroyed(FIRST)]);
     await one.say({ t: 'rockSmashed', rockId: 'cave-rocks' });
-    await one.say({ t: 'rockSmashed', rockId: 'rock-in-another-level' });
+    await one.say({ t: 'rockSmashed', rockId: ROCK_ELSEWHERE });
     one.inbox.length = 0;
     two.inbox.length = 0;
     await two.say({ t: 'restartLevel', level: HILLS });
     for (const d of [one, two]) {
       expect(d.inbox.map((m) => m.t)).toEqual(['room', 'restartLevel']);
       expect(d.last('restartLevel')).toEqual({ t: 'restartLevel', level: HILLS, by: 'p2', name: 'Player 2' });
-      expect(d.last('room')!.room.smashedRocks).toEqual(['rock-in-another-level']);
+      expect(d.last('room')!.room.smashedRocks).toEqual([ROCK_ELSEWHERE]);
       expect(runners(d)).toEqual({ [HILLS]: 'p1' });
     }
-    server.disconnect(two.session);
+    await server.disconnect(two.session);
     const back = await player('p2');
     await back.say({ t: 'join', code });
     expect(all(back, 'robots')).toEqual([]);

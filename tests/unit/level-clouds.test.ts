@@ -15,8 +15,8 @@ import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...CLOUD_ISLANDS, robots: [] };
 const heli = switchBody(starterFull, 'helicopter');
 const right = (): RunControls => ({ ...NO_CONTROLS, right: true, fire: true });

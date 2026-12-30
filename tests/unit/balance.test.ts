@@ -7,8 +7,8 @@
  * - A player who keeps moving and keeps firing gets there, but not for free.
  *   Where fences hold the road (Stage 67) they stop to fight instead; what
  *   rushing gets you there is in fences.test.ts.
- * - A helicopter has it about as hard as a car, however high it flies
- *   (anti-air, Stage 49).
+ * - A helicopter has it about as hard as a car: see
+ *   balance-helicopters.test.ts.
  * - Nobody is wrecked just for coming back at a flag.
  *
  * Like a real player, each one presses the "stuck" button when the car is
@@ -17,19 +17,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import type { LevelId } from '../../shared/level/levels.ts';
-import type { LevelData } from '../../shared/level/types.ts';
-import { DINO_VOLCANO } from '../../shared/level/dinoVolcano.ts';
 import { DUSTY_DUNES } from '../../shared/level/dustyDunes.ts';
 import { LONG_LEVELS } from '../../shared/level/registry.ts';
-import { ExploreRun, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { ExploreRun } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { WHISPERING_WOODS } from '../../shared/level/whisperingWoods.ts';
 import { starterFull } from '../support/physicsHarness.ts';
-import { HIGH_M, LOW_M, SHIELD_FLYER, TWO_CANNON_CAR, TWO_CANNON_FLYER, FENCED, brawler, driver, flyingBrawler, gunner, heli, pilot } from '../support/pilots.ts';
-
-const STEP = 1 / 60;
-const LONGEST_RUN_S = FENCED.seconds;
+import { LOW_M, TWO_CANNON_CAR, TWO_CANNON_FLYER, FENCED, brawler, driver, gunner, pilot } from '../support/pilots.ts';
+import { STEP, playLevel } from '../support/play.ts';
 
 /** Every part fitted: two cannons, a drill, a booster, paddles and springs. */
 const FULL_BUILD = {
@@ -46,16 +42,6 @@ const FULL_BUILD = {
   springs: { rearAxle: true, frontAxle: true },
 } as Build;
 
-function play(build: Build, level: LevelData, player: (run: ExploreRun) => RunControls, untilWrecks = Infinity) {
-  const run = new ExploreRun(build, level, defaultTuning(), 'me');
-  let wrecks = 0;
-  for (let t = 0; t < LONGEST_RUN_S && !run.finished && wrecks < untilWrecks; t += STEP) {
-    if (run.stuck) run.backToCheckpoint();
-    for (const event of run.step(player(run), STEP)) if (event.type === 'wrecked') wrecks++;
-  }
-  return { run, wrecks };
-}
-
 /**
  * How often somebody who never fires is wrecked, at least. In the Woods they
  * get to Snapjaw after two, and it holds them off for good: the flag before
@@ -65,7 +51,7 @@ const LEAST_WRECKS: Partial<Record<LevelId, number>> = { 'whispering-woods': 2 }
 
 describe.each(LONG_LEVELS)('$id', (level) => {
   it('a player who just drives past the robots never gets to the gate', () => {
-    const { run, wrecks } = play(starterFull, level, driver);
+    const { run, wrecks } = playLevel(starterFull, level, driver, FENCED.seconds);
     expect(run.finished).toBe(false);
     expect(wrecks).toBeGreaterThanOrEqual(LEAST_WRECKS[level.id] ?? 3);
   }, 120_000);
@@ -73,26 +59,9 @@ describe.each(LONG_LEVELS)('$id', (level) => {
   const most = level.fights ? FENCED.wrecks : 6;
 
   it('a player who fights gets to the gate, wrecked a few times at most', () => {
-    const { run, wrecks } = play(starterFull, level, brawler);
+    const { run, wrecks } = playLevel(starterFull, level, brawler, FENCED.seconds);
     expect(run.finished).toBe(true);
     expect(wrecks).toBeLessThanOrEqual(most);
-  }, 120_000);
-
-  it('a helicopter flying as high as it can is still wrecked at least once, but gets to the gate', () => {
-    const { run, wrecks } = play(heli, level, flyingBrawler(HIGH_M));
-    expect(run.finished).toBe(true);
-    expect(wrecks).toBeGreaterThanOrEqual(1);
-    expect(wrecks).toBeLessThanOrEqual(most);
-  }, 120_000);
-
-  it('a helicopter flying low gets to the gate, wrecked a few times at most', () => {
-    const { run, wrecks } = play(heli, level, flyingBrawler(LOW_M));
-    expect(run.finished).toBe(true);
-    expect(wrecks).toBeLessThanOrEqual(most);
-  }, 120_000);
-
-  it('a helicopter that never fires never gets to the gate', () => {
-    expect(play(heli, level, pilot(HIGH_M, false)).run.finished).toBe(false);
   }, 120_000);
 
   it('no flag is a trap: standing still after coming back there is safe for 5 s', () => {
@@ -106,15 +75,8 @@ describe.each(LONG_LEVELS)('$id', (level) => {
   }, 120_000);
 });
 
-it.each([['a shield', SHIELD_FLYER], ['two cannons', TWO_CANNON_FLYER]])("the players' own helicopter with %s gets across Dino Volcano, but not for free", (_name, build) => {
-  const { run, wrecks } = play(build, DINO_VOLCANO, flyingBrawler(LOW_M));
-  expect(run.finished).toBe(true);
-  expect(wrecks).toBeGreaterThanOrEqual(1);
-  expect(wrecks).toBeLessThanOrEqual(12);
-}, 120_000);
-
 it.each([['car', TWO_CANNON_CAR, gunner], ['helicopter', TWO_CANNON_FLYER, pilot(LOW_M, true)]] as const)("each player's own %s gets through Whispering Woods, but not for free", (_name, build, play1) => {
-  const { run, wrecks } = play(build, WHISPERING_WOODS, play1);
+  const { run, wrecks } = playLevel(build, WHISPERING_WOODS, play1, FENCED.seconds);
   expect(run.finished).toBe(true);
   expect(wrecks).toBeGreaterThanOrEqual(1);
   expect(wrecks).toBeLessThanOrEqual(6);
@@ -123,8 +85,8 @@ it.each([['car', TWO_CANNON_CAR, gunner], ['helicopter', TWO_CANNON_FLYER, pilot
 // The full build can't climb out of Green Hills' cave on its paddles (it
 // never could), so the full-build check runs on the desert, its home.
 it('the full build gets across Dusty Dunes by firing, but driving past is still punished', () => {
-  const gunning = play(FULL_BUILD, DUSTY_DUNES, gunner);
+  const gunning = playLevel(FULL_BUILD, DUSTY_DUNES, gunner, FENCED.seconds);
   expect(gunning.run.finished).toBe(true);
-  const driving = play(FULL_BUILD, DUSTY_DUNES, driver);
+  const driving = playLevel(FULL_BUILD, DUSTY_DUNES, driver, FENCED.seconds);
   expect(driving.wrecks).toBeGreaterThanOrEqual(3);
 }, 120_000);

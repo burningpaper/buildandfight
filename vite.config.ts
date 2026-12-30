@@ -11,7 +11,8 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     target: 'safari16.4',
-    // Pixi and Planck make one ~600 kB bundle; fine on home Wi-Fi.
+    // Pixi, Planck, the levels and the art make one bundle of about 1.1 MB, or 320 kB once
+    // the server has gzipped it; fine on home Wi-Fi.
     chunkSizeWarningLimit: 1200,
   },
   server: {

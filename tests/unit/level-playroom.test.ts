@@ -17,8 +17,8 @@ import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
 import { FENCED, P1_SAW_CAR, P2_SAW_FLYER, brawler, flyingBrawler, heli, LOW_M, rusher, walker } from '../support/pilots.ts';
+import { STEP, play, type Player } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const LEVEL = GIANTS_PLAYROOM;
 /** Just the road and the marbles. */
 const QUIET: LevelData = { ...LEVEL, robots: [], fights: undefined };
@@ -26,7 +26,6 @@ const QUIET: LevelData = { ...LEVEL, robots: [], fights: undefined };
 const EMPTY: LevelData = { ...QUIET, marbleRuns: undefined };
 const RIGHT: RunControls = { ...NO_CONTROLS, right: true };
 
-type Player = (run: ExploreRun) => RunControls;
 const hold = (controls: RunControls): Player => () => controls;
 /** Flies right close to the ground, over whatever is in front. */
 const skim: Player = (run) => {
@@ -35,12 +34,6 @@ const skim: Player = (run) => {
   return { ...RIGHT, lift: y - ahead < 1.8 };
 };
 
-function play(run: ExploreRun, player: Player, seconds: number, until: (events: ExploreEvent[]) => boolean = () => false) {
-  const events: ExploreEvent[] = [];
-  let t = 0;
-  for (; t < seconds && !run.finished && !until(events); t += STEP) events.push(...run.step(player(run), STEP));
-  return { events, seconds: t };
-}
 const count = (events: ExploreEvent[], type: ExploreEvent['type']) => events.filter((e) => e.type === type).length;
 const start = (build: Build, level: LevelData, flag = 0) => new ExploreRun(build, level, defaultTuning(), 'me', flag);
 

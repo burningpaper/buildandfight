@@ -16,8 +16,8 @@ import { VINE } from '../../shared/sim/vines.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
 import { heli, walker } from '../support/pilots.ts';
+import { STEP } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const QUIET: LevelData = { ...WHISPERING_WOODS, robots: [] };
 const right: RunControls = { ...NO_CONTROLS, right: true };
 const withNose = (nose: 'saw' | 'drill'): Build => ({ ...bare, parts: { ...bare.parts, nose } });

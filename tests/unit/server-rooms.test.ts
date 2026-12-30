@@ -149,6 +149,19 @@ describe('rooms', () => {
     expect(back.last('room')!.room.smashedRocks).toEqual(['cave-rocks']);
   });
 
+  it("forgets about a rock it doesn't know", async () => {
+    const { one, two, code, player } = await roomOfTwo();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await one.say({ t: 'rockSmashed', rockId: 'no-such-rock' });
+    expect(two.last('rockSmashed')).toBeUndefined();
+    await two.say({ t: 'leaveRoom' });
+    const back = await player('p2');
+    await back.say({ t: 'join', code });
+    expect(back.last('room')!.room.smashedRocks).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
   it('tells others who found something, but not what', async () => {
     const { one, two } = await roomOfTwo();
     await one.say({ t: 'openChest', chestId: 'hilltop' });
@@ -213,7 +226,7 @@ describe('picking a level together', () => {
 describe('dropping out', () => {
   it('keeps a dropped player for a minute and makes the other host', async () => {
     const { one, two, server } = await roomOfTwo();
-    server.disconnect(one.session);
+    await server.disconnect(one.session);
     const room = two.last('room')!.room;
     expect(room.host).toBe('p2');
     expect(room.members[0]).toMatchObject({ profile: 'p1', connected: false, ready: false });
@@ -221,7 +234,7 @@ describe('dropping out', () => {
 
   it('lets them come back within the minute, on a new connection', async () => {
     const { one, two, code, server, timers, player } = await roomOfTwo();
-    server.disconnect(one.session);
+    await server.disconnect(one.session);
     timers.advance(DROP_GRACE_MS - 1000);
     const back = await player('p1');
     await back.say({ t: 'join', code });
@@ -240,15 +253,15 @@ describe('dropping out', () => {
 
   it('takes them out after a minute', async () => {
     const { one, two, server, timers } = await roomOfTwo();
-    server.disconnect(one.session);
+    await server.disconnect(one.session);
     timers.advance(DROP_GRACE_MS);
     expect(two.last('room')!.room.members.map((m) => m.profile)).toEqual(['p2']);
   });
 
   it('closes the room when both drop and nobody comes back', async () => {
     const { one, two, server, timers, rooms } = await roomOfTwo();
-    server.disconnect(one.session);
-    server.disconnect(two.session);
+    await server.disconnect(one.session);
+    await server.disconnect(two.session);
     expect(rooms.roomCount()).toBe(1);
     timers.advance(DROP_GRACE_MS);
     expect(rooms.roomCount()).toBe(0);
@@ -258,5 +271,44 @@ describe('dropping out', () => {
     const { one, two } = await roomOfTwo();
     await one.say({ t: 'rename', profile: 'p1', name: 'Sam' });
     expect(two.last('room')!.room.members[0]!.name).toBe('Sam');
+  });
+});
+
+/** Messages that arrive together, as they do after the Wi-Fi blinks: nobody waits for an answer in between. */
+describe('messages in a hurry', () => {
+  it('two quick taps on "New game" leave one room, which closes when they leave', async () => {
+    const { player, rooms } = await setup();
+    const one = await player('p1');
+    await Promise.all([one.say({ t: 'createRoom' }), one.say({ t: 'createRoom' })]);
+    expect(rooms.roomCount()).toBe(1);
+    await one.say({ t: 'leaveRoom' });
+    expect(rooms.roomCount()).toBe(0);
+  });
+
+  it('a room made by somebody who has already gone closes after a minute', async () => {
+    const { player, rooms, server, timers } = await setup();
+    const one = await player('p1');
+    await Promise.all([one.say({ t: 'createRoom' }), server.disconnect(one.session)]);
+    timers.advance(DROP_GRACE_MS);
+    expect(rooms.roomCount()).toBe(0);
+  });
+
+  it('coming back after more than a minute, where they are isn’t lost behind the join', async () => {
+    const { one, two, code, server, timers, device } = await roomOfTwo();
+    await server.disconnect(one.session);
+    timers.advance(DROP_GRACE_MS);
+    const back = device();
+    await Promise.all([
+      back.say({ t: 'hello', profile: 'p1', device: 'p1-ipad' }),
+      back.say({ t: 'join', code }),
+      back.say({ t: 'ready', ready: false, place: 'level', level: 'green-hills' }),
+    ]);
+    expect(two.last('room')!.room.members[0]).toMatchObject({ profile: 'p1', place: 'level', level: 'green-hills' });
+  });
+
+  it('a chest opened just before the connection went still counts', async () => {
+    const { one, server } = await roomOfTwo();
+    await Promise.all([one.say({ t: 'openChest', chestId: 'hilltop' }), server.disconnect(one.session)]);
+    expect((await server['profiles'].load('p1')).openedChests).toEqual(['hilltop']);
   });
 });

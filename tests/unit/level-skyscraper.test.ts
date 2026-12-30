@@ -19,8 +19,8 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { bare, heavyOneEngine, starterFull } from '../support/physicsHarness.ts';
 import { P1_SAW_CAR, P2_SAW_FLYER, brawler, driver, heli, walker } from '../support/pilots.ts';
 import { climbs } from '../support/towerPilots.ts';
+import { STEP, play, type Player } from '../support/play.ts';
 
-const STEP = 1 / 60;
 const LEVEL = SKYSCRAPER_SITE;
 const tower = LEVEL.tower!;
 /** Nobody home. */
@@ -30,20 +30,12 @@ const CLOCKS = [0, 1.7, 1_798_500_000.4, 1_798_500_003.9] as const;
 const RIGHT: RunControls = { ...NO_CONTROLS, right: true };
 const LEFT: RunControls = { ...NO_CONTROLS, left: true };
 
-type Player = (run: ExploreRun) => RunControls;
 const flying: Player = (run) => ({ ...driver(run), lift: climbs(run, 2) });
 
 function start(build: Build, level: LevelData = QUIET, flag = 0, clock = 0): ExploreRun {
   const run = new ExploreRun(build, level, defaultTuning(), 'me', flag);
   run.keepTime(clock);
   return run;
-}
-
-function play(run: ExploreRun, player: Player, seconds: number, until: (events: ExploreEvent[]) => boolean = () => false) {
-  const events: ExploreEvent[] = [];
-  let t = 0;
-  for (; t < seconds && !run.finished && !until(events); t += STEP) events.push(...run.step(player(run), STEP));
-  return { events, seconds: t };
 }
 
 const flagAt = (id: string) => LEVEL.checkpoints.findIndex((flag) => flag.id === id);
