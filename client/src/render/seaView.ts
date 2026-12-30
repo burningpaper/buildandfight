@@ -12,7 +12,7 @@
  * and out and jellyfish still drift and glow, because those say when to go.
  *
  * World layer coordinates: metres, y down. Drawn in centimetres so circles
- * stay round (see DustView).
+ * stay round (see space.ts).
  */
 import { Container, Graphics, type GraphicsContext } from 'pixi.js';
 import type { LevelCurrent, LevelData, LevelJelly, LevelJet, LevelPlant } from '../../../shared/level/types.ts';
@@ -20,9 +20,9 @@ import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts
 import { JELLY, JET, SPILL_M, jellyAt, jetStrength, type JellyState } from '../../../shared/sim/sea.ts';
 import type { VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { hash } from './living/noise.ts';
-import { JELLY_COLOURS, PX_PER_M, VENT_HEIGHT, coral, jellyBell, jellyTentacles, sunkenShip, vent, weed } from './seaArt.ts';
+import { JELLY_COLOURS, VENT_HEIGHT, coral, jellyBell, jellyTentacles, sunkenShip, vent, weed } from './seaArt.ts';
+import { CM, inSight, PX_PER_M, type View } from './space.ts';
 
-const CM = 100;
 const { sin, cos, PI, max, min } = Math;
 const TAU = PI * 2;
 const BUBBLE = 0xdff8ff;
@@ -45,12 +45,6 @@ const STREAK_EVERY_M = 1.5;
 const TRAIL = { perSecond: 9, propellerPerSecond: 26, most: 40, life: 1.6, fullSpeed: 6 } as const;
 /** The top part's blades are about this far above a vehicle's middle, metres. */
 const BLADES_UP_M = 1.5;
-
-/** The slice of world on screen, metres. */
-interface View {
-  left: number;
-  width: number;
-}
 
 interface Bubble {
   x: number;
@@ -112,7 +106,7 @@ export class SeaView {
     if (!this.calm) this.clock += dt;
     const { sea } = this.level;
     if (!sea) return;
-    const seen = (from: number, to: number) => to > view.left - 2 && from < view.left + view.width + 2;
+    const seen = (from: number, to: number) => inSight(view, from, to);
     const time = run.movers.time;
     this.swayPlants(seen);
     this.water.clear();

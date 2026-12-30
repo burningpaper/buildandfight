@@ -1,7 +1,7 @@
 /* Shared pieces every screen uses: panels, buttons, toasts, entrances. */
 
 .panel {
-  background: #2c3a72;
+  background: var(--navy-panel);
   border-radius: var(--radius-l);
   padding: 18px 22px;
   display: flex;
@@ -67,11 +67,11 @@
 .big-button--blue {
   background: var(--navy-500);
   color: var(--text);
-  box-shadow: 0 6px 0 #2e3a73;
+  box-shadow: 0 6px 0 var(--navy-shadow);
 }
 
 .big-button--blue:active {
-  box-shadow: 0 1px 0 #2e3a73;
+  box-shadow: 0 1px 0 var(--navy-shadow);
 }
 
 .big-button.is-blocked {
@@ -136,10 +136,6 @@
   font-size: 18px;
   animation: toast-in 260ms var(--ease-spring) both;
   z-index: 20;
-}
-
-.toast[hidden] {
-  display: none;
 }
 
 .toast__action {

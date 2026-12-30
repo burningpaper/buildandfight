@@ -59,7 +59,7 @@
 }
 
 .map__road-bed {
-  stroke: #2c3a72;
+  stroke: var(--navy-panel);
   stroke-width: calc(var(--disc) * 0.31);
 }
 
@@ -238,19 +238,13 @@
   animation: stop-glow 1.8s ease-in-out infinite;
 }
 
-.stop.is-locked .stop__disc,
-.stop.is-soon .stop__disc {
+.stop.is-locked .stop__disc {
   filter: saturate(0.35) brightness(0.62);
   box-shadow: 0 6px 0 rgba(10, 14, 34, 0.3);
 }
 
-.stop.is-locked .stop__name,
-.stop.is-soon .stop__name {
+.stop.is-locked .stop__name {
   color: var(--text-soft);
-}
-
-.stop.is-soon .stop__disc {
-  border-style: dashed;
 }
 
 .stop.is-wiggling .stop__disc {

@@ -8,8 +8,8 @@
  */
 import type { Texture } from 'pixi.js';
 import { TRAIN } from '../../../shared/level/sections/trains.ts';
-import { PX_PER_M as PX } from './ground/textures.ts';
 import { dot, fade, line, paint, poly, type Ctx } from './living/paint.ts';
+import { PX_PER_M as PX } from './space.ts';
 
 /** From the tops of the wagons down to the rail. */
 export const RAIL_PX = TRAIN.deck * PX;

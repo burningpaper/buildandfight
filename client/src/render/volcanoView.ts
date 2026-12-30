@@ -12,16 +12,16 @@
  * cracks still brighten, because they say how long you've got.
  *
  * World layer coordinates: metres, y down. Drawn in centimetres so round
- * things stay round (see DustView).
+ * things stay round (see space.ts).
  */
-import { Container, FillGradient, Graphics } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { GroundPoint } from '../../../shared/level/features.ts';
 import type { Lava, LavaPool } from '../../../shared/sim/lava.ts';
 import { PILLAR, type Pillar, type Pillars } from '../../../shared/sim/pillars.ts';
 import { SHADE_M, capMetres, destroyWithShapes, textured, type GroundPaint } from './ground/groundView.ts';
 import { columnsAlong, roundEnds } from './ground/strips.ts';
+import { CM, downwards, inSight, type View } from './space.ts';
 
-const CM = 100;
 const LAVA_COLOUR = '#ff6a1f';
 const SKIN = '#ffd35a';
 const STREAK = '#fff08c';
@@ -38,10 +38,8 @@ const LAVA_FADE_M = 2.4;
 const GLOW_M = 3.1;
 const DEEP = '#c42a16';
 
-const down = (...stops: string[]) =>
-  new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: stops.map((color, i) => ({ offset: i / (stops.length - 1), color })) });
-const MOLTEN = down('#ffb12e', '#ff5a1f', DEEP);
-const HAZE = down('rgba(255,110,30,0)', 'rgba(255,110,30,1)');
+const MOLTEN = downwards('#ffb12e', '#ff5a1f', DEEP);
+const HAZE = downwards('rgba(255,110,30,0)', 'rgba(255,110,30,1)');
 
 const STREAK_EVERY_M = 2.24;
 const STREAK_ROWS = 7;
@@ -61,11 +59,6 @@ const scatter = (i: number, salt: number) => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
-
-interface View {
-  left: number;
-  width: number;
-}
 
 interface PillarArt {
   root: Container;
@@ -97,7 +90,7 @@ export class VolcanoView {
     this.view = view;
     this.lava.clear();
     this.flood.clear();
-    const seen = (from: number, to: number) => to > view.left - 2 && from < view.left + view.width + 2;
+    const seen = (from: number, to: number) => inSight(view, from, to);
     for (const pool of lava.pools) if (seen(pool.from, pool.to)) {
       this.drawLava(pool);
       this.drawBubbling(pool, seen);

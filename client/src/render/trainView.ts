@@ -18,15 +18,10 @@ import type { LevelData, LevelRailway, LevelSignal, LevelTunnel } from '../../..
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
 import type { Mover } from '../../../shared/sim/movers.ts';
 import { LOW_BRIDGE, SIGNAL } from '../../../shared/sim/signals.ts';
-import { PX_PER_M as PX } from './ground/textures.ts';
 import { LiveLayer } from './living/live.ts';
 import { CHIMNEY, ENGINE_WHEEL, RAIL_PX, ROD, SHED, WAGON_WHEEL, destroyTrains, paintTrains, type Art, type TrainArt } from './trainParts.ts';
 import { layTracks, steelDecks, stillPieces, type Fixture } from './trainTracks.ts';
-
-interface View {
-  left: number;
-  width: number;
-}
+import { inSight, PX_PER_M as PX, type View } from './space.ts';
 
 const LAMP = { off: 0x5a2a30, red: 0xff4438, amber: 0xffc928, r: 13, perSecond: 3 } as const;
 const STRIPES = { red: 0xe23645, white: 0xfff7ea, yellow: 0xffc928, ink: 0x20263a } as const;
@@ -104,7 +99,7 @@ export class TrainView {
 
   update(run: ExploreRun, dt: number, view: View): void {
     this.clock += dt;
-    const inView = (from: number, to: number) => to > view.left - 1 && from < view.left + view.width + 1;
+    const inView = (from: number, to: number) => inSight(view, from, to, 1);
     this.rides ??= this.coupleUp(run.movers.movers);
     for (const { root, from, to } of this.fixtures) root.visible = inView(from, to);
     this.smoke.begin();

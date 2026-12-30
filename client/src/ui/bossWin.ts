@@ -5,6 +5,7 @@
 import type { Build } from '../../../shared/build.ts';
 import { BOSS_WIN_LINE, BOSS_WIN_TITLE } from '../../../shared/names.ts';
 import { escapeHtml } from './html.ts';
+import { trapTab } from './trapTab.ts';
 import { vehicleSvg } from './vehiclePreview.ts';
 
 export interface Winner {
@@ -86,10 +87,5 @@ export class BossWin {
   }
 
   /** Tab stays inside the two buttons; Escape doesn't dismiss: the fight is over. */
-  private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.key !== 'Tab') return;
-    event.preventDefault();
-    const [again, garage] = this.buttons();
-    (document.activeElement === again ? garage : again)!.focus();
-  };
+  private readonly onKey = (event: KeyboardEvent): void => trapTab(event, this.element);
 }

@@ -7,7 +7,7 @@
   justify-content: center;
   gap: clamp(10px, 2.5vh, 24px);
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  background: radial-gradient(ellipse at 50% 30%, #2c3a72, var(--navy-800) 70%);
+  background: radial-gradient(ellipse at 50% 30%, var(--navy-panel), var(--navy-800) 70%);
 }
 
 .start__title {
@@ -37,7 +37,7 @@
   height: clamp(130px, 26vh, 220px);
   border: 5px solid transparent;
   border-radius: var(--radius-l);
-  background: #2c3a72;
+  background: var(--navy-panel);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -100,7 +100,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 0 #2e3a73;
+  box-shadow: 0 4px 0 var(--navy-shadow);
 }
 
 .start__play {

@@ -105,10 +105,6 @@ export class RoomClient {
     return this.room?.code ?? null;
   }
 
-  get isHost(): boolean {
-    return this.room !== null && this.room.host === this.you;
-  }
-
   me(): RoomMember | null {
     return this.room?.members.find((m) => m.profile === this.you) ?? null;
   }

@@ -4,12 +4,13 @@
  * about to hit; then come the shockwave, the lumps of scrap, dust and stars.
  *
  * World layer coordinates: metres, y down. Effects are drawn in centimetres
- * so circles stay round (see DustView).
+ * so circles stay round (see space.ts).
  */
 import { Container, Graphics } from 'pixi.js';
 import { BOSS, POUNCE, SPIT, STOMP, SWEEP, fullShield, isMending, lumpsInSpit, spreadOf, WARNING, type BossState, type Lump } from '../../../shared/sim/boss/index.ts';
 import { BossRig, type BossTextures } from './bossRig.ts';
 import type { CarPiece } from './vehicleView.ts';
+import { CM } from './space.ts';
 
 /** The parts of the boss the view draws (a Boss fits). */
 export interface BossScene {
@@ -32,7 +33,6 @@ interface Puff {
   floor: number;
 }
 
-const CM = 100;
 const DANGER = 0xff5a3c;
 const GLOW = 0xffb02e;
 const HOT = 0xfff2a8;

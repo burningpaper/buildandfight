@@ -11,15 +11,13 @@
  * fade in and out, because they say whether the wind is blowing.
  *
  * World layer coordinates: metres, y down. Drawn in centimetres so circles
- * stay round (see DustView).
+ * stay round (see space.ts).
  */
 import { Container, Graphics } from 'pixi.js';
 import type { LevelData, LevelGust } from '../../../shared/level/types.ts';
 import { pathAt, type Gusts } from '../../../shared/sim/gusts.ts';
+import { CM, PX_PER_M, type View } from './space.ts';
 
-const CM = 100;
-/** The artboard's pixels per metre. */
-const PX_PER_M = 67;
 const WHITE = 0xffffff;
 const SAIL = '#f4f6fb';
 const HUB = '#ffc928';
@@ -41,12 +39,6 @@ const RESTING_ALPHA = 0.16;
 const PUFF_EVERY_M = 2.6;
 /** The windmill's sails turn this fast, radians a second. */
 const SAIL_SPEED = 0.9;
-
-/** The slice of world on screen, metres, y up. */
-interface View {
-  left: number;
-  width: number;
-}
 
 export class CloudsView {
   /** Behind the cars: windmills, streaks and chest glows. */

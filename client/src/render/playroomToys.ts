@@ -13,17 +13,12 @@
  */
 import { Container, FillGradient, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { LevelData, LevelToy } from '../../../shared/level/types.ts';
-import { PX_PER_M as PX } from './ground/textures.ts';
 import { paint, type Ctx } from './living/paint.ts';
+import { inSight, PX_PER_M as PX, type View } from './space.ts';
 
 type Pencil = Extract<LevelToy, { kind: 'pencil' }>;
 type Book = Extract<LevelToy, { kind: 'book' }>;
 type Block = Extract<LevelToy, { kind: 'block' }>;
-
-export interface View {
-  left: number;
-  width: number;
-}
 
 const RED = '#e23645';
 const BLUE = '#3d8bff';
@@ -102,7 +97,7 @@ export class PlayroomToys {
 
   update(dt: number, view: View): void {
     if (!this.calm) this.clock += dt;
-    for (const { root, from, to } of this.placed) root.visible = to > view.left - 1 && from < view.left + view.width + 1;
+    for (const { root, from, to } of this.placed) root.visible = inSight(view, from, to, 1);
     this.wobbling.forEach((block, i) => (block.rotation = this.calm ? 0 : Math.sin(this.clock * 1.96 + i) * WOBBLE));
     for (const { ball, spin, shadow, at } of this.balls) {
       const u = (this.clock / BALL.bounceSeconds + at) % 2;

@@ -16,6 +16,7 @@
  */
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { CarPiece } from './vehicleView.ts';
+import { CM } from './space.ts';
 
 interface Debris {
   sprite: Sprite;
@@ -45,8 +46,6 @@ const BLAST_SECONDS = 2.4;
 /** How hard the screen shakes at the start, metres, and how fast it dies away (per second). */
 const SHAKE_M = 0.35;
 const SHAKE_DECAY = 6;
-/** Drawn in centimetres, so circles stay round (see DustView). */
-const CM = 100;
 
 export class ExplosionView {
   readonly root = new Container();

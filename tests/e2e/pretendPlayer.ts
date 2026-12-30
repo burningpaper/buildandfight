@@ -1,5 +1,6 @@
 import { WebSocket } from 'ws';
 import { SOCKET_PATH } from '../../shared/config.ts';
+import { demoBuild } from '../../shared/build.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import type { ClientMessage, ServerMessage } from '../../shared/protocol.ts';
 
@@ -45,5 +46,16 @@ export async function openTheArena(baseURL: string): Promise<void> {
     player.say({ t: 'finishLevel', level });
     await player.hears((m) => m.t === 'collection' && m.collection.finishedLevels.includes(level));
   }
+  player.leave();
+}
+
+/** Player 1's vehicle as it is in a new game, whatever the tests before this one built. */
+export async function startingBuild(baseURL: string): Promise<void> {
+  const player = await PretendPlayer.connect(baseURL, 'p1');
+  const build = demoBuild();
+  player.say({ t: 'build', build });
+  // Asking who we are again: the answer comes after the build is saved.
+  player.say({ t: 'hello', profile: 'p1', device: 'pretend-p1' });
+  await player.hears((m) => m.t === 'profile' && JSON.stringify(m.profile.build.parts) === JSON.stringify(build.parts));
   player.leave();
 }

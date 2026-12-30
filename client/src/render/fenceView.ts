@@ -13,14 +13,14 @@
  * With Reduce Motion on, the beams glow steadily and the fence simply fades.
  *
  * World layer coordinates: metres, y down. Drawn in centimetres so circles
- * stay round (see DustView).
+ * stay round (see space.ts).
  */
 import { Container, Graphics } from 'pixi.js';
 import { sameStorey, type LevelTower } from '../../../shared/level/tower.ts';
 import type { Fence } from '../../../shared/sim/fences.ts';
 import type { Robot } from '../../../shared/sim/robots/index.ts';
+import { CM, inSight, type View } from './space.ts';
 
-const CM = 100;
 const POST = 0x2b3354;
 const POST_EDGE = 0x4b5788;
 const BEAM = 0xff4b5c;
@@ -43,11 +43,6 @@ const FADING_BEAMS = 14;
 const BEAM_EVERY_M = 0.46;
 const DYING_S = 0.8;
 const ARROW_WITHIN_M = 6;
-
-interface View {
-  left: number;
-  width: number;
-}
 
 export class FenceView {
   /** Behind the cars. */
@@ -83,7 +78,7 @@ export class FenceView {
       const left = (this.dying.get(fence.fight.id) ?? 0) - dt;
       if (left > 0) this.dying.set(fence.fight.id, left);
       else this.dying.delete(fence.fight.id);
-      if (fence.fight.x < view.left - 2 || fence.fight.x > view.left + view.width + 2) continue;
+      if (!inSight(view, fence.fight.x)) continue;
       this.drawFence(fence, fence.open ? this.dyingGlow(left) : 1);
     }
     this.pointAtWhoIsLeft(fences.filter(({ fight }) => sameStorey(this.tower, fight.y, carY)), robots, carX, view);
@@ -156,7 +151,7 @@ export class FenceView {
     const fence = fences.find((f) => !f.open && f.fight.x > carX && f.fight.x - carX < ARROW_WITHIN_M);
     if (!fence) return;
     const pack = robots.filter((r) => fence.fight.robots.includes(r.id) && r.state !== 'destroyed');
-    if (pack.length === 0 || pack.some((r) => r.x > view.left && r.x < view.left + view.width)) return;
+    if (pack.length === 0 || pack.some((r) => inSight(view, r.x, r.x, 0))) return;
     const nearest = pack.reduce((a, b) => (Math.abs(b.x - carX) < Math.abs(a.x - carX) ? b : a));
     const side = nearest.x < carX ? -1 : 1;
     const edge = side < 0 ? view.left + 0.9 : view.left + view.width - 0.9;

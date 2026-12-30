@@ -17,9 +17,9 @@ import { Container, FillGradient, Graphics, Sprite, type Texture } from 'pixi.js
 import type { GroundPoint } from '../../../shared/level/features.ts';
 import type { LevelData, LevelMarbleRun } from '../../../shared/level/types.ts';
 import { MARBLE, type Marble, type MarbleRun } from '../../../shared/sim/marbles.ts';
-import { PX_PER_M as PX } from './ground/textures.ts';
 import { dot, oval, paint } from './living/paint.ts';
-import { PlayroomToys, STEEL, type View } from './playroomToys.ts';
+import { PlayroomToys, STEEL } from './playroomToys.ts';
+import { inSight, PX_PER_M as PX, type View } from './space.ts';
 
 /** The design's six colours of marble, in its order. */
 const MARBLE_COLOURS = [0x3d8bff, 0x22b389, 0xffc928, 0xe23645, 0xd1459a, 0x7a5af0] as const;
@@ -144,7 +144,7 @@ export class PlayroomView {
     const drawn = new Set<string>();
     runs.forEach((run, i) => {
       const art = this.runs[i]!;
-      const seen = art.to > view.left - 2 && art.from < view.left + view.width + 2;
+      const seen = inSight(view, art.from, art.to);
       for (const part of [art.track, art.posts, art.mouth, art.glow, art.light]) part.visible = seen;
       for (const marble of run.marbles) if (this.drawMarble(marble, view)) drawn.add(marble.id);
       if (seen) this.warn(art, run);
@@ -239,7 +239,7 @@ export class PlayroomView {
     const { root, streak } = this.marbles.get(marble.id) ?? this.newMarble(marble);
     const layer = marble.state === 'coming' ? this.comingMarbles : this.looseMarbles;
     if (root.parent !== layer) layer.addChild(root);
-    root.visible = marble.x > view.left - 1 && marble.x < view.left + view.width + 1;
+    root.visible = inSight(view, marble.x, marble.x, 1);
     root.position.set(marble.x * PX, -marble.y * PX);
     streak.rotation = marble.rolled / MARBLE.radius;
     if (marble.state === 'rolling') this.marks.ellipse(marble.x * PX, (MARBLE.radius - marble.y) * PX, R * 0.95, R * 0.17).fill({ color: SHADOW, alpha: 0.28 });

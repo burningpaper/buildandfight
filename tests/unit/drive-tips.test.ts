@@ -1,0 +1,78 @@
+/** What the drive says, and how often. */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { DriveTips } from '../../client/src/game/driveTips.ts';
+import type { Build } from '../../shared/build.ts';
+import type { ExploreEvent, ExploreRun } from '../../shared/sim/exploreRun.ts';
+
+let said: string[];
+let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null } };
+
+function tips(parts: Build['parts'] = {}, springs: Build['springs'] = {}, level: ConstructorParameters<typeof DriveTips>[1] = {}): DriveTips {
+  return new DriveTips({ parts, springs }, level, run as unknown as ExploreRun, (text) => said.push(text), (player) => player === 'p1');
+}
+const event = (e: object) => e as ExploreEvent;
+
+beforeEach(() => {
+  said = [];
+  run = { wrecked: false, car: { pose: () => ({ x: 0, y: 0 }) }, fences: { holdingUp: () => null } };
+});
+
+describe('advice', () => {
+  it('is given once in a drive', () => {
+    const tip = tips();
+    tip.note(event({ type: 'jellyWarning' }));
+    tip.note(event({ type: 'jellyWarning' }));
+    expect(said).toEqual(['Keep away from glowing jellyfish!']);
+  });
+
+  it('is given once for each valley of lava, and each of the boss’s attacks', () => {
+    const tip = tips();
+    for (const id of ['a', 'a', 'b']) tip.note(event({ type: 'lavaRising', id }));
+    for (const attack of ['stomp', 'charge', 'stomp']) tip.note(event({ type: 'bossWarning', attack }));
+    expect(said).toEqual(['The lava is rising! Keep moving!', 'The lava is rising! Keep moving!', 'Back away!', 'Hide in the dip!']);
+  });
+
+  it.each([
+    ['a saw', { nose: 'saw' }, {}, 'Rolling logs! Saw through them!'],
+    ['springs', {}, { rearAxle: true }, 'Rolling logs! Shoot them or hop over!'],
+    ['neither', {}, {}, 'Rolling logs! Shoot them!'],
+  ] as const)('about logs suits a build with %s', (_what, parts, springs, words) => {
+    tips(parts, springs).note(event({ type: 'logRumble' }));
+    expect(said).toEqual([words]);
+  });
+
+  it('to fit a cannon comes at a shut fence, and only to a car with no weapon', () => {
+    const unarmed = tips();
+    unarmed.update(0);
+    expect(said).toEqual([]);
+    run.fences.holdingUp = () => ({});
+    unarmed.update(0);
+    unarmed.update(0);
+    tips({ nose: 'drill' }).update(0);
+    expect(said).toEqual(['You need a cannon! Fit one in the garage.']);
+  });
+
+  it('about a grab is only for the one who was grabbed', () => {
+    tips().note(event({ type: 'robotAttacked', attack: 'grab', player: 'p2' }));
+    expect(said).toEqual([]);
+    tips().note(event({ type: 'robotAttacked', attack: 'grab', player: 'p1' }));
+    expect(said).toEqual(['Wiggle free! ◀ ▶']);
+  });
+});
+
+it('repeats "Keep driving!" every so often while the car sinks, but not every frame', () => {
+  const tip = tips();
+  for (let t = 0; t < 2; t += 0.1) tip.sinking(0.2, 0.1);
+  expect(said).toEqual([]);
+  for (let t = 0; t < 3; t += 0.1) tip.sinking(0.5, 0.1);
+  expect(said).toHaveLength(2);
+});
+
+it('says "Go!" after a wreck, but not over the news of being swallowed', () => {
+  const tip = tips();
+  tip.note(event({ type: 'sunk' }));
+  tip.note(event({ type: 'respawned' }));
+  expect(said).toEqual(['The sand swallowed you! Back to the flag.']);
+  tip.note(event({ type: 'respawned' }));
+  expect(said.at(-1)).toBe('Go!');
+});

@@ -1,0 +1,233 @@
+/** Starting a level again: who goes where, and which flags and lives they keep. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { App, Screen } from '../../client/src/app.ts';
+import type { DriveScreenOptions } from '../../client/src/game/driveScreen.ts';
+import { Journey, type Restart } from '../../client/src/game/journey.ts';
+import type { LevelId } from '../../shared/level/levels.ts';
+import type { LevelPick, Place, RoomMember } from '../../shared/protocol.ts';
+import { LIVES } from '../../shared/sim/exploreRun.ts';
+
+/** What's on screen, and what it was made with. */
+const shown = vi.hoisted(() => ({ name: '', options: null as unknown, bothReady: () => {} }));
+const fake = vi.hoisted(() => (name: string) =>
+  class {
+    constructor(...made: unknown[]) {
+      shown.name = name;
+      shown.options = made.at(-1); // the options come last, after the app if it's given
+    }
+    update() {}
+    say() {}
+    destroy() {}
+  });
+vi.mock('../../client/src/screens/startScreen.ts', () => ({ StartScreen: fake('start') }));
+vi.mock('../../client/src/screens/togetherScreen.ts', () => ({ TogetherScreen: fake('together') }));
+vi.mock('../../client/src/screens/garageScreen.ts', () => ({ GarageScreen: fake('garage') }));
+vi.mock('../../client/src/screens/mapScreen.ts', () => ({ MapScreen: fake('map') }));
+vi.mock('../../client/src/ui/partnerStrip.ts', () => ({ PartnerStrip: class { destroy() {} } }));
+vi.mock('../../client/src/game/garageReady.ts', () => ({
+  GarageReady: class {
+    constructor(_room: unknown, _garage: unknown, go: () => void) {
+      shown.bothReady = go;
+    }
+    destroy() {}
+  },
+}));
+vi.mock('../../client/src/game/driveScreen.ts', () => ({
+  DriveScreen: { create: (options: unknown) => Object.assign(shown, { name: 'drive', options }) && { destroy() {} } },
+}));
+
+const HILLS: LevelId = 'green-hills';
+const OTHER: LevelId = 'dusty-dunes';
+const BOSS: LevelId = 'clankosaurus';
+
+let me: Pick<RoomMember, 'profile' | 'place' | 'level'>;
+let restartAsked: ReturnType<typeof vi.fn>;
+let up: Screen | null = null;
+let serverSays: (restart: Restart) => void;
+let pick: (level: LevelId) => void;
+const drive = () => shown.options as DriveScreenOptions;
+const friend = (level: LevelId, livesGone = false) => serverSays({ level, by: 'p2', name: 'Sam', livesGone });
+const mine = (level: LevelId, livesGone = false) => serverSays({ level, by: 'p1', name: 'Alex', livesGone });
+
+/** Player 1, just reloaded: in this place, at the third flag with two lives left. */
+function begin({ place = 'level', level = HILLS, together = true }: { place?: Place; level?: LevelId; together?: boolean } = {}): void {
+  up = null;
+  me = { profile: 'p1', place: 'garage', level: null };
+  restartAsked = vi.fn(() => together);
+  const listeners = new Set<(update: object) => void>();
+  const state = { pick: null as LevelPick | null };
+  const roomChanged = () => listeners.forEach((listener) => listener({ room: state }));
+  pick = (chosen) => {
+    state.pick = { level: chosen, by: 'p2', n: (state.pick?.n ?? 0) + 1 };
+    roomChanged();
+    vi.advanceTimersByTime(2000);
+  };
+  const room = {
+    room: together ? state : null,
+    code: together ? 'KQXF' : null,
+    onChange: (listener: (update: object) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    onRestart: (listener: typeof serverSays) => (serverSays = listener),
+    join: roomChanged,
+    leave: () => {},
+    me: () => me,
+    partner: () => null,
+    setReady: (_ready: boolean, where: Place, which: LevelId | null = null) => (me = { profile: 'p1', place: where, level: which }),
+    restartLevel: restartAsked,
+  };
+  const player = { id: 'p1', profile: { finishedLevels: [], openedChests: [] }, onChange: () => () => {}, finishLevel: () => {} };
+  const app = {
+    room,
+    ui: { appendChild: () => {} },
+    choosePlayer: () => player,
+    requirePlayer: () => player,
+    show: (make: (wanted: () => boolean) => Screen) => {
+      up?.destroy();
+      up = make(() => true);
+    },
+  };
+  new Journey(app as unknown as App).rejoin({ profile: 'p1', code: 'KQXF', place, level, checkpoint: 3, lives: 2 });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('document', { createElement: () => ({ remove() {} }) });
+  vi.stubGlobal('sessionStorage', { setItem() {}, removeItem() {} });
+  return () => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  };
+});
+
+describe('coming back after a reload', () => {
+  it('drives on from the same flag with the same lives', () => {
+    begin();
+    expect(shown.name).toBe('drive');
+    expect(drive().startCheckpoint).toBe(3);
+    expect(drive().lives!.left).toBe(2);
+  });
+});
+
+describe('"Start the level again"', () => {
+  it('asks the room when together, and starts afresh when it answers', () => {
+    begin();
+    drive().onRestart!();
+    expect(restartAsked).toHaveBeenCalledWith(HILLS);
+    expect(drive().startCheckpoint).toBe(3);
+    mine(HILLS);
+    expect(drive()).toMatchObject({ startCheckpoint: 0, lives: { left: LIVES }, notice: undefined });
+  });
+
+  it('starts afresh at once when nobody can be asked', () => {
+    begin({ together: false });
+    drive().onRestart!();
+    expect(drive()).toMatchObject({ startCheckpoint: 0, lives: { left: LIVES } });
+  });
+
+  it('by the other player says who did it', () => {
+    begin();
+    friend(HILLS);
+    expect(drive()).toMatchObject({ startCheckpoint: 0, notice: 'Sam started the level again' });
+  });
+
+  it('in a level I am not in changes nothing', () => {
+    begin();
+    friend(OTHER);
+    expect(drive().startCheckpoint).toBe(3);
+  });
+
+  it('by the other player, once I have won, sends me to the map', () => {
+    begin();
+    drive().finish!.onFinished();
+    friend(HILLS);
+    expect(shown.name).toBe('map');
+  });
+
+  it('by the other player, once we have beaten the boss, is a new fight', () => {
+    begin({ level: BOSS });
+    drive().finish!.onFinished();
+    friend(BOSS);
+    expect(shown.name).toBe('drive');
+    expect(drive().notice).toBe('Sam started the level again');
+  });
+});
+
+describe('when lives run out', () => {
+  it('mine send me back at once if nobody can be told', () => {
+    begin({ together: false });
+    drive().lives!.onGone();
+    expect(drive()).toMatchObject({ startCheckpoint: 0, lives: { left: LIVES }, notice: `${LIVES} explosions! Back to the start.` });
+  });
+
+  it("the other player's send me back too, and say why", () => {
+    begin();
+    friend(HILLS, true);
+    expect(drive()).toMatchObject({ startCheckpoint: 0, notice: `Sam exploded ${LIVES} times! Back to the start.` });
+  });
+
+  it('in another level take my flag there, but not my drive here', () => {
+    begin({ level: OTHER });
+    drive().onMap!();
+    pick(HILLS);
+    const here = shown.options;
+    friend(OTHER, true);
+    expect(shown.options).toBe(here);
+    drive().onMap!();
+    pick(OTHER);
+    expect(drive().startCheckpoint).toBe(0);
+  });
+
+  it('leave me my win: off to the map', () => {
+    begin();
+    drive().finish!.onFinished();
+    friend(HILLS, true);
+    expect(shown.name).toBe('map');
+  });
+
+  it('while I am in the garage, are explained when I next drive there, once', () => {
+    begin();
+    drive().onGarage();
+    friend(HILLS, true);
+    expect(shown.name).toBe('garage');
+    shown.bothReady();
+    pick(HILLS);
+    expect(drive()).toMatchObject({ startCheckpoint: 0, notice: `Sam exploded ${LIVES} times! Back to the start.` });
+    drive().onMap!();
+    pick(HILLS);
+    expect(drive().notice).toBeUndefined();
+  });
+});
+
+describe('leaving a drive', () => {
+  it('with no lives left still starts the level again, for the other player too', () => {
+    begin();
+    drive().lives!.onLost(0);
+    drive().onGarage();
+    expect(restartAsked).toHaveBeenCalledExactlyOnceWith(HILLS, true);
+  });
+
+  it('for the garage keeps my flag and lives', () => {
+    begin();
+    drive().onGarage();
+    shown.bothReady();
+    pick(HILLS);
+    expect(drive()).toMatchObject({ startCheckpoint: 3, lives: { left: 2 } });
+  });
+
+  it('with lives left costs nothing', () => {
+    begin();
+    drive().lives!.onLost(1);
+    drive().onMap!();
+    expect(restartAsked).not.toHaveBeenCalled();
+  });
+
+  it('having paid up, the news of it coming back does not send me anywhere', () => {
+    begin();
+    drive().lives!.onLost(0);
+    drive().onGarage();
+    mine(HILLS, true);
+    expect(shown.name).toBe('garage');
+  });
+});

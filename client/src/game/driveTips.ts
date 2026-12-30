@@ -1,0 +1,192 @@
+/**
+ * The words said while driving: what just happened ("Checkpoint!"), and what
+ * to do about something new ("Rolling logs! Hop over!"). Advice suits the
+ * build being driven, and is given once in each drive.
+ */
+import { isHelicopter, type Build } from '../../../shared/build.ts';
+import type { LevelData } from '../../../shared/level/types.ts';
+import type { BossAttack } from '../../../shared/sim/boss/index.ts';
+import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
+import { VINE } from '../../../shared/sim/vines.ts';
+
+/** What to do about each of the boss's attacks, said the first time it warns of one. */
+const BOSS_TIPS: Record<BossAttack, { car: string; helicopter: string }> = {
+  stomp: { car: 'Back away!', helicopter: 'Get off the ground!' },
+  spit: { car: 'Move! Scrap is coming!', helicopter: 'Move! Scrap is coming!' },
+  sweep: { car: 'Its tail! Back away!', helicopter: 'Its tail! Fly up!' },
+  charge: { car: 'Hide in the dip!', helicopter: 'Fly over it!' },
+  pounce: { car: 'It is jumping! Get out from under it!', helicopter: 'It is jumping! Fly clear!' },
+  roar: { car: 'It is calling for help!', helicopter: 'It is calling for help!' },
+};
+
+/** Seconds between "Keep driving!" reminders while sinking. */
+const SINK_WARNING_EVERY = 1.6;
+/** How far down, from 0 to 1, a sinking car is before it's told. */
+const SINK_WARNING_DEPTH = 0.25;
+/** How far before the first platform's edge, in metres, it's time to say "Wait for a train". */
+const TRAIN_NOTICE_M = 16;
+
+const WEAPONS = ['cannon', 'drill', 'saw', 'grab'];
+
+export class DriveTips {
+  /** What's been said, and won't be again. */
+  private readonly told = new Set<string>();
+  private readonly fitted: readonly string[];
+  private readonly flies: boolean;
+  private readonly hops: boolean;
+  private time = 0;
+  private sinkWarnedAt = -Infinity;
+  /** Set when the sand or the clouds swallow the car, so "Go!" doesn't talk over it. */
+  private justSwallowed = false;
+
+  constructor(
+    build: Build,
+    private readonly level: Pick<LevelData, 'lava' | 'railways'>,
+    private readonly run: Pick<ExploreRun, 'wrecked' | 'fences' | 'car'>,
+    private readonly say: (text: string, seconds?: number) => void,
+    /** Whether a robot that names a player means the one with this screen. */
+    private readonly isMe: (player: string | undefined) => boolean,
+  ) {
+    this.fitted = Object.values(build.parts);
+    this.flies = isHelicopter(build);
+    this.hops = Boolean(build.springs.rearAxle || build.springs.frontAxle);
+  }
+
+  /** Call every frame with how far along the car is drawn, for advice about places. */
+  update(x: number): void {
+    this.askForWeapon();
+    // Coming to the first platform's edge: nobody has to drive over the gap.
+    const line = this.level.railways?.[0];
+    if (line && x > line.from[0] - TRAIN_NOTICE_M && x < line.from[0]) this.once('train', 'Wait for a train, then ride it!', 2.6);
+  }
+
+  /** Call every frame with how deep the car is in the sand, from 0 to 1. */
+  sinking(depth: number, dt: number): void {
+    this.time += dt;
+    if (depth <= SINK_WARNING_DEPTH || this.time - this.sinkWarnedAt <= SINK_WARNING_EVERY) return;
+    this.sinkWarnedAt = this.time;
+    this.say('Sinking! Keep driving! ▶', 1.4);
+  }
+
+  note(event: ExploreEvent): void {
+    switch (event.type) {
+      case 'fightStarted':
+        this.once('fence', 'Beat the robots to open the fence!', 2.6);
+        break;
+      case 'fenceOpened':
+        this.say('The fence is down! Go!', 1.8);
+        break;
+      case 'checkpoint':
+        this.say('Checkpoint!');
+        break;
+      case 'wreckingBallHit':
+        this.once('ball', 'Bonk! Go when it swings away!', 2.2);
+        break;
+      case 'grabbed':
+        if (event.what !== 'nothing') this.once('throw', 'Got it! Grab again to throw!', 2);
+        break;
+      case 'robotDestroyed':
+        if (event.kind === 'snapjaw') this.say('The road is open!', 1.6);
+        break;
+      case 'robotAttacked':
+        if (event.attack === 'grab' && this.isMe(event.player)) this.say('Wiggle free! ◀ ▶', 1.6);
+        break;
+      case 'snowballRumble':
+        this.say('A giant snowball! Keep going!', 2);
+        break;
+      case 'logRumble':
+        this.once('log', this.logAdvice(), 2.4);
+        break;
+      case 'marbleComing':
+        this.once('marble', this.marbleAdvice(), 2.4);
+        break;
+      case 'marbleSwitched':
+        this.once('switch', event.way === 1 ? 'Now the marbles roll at the robots!' : 'Now the marbles roll at you!', 2.2);
+        break;
+      case 'signalFlashing':
+        this.once('signal', this.shoots() ? 'A signal! Shoot it or hold back!' : 'A signal! Hold back!', 2.6);
+        break;
+      case 'lowBridgeAhead':
+        this.once('bridge', this.flies ? 'Low bridge! Fly lower!' : 'Low bridge! Get down off the boxes!', 2.6);
+        break;
+      case 'jetCaught':
+        this.once('bubbles', 'Bubbles lift you up!', 2);
+        break;
+      case 'rideAhead':
+        this.say('Stop in the bubbles to reach the ship!', 2.6);
+        break;
+      case 'jellyWarning':
+        this.once('jellyfish', 'Keep away from glowing jellyfish!', 2.4);
+        break;
+      case 'vineCut':
+        this.say(`Tasty fruit! +${VINE.heals} health`, 1.4);
+        break;
+      case 'meteorWarning':
+        this.once('meteor', this.level.lava ? 'Lava bombs! Watch for the glowing marks!' : 'Meteors! Watch for the shadows!', 2);
+        break;
+      case 'lavaRising':
+        // Each valley's lava is a new surprise.
+        this.once(`lava ${event.id}`, 'The lava is rising! Keep moving!', 1.8);
+        break;
+      case 'pickupTaken':
+        if (!this.run.wrecked) this.say('+25 health', 1);
+        break;
+      case 'bossWarning':
+        this.once(`boss ${event.attack}`, BOSS_TIPS[event.attack][this.flies ? 'helicopter' : 'car'], 1.6);
+        break;
+      case 'sunk':
+        this.swallowed('The sand swallowed you! Back to the flag.');
+        break;
+      case 'fell':
+        this.swallowed('Into the clouds! Back to the flag.');
+        break;
+      case 'splashed':
+        this.swallowed('Splash! Back to the flag.');
+        break;
+      case 'dropped':
+        this.swallowed('Mind the gap! Back to the flag.');
+        break;
+      case 'lavaTouched':
+        this.swallowed('Hot, hot, hot! Back to the flag.');
+        break;
+      case 'respawned':
+        if (!this.justSwallowed) this.say('Go!', 0.8);
+        this.justSwallowed = false;
+        break;
+    }
+  }
+
+  private once(what: string, words: string, seconds: number): void {
+    if (this.told.has(what)) return;
+    this.told.add(what);
+    this.say(words, seconds);
+  }
+
+  private swallowed(words: string): void {
+    this.justSwallowed = true;
+    this.say(words, 2);
+  }
+
+  private shoots(): boolean {
+    return this.fitted.includes('cannon');
+  }
+
+  /** At a shut fence with nothing to fight with: say what's missing. */
+  private askForWeapon(): void {
+    if (this.told.has('weapon') || this.fitted.some((part) => WEAPONS.includes(part))) return;
+    const { x, y } = this.run.car.pose();
+    if (this.run.fences.holdingUp(x, y)) this.once('weapon', 'You need a cannon! Fit one in the garage.', 4);
+  }
+
+  private logAdvice(): string {
+    if (this.fitted.includes('saw')) return 'Rolling logs! Saw through them!';
+    if (this.flies) return 'Rolling logs! Shoot them or fly over!';
+    return this.hops ? 'Rolling logs! Shoot them or hop over!' : 'Rolling logs! Shoot them!';
+  }
+
+  private marbleAdvice(): string {
+    if (this.flies) return this.shoots() ? 'Marbles! Fly over or shoot them back!' : 'Marbles! Fly over them!';
+    if (this.hops) return this.shoots() ? 'Marbles! Hop them or shoot them back!' : 'Marbles! Hop over them!';
+    return this.shoots() ? 'Marbles! Shoot them back!' : 'Marbles! Get out of the way!';
+  }
+}

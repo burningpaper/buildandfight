@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeDevices, meet, openAs } from './devices.ts';
 import { pickLevel } from './map.ts';
-import { PretendPlayer } from './pretendPlayer.ts';
+import { PretendPlayer, startingBuild } from './pretendPlayer.ts';
 
 test.afterEach(closeDevices);
 
@@ -36,7 +36,8 @@ test('is locked until its chest is opened, then says so and switches to it', asy
   await expect(page.locator('.vehicle--walker')).toHaveCount(1);
 });
 
-test('takes a cannon but not wheels, and the car gets its wheels back', async ({ browser }) => {
+test('takes a cannon but not wheels, and the car gets its wheels back', async ({ browser, baseURL }) => {
+  await startingBuild(baseURL!);
   const page = await openAs(browser, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await body(page, 'Car').click();

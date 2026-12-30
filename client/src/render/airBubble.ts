@@ -14,7 +14,7 @@
  *
  * The outline is drawn once for each step from round to flat, as a level
  * opens. After that it's only moved and scaled. World layer coordinates:
- * metres, y down; drawn in centimetres so curves stay smooth (see DustView).
+ * metres, y down; drawn in centimetres so curves stay smooth (see space.ts).
  */
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
@@ -24,8 +24,8 @@ import type { LevelId } from '../../../shared/level/levels.ts';
 import { LEVEL_DATA } from '../../../shared/level/registry.ts';
 import { ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { TAU, hash } from './living/noise.ts';
+import { CM } from './space.ts';
 
-const CM = 100;
 const { sin, cos, min, max, abs, sign, PI } = Math;
 const FILM = 0xd8f7ff;
 

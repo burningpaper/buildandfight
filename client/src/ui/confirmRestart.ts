@@ -3,6 +3,8 @@
  * so a stray tap shouldn't do it on its own. Parts found and chests opened
  * are saved on the server and always stay.
  */
+import { trapTab } from './trapTab.ts';
+
 export type RestartChoice = 'restart' | 'keepGoing';
 
 export class ConfirmRestart {
@@ -44,13 +46,7 @@ export class ConfirmRestart {
       this.choose('keepGoing');
       return;
     }
-    if (event.key !== 'Tab') return;
-    // Keep focus inside the two buttons while the question is up.
-    const buttons = [...this.element.querySelectorAll<HTMLButtonElement>('button')];
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const next = (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
-    buttons[next]!.focus();
-    event.preventDefault();
+    trapTab(event, this.element);
   }
 
   private choose(choice: RestartChoice): void {

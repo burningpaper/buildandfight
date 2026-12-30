@@ -7,6 +7,7 @@
  */
 import type { LevelInfo } from '../../../shared/level/levels.ts';
 import { escapeHtml } from './html.ts';
+import { trapTab } from './trapTab.ts';
 
 const STAR = `<svg class="found__part level-done__star" viewBox="0 0 100 100" aria-hidden="true">
   <path d="M50 6l13 28 30 4-22 21 6 30-27-15-27 15 6-30L7 38l30-4z" fill="#ffd23f" stroke="#141a33" stroke-width="5" stroke-linejoin="round"/>
@@ -59,12 +60,7 @@ export class LevelComplete {
   }
 
   /** One button, so Tab stays on it; Escape doesn't dismiss: the level is over. */
-  private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      this.focus();
-    }
-  };
+  private readonly onKey = (event: KeyboardEvent): void => trapTab(event, this.element);
 
   private go(): void {
     if (this.closed) return;

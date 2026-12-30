@@ -151,10 +151,6 @@ export class ProfileClient {
     this.buildWaiting = !this.connection.send({ t: 'build', build: this.profile.build });
   }
 
-  rename(name: string): void {
-    this.connection.send({ t: 'rename', profile: this.id, name });
-  }
-
   openChest(chestId: string): void {
     this.connection.send({ t: 'openChest', chestId });
   }

@@ -13,6 +13,7 @@ import { Container, Graphics } from 'pixi.js';
 import { BLOCKHEAD, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
 import { RobotRig } from './robotRig.ts';
 import type { TextureSet } from './textures.ts';
+import { inSight, type View } from './space.ts';
 
 const WEAK = 0xff3b3b;
 /** Robots' bullets. */
@@ -82,11 +83,6 @@ interface Pop {
   age: number;
 }
 
-interface View {
-  left: number;
-  width: number;
-}
-
 export class RobotView {
   readonly root = new Container();
   private readonly rigLayer = new Container();
@@ -127,7 +123,6 @@ export class RobotView {
   update(scene: RobotScene, dt: number, view?: View): void {
     this.clock += dt;
     const frame = { dt, clock: this.clock, calm: this.calm };
-    const inSight = (x: number) => !view || (x > view.left - OUT_OF_SIGHT_M && x < view.left + view.width + OUT_OF_SIGHT_M);
     const g = this.effects.clear();
     for (const pickup of scene.pickups) this.drawPickup(g, pickup.x, pickup.y);
     for (const robot of scene.robots) {
@@ -136,7 +131,7 @@ export class RobotView {
         continue;
       }
       const rig = this.rigFor(robot);
-      rig.root.visible = inSight(robot.x);
+      rig.root.visible = !view || inSight(view, robot.x, robot.x, OUT_OF_SIGHT_M);
       if (!rig.root.visible) continue;
       rig.update(robot, frame);
       if (robot.kind === 'buzzbolt' && robot.state === 'warning') this.drawSpot(g, robot.x, -robot.y);

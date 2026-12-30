@@ -29,7 +29,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 0 #2e3a73;
+  box-shadow: 0 6px 0 var(--navy-shadow);
   transition:
     transform 90ms var(--ease-out),
     box-shadow 90ms var(--ease-out),
@@ -77,10 +77,6 @@
   width: 72px;
 }
 
-.action-button--lift.is-held {
-  box-shadow: 0 1px 0 var(--yellow-shadow);
-}
-
 /* The recharge ring: a yellow arc that fills back up after a boost. */
 .action-button::after {
   content: '';
@@ -105,10 +101,10 @@
 .drive-button.is-held,
 .action-button.is-held {
   transform: translateY(5px) scale(0.97);
-  box-shadow: 0 1px 0 #2e3a73;
 }
 
 .drive-button.is-held {
+  box-shadow: 0 1px 0 var(--navy-shadow);
   background: #5667b3;
 }
 
@@ -155,7 +151,7 @@
   }
 }
 
-/* The garage and restart buttons, side by side at the top centre. */
+/* The garage, map, restart and sound buttons, side by side at the top centre. */
 .drive-top {
   position: absolute;
   top: calc(20px + var(--safe-top));
@@ -313,10 +309,6 @@
   }
 }
 
-.partner-arrow[hidden] {
-  display: none;
-}
-
 .partner-arrow__point {
   position: absolute;
   left: -22px;
@@ -373,10 +365,6 @@
     opacity: 0;
     transform: translateY(-12px);
   }
-}
-
-.dropout[hidden] {
-  display: none;
 }
 
 .dropout__pulse {
@@ -437,7 +425,7 @@
   max-width: 460px;
   padding: 26px 28px 24px;
   border-radius: var(--radius-l);
-  background: #2c3a72;
+  background: var(--navy-panel);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
   text-align: center;
   animation: confirm-pop 320ms var(--ease-spring) both;
@@ -525,10 +513,6 @@
   border-radius: var(--radius-m);
   background: rgba(20, 26, 51, 0.92);
   animation: dropout-in 300ms var(--ease-spring) both;
-}
-
-.health-pill[hidden] {
-  display: none;
 }
 
 .health-pill__top {
@@ -800,7 +784,7 @@
   position: absolute;
   top: calc(20px + var(--safe-top));
   right: calc(24px + var(--safe-right));
-  /* What's left beside the three buttons in the middle. */
+  /* What's left beside the four buttons in the middle. */
   width: min(560px, calc(50vw - 160px));
   padding: 12px 18px 14px;
   border-radius: var(--radius-m);

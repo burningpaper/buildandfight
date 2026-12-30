@@ -14,7 +14,7 @@ export class DebugPanel {
   private frames = 0;
   private elapsed = 0;
 
-  constructor(tuning: Tuning, onChange: () => void = () => {}) {
+  constructor(tuning: Tuning) {
     this.element.className = 'debug-panel';
     this.element.setAttribute('aria-label', 'Driving tuning');
     this.element.innerHTML = `<div class="debug-panel__head"><strong>Tuning</strong><span class="debug-panel__fps">– fps</span><button type="button" class="debug-panel__reset">Reset</button></div>`;
@@ -33,7 +33,6 @@ export class DebugPanel {
       input.addEventListener('input', () => {
         tuning[key] = Number(input.value);
         output.textContent = input.value;
-        onChange();
       });
       list.appendChild(row);
     }
@@ -45,7 +44,6 @@ export class DebugPanel {
         row.querySelector('input')!.value = String(tuning[key]);
         row.querySelector('output')!.textContent = String(tuning[key]);
       }
-      onChange();
     });
   }
 

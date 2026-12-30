@@ -5,18 +5,14 @@
  *
  * Artboard px, 67 to the metre, y down.
  */
-import { Container, FillGradient, Graphics } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { HIGH_BRIDGE_M, TRAIN } from '../../../shared/level/sections/trains.ts';
 import type { LevelData, LevelMover, LevelRailway } from '../../../shared/level/types.ts';
-import { PX_PER_M as PX } from './ground/textures.ts';
 import { RAIL_PX } from './trainParts.ts';
+import { downwards, PX_PER_M as PX } from './space.ts';
 
-const vertical = (...colours: string[]) => new FillGradient({
-  start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
-  colorStops: colours.map((color, i) => ({ offset: i / (colours.length - 1), color })),
-});
-const GIRDER = vertical('#7f8bab', '#3f4967');
-const PIER = vertical('#8b97b4', '#4a5470');
+const GIRDER = downwards('#7f8bab', '#3f4967');
+const PIER = downwards('#8b97b4', '#4a5470');
 
 const COLOURS = { rail: 0xe8edf6, railSide: 0x8a94a9, sleeper: 0x4b3022, rivet: 0x2e3650, brace: 0x5f6a88, edge: 0xb9c4dc, safety: 0xffc928 } as const;
 const GIRDER_PX = 34;

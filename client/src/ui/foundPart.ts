@@ -8,6 +8,7 @@
 import { PRIZES, type PrizeId } from '../../../shared/parts.ts';
 import { escapeHtml } from './html.ts';
 import { partIconUrl } from './partIcons.ts';
+import { trapTab } from './trapTab.ts';
 
 export type FoundChoice = 'keepDriving' | 'fitNow';
 
@@ -57,13 +58,7 @@ export class FoundPart {
       this.choose('keepDriving');
       return;
     }
-    if (event.key !== 'Tab') return;
-    // Keep Tab inside the two buttons while the dialog is open.
-    const buttons = [...this.element.querySelectorAll<HTMLButtonElement>('button')];
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const next = (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
-    event.preventDefault();
-    buttons[next]!.focus();
+    trapTab(event, this.element);
   };
 
   private choose(choice: FoundChoice): void {

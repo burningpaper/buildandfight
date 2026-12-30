@@ -10,7 +10,7 @@
  * can hit you, and its shadow slides over them.
  *
  * World layer coordinates: metres, y down. Drawn in centimetres so circles
- * stay round (see DustView).
+ * stay round (see space.ts).
  */
 import { Container, FillGradient, Graphics } from 'pixi.js';
 import type { GroundPoint } from '../../../shared/level/features.ts';
@@ -20,8 +20,8 @@ import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts
 import { motionAt, type Mover } from '../../../shared/sim/movers.ts';
 import { topAt } from '../../../shared/sim/pillars.ts';
 import { ballReach } from '../../../shared/sim/wreckingBalls.ts';
+import { CM, inSight, type View } from './space.ts';
 
-const CM = 100;
 /** Sizes in metres. */
 const SLAB_M = 0.46;
 const PILLAR = { wide: 0.4, every: 15.5, fromEdge: 1.2 } as const;
@@ -50,11 +50,6 @@ const DARK = new FillGradient({
 /** The motion marks behind a ball: how far back along its swing, seconds. */
 const TRAIL_S = [0.09, 0.17, 0.25];
 const BURST_S = 0.45;
-
-interface View {
-  left: number;
-  width: number;
-}
 
 interface MoverArt {
   def: LevelMover;
@@ -248,7 +243,7 @@ export class CityView {
 
   private placeMover({ def, body, cable, roof }: MoverArt, mover: Mover, carY: number, view: View): void {
     const half = def.top.at(-1)![0];
-    const seen = Math.abs(mover.y - carY) < 14 && mover.x + half > view.left - 1 && mover.x - half < view.left + view.width + 1;
+    const seen = Math.abs(mover.y - carY) < 14 && inSight(view, mover.x - half, mover.x + half, 1);
     body.visible = seen;
     cable.visible = seen;
     if (!seen) return;
@@ -302,7 +297,7 @@ export class CityView {
     this.trails.clear();
     for (const { ball, body, floor } of this.balls) {
       const at = motionAt(ball.motion, time);
-      body.visible = Math.abs(floor - carY) < 14 && at.x > view.left - 4 && at.x < view.left + view.width + 4;
+      body.visible = Math.abs(floor - carY) < 14 && inSight(view, at.x, at.x, 4);
       if (!body.visible) continue;
       const [px, py] = ball.motion.pivot;
       body.position.set(at.x * CM, -at.y * CM);

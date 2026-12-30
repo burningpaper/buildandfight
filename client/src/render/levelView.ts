@@ -14,6 +14,7 @@ import { leafyTree } from './living/paint.ts';
 import { drawScenery } from './scenery.ts';
 import { requireTexture, type TextureSet } from './textures.ts';
 import { GREEN_HILLS_THEME, type LevelTheme } from './themes.ts';
+import { flip } from './space.ts';
 
 /** How deep a sinking pit's dark sand is drawn, in metres: deep enough to hide a car that has sunk. */
 const PIT_DEPTH_DRAWN = 1.6;
@@ -255,10 +256,6 @@ export class LevelView {
     });
     this.rocks.set(rock.id, sprites);
   }
-}
-
-function flip(points: readonly GroundPoint[]): number[] {
-  return points.flatMap(([x, y]) => [x, -y]);
 }
 
 /**

@@ -10,8 +10,6 @@ import { TAU, rng, rolling } from '../living/noise.ts';
 import { dot, everywhere, fade, line, oval, paint, poly, type Ctx } from '../living/paint.ts';
 import type { CapLook, GroundLook } from '../themes.ts';
 
-/** The artboard's pixels per metre (its car is 4 m long and 269 px). */
-export const PX_PER_M = 67;
 /** How wide (and, for the soil, tall) a piece is before it repeats. */
 export const PIECE_PX = 840;
 /** Room for grass above the surface. */

@@ -1,4 +1,5 @@
 import { pickLevel } from './map.ts';
+import { startingBuild } from './pretendPlayer.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Counts the sounds that really start, in the browser's own audio. */
@@ -15,7 +16,8 @@ async function countSounds(page: Page): Promise<() => Promise<number>> {
   return () => page.evaluate(() => (window as unknown as { started: number }).started);
 }
 
-test('firing makes a noise, until the sound is turned off, and that is remembered', async ({ page }) => {
+test('firing makes a noise, until the sound is turned off, and that is remembered', async ({ page, baseURL }) => {
+  await startingBuild(baseURL!);
   const errors: string[] = [];
   page.on('console', (message) => message.text().includes('[sound]') && errors.push(message.text()));
   const started = await countSounds(page);

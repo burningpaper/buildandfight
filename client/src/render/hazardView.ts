@@ -24,10 +24,11 @@
  * instead.
  *
  * World layer coordinates: metres, y down. Drawn in centimetres so circles
- * stay round (see DustView).
+ * stay round (see space.ts).
  */
 import { Graphics } from 'pixi.js';
 import { ICICLE, LOG, METEOR, SNOWBALL, meteorAt, type Hazards, type Log, type Meteor } from '../../../shared/sim/hazards.ts';
+import { CM, type View } from './space.ts';
 
 interface Shard {
   x: number;
@@ -39,7 +40,6 @@ interface Shard {
   colour: number;
 }
 
-const CM = 100;
 const SNOW = 0xffffff;
 const SNOW_SHADE = 0xc9e3f5;
 const ICE = 0xcfeafb;
@@ -126,7 +126,7 @@ export class HazardView {
   }
 
   /** The slice of world on screen says when something is coming from just off it. */
-  update(hazards: Hazards, dt: number, { left: leftEdge, width }: { left: number; width: number }): void {
+  update(hazards: Hazards, dt: number, { left: leftEdge, width }: View): void {
     this.clock += dt;
     const g = this.root.clear();
     for (const ball of hazards.snowballs) {

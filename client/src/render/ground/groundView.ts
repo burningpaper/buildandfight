@@ -12,7 +12,8 @@ import type { LevelData, LevelStroke } from '../../../../shared/level/types.ts';
 import { PAINT_SCALE } from '../living/paint.ts';
 import type { GroundLook, StrokeStyle } from '../themes.ts';
 import { columnsAlong, roundEnds, stripOf, topRuns, type Column } from './strips.ts';
-import { ABOVE_PX, PIECE_PX, PX_PER_M, SOIL_DEPTH_PX, capBelowPx, capTexture, soilDetail, soilShade } from './textures.ts';
+import { ABOVE_PX, PIECE_PX, SOIL_DEPTH_PX, capBelowPx, capTexture, soilDetail, soilShade } from './textures.ts';
+import { flip, PX_PER_M } from '../space.ts';
 
 /** Strips are cut into pieces no longer than this, to follow the underside of an island closely. */
 const STEP_M = 1;
@@ -93,10 +94,6 @@ export class GroundView {
     for (const { points, style } of strokes) if (points.length > 1) drawLine(g, points, this.look.strokes[style]);
     return g;
   }
-}
-
-function flip(points: readonly GroundPoint[]): number[] {
-  return points.flatMap(([x, y]) => [x, -y]);
 }
 
 function strip(runs: readonly Column[][], texture: Texture, abovePx: number, belowPx: number): Mesh {

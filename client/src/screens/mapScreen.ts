@@ -4,16 +4,14 @@
  * left along the top, and last the boss. Each stop shows its number, name and
  * prize; the boss's shows a star and its face.
  *
- * Open levels can be tapped. A built level that isn't open yet has a padlock
- * and says which level opens it; a level that isn't built says "Coming
- * soon". Tapping a closed stop doesn't start anything, but it wiggles and
- * says why, so a child is never left wondering.
+ * Open levels can be tapped. A level that isn't open yet has a padlock and
+ * says which level opens it. Tapping it doesn't start anything, but it
+ * wiggles and says why, so a child is never left wondering.
  *
  * The screen only shows things and reports taps. What is open, and what
  * happens on a tap (alone or together), is decided by whoever made it.
  */
 import { LEVELS, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
-import { isBuilt } from '../../../shared/level/registry.ts';
 import { openedBy } from '../../../shared/rules/levels.ts';
 import { escapeHtml, sentence } from '../ui/html.ts';
 import { prizeUrl } from '../ui/prizeArt.ts';
@@ -69,7 +67,7 @@ export interface MapScreenOptions {
   onGarage(): void;
 }
 
-type StopState = 'open' | 'locked' | 'soon';
+type StopState = 'open' | 'locked';
 
 export class MapScreen {
   readonly element = document.createElement('section');
@@ -132,8 +130,7 @@ export class MapScreen {
   }
 
   private stateOf(id: LevelId): StopState {
-    if (this.view.open.has(id)) return 'open';
-    return isBuilt(id) ? 'locked' : 'soon';
+    return this.view.open.has(id) ? 'open' : 'locked';
   }
 
   private renderStops(): void {
@@ -156,7 +153,7 @@ export class MapScreen {
     item.style.setProperty('--i', String(index));
     if (index === LEVELS.length - 1) item.dataset.last = '';
 
-    const note = state === 'soon' ? 'Coming soon' : state === 'locked' ? `Finish ${opener(level)}` : '';
+    const note = state === 'locked' ? `Finish ${opener(level)}` : '';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `stop is-${state}${finished ? ' is-finished' : ''}${newest ? ' is-newest' : ''}`;
@@ -189,7 +186,6 @@ export class MapScreen {
     ];
     if (finished) parts.push('Finished.');
     if (state === 'locked') parts.push(`Finish ${opener(level)} to open it.`);
-    if (state === 'soon') parts.push('Coming soon.');
     if (partner) parts.push(`${partner} is here.`);
     return parts.join(' ');
   }
@@ -211,7 +207,7 @@ export class MapScreen {
       this.options.onPick(level.id);
       return;
     }
-    this.say(state === 'soon' ? `${level.name} is coming soon.` : `Finish ${opener(level)} to open ${level.name}.`);
+    this.say(`Finish ${opener(level)} to open ${level.name}.`);
     button.classList.remove('is-wiggling');
     void button.offsetWidth; // restart the animation
     button.classList.add('is-wiggling');

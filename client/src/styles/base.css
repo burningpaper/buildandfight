@@ -5,10 +5,12 @@
 :root {
   --navy-900: #141a33;
   --navy-800: #1f2a55;
-  --navy-700: #2b3770;
   --navy-600: #35447f;
   --navy-500: #46569a;
   --navy-track: #3a4470;
+  --navy-panel: #2c3a72;
+  /* The lower edge of a raised navy button. */
+  --navy-shadow: #2e3a73;
   --text: #ffffff;
   --text-soft: #d3dcff;
   --yellow: #ffc928;
@@ -17,8 +19,6 @@
   --teal: #35c7b4;
   --coral: #ff6b76;
   --boss-red: #ff4b5c;
-  --player1: #ff7a1a;
-  --player2: #3d8bff;
 
   --font-title: 'Lilita One', 'Arial Rounded MT Bold', sans-serif;
   --font-body: 'Nunito', system-ui, sans-serif;
@@ -26,7 +26,6 @@
   --radius-l: 28px;
   --radius-m: 20px;
   --radius-s: 14px;
-  --button-min: 64px;
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -37,10 +36,9 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Phones get a smaller minimum button size, as the spec allows. */
+/* Phones get tighter corners. */
 @media (max-height: 500px) {
   :root {
-    --button-min: 48px;
     --radius-l: 20px;
     --radius-m: 16px;
   }

@@ -8,7 +8,7 @@
   gap: 18px;
   padding: calc(20px + var(--safe-top)) calc(24px + var(--safe-right)) calc(24px + var(--safe-bottom))
     calc(24px + var(--safe-left));
-  background: radial-gradient(ellipse at 50% 20%, #2c3a72, var(--navy-800) 70%);
+  background: radial-gradient(ellipse at 50% 20%, var(--navy-panel), var(--navy-800) 70%);
 }
 
 .together__header {
@@ -79,10 +79,6 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-}
-
-.together__waiting[hidden] {
-  display: none;
 }
 
 .together__code-row {

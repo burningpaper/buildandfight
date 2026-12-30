@@ -1,0 +1,354 @@
+/**
+ * The way through the game: start, garage, map, drive and back again, alone
+ * or together. It knows which level is being played, how far each player has
+ * got, and what to do when the level starts again for everyone.
+ */
+import { FIRST_LEVEL, levelInfo, type LevelId } from '../../../shared/level/levels.ts';
+import { levelData } from '../../../shared/level/registry.ts';
+import type { PrizeId } from '../../../shared/parts.ts';
+import type { ProfileId } from '../../../shared/profile.ts';
+import type { Place } from '../../../shared/protocol.ts';
+import { nextLevel } from '../../../shared/rules/levels.ts';
+import { LIVES } from '../../../shared/sim/exploreRun.ts';
+import type { App } from '../app.ts';
+import type { ProfileClient } from '../net/profileClient.ts';
+import { clearResume, saveResume, type Resume } from '../net/resume.ts';
+import { GarageScreen } from '../screens/garageScreen.ts';
+import { MapScreen } from '../screens/mapScreen.ts';
+import { StartScreen } from '../screens/startScreen.ts';
+import { TogetherScreen } from '../screens/togetherScreen.ts';
+import { PartnerStrip } from '../ui/partnerStrip.ts';
+import { DriveScreen, type DriveScreenOptions } from './driveScreen.ts';
+import { GarageReady } from './garageReady.ts';
+import { LevelProgress } from './levelProgress.ts';
+import { mapView, newPick, restartReachesWinners } from './mapTogether.ts';
+
+/** The server's word that a level starts again: who asked, and whether their lives ran out. */
+export interface Restart {
+  level: LevelId;
+  by: ProfileId;
+  name: string;
+  livesGone?: boolean;
+}
+
+const OWN_LIVES_GONE = `${LIVES} explosions! Back to the start.`;
+
+/** How long "Sam picked Dusty Dunes!" shows before the drive starts. */
+const PICK_NOTICE_MS = 1100;
+
+export class Journey {
+  /** The level being played, or last played: Go in the garage heads back to it. */
+  private currentLevel: LevelId = FIRST_LEVEL;
+  /** Each player's last flag and lives, so a trip to the garage (say, to fit a part just found) changes neither. */
+  private readonly progress = new LevelProgress();
+  /** Where this device is, in a game together. The server's word on it can be a moment behind. */
+  private here: Place = 'garage';
+  /** The level on screen has been won, and its card is up. */
+  private won = false;
+  /** Why the next drive starts from the first flag, for someone who wasn't there to see. */
+  private sentBack: { level: LevelId; why: string } | null = null;
+
+  constructor(
+    private readonly app: App,
+    /** A game code from a scanned QR link (?join=KQXF), used once. */
+    private linkCode?: string,
+  ) {
+    // Once a game together is over, a reload should start afresh.
+    app.room.onChange(({ gone }) => {
+      if (gone) clearResume();
+    });
+    app.room.onRestart((restart) => this.levelRestarted(restart));
+  }
+
+  // ---------------------------------------------------------------- the screens
+
+  showStart(): void {
+    const { app } = this;
+    app.room.leave();
+    clearResume();
+    void app.show(
+      () =>
+        new StartScreen(app, {
+          playAlone: (id) => this.showGarage(id),
+          playTogether: (id) => this.showTogether(id),
+          joinCode: this.linkCode,
+        }),
+    );
+  }
+
+  /** After a reload: back into the game together, where we were. */
+  rejoin(resume: Resume): void {
+    const { app } = this;
+    app.choosePlayer(resume.profile);
+    this.currentLevel = resume.level;
+    // Reloading on the last wreck doesn't win a life back.
+    if (resume.lives > 0) this.progress.change(resume.profile, resume.level, { checkpoint: resume.checkpoint, lives: resume.lives });
+    void app.show(() => {
+      const root = document.createElement('section');
+      root.className = 'boot';
+      root.innerHTML = `<h1 class="boot__title">Welcome back!</h1><p class="boot__line" role="status">Getting back into your game…</p>`;
+      app.ui.appendChild(root);
+      return { destroy: () => root.remove() };
+    });
+    const giveUp = setTimeout(() => {
+      stop();
+      console.warn('[resume] no answer from the server; starting afresh');
+      this.showStart();
+    }, 10_000);
+    const stop = app.room.onChange(({ room }) => {
+      stop();
+      clearTimeout(giveUp);
+      if (!room) this.showStart();
+      else if (resume.place === 'level') this.showDrive();
+      else if (resume.place === 'map') this.showMap(resume.profile);
+      else this.showGarage(resume.profile);
+    });
+    app.room.join(resume.code);
+  }
+
+  private showTogether(id: ProfileId): void {
+    const { app } = this;
+    app.choosePlayer(id);
+    const joinCode = this.linkCode;
+    if (joinCode) {
+      // Used up: going back to start shouldn't offer to join that game again.
+      this.linkCode = undefined;
+      history.replaceState(null, '', location.pathname);
+    }
+    void app.show(
+      () =>
+        new TogetherScreen(app, {
+          joinCode,
+          onTogether: () => this.showGarage(id),
+          onBack: () => this.showStart(),
+        }),
+    );
+  }
+
+  private showGarage(id: ProfileId, newPart?: PrizeId): void {
+    const { app } = this;
+    const player = app.choosePlayer(id);
+    if (!app.room.room) {
+      void app.show(
+        () =>
+          new GarageScreen({
+            ui: app.ui,
+            player,
+            newPart,
+            onGo: () => this.showMap(id),
+            onBack: () => this.showStart(),
+          }),
+      );
+      return;
+    }
+    // Two players: the other one's vehicle in a strip, and Go readies up.
+    this.remember(id, 'garage');
+    void app.show(() => {
+      const strip = new PartnerStrip(app.room, () => player.owned());
+      let ready: GarageReady | null = null;
+      const garage = new GarageScreen({
+        ui: app.ui,
+        player,
+        newPart,
+        partnerStrip: strip.element,
+        onGo: () => ready?.tapGo(),
+        onBuildChanged: () => ready?.buildChanged(),
+        onBack: () => this.showStart(),
+      });
+      ready = new GarageReady(app.room, garage, () => this.showMap(id));
+      const stopRedraw = player.onChange(() => strip.render());
+      return {
+        destroy() {
+          stopRedraw();
+          ready.destroy();
+          strip.destroy();
+          garage.destroy();
+        },
+      };
+    });
+  }
+
+  private showMap(id: ProfileId): void {
+    const { app } = this;
+    const { room } = app;
+    const player = app.choosePlayer(id);
+    const go = (level: LevelId) => {
+      this.currentLevel = level;
+      this.showDrive();
+    };
+    if (!room.room) {
+      void app.show(
+        () =>
+          new MapScreen({
+            ui: app.ui,
+            view: mapView(player.profile.finishedLevels, null),
+            onPick: go,
+            onGarage: () => this.showGarage(id),
+          }),
+      );
+      return;
+    }
+    // Together: a tap asks the room, and the room's answer takes everyone on the map.
+    room.setReady(false, 'map');
+    this.remember(id, 'map');
+    void app.show(() => {
+      const seen = room.room?.pick?.n ?? 0;
+      let leaving: ReturnType<typeof setTimeout> | null = null;
+      const map = new MapScreen({
+        ui: app.ui,
+        view: mapView(player.profile.finishedLevels, room.partner()),
+        // The room may have closed while we looked at the map: then there's nobody to ask.
+        onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
+        onGarage: () => this.showGarage(id),
+      });
+      const refresh = () => map.update(mapView(player.profile.finishedLevels, room.partner()));
+      const stopRoom = room.onChange(({ room: state }) => {
+        refresh();
+        const pick = newPick(state?.pick ?? null, seen);
+        if (!pick || leaving) return;
+        const name = pick.by === id ? 'You' : (room.partner()?.name ?? 'Your friend');
+        map.say(`${name} picked ${levelInfo(pick.level).name}!`);
+        leaving = setTimeout(() => go(pick.level), PICK_NOTICE_MS);
+      });
+      const stopProfile = player.onChange(refresh);
+      return {
+        destroy() {
+          if (leaving) clearTimeout(leaving);
+          stopRoom();
+          stopProfile();
+          map.destroy();
+        },
+      };
+    });
+  }
+
+  private showDrive(notice?: string): void {
+    const { app } = this;
+    const player = app.requirePlayer();
+    const level = this.currentLevel;
+    this.won = false;
+    const why = this.sentBack?.level === level ? this.sentBack.why : undefined;
+    this.sentBack = null;
+    const options = this.driveOptions(player, level, notice ?? why);
+    app.room.setReady(false, 'level', level);
+    this.remember(player.id, 'level');
+    void app.show((wanted) => DriveScreen.create(options, wanted));
+  }
+
+  /** Everything a drive needs to know, and what happens when it's left, lost or won. */
+  private driveOptions(player: ProfileClient, level: LevelId, notice?: string): DriveScreenOptions {
+    const { app, progress } = this;
+    const { checkpoint, lives } = progress.of(player.id, level);
+    const next = nextLevel(level);
+    const leave = (go: () => void) => () => {
+      this.payUp(level);
+      go();
+    };
+    return {
+      app: app.pixi,
+      ui: app.ui,
+      sounds: app.sounds,
+      build: player.profile.build,
+      name: player.profile.name,
+      colour: player.profile.colour,
+      level: levelData(level),
+      startCheckpoint: checkpoint,
+      onCheckpoint: (index) => {
+        progress.change(player.id, level, { checkpoint: index });
+        this.remember(player.id, 'level');
+      },
+      lives: {
+        left: lives,
+        onLost: (left) => {
+          progress.change(player.id, level, { lives: left });
+          this.remember(player.id, 'level');
+        },
+        onGone: () => {
+          // Together, the server sends us both back.
+          if (!app.room.restartLevel(level, true)) this.restartDrive(level, OWN_LIVES_GONE);
+        },
+      },
+      chests: {
+        opened: player.profile.openedChests,
+        open: (chestId) => player.openChest(chestId),
+        onOpened: (listener) => player.onChestOpened(listener),
+      },
+      finish: {
+        next: next ? levelInfo(next) : null,
+        onFinished: () => {
+          // Saved on the server; next time, the level starts from its first flag.
+          player.finishLevel(level);
+          progress.startAfresh(player.id, level);
+          this.won = true;
+        },
+        onContinue: () => this.showMap(player.id),
+      },
+      onFight: (record) => player.recordFight(record),
+      together: app.room.room ? app.room : undefined,
+      onFitNow: (part) => leave(() => this.showGarage(player.id, part))(),
+      onGarage: leave(() => this.showGarage(player.id)),
+      onMap: leave(() => this.showMap(player.id)),
+      onRestart: () => {
+        // Found parts and opened chests are saved on the server, so they stay.
+        // Together, the server tells us both to start again, me included.
+        if (!app.room.restartLevel(level)) this.restartDrive(level);
+      },
+      notice,
+    };
+  }
+
+  // ---------------------------------------------------------------- starting the level again
+
+  /** The server says a level starts again, for whoever is in it. */
+  private levelRestarted({ level, by, name, livesGone }: Restart): void {
+    const me = this.app.room.me();
+    const mine = by === me?.profile;
+    if (livesGone) {
+      // If it was me and I've already left, that's settled.
+      if (!mine || this.here === 'level') this.sendBack(level, mine ? OWN_LIVES_GONE : `${name} exploded ${LIVES} times! Back to the start.`);
+      return;
+    }
+    if (me?.place !== 'level' || me.level !== level || level !== this.currentLevel) return;
+    if (this.won && !restartReachesWinners(level, mine)) {
+      this.showMap(me.profile);
+      return;
+    }
+    this.restartDrive(level, mine ? undefined : `${name} started the level again`);
+  }
+
+  /** Someone started the level again: a fresh drive from the first flag. */
+  private restartDrive(level: LevelId, notice?: string): void {
+    this.progress.startAfresh(this.app.requirePlayer().id, level);
+    this.showDrive(notice);
+  }
+
+  /** Someone's lives ran out, so everyone goes back to the start, wherever they are. */
+  private sendBack(level: LevelId, why: string): void {
+    const drivingIt = this.here === 'level' && level === this.currentLevel;
+    if (drivingIt && !this.won) {
+      this.restartDrive(level, why);
+      return;
+    }
+    const { id } = this.app.requirePlayer();
+    this.progress.startAfresh(id, level);
+    // Already won it: off to the map, and leave them to it.
+    if (drivingIt) return this.showMap(id);
+    if (this.here !== 'level') this.sentBack = { level, why };
+    this.remember(id, this.here);
+  }
+
+  /** Leaving with no lives left: the level still starts again, for the other player too. */
+  private payUp(level: LevelId): void {
+    const { id } = this.app.requirePlayer();
+    if (this.progress.of(id, level).lives > 0) return;
+    this.progress.startAfresh(id, level);
+    this.app.room.restartLevel(level, true);
+  }
+
+  /** In a game together: remember it in this tab, so a reload drops straight back in. */
+  private remember(id: ProfileId, place: Place): void {
+    this.here = place;
+    const { code } = this.app.room;
+    if (code) saveResume({ profile: id, code, place, level: this.currentLevel, ...this.progress.of(id, this.currentLevel) });
+  }
+}

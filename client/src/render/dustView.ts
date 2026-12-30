@@ -10,6 +10,7 @@
  * With Reduce Motion on there are far fewer, and they don't swell.
  */
 import { Graphics } from 'pixi.js';
+import { CM } from './space.ts';
 
 interface Puff {
   x: number;
@@ -27,13 +28,6 @@ const DRIFTING_LIFE = 2.2;
 const RATE = 14;
 /** Slower than this (m/s), wheels don't throw up dust. */
 const MIN_SPEED = 1.5;
-
-/**
- * Puffs are drawn in centimetres and the graphic scaled down: Pixi gives a
- * circle more sides the bigger its radius, and a 20 cm circle in metres
- * comes out as a hexagon.
- */
-const CM = 100;
 
 export class DustView {
   readonly root = new Graphics();

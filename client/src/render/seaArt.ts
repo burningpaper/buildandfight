@@ -9,9 +9,6 @@
 import { GraphicsContext } from 'pixi.js';
 import type { LevelJelly, LevelPlant } from '../../../shared/level/types.ts';
 
-/** The artboard's pixels per metre. */
-export const PX_PER_M = 67;
-
 const WEED = { dark: '#1a7f56', light: '#3fcf8a' } as const;
 const CORAL = { green: '#3fcf8a', pink: '#ff6b8a', orange: '#ff9d4d', purple: '#d17bff' } as const;
 export const JELLY_COLOURS: Record<LevelJelly['colour'], string> = { pink: '#ff9be0', pale: '#ffd1f2', purple: '#c9a6ff' };

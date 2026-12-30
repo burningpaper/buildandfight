@@ -9,11 +9,10 @@
  */
 import { FillGradient, Graphics } from 'pixi.js';
 import type { LevelData } from '../../../shared/level/types.ts';
+import { CM, PX_PER_M } from './space.ts';
 
 type SceneryItem = NonNullable<LevelData['scenery']>[number];
 
-/** The artboard's pixels per metre (its car is 4 m long and 269 px). */
-const PX_PER_M = 67;
 const BONE = '#fff5df';
 const BONE_SHADE = '#a8733c';
 const CACTUS = '#2f8f5b';
@@ -21,8 +20,6 @@ const CACTUS_LIGHT = '#7fd09a';
 /** A full-size pine's height on the artboard, and how many tiers of branches it has. */
 const PINE_PX = 145;
 const PINE_TIERS = 6;
-/** Drawn in centimetres, then scaled down, so small round things stay round. */
-const CM = 100;
 
 export function drawScenery(items: readonly SceneryItem[]): Graphics {
   const g = new Graphics();

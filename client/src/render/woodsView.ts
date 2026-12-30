@@ -15,8 +15,8 @@ import type { LevelData, LevelWater } from '../../../shared/level/types.ts';
 import type { Bridge } from '../../../shared/sim/bridges.ts';
 import { VINE, type Vine } from '../../../shared/sim/vines.ts';
 import { hash, wrap } from './living/noise.ts';
+import { downwards, inSight, PX_PER_M as PX, type View } from './space.ts';
 
-const PX = 67;
 const ROPE = '#d9b27c';
 const ROPE_SHADE = '#b98d56';
 const LOG = '#9c6a3d';
@@ -32,19 +32,12 @@ const TREEHOUSE_TRUNK = 76;
 /** A cut vine drops and fades over this long, seconds. */
 const VINE_FALL_S = 0.9;
 
-const down = (...stops: string[]) =>
-  new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: stops.map((color, i) => ({ offset: i / (stops.length - 1), color })) });
-const RIVER = down('#4fb9c4', '#1c5f7d', '#123f5a');
-const SHADE = down('rgba(255,255,255,0.42)', 'rgba(255,255,255,0.05)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.48)');
+const RIVER = downwards('#4fb9c4', '#1c5f7d', '#123f5a');
+const SHADE = downwards('rgba(255,255,255,0.42)', 'rgba(255,255,255,0.05)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.48)');
 const BARK = new FillGradient({
   start: { x: 0, y: 0 }, end: { x: 1, y: 0 },
   colorStops: [{ offset: 0, color: '#2f3b2c' }, { offset: 0.3, color: '#6b5a3c' }, { offset: 1, color: '#2a2f26' }],
 });
-
-interface View {
-  left: number;
-  width: number;
-}
 
 interface VineArt {
   root: Graphics;
@@ -79,7 +72,7 @@ export class WoodsView {
 
   update(bridges: readonly Bridge[], vines: readonly Vine[], dt: number, view: View): void {
     if (!this.calm) this.clock += dt;
-    const seen = (from: number, to: number) => to > view.left - 2 && from < view.left + view.width + 2;
+    const seen = (from: number, to: number) => inSight(view, from, to);
     this.river.clear();
     this.ropes.clear();
     for (const water of this.level.water ?? []) if (seen(water.from, water.to)) this.drawWater(water);

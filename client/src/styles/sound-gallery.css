@@ -47,7 +47,7 @@
   gap: 14px;
   border: 0;
   border-radius: var(--radius-m);
-  background: #2c3a72;
+  background: var(--navy-panel);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -62,11 +62,11 @@
 
 .sound-card:active {
   transform: scale(0.96);
-  background: #46569a;
+  background: var(--navy-500);
 }
 
 .sound-card__play {
-  color: #ffc928;
+  color: var(--yellow);
   font-size: 26px;
 }
 
