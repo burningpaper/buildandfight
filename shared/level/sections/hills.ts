@@ -93,6 +93,14 @@ export function startHill(b: LevelBuilder, options: { hillHeight: number; chest?
 }
 
 /**
+ * Room under an arch. A car needs 2.4 m, but a walking robot bobs as it
+ * strides and a helicopter tips its nose: at 2.7 m both hit the edge.
+ */
+const ARCH_ROOM_M = 3.4;
+/** How long the slope past the cave's step is. */
+const PAST_STEP_M = 4;
+
+/**
  * Down at 15° by `drop`, a flat run-up, and the booster ramp over a 17 m gap
  * onto a rock arch. The lower road runs on under the arch. Ends on the lower
  * road just past the arch, `JUMP.lowerRoadDrop` below the lip.
@@ -107,7 +115,7 @@ export function boosterGap(b: LevelBuilder, options: { drop: number; rampAt: num
 
   const [lipX, lip] = jump.lip;
   const road = lip - JUMP.lowerRoadDrop;
-  const archCeiling = road + 2.7;
+  const archCeiling = road + ARCH_ROOM_M;
   const archFoot = runUp + 0.2;
   const farX = lipX + JUMP.gapWidth;
   const archTopEnd = farX + 7;
@@ -201,17 +209,22 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
   // nearer and it landed on the step's corner and bounced up it without a
   // spring. At 10 m it lands on the floor and meets the step on its wheels.
   const shelfX = [hole1 + 10, hole1 + 16] as const;
-  // The road over the cave ends 3 m past the step, and the exit pit's floor
-  // is 7 m wide. With them closer, a car that rolled slowly off the road
-  // (knocked back by the Rumbleball, say) fell almost straight down, caught
-  // its tail on the step's corner, and hung there with both wheels in the air.
+  // The road over the cave ends 3 m past the step, and the exit pit has 9 m of
+  // flat floor: a heavy car without an engine needs that run-up to get out.
+  // With the two closer, a car that rolled slowly off the road (knocked back
+  // by the Rumbleball, say) caught its tail on the step's corner and hung there.
   const slabEnd = shelfX[1] + 3;
-  const exitRamp = shelfX[1] + 7;
+  const exitRamp = shelfX[1] + PAST_STEP_M + 9;
   const caveCeiling = road - 0.8;
   const shelf = road - 4;
   const caveFloor = road - 5;
   const exitPit = road - 6.3;
   const exitRampTop: GroundPoint = [exitRamp + (road - exitPit) / Math.tan(20 * DEG), road];
+
+  // Past the step it drops only 1 m, then slopes to the pit. Straight down to
+  // the pit, a car rolling slowly off caught its tail on the corner and hung
+  // there. (Cutting that corner was worse: it gave the car more to rest on.)
+  const stepEnd: GroundPoint[] = [[shelfX[1], shelf], [shelfX[1], caveFloor], [shelfX[1] + PAST_STEP_M, exitPit]];
 
   const floor: GroundPoint[] = [
     [hole0, caveCeiling],
@@ -220,8 +233,7 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
     [shelfX[0], caveFloor],
     [shelfX[0], shelf - bevel],
     [shelfX[0] + bevel, shelf],
-    [shelfX[1], shelf],
-    [shelfX[1], exitPit],
+    ...stepEnd,
     [exitRamp, exitPit],
     exitRampTop,
   ];
@@ -243,8 +255,7 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
     [slabEnd, road],
     exitRampTop,
     [exitRamp, exitPit],
-    [shelfX[1], exitPit],
-    [shelfX[1], shelf],
+    ...[...stepEnd].reverse(),
     [shelfX[0] + bevel, shelf],
     [shelfX[0], shelf - bevel],
     [shelfX[0], caveFloor],
@@ -263,7 +274,9 @@ export function cave(b: LevelBuilder, options: { rockId: string; chest: ChestSpe
     ],
   });
   b.chest({ ...options.chest, x: (shelfX[0] + shelfX[1]) / 2, y: shelf });
-  return { caveLeft, hole: [hole0, hole1] as const, shelfX, slabEnd, exitRamp, exitRampTop, caveCeiling, shelf, caveFloor, exitPit, road };
+  /** The floor `past` metres beyond the step, on the slope down to the pit. */
+  const pastStep = (past: number): GroundPoint => [shelfX[1] + past, caveFloor + ((exitPit - caveFloor) * past) / PAST_STEP_M];
+  return { pastStep, caveLeft, hole: [hole0, hole1] as const, shelfX, slabEnd, exitRamp, exitRampTop, caveCeiling, shelf, caveFloor, exitPit, road };
 }
 
 /** A last stretch with a gentle rise, the gate, and the end wall. `length` from start to wall. */

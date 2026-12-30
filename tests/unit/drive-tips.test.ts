@@ -1,6 +1,8 @@
 /** What the drive says, and how often. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DriveTips } from '../../client/src/game/driveTips.ts';
+import { BIG_GRUDGE_STADIUM } from '../../shared/level/bigGrudge.ts';
+import { CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import type { Build } from '../../shared/build.ts';
 import type { ExploreEvent, ExploreRun } from '../../shared/sim/exploreRun.ts';
 
@@ -26,15 +28,23 @@ describe('advice', () => {
   });
 
   it('is given once for each valley of lava, and each of the boss’s attacks', () => {
-    const tip = tips();
+    const tip = tips({}, {}, { caches: [], boss: CLANKOSAURUS_ARENA.boss });
     for (const id of ['a', 'a', 'b']) tip.note(event({ type: 'lavaRising', id }));
     for (const attack of ['stomp', 'charge', 'stomp']) tip.note(event({ type: 'bossWarning', attack }));
     expect(said).toEqual(['The lava is rising! Keep moving!', 'The lava is rising! Keep moving!', 'Back away!', 'Hide in the dip!']);
   });
 
+  it('suits the boss who is here', () => {
+    const tip = tips({}, {}, { caches: [], boss: BIG_GRUDGE_STADIUM.boss });
+    for (const attack of ['charge', 'snap'] as const) tip.note(event({ type: 'bossWarning', attack }));
+    expect(said).toEqual(['Hide in the pit!', 'His jaw! Back away!']);
+  });
+
   it.each([
     ['a saw', { nose: 'saw' }, {}, 'Rolling logs! Saw through them!'],
     ['springs', {}, { rearAxle: true }, 'Rolling logs! Shoot them or hop over!'],
+    ['a monster wheel in front', { frontAxle: 'monster' }, { rearAxle: true }, 'Rolling logs! Drive right over them!'],
+    ['one at the back only', { rearAxle: 'monster', frontAxle: 'wheel' }, {}, 'Rolling logs! Shoot them!'],
     ['neither', {}, {}, 'Rolling logs! Shoot them!'],
   ] as const)('about logs suits a build with %s', (_what, parts, springs, words) => {
     tips(parts, springs).note(event({ type: 'logRumble' }));

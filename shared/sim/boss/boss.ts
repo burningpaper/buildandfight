@@ -1,5 +1,6 @@
 /**
- * Clankosaurus (spec §8), as a state machine with no screen code.
+ * A boss (spec §8), as a state machine with no screen code. Which boss is on
+ * its data sheet (spec.ts); what follows is Clankosaurus, the first.
  *
  * To beat it: break the shield over its chest, with shells or, much faster, a
  * drill at its front leg. The core is open for 8 seconds, and shells on it
@@ -30,7 +31,8 @@ import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { carBox, overlaps } from '../robots/boxes.ts';
 import type { Box, Claim, Prey } from '../robots/types.ts';
 import { flightSeconds, moveLumps, throwLumps, type Lump, type LumpLanding } from './lumps.ts';
-import { BOSS, CHARGE, PACE, POUNCE, SPIT, STOMP, SWEEP, WARNING, type BossAttack } from './numbers.ts';
+import { BOSS, type BossAttack } from './numbers.ts';
+import { BOSS_SPECS, CLANKOSAURUS, type BossSpec } from './spec.ts';
 
 export type BossPhase = 'resting' | 'warning' | 'attacking' | 'stunned' | 'defeated';
 
@@ -72,6 +74,8 @@ export type BossEvent =
   | { type: 'bossSpat'; lumps: Lump[] }
   | { type: 'bossLanded'; x: number }
   | { type: 'bossSwept'; x: number }
+  | { type: 'bossSnapped'; x: number }
+  | { type: 'bossFlamed'; x: number }
   | { type: 'bossCrashed'; x: number }
   | { type: 'bossRoared' }
   | { type: 'bossHurt'; part: 'shield' | 'core'; x: number; y: number }
@@ -81,19 +85,19 @@ export type BossEvent =
   | LumpLanding;
 
 /** The shield at its strongest: tougher against more players, like its health, which says how many it was last fighting. */
-export const fullShield = (state: BossState): number => {
-  const players = BOSS.togetherHealth.filter((times) => state.maxHealth > BOSS.health * times - 0.01).length;
-  return BOSS.shieldHealth * forPlayers(BOSS.togetherShield, players);
+export const fullShield = (state: BossState, spec: BossSpec = CLANKOSAURUS): number => {
+  const players = spec.togetherHealth.filter((times) => state.maxHealth > spec.health * times - 0.01).length;
+  return spec.shieldHealth * forPlayers(spec.togetherShield, players);
 };
 
 /**
- * How many lumps of scrap its next spit is: more once it's angry, but not at
+ * How many lumps its next throw is: more once it's angry, but not at
  * something up high, where they'd all pass through the same spot. The arena's
  * floor is at 0.
  */
-export const lumpsInSpit = (state: BossState): number => {
+export const lumpsInSpit = (state: BossState, spec: BossSpec = CLANKOSAURUS): number => {
   const angry = state.health <= state.maxHealth / 2;
-  return angry && (state.aim?.y ?? 0) <= BOSS.body.height ? SPIT.moreLumps : SPIT.lumps;
+  return angry && (state.aim?.y ?? 0) <= spec.body.height ? spec.spit.moreLumps : spec.spit.lumps;
 };
 
 /** Winning health back right now. */
@@ -109,10 +113,9 @@ const JUMP_M = 4;
 /** A car whose middle is this close to its body, or closer, isn't beside the boss but inside it, metres. */
 const INSIDE_M = 0.6;
 
-const NEAR_ATTACKS: readonly BossAttack[] = ['stomp', 'sweep', 'spit'];
-const FAR_ATTACKS: readonly BossAttack[] = ['spit', 'pounce', 'charge', 'spit', 'pounce'];
-
 export class Boss {
+  /** Which boss it is. */
+  readonly spec: BossSpec;
   readonly state: BossState;
   readonly lumps: Lump[] = [];
   /** Following: hits by this device's car, waiting to be sent to the device that runs the boss. */
@@ -141,10 +144,11 @@ export class Boss {
     /** The share of its health it starts with: what an earlier go at it left. */
     healthLeft = 1,
   ) {
-    const health = BOSS.health * healthLeft;
+    this.spec = BOSS_SPECS[place.kind];
+    const health = this.spec.health * healthLeft;
     this.state = {
-      phase: 'resting', attack: null, timer: BOSS.firstRest, x: place.x, y: 0, facing: -1, speed: 0,
-      health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0, mendTo: health, covered: 0,
+      phase: 'resting', attack: null, timer: this.spec.firstRest, x: place.x, y: 0, facing: -1, speed: 0,
+      health, maxHealth: this.spec.health, shield: this.spec.shieldHealth, openFor: 0, lostThisOpening: 0, mendTo: health, covered: 0,
       aim: null, wave: null, attacks: 0, roared: false,
     };
     this.goalX = place.x;
@@ -167,7 +171,13 @@ export class Boss {
 
   /** The middle of its core, in the world. */
   get corePoint(): { x: number; y: number } {
-    return this.point(BOSS.core);
+    const { ahead, up } = this.spec.core;
+    return this.point({ ahead, up: this.state.openFor > 0 ? up - this.spec.slump : up });
+  }
+
+  /** The middle of its shield, or tyre. */
+  get shieldPoint(): { x: number; y: number } {
+    return this.point(this.spec.shieldAt);
   }
 
   /** What the cannon aims at: the shield, or the core while it's open. */
@@ -176,9 +186,9 @@ export class Boss {
     const open = this.state.openFor > 0;
     return [{
       id: open ? CORE_ID : SHIELD_ID,
-      ...this.corePoint,
-      radius: BOSS.core.radius,
-      shellDamage: open ? BOSS.shellOnCore : BOSS.shellOnShield,
+      ...(open ? this.corePoint : this.shieldPoint),
+      radius: open ? this.spec.core.radius : this.spec.shieldAt.radius,
+      shellDamage: open ? this.spec.shellOnCore : this.spec.shellOnShield,
     }];
   }
 
@@ -197,7 +207,7 @@ export class Boss {
   /** One step. `preys` holds every player in the arena, wrecked or not. */
   step(dt: number, preys: readonly Prey[]): BossEvent[] {
     this.events = [];
-    this.events.push(...moveLumps(this.lumps, dt, this.world, preys));
+    this.events.push(...moveLumps(this.lumps, dt, this.world, preys, this.spec.spit.damage));
     if (this.defeated) return this.events;
     if (!this.leading) {
       this.followStep(dt, preys);
@@ -222,7 +232,7 @@ export class Boss {
     this.solid.setActive(false);
     if (this.defeated || someoneFighting || !this.leading) return;
     this.lumps.length = 0;
-    Object.assign(this.state, { phase: 'resting', attack: null, timer: BOSS.firstRest, x: this.place.x, y: 0, facing: -1, speed: 0, aim: null, wave: null });
+    Object.assign(this.state, { phase: 'resting', attack: null, timer: this.spec.firstRest, x: this.place.x, y: 0, facing: -1, speed: 0, aim: null, wave: null });
     this.paceTo = null;
   }
 
@@ -278,7 +288,9 @@ export class Boss {
     if (Math.abs(this.goalX - state.x) < 0.01) state.x = this.goalX;
     if (state.phase === 'attacking' && state.attack === 'pounce') this.crush(preys);
     if (state.phase === 'attacking' && state.attack === 'sweep') this.swingTail(preys);
-    if (state.phase === 'attacking' && state.attack === 'charge') this.strikeBox(this.bodyBox(), preys, CHARGE, state.facing);
+    if (state.phase === 'attacking' && state.attack === 'snap') this.bite(preys);
+    if (state.phase === 'attacking' && state.attack === 'flame') this.burn(preys);
+    if (state.phase === 'attacking' && state.attack === 'charge') this.strikeBox(this.bodyBox(), preys, this.spec.charge, state.facing);
     this.moveWave(dt, preys);
     this.drill(dt, preys);
     this.settleSolid(preys);
@@ -290,10 +302,10 @@ export class Boss {
     if (state.phase === 'attacking' && state.attack === 'charge') {
       this.goalX = Math.max(place.chargeTo, Math.min(place.chargeBackTo, this.goalX + state.facing * state.speed * dt));
     } else if (state.phase === 'attacking' && state.attack === 'pounce' && state.aim) {
-      const left = Math.max(dt, POUNCE.seconds - state.timer);
-      const t = Math.min(1, state.timer / POUNCE.seconds);
+      const left = Math.max(dt, this.spec.pounce.seconds - state.timer);
+      const t = Math.min(1, state.timer / this.spec.pounce.seconds);
       this.goalX += (state.aim.x - this.goalX) * Math.min(1, dt / left);
-      this.goalY = 4 * POUNCE.height * t * (1 - t);
+      this.goalY = 4 * this.spec.pounce.height * t * (1 - t);
     }
   }
 
@@ -313,17 +325,19 @@ export class Boss {
       case 'warning':
         state.timer += dt;
         if (target) this.keepAim(target);
-        if (state.timer >= WARNING[state.attack!]) this.strike();
+        if (state.timer >= this.warningFor(state.attack!)) this.strike();
         return;
       case 'attacking':
         state.timer += dt;
         if (state.attack === 'sweep') this.sweep(preys);
         else if (state.attack === 'pounce') this.leap(preys);
+        else if (state.attack === 'snap') this.snap(preys);
+        else if (state.attack === 'flame') this.flame(preys);
         else this.charge(dt, preys);
         return;
       case 'stunned':
         state.timer += dt;
-        if (state.timer >= CHARGE.stunSeconds) this.rest();
+        if (state.timer >= this.spec.charge.stunSeconds) this.rest();
     }
   }
 
@@ -337,12 +351,16 @@ export class Boss {
   private pace(dt: number, preys: readonly Prey[]): void {
     const { state } = this;
     const [from, to] = this.flatNear(state.x);
-    this.paceTo ??= from + (to - from) * PACE.spots[this.paces % PACE.spots.length]!;
+    // He drives in under anyone hovering, to breathe fire at them.
+    const over = this.spec.flame && preys.find((prey) => prey.alive() && this.isOverhead(prey));
+    if (over) this.paceTo = Math.max(from, Math.min(to, over.x));
+    this.paceTo ??= from + (to - from) * this.spec.pace.spots[this.paces % this.spec.pace.spots.length]!;
     const left = this.paceTo - state.x;
-    const next = state.x + Math.sign(left) * Math.min(Math.abs(left), PACE.speed * dt);
+    const speed = this.spec.pace.speed * (state.openFor > 0 ? this.spec.limp : 1);
+    const next = state.x + Math.sign(left) * Math.min(Math.abs(left), speed * dt);
     // It stops short of a car in its way.
     const blocked = this.isOnCar(this.bodyBox(next), preys) && !this.isOnCar(this.bodyBox(), preys);
-    state.speed = Math.abs(left) > 0.01 && !blocked ? PACE.speed : 0;
+    state.speed = Math.abs(left) > 0.01 && !blocked ? speed : 0;
     if (blocked) return;
     state.x = next;
     if (state.speed > 0) return;
@@ -355,35 +373,47 @@ export class Boss {
     const { state } = this;
     const { attack } = state;
     if (attack !== 'spit' && attack !== 'pounce') return;
-    const left = WARNING[attack] - state.timer;
-    if (left < (attack === 'spit' ? SPIT.lockSeconds : POUNCE.lockSeconds)) return;
+    const left = this.warningFor(attack) - state.timer;
+    if (left < (attack === 'spit' ? this.spec.spit.lockSeconds : this.spec.pounce.lockSeconds)) return;
     this.takeAim(attack, target, left);
   }
 
   private takeAim(attack: 'spit' | 'pounce', target: Prey, wait: number): void {
     const { state, place } = this;
-    const flight = attack === 'spit' ? flightSeconds(this.point(BOSS.mouth), target) : POUNCE.seconds;
+    const flight = attack === 'spit' ? flightSeconds(this.point(this.spec.mouth), target) : this.spec.pounce.seconds;
     const ahead = Math.max(place.chargeTo - 2, Math.min(place.chargeBackTo + 2, target.x + target.vx * (wait + flight)));
     if (attack === 'spit') {
       state.aim = { x: ahead, y: target.y };
       return;
     }
-    const [from, to] = this.flatNear(ahead);
-    state.aim = { x: Math.max(from, Math.min(to, ahead)), y: 0 };
+    state.aim = { x: this.landingNear(ahead), y: 0 };
+  }
+
+  /** The nearest place to x that it can come down on. */
+  private landingNear(x: number): number {
+    const [from, to] = this.flatNear(x);
+    return Math.max(from, Math.min(to, x));
   }
 
   private choose(target: Prey): BossAttack {
     const { state } = this;
-    if (this.angry && !state.roared) return 'roar';
-    // Up there, nothing but scrap can reach it, and a charge would only stun itself.
-    if (this.isOverhead(target)) return 'spit';
-    const near = Math.abs(target.x - state.x) < BOSS.nearM;
-    const list = near ? NEAR_ATTACKS : FAR_ATTACKS;
-    return list[state.attacks % list.length]!;
+    const { spec } = this;
+    if (spec.roars && this.angry && !state.roared) return 'roar';
+    const pick = (list: readonly BossAttack[]) => list[state.attacks % list.length]!;
+    const away = Math.abs(target.x - state.x);
+    if (this.isOverhead(target)) {
+      // Fire only goes straight up. From too far off he jumps across to get under them, if there's anywhere to land.
+      if (!spec.flame || away <= spec.flame.reach + 1) return pick(spec.above);
+      const closer = Math.abs(this.landingNear(target.x) - state.x) > JUMP_M;
+      return closer && state.openFor === 0 ? pick(['spit', 'pounce']) : 'spit';
+    }
+    const open = state.openFor > 0;
+    if (away < spec.nearM) return pick((open && spec.nearWhenOpen) || spec.near);
+    return pick((open && spec.farWhenOpen) || spec.far);
   }
 
   private isOverhead(target: Prey): boolean {
-    return target.y > BOSS.body.height;
+    return target.y > this.spec.body.height;
   }
 
   private warn(attack: BossAttack, target: Prey): void {
@@ -392,10 +422,10 @@ export class Boss {
     this.state.attacks++;
     this.state.speed = 0;
     this.paceTo = null;
-    if (attack === 'spit') this.volleysLeft = this.isOverhead(target) ? 1 : SPIT.volleys;
-    if (attack === 'spit' || attack === 'pounce') this.takeAim(attack, target, WARNING[attack]);
-    // To swing its tail at you, it turns its back.
-    if (attack === 'sweep') this.state.facing = this.state.facing === 1 ? -1 : 1;
+    if (attack === 'spit') this.volleysLeft = this.isOverhead(target) ? 1 : this.spec.spit.volleys;
+    if (attack === 'spit' || attack === 'pounce') this.takeAim(attack, target, this.warningFor(attack));
+    // To swing its tail at you, or throw dirt off its back wheels, it turns its back.
+    if (attack === 'sweep' || (attack === 'spit' && this.spec.throwsBackwards)) this.state.facing = this.state.facing === 1 ? -1 : 1;
     this.events.push({ type: 'bossWarning', attack });
   }
 
@@ -403,19 +433,19 @@ export class Boss {
     const { state } = this;
     this.struck.clear();
     if (state.attack === 'stomp') {
-      const from = state.x + state.facing * BOSS.body.ahead;
+      const from = state.x + state.facing * this.spec.body.ahead;
       state.wave = { x: from, from, direction: state.facing };
       this.events.push({ type: 'bossStomped', x: from });
       return this.rest();
     }
     if (state.attack === 'spit') {
-      const lumps = throwLumps(this.point(BOSS.mouth), state.aim!, lumpsInSpit(state));
+      const lumps = throwLumps(this.point(this.spec.mouth), state.aim!, lumpsInSpit(state, this.spec));
       this.lumps.push(...lumps);
       this.events.push({ type: 'bossSpat', lumps: lumps.map((lump) => ({ ...lump })) });
       this.volleysLeft--;
       if (this.volleysLeft > 0) {
         // Its jaw stays open: straight on to the next, aimed afresh.
-        state.timer = WARNING.spit - SPIT.againSeconds;
+        state.timer = this.warningFor('spit') - this.spec.spit.againSeconds;
         return;
       }
       state.aim = null;
@@ -433,12 +463,14 @@ export class Boss {
     state.speed = 0;
     this.leapFrom = state.x;
     if (attack === 'sweep') this.events.push({ type: 'bossSwept', x: state.x });
+    if (attack === 'snap') this.events.push({ type: 'bossSnapped', x: state.x + state.facing * this.spec.body.ahead });
+    if (attack === 'flame') this.events.push({ type: 'bossFlamed', x: state.x });
   }
 
   private sweep(preys: readonly Prey[]): void {
     const { state } = this;
     this.swingTail(preys);
-    if (state.timer < SWEEP.seconds) return;
+    if (state.timer < this.spec.sweep.seconds) return;
     state.facing = state.facing === 1 ? -1 : 1;
     this.rest();
   }
@@ -447,22 +479,50 @@ export class Boss {
   private swingTail(preys: readonly Prey[]): void {
     const { state } = this;
     const behind = -state.facing;
-    const reach = state.x + behind * SWEEP.reach * Math.min(1, (state.timer / SWEEP.seconds) * 2);
-    this.strikeBox({ minX: Math.min(state.x, reach), maxX: Math.max(state.x, reach), minY: this.place.y + 0.1, maxY: this.place.y + SWEEP.height }, preys, SWEEP, behind);
+    const reach = state.x + behind * this.spec.sweep.reach * Math.min(1, (state.timer / this.spec.sweep.seconds) * 2);
+    this.strikeBox({ minX: Math.min(state.x, reach), maxX: Math.max(state.x, reach), minY: this.place.y + 0.1, maxY: this.place.y + this.spec.sweep.height }, preys, this.spec.sweep, behind);
+  }
+
+  private snap(preys: readonly Prey[]): void {
+    this.bite(preys);
+    if (this.state.timer >= this.spec.snap!.seconds) this.rest();
+  }
+
+  /** Its jaw, shooting out in front. */
+  private bite(preys: readonly Prey[]): void {
+    const { snap, body } = this.spec;
+    if (!snap) return;
+    const { x, facing } = this.state;
+    const reach = x + facing * (body.ahead + snap.reach);
+    this.strikeBox({ minX: Math.min(x, reach), maxX: Math.max(x, reach), minY: this.place.y + 0.1, maxY: this.place.y + snap.height }, preys, snap, facing);
+  }
+
+  private flame(preys: readonly Prey[]): void {
+    this.burn(preys);
+    if (this.state.timer >= this.spec.flame!.seconds) this.rest();
+  }
+
+  /** Fire out of its exhausts, as high as anyone can fly. It blows them off to whichever side they're on. */
+  private burn(preys: readonly Prey[]): void {
+    const { flame } = this.spec;
+    if (!flame) return;
+    const { x } = this.state;
+    const box = { minX: x - flame.reach, maxX: x + flame.reach, minY: this.place.y + flame.from, maxY: this.place.y + 40 };
+    for (const prey of preys) this.strikeBox(box, [prey], flame, prey.x < x ? -1 : 1);
   }
 
   /** Up in an arc, and down where it aimed. Landing sends a shockwave towards the nearest player. */
   private leap(preys: readonly Prey[]): void {
     const { state } = this;
-    const t = Math.min(1, state.timer / POUNCE.seconds);
+    const t = Math.min(1, state.timer / this.spec.pounce.seconds);
     state.x = this.leapFrom + (state.aim!.x - this.leapFrom) * t;
-    state.y = 4 * POUNCE.height * t * (1 - t);
+    state.y = 4 * this.spec.pounce.height * t * (1 - t);
     this.crush(preys);
     if (t < 1) return;
     const target = this.nearest(preys);
     if (target) this.face(target.x);
     state.aim = null;
-    const from = state.x + state.facing * BOSS.body.ahead;
+    const from = state.x + state.facing * this.spec.body.ahead;
     state.wave = { x: from, from, direction: state.facing };
     this.events.push({ type: 'bossLanded', x: state.x });
     this.rest();
@@ -471,33 +531,33 @@ export class Boss {
   /** On its way down, it hurts whoever is under it. */
   private crush(preys: readonly Prey[]): void {
     const { state } = this;
-    if (state.timer < POUNCE.seconds * 0.6) return;
-    this.strikeBox(this.bodyBox(), preys, POUNCE, state.facing);
+    if (state.timer < this.spec.pounce.seconds * 0.6) return;
+    this.strikeBox(this.bodyBox(), preys, this.spec.pounce, state.facing);
   }
 
   private charge(dt: number, preys: readonly Prey[]): void {
     const { state } = this;
-    state.speed = Math.min(CHARGE.speed, state.speed + CHARGE.acceleration * dt);
+    state.speed = Math.min(this.spec.charge.speed, state.speed + this.spec.charge.acceleration * dt);
     state.x += state.facing * state.speed * dt;
-    this.strikeBox(this.bodyBox(), preys, CHARGE, state.facing);
+    this.strikeBox(this.bodyBox(), preys, this.spec.charge, state.facing);
     const wall = state.facing === -1 ? this.place.chargeTo : this.place.chargeBackTo;
     if ((wall - state.x) * state.facing > 0) return;
     state.x = wall;
     state.speed = 0;
-    this.events.push({ type: 'bossCrashed', x: state.x + state.facing * BOSS.body.ahead });
+    this.events.push({ type: 'bossCrashed', x: state.x + state.facing * this.spec.body.ahead });
     this.enter('stunned');
     if (state.openFor <= 0) this.breakShield();
-    state.openFor = Math.max(state.openFor, CHARGE.stunSeconds);
+    state.openFor = Math.max(state.openFor, this.spec.charge.stunSeconds);
   }
 
   /** The shockwave runs along the flat ground. A car in the air, or down in the dip, lets it pass. */
   private moveWave(dt: number, preys: readonly Prey[]): void {
     const { wave } = this.state;
     if (!wave) return;
-    wave.x += wave.direction * STOMP.speed * dt;
+    wave.x += wave.direction * this.spec.stomp.speed * dt;
     const { y } = this.place;
-    this.strikeBox({ minX: wave.x - STOMP.width / 2, maxX: wave.x + STOMP.width / 2, minY: y, maxY: y + STOMP.height }, preys, STOMP, wave.direction);
-    if (Math.abs(wave.x - wave.from) >= STOMP.length) this.state.wave = null;
+    this.strikeBox({ minX: wave.x - this.spec.stomp.width / 2, maxX: wave.x + this.spec.stomp.width / 2, minY: y, maxY: y + this.spec.stomp.height }, preys, this.spec.stomp, wave.direction);
+    if (Math.abs(wave.x - wave.from) >= this.spec.stomp.length) this.state.wave = null;
   }
 
   /** Hits this device's car if it touches the box, once per attack. The other car's own device sees to that one. */
@@ -516,9 +576,13 @@ export class Boss {
     this.state.timer = 0;
   }
 
+  private warningFor(attack: BossAttack): number {
+    return this.spec.warning[attack] ?? 1;
+  }
+
   private rest(): void {
     this.enter('resting');
-    this.state.timer = this.angry ? BOSS.angryRest : BOSS.rest;
+    this.state.timer = this.angry ? this.spec.angryRest : this.spec.rest;
   }
 
   // ---------------------------------------------------------------- shield and core
@@ -535,14 +599,14 @@ export class Boss {
     const { state } = this;
     state.covered = state.openFor > 0 ? 0 : state.covered + dt;
     if (!isMending(state)) return;
-    state.health = Math.min(state.mendTo, state.health + state.maxHealth * BOSS.mendPerSecond * dt);
+    state.health = Math.min(state.mendTo, state.health + state.maxHealth * this.spec.mendPerSecond * dt);
   }
 
   private closeShield(): void {
-    this.state.mendTo = this.state.health + this.state.lostThisOpening * BOSS.mendShare;
+    this.state.mendTo = this.state.health + this.state.lostThisOpening * this.spec.mendShare;
     this.state.covered = 0;
     this.state.openFor = 0;
-    this.state.shield = fullShield(this.state);
+    this.state.shield = fullShield(this.state, this.spec);
     this.events.push({ type: 'shieldClosed' });
   }
 
@@ -550,16 +614,16 @@ export class Boss {
     const { state } = this;
     if (this.defeated || state.openFor > 0 || damage <= 0) return;
     state.shield = Math.max(0, state.shield - damage);
-    this.events.push({ type: 'bossHurt', part: 'shield', ...this.corePoint });
+    this.events.push({ type: 'bossHurt', part: 'shield', ...this.shieldPoint });
     if (state.shield > 0) return;
     this.breakShield();
-    state.openFor = BOSS.coreOpenSeconds;
+    state.openFor = this.spec.coreOpenSeconds;
   }
 
   private breakShield(): void {
     this.state.shield = 0;
     this.state.lostThisOpening = 0;
-    this.events.push({ type: 'shieldBroke', ...this.corePoint });
+    this.events.push({ type: 'shieldBroke', ...this.shieldPoint });
   }
 
   private hurtCore(damage: number): void {
@@ -569,7 +633,7 @@ export class Boss {
     this.events.push({ type: 'bossHurt', part: 'core', ...this.corePoint });
     state.lostThisOpening += damage;
     if (state.health > 0) {
-      if (state.lostThisOpening >= state.maxHealth * BOSS.mostPerOpening) this.closeShield();
+      if (state.lostThisOpening >= state.maxHealth * this.spec.mostPerOpening) this.closeShield();
       return;
     }
     this.enter('defeated');
@@ -587,11 +651,11 @@ export class Boss {
   /** The drill works on its front leg, for as long as it's held there. Another player's device says when theirs does. */
   private drill(dt: number, preys: readonly Prey[]): void {
     const { x, facing } = this.state;
-    const ends = [x + facing * BOSS.leg.ahead, x - facing * BOSS.leg.behind];
-    const leg = { minX: Math.min(...ends), maxX: Math.max(...ends), minY: this.place.y, maxY: this.place.y + BOSS.leg.height };
+    const ends = [x + facing * this.spec.leg.ahead, x - facing * this.spec.leg.behind];
+    const leg = { minX: Math.min(...ends), maxX: Math.max(...ends), minY: this.place.y, maxY: this.place.y + this.spec.leg.height };
     for (const prey of preys) {
       if (prey.remote || !prey.alive() || !prey.drillBox || !overlaps(prey.drillBox, leg)) continue;
-      const damage = BOSS.drillPerSecond * dt;
+      const damage = this.spec.drillPerSecond * dt;
       if (this.leading) this.hurtShield(damage);
       else this.claims.push({ id: SHIELD_ID, damage, shell: null });
     }
@@ -600,13 +664,13 @@ export class Boss {
   /** Tougher the more players there are. Joining or leaving keeps its share of health. */
   private toughenFor(players: number): void {
     const { state } = this;
-    const full = BOSS.health * forPlayers(BOSS.togetherHealth, players);
+    const full = this.spec.health * forPlayers(this.spec.togetherHealth, players);
     if (Math.abs(state.maxHealth - full) < 0.01) return;
     state.health = (state.health / state.maxHealth) * full;
     state.mendTo = (state.mendTo / state.maxHealth) * full;
-    const shieldShare = state.shield / fullShield(state);
+    const shieldShare = state.shield / fullShield(state, this.spec);
     state.maxHealth = full;
-    state.shield = shieldShare * fullShield(state);
+    state.shield = shieldShare * fullShield(state, this.spec);
   }
 
   // ---------------------------------------------------------------- where it is
@@ -618,7 +682,7 @@ export class Boss {
 
   private bodyBox(x = this.state.x): Box {
     const feet = this.place.y + this.state.y;
-    return { minX: x - BOSS.body.behind, maxX: x + BOSS.body.ahead, minY: feet + 0.1, maxY: feet + BOSS.height };
+    return { minX: x - this.spec.body.behind, maxX: x + this.spec.body.ahead, minY: feet + 0.1, maxY: feet + this.spec.height };
   }
 
   private face(x: number): void {
@@ -631,7 +695,7 @@ export class Boss {
   }
 
   private addSolid(): Body {
-    const { ahead, behind, height } = BOSS.body;
+    const { ahead, behind, height } = this.spec.body;
     const body = this.world.createBody({ type: 'static', position: new Vec2(this.place.x, this.place.y + height / 2) });
     body.createFixture(new PlanckBox((ahead + behind) / 2, height / 2), {
       friction: 0.4,
@@ -648,7 +712,7 @@ export class Boss {
   /** A car can press against its side, or land on its back, but only get this far in by appearing there. */
   private isInside(preys: readonly Prey[]): boolean {
     const { x } = this.solid.getPosition();
-    return preys.some((p) => p.alive() && Math.abs(p.x - x) < BOSS.body.ahead + INSIDE_M && p.y - this.place.y < BOSS.body.height);
+    return preys.some((p) => p.alive() && Math.abs(p.x - x) < this.spec.body.ahead + INSIDE_M && p.y - this.place.y < this.spec.body.height);
   }
 
   /**
@@ -665,7 +729,7 @@ export class Boss {
     // Someone came back at the flag it's standing on: let them out, not down through the floor.
     if (this.solid.isActive() && this.isInside(preys)) this.solid.setActive(false);
     if (this.isOnCar(this.bodyBox(), preys)) return;
-    if (this.solid.getPosition().x !== x) this.solid.setPosition(new Vec2(x, this.place.y + BOSS.body.height / 2));
+    if (this.solid.getPosition().x !== x) this.solid.setPosition(new Vec2(x, this.place.y + this.spec.body.height / 2));
     if (!this.solid.isActive()) this.solid.setActive(true);
   }
 }

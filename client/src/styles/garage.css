@@ -109,6 +109,13 @@
   height: auto;
 }
 
+/* On an iPad the body switch has all its names, so the vehicle stands above it: monster wheels reach the bottom of its box. */
+@media (min-height: 501px) {
+  .garage__stage {
+    padding-bottom: 68px;
+  }
+}
+
 @supports (width: 1cqh) {
   .garage__stage {
     container-type: size;
@@ -285,6 +292,8 @@
 
 .part-tile__name {
   flex: none;
+  /* Right up to the tile's edges: "Monster wheel" just fits on one line on an iPad. */
+  margin-inline: -7px;
   line-height: 1.05;
   text-align: center;
 }

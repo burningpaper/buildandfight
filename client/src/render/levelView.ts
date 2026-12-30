@@ -15,6 +15,7 @@ import { drawScenery } from './scenery.ts';
 import { requireTexture, type TextureSet } from './textures.ts';
 import { GREEN_HILLS_THEME, type LevelTheme } from './themes.ts';
 import { flip } from './space.ts';
+import { drawWrecks } from './wrecks.ts';
 
 /** How deep a sinking pit's dark sand is drawn, in metres: deep enough to hide a car that has sunk. */
 const PIT_DEPTH_DRAWN = 1.6;
@@ -73,6 +74,7 @@ export class LevelView {
     if (level.gate) this.behind.addChild(this.standing('boss-gate', level.gate.x, level.gate.y, ART_HEIGHT_M.gate));
     this.ground = new GroundView(level, theme.ground);
     this.root.addChild(this.ground.root);
+    if (level.wrecks) this.root.addChild(drawWrecks(level));
     drawPits(this.front, level);
 
     level.checkpoints.forEach((checkpoint, index) => {

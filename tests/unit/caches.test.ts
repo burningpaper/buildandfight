@@ -17,6 +17,7 @@ import { climbs, onwards } from '../support/towerPilots.ts';
 import { heli, walker, fly } from '../support/pilots.ts';
 import { play, STEP } from '../support/play.ts';
 
+const monsterCar: Build = { ...starterFull, parts: { ...starterFull.parts, rearAxle: 'monster', frontAxle: 'monster' } };
 const WITH_CACHES = LONG_LEVELS.filter((level) => level.caches.length > 0);
 
 const foot = (level: LevelData) => level.ledges?.[0]?.points[level.ledges[0]!.foot === 'right' ? 2 : 0]![0];
@@ -36,7 +37,7 @@ function turnBack(level: LevelData, turnAt: number) {
     const { x, vx } = run.car.pose();
     if (x > turnAt) turned = true;
     if (x < cache.x - 6) turned = false;
-    const easy = Math.abs(x - turnAt) < 14 && vx > 7;
+    const easy = Math.abs(x - turnAt) < 22 && vx > 6;
     const way = !turned && easy ? {} : turned ? { left: x > cache.x, right: x < cache.x } : onwards(run);
     return { ...NO_CONTROLS, ...way, fire: true, ...fly(run.car.rotor !== null && climbs(run, 1)) };
   };
@@ -60,7 +61,7 @@ describe('the caches', () => {
   });
 
   describe.each(WITH_CACHES.map((level) => [level.id, level] as const))('%s', (_id, level) => {
-    it.each([['car', starterFull], ['helicopter', heli], ['walking robot', walker]] as const)('a %s that turns back for it opens it, once', (_name, build) => {
+    it.each([['car', starterFull], ['car on monster wheels', monsterCar], ['helicopter', heli], ['walking robot', walker]] as const)('a %s that turns back for it opens it, once', (_name, build) => {
       const { run, events } = goFor(level, build);
       const { id, piece } = level.caches[0]!;
       expect(events.filter((e) => e.type === 'cacheTouched')).toEqual([{ type: 'cacheTouched', id, piece }]);

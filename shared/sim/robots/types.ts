@@ -57,11 +57,19 @@ export interface Prey {
   saw?: boolean;
   /** It has a magnet, which pulls at metal things in front of it. */
   magnet?: boolean;
+  /** A monster wheel on the front axle (the right-hand end), or on the back one: see `rollsOver`. */
+  monsterFront?: boolean;
+  monsterBack?: boolean;
   hurt(attack: Attack): void;
   heal(amount: number): void;
   shove(vx: number, vy: number): void;
   /** Holds the car at (x, y) this step: it can't drive away. */
   hold(x: number, y: number): void;
+}
+
+/** Whether whatever is at `x` meets a monster wheel, and goes under it, rather than the front or back of the car. */
+export function rollsOver(prey: Prey, x: number): boolean {
+  return (x > prey.x ? prey.monsterFront : prey.monsterBack) === true;
 }
 
 /** `away`: not in the level yet, waiting for the boss to call it. */

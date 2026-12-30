@@ -36,6 +36,9 @@ export interface MoveState extends VehiclePose {
   /** The drill is a saw blade. */
   saw?: boolean;
   magnet?: boolean;
+  /** Monster wheels, front and back: they squash what they roll over. */
+  monsterFront?: boolean;
+  monsterBack?: boolean;
   /** Its grabber's claw is full. */
   carrying?: boolean;
   /** How many times this car has come back at a flag: robots waiting there go home. */
@@ -113,8 +116,8 @@ export type ServerMessage =
   | { t: 'players'; players: { id: ProfileId; name: string; colour: string }[] }
   /** To the one who asked. If it failed, somebody still has their old game. */
   | { t: 'startOverDone'; ok: boolean }
-  /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already. */
-  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string }
+  /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already. `wonIn`: `found` is the prize for beating that level's boss. */
+  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string; wonIn?: LevelId }
   /** The page knows a chest or a cache this server doesn't: the server needs starting again. */
   | { t: 'unknownChest'; chestId: string }
   /** `now` is the server's clock, ms: what everyone's trains and lifts keep to. */
@@ -170,7 +173,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (v.lives !== undefined && !isFiniteNumber(v.lives)) return false;
   if (typeof v.wrecked !== 'boolean' || (v.steer !== -1 && v.steer !== 0 && v.steer !== 1)) return false;
   if (v.drillBox !== null && !isBox(v.drillBox)) return false;
-  if (![v.saw, v.magnet, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;
+  if (![v.saw, v.magnet, v.monsterFront, v.monsterBack, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
   if (!isShortListOf(v.beams, isBeam) || !isShortListOf(v.rockets, isRocket)) return false;

@@ -177,6 +177,16 @@ export const RECIPES = {
       .tone({ at: 0.08, from: 880, gain: 0.5, attack: 0.004, decay: 0.09, wave: 'triangle' })
       .tone({ at: 0.16, from: 1319, gain: 0.6, attack: 0.004, decay: 0.18, wave: 'triangle' }),
   }),
+  pump: recipe({
+    label: 'Pump', when: 'Big Grudge pumps his tyre up again', volume: 0.4, most: 1, gap: 0.4, wander: 0.03,
+    make: () => new Sketch(1, 33)
+      .noise({ below: 3200, settle: 1800, above: 700, gain: 0.8, attack: 0.02, decay: 0.07 })
+      .tone({ from: 190, to: 300, slide: 0.1, gain: 0.4, attack: 0.01, decay: 0.07, wave: 'triangle' })
+      .noise({ at: 0.22, below: 4200, settle: 2300, above: 800, gain: 0.8, attack: 0.02, decay: 0.07 })
+      .tone({ at: 0.22, from: 260, to: 400, slide: 0.1, gain: 0.4, attack: 0.01, decay: 0.07, wave: 'triangle' })
+      .noise({ at: 0.44, below: 5400, settle: 3000, above: 900, gain: 0.8, attack: 0.02, decay: 0.09 })
+      .tone({ at: 0.44, from: 350, to: 560, slide: 0.12, gain: 0.5, attack: 0.01, decay: 0.1, wave: 'triangle' }),
+  }),
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

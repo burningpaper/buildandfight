@@ -22,7 +22,7 @@ export const JUMP = {
   rampFootRadius: 8,
   gapWidth: 17,
   /** How far below the lip the lower road runs. */
-  lowerRoadDrop: 5,
+  lowerRoadDrop: 5.7,
   /** Smallest flat run-up the level must give before the ramp. */
   minRunUp: 15,
 } as const;

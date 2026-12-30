@@ -6,12 +6,13 @@
 import { cacheById, CACHES } from '../level/caches.ts';
 import { CHESTS, chestById } from '../level/chests.ts';
 import type { LevelId } from '../level/levels.ts';
-import { CHEST_PRIZES, STARTER_PARTS, type PrizeId } from '../parts.ts';
+import { levelData } from '../level/registry.ts';
+import { BOSS_PRIZES, CHEST_PRIZES, STARTER_PARTS, type PrizeId } from '../parts.ts';
 import { hasEveryPiece, isPieceId, isWeaponId, type PieceId, type WeaponId } from '../pieces.ts';
 import { sanitiseFinished } from './levels.ts';
 
 export interface Collection {
-  /** What this player has found in chests, or built: parts, and the walking robot's body. Starter parts are always owned. */
+  /** What this player has found in chests, won from a boss, or built: parts, and the walking robot's body. Starter parts are always owned. */
   foundParts: PrizeId[];
   openedChests: string[];
   /** Weapon pieces found in caches. They stay here once the weapon is built: they say which caches are open. */
@@ -52,6 +53,13 @@ export function openChest(collection: Collection, chestId: string): OpenResult {
   };
 }
 
+/** What finishing this level wins this player: its boss's prize, the first time. Pure: returns a new collection. */
+export function winPrize(collection: Collection, level: LevelId): { won: PrizeId | null; collection: Collection } {
+  const prize = levelData(level).boss?.prize;
+  if (!prize || collection.foundParts.includes(prize)) return { won: null, collection };
+  return { won: prize, collection: { ...collection, foundParts: [...collection.foundParts, prize] } };
+}
+
 export type OpenCacheResult =
   | { kind: 'found'; piece: PieceId; collection: Collection }
   | { kind: 'alreadyOpen'; collection: Collection }
@@ -86,7 +94,7 @@ export function sanitiseCollection(input: unknown): Collection {
   const raw = input as { foundParts?: unknown; openedChests?: unknown; foundPieces?: unknown; finishedLevels?: unknown };
   const foundPieces = Array.isArray(raw.foundPieces) ? [...new Set(raw.foundPieces.filter(isPieceId))] : [];
   // A weapon counts only with every piece of it found.
-  const canHave = (part: unknown): part is PrizeId => (isWeaponId(part) ? hasEveryPiece(foundPieces, part) : CHEST_PRIZES.includes(part as PrizeId));
+  const canHave = (part: unknown): part is PrizeId => (isWeaponId(part) ? hasEveryPiece(foundPieces, part) : [...CHEST_PRIZES, ...BOSS_PRIZES].includes(part as PrizeId));
   const foundParts = Array.isArray(raw.foundParts)
     ? [...new Set(raw.foundParts.filter(canHave))]
     : [];

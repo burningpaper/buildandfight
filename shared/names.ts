@@ -3,18 +3,49 @@
  * might change lives here, so renaming the boss is a one-line edit.
  */
 import type { PartId } from './parts.ts';
+import type { BossKind } from './sim/boss/spec.ts';
 
 export const GAME_NAME = 'Build and Fight';
 
-export const BOSS_NAME = 'Clankosaurus';
-/** What players call the steel plate over the boss's red core. */
-export const BOSS_SHIELD_NAME = 'shield';
-export const BOSS_HINT = `Break the ${BOSS_SHIELD_NAME}, then hit the red core`;
-export const BOSS_HINT_OPEN = 'Hit the red core!';
-export const BOSS_HINT_MENDING = `It is mending! Break the ${BOSS_SHIELD_NAME}!`;
-/** Said when it's beaten, and the line under it. */
+/** What each boss is called, and everything said about it. */
+export interface BossWords {
+  name: string;
+  /** What players call the thing to break first. */
+  shield: string;
+  hint: string;
+  hintOpen: string;
+  hintMending: string;
+  /** Under "You did it!". */
+  winLine: string;
+  /** Out of lives, but the damage counts. */
+  stillHurt: string;
+  /** Added to "Start the level again?". */
+  mended: string;
+}
+
+export const BOSS_WORDS: Readonly<Record<BossKind, BossWords>> = {
+  clankosaurus: {
+    name: 'Clankosaurus',
+    shield: 'shield',
+    hint: 'Break the shield, then hit the red core',
+    hintOpen: 'Hit the red core!',
+    hintMending: 'It is mending! Break the shield!',
+    winLine: 'Clankosaurus is in bits!',
+    stillHurt: 'Clankosaurus is still hurt!',
+    mended: 'Clankosaurus gets mended too.',
+  },
+  'big-grudge': {
+    name: 'Big Grudge',
+    shield: 'tyre',
+    hint: 'Pop a tyre, then hit the red engine',
+    hintOpen: 'Hit the red engine!',
+    hintMending: 'He is mending! Pop a tyre!',
+    winLine: 'Big Grudge is in bits!',
+    stillHurt: 'Big Grudge is still hurt!',
+    mended: 'Big Grudge gets mended too.',
+  },
+};
 export const BOSS_WIN_TITLE = 'You did it!';
-export const BOSS_WIN_LINE = `${BOSS_NAME} is in bits!`;
 
 /** The part waiting in the hardest chest (the one up the cave step). */
 export const HARDEST_CHEST_PART: PartId = 'shield';

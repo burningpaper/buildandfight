@@ -4,6 +4,8 @@
  */
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
 import type { RobotAttack, RobotKind } from '../../../shared/sim/robots/index.ts';
+import type { BossKind } from '../../../shared/sim/boss/index.ts';
+import { bossCues } from './bossCues.ts';
 import type { SoundName } from './recipes.ts';
 
 export interface Point {
@@ -47,11 +49,11 @@ const BANGS: Record<RobotKind, Pick<Cue, 'sound' | 'pitch'>> = {
   snapjaw: { sound: 'robotBoom', pitch: 0.8 },
 };
 
-/** The sounds for one step's events. `robotAt` finds a robot by id. */
-export function cuesFor(events: readonly ExploreEvent[], robotAt: (id: string) => Point | undefined): Cue[] {
+/** The sounds for one step's events. `robotAt` finds a robot by id; `boss` is whose arena this is. */
+export function cuesFor(events: readonly ExploreEvent[], robotAt: (id: string) => Point | undefined, boss?: BossKind): Cue[] {
   // A shot off a shield is a hit as well: just the ting, or the clang drowns it.
   const blocked = events.some((event) => event.type === 'robotBlocked');
-  return events.flatMap((event) => (blocked && event.type === 'shellHit' ? [] : [...gunCues(event, blocked), cueFor(event, robotAt) ?? []].flat()));
+  return events.flatMap((event) => (blocked && event.type === 'shellHit' ? [] : [...gunCues(event, blocked), cueFor(event, robotAt) ?? [], bossCues(event, boss)].flat()));
 }
 
 /** The laser cannon and the rocket launcher, mine or another player's. */
@@ -106,29 +108,6 @@ function cueFor(event: ExploreEvent, robotAt: (id: string) => Point | undefined)
       return { sound: 'fenceUp' };
     case 'fenceOpened':
       return { sound: 'fenceDown' };
-    default:
-      return bossCue(event);
-  }
-}
-
-/** Clankosaurus borrows the robots' sounds, deeper, until he gets a voice of his own (Stage 88). */
-function bossCue(event: ExploreEvent): Cue | null {
-  switch (event.type) {
-    case 'bossWarning':
-      return { sound: 'warning', pitch: 0.6 };
-    case 'bossSpat':
-      return { sound: 'cannon', pitch: 0.6 };
-    case 'lumpLanded':
-      return { sound: 'thud', at: event };
-    case 'bossStomped':
-    case 'bossLanded':
-      return { sound: 'stomp', at: { x: event.x, y: 0 }, pitch: 0.75 };
-    case 'bossCrashed':
-      return { sound: 'crash', at: { x: event.x, y: 0 }, pitch: 0.7 };
-    case 'shieldBroke':
-      return { sound: 'crash', at: event };
-    case 'bossDefeated':
-      return { sound: 'explosion', at: { x: event.x, y: 0 }, pitch: 0.8 };
     default:
       return null;
   }

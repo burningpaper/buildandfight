@@ -48,13 +48,20 @@ export class SceneSet {
     this.back.addChild(sprite);
   }
 
-  /** A painted layer that repeats, sliding at `pace` against the ground's 1. */
-  layer(pace: number, draw: (g: Ctx) => void): TilingSprite {
-    const texture = this.keep(paint(TILE, ARTBOARD_HEIGHT, draw, { repeat: true }));
-    const sprite = new TilingSprite({ texture, width: TILE, height: ARTBOARD_HEIGHT - 2 });
+  /**
+   * A painted layer that repeats, sliding at `pace` against the ground's 1. One
+   * that only covers part of the screen says from where to where, and takes
+   * that much less memory.
+   */
+  layer(pace: number, draw: (g: Ctx) => void, { top = 0, bottom = ARTBOARD_HEIGHT } = {}): TilingSprite {
+    const texture = this.keep(paint(TILE, bottom - top, (g) => {
+      g.translate(0, -top);
+      draw(g);
+    }, { repeat: true }));
+    const sprite = new TilingSprite({ texture, width: TILE, height: bottom - top - 2 });
     sprite.tileScale.set(1 / PAINT_SCALE);
     // A hair in from the top and bottom, or the bottom's colour bleeds round to the top.
-    sprite.y = 1;
+    sprite.y = top + 1;
     sprite.tilePosition.y = -1;
     this.layers.push({ sprite, pace });
     this.back.addChild(sprite);

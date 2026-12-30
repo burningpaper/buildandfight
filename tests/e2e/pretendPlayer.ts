@@ -1,3 +1,4 @@
+import type { LevelId } from '../../shared/level/levels.ts';
 import { WebSocket } from 'ws';
 import { SOCKET_PATH } from '../../shared/config.ts';
 import { demoBuild } from '../../shared/build.ts';
@@ -40,9 +41,14 @@ export class PretendPlayer {
 }
 
 /** Player 1 has finished every level up to the arena, so it's open. */
-export async function openTheArena(baseURL: string): Promise<void> {
+export const openTheArena = (baseURL: string): Promise<void> => finishLevels(baseURL, ['green-hills', 'dusty-dunes', 'frozen-peak', 'cloud-islands', 'moon-base']);
+
+/** The same, for Big Grudge's stadium. */
+export const openTheStadium = (baseURL: string): Promise<void> => finishLevels(baseURL, ['green-hills', 'dusty-dunes', 'frozen-peak', 'giants-playroom']);
+
+async function finishLevels(baseURL: string, levels: readonly LevelId[]): Promise<void> {
   const player = await PretendPlayer.connect(baseURL, 'p1');
-  for (const level of ['green-hills', 'dusty-dunes', 'frozen-peak', 'cloud-islands', 'moon-base'] as const) {
+  for (const level of levels) {
     player.say({ t: 'finishLevel', level });
     await player.hears((m) => m.t === 'collection' && m.collection.finishedLevels.includes(level));
   }

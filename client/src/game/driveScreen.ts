@@ -16,13 +16,16 @@ import type { LevelData } from '../../../shared/level/types.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import { LIVES, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
+import { BOSS_SPECS } from '../../../shared/sim/boss/index.ts';
 import { ifQuick } from '../../../shared/sim/turrets.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { TouchControls } from '../input/controls.ts';
-import { bossTextures, type BossTextures } from '../render/bossRig.ts';
+import { showBossEvent } from '../render/bossEvents.ts';
 import { BossFall } from '../render/bossFall.ts';
+import type { BossLook } from '../render/bossLook.ts';
+import { loadBossLook } from '../render/bossLooks.ts';
 import { BossView } from '../render/bossView.ts';
 import type { CacheOpened, ChestOpened } from '../net/profileClient.ts';
 import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
@@ -54,7 +57,7 @@ import { actionsFor, garageButton, mapButton, restartButton } from '../ui/driveB
 import { SharedRobots } from './sharedRobots.ts';
 import { DropoutBanner } from '../ui/dropoutBanner.ts';
 import { levelInfo, type LevelInfo } from '../../../shared/level/levels.ts';
-import { partFind, pieceFind } from '../ui/foundPart.ts';
+import { partFind, pieceFind, prizeFind } from '../ui/foundPart.ts';
 import { HealthPanel } from '../ui/healthPanel.ts';
 import { DriveCards } from './driveCards.ts';
 import { DriveSession } from './driveSession.ts';
@@ -65,6 +68,8 @@ import { PartnerCars } from './partnerCars.ts';
 
 /** Spec §9: each device sends its car's position 20 times a second. */
 const MOVE_INTERVAL = 1 / 20;
+/** Time to look at the win before its prize goes over it. */
+const PRIZE_AFTER_MS = 2500;
 /** The server turns away a move with more shells, beams or rockets than this. */
 const MAX_SHOTS_TOLD = 16;
 
@@ -125,6 +130,8 @@ export interface DriveScreenOptions {
   onFitNow?(part: PrizeId): void;
   /** Told how each fight at a fence went. */
   onFight?(record: FightRecord): void;
+  /** The boss's prize this player hasn't been told about yet, or null. Asking counts as telling. */
+  takeUntoldPrize?(): PrizeId | null;
   /** Reaching the gate. Without it, the level just carries on. */
   finish?: FinishLink;
 }
@@ -185,6 +192,8 @@ export class DriveScreen {
   private readonly notices: DriveNotices;
   private readonly cards: DriveCards;
   private readonly stopFinds: (() => void)[];
+  /** Counting down to the prize, once the win's card is up. */
+  private prizeTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly controls: TouchControls;
   private readonly friends: PartnerCars | null = null;
   private sharedRobots: SharedRobots | null = null;
@@ -212,7 +221,7 @@ export class DriveScreen {
       partTextures(paintColours(options.build, options.colour)),
       worldTextures(),
       robotTextures(),
-      options.level.boss ? bossTextures() : null,
+      options.level.boss ? loadBossLook(options.level.boss.kind) : null,
       options.level.toys ? loadBlockLetters() : null,
     ]);
     return wanted() ? new DriveScreen(options, parts, world, robots, boss) : null;
@@ -223,7 +232,7 @@ export class DriveScreen {
     parts: Awaited<ReturnType<typeof partTextures>>,
     worldArt: Awaited<ReturnType<typeof worldTextures>>,
     robotArt: Awaited<ReturnType<typeof robotTextures>>,
-    bossArt: BossTextures | null,
+    bossLook: BossLook | null,
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
@@ -244,7 +253,7 @@ export class DriveScreen {
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.placeView?.behind) this.world.addChild(this.placeView.behind);
-    this.bossView = bossArt ? new BossView(bossArt, prefersReducedMotion()) : null;
+    this.bossView = bossLook ? new BossView(bossLook, prefersReducedMotion()) : null;
     this.bossFall = this.bossView ? new BossFall(this.bossView, this.explosion, prefersReducedMotion()) : null;
     this.world.addChild(this.levelView.root);
     if (this.bossView) this.world.addChild(this.bossView.root);
@@ -282,7 +291,7 @@ export class DriveScreen {
     ui.appendChild(this.healthPanel.element);
     const prizeFound = level.chests.length > 0 && level.chests.every((chest) => opened.includes(chest.id));
     // In the arena, the boss's own panel says all the cards would.
-    this.bossBar = level.boss ? new BossBar() : null;
+    this.bossBar = level.boss ? new BossBar(BOSS_SPECS[level.boss.kind]) : null;
     // Starting again, why matters more than the level's name.
     this.levelCards = level.boss || options.notice ? null : new LevelCards(levelInfo(level.id), prizeFound);
     const panel = this.bossBar ?? this.levelCards;
@@ -293,6 +302,8 @@ export class DriveScreen {
     this.cards = new DriveCards(ui, () => this.controls.releaseAll());
     if (level.boss) this.notices.element.classList.add('drive-notices--boss');
     if (options.together) this.joinFriends(options.together);
+    // A friend started the fight again before this player could be told.
+    this.tellPrize();
     if (options.notice) this.notices.say(options.notice, 2.4);
     app.canvas.hidden = false;
     this.debug = debugEnabled() ? new DebugPanel(tuning) : null;
@@ -483,9 +494,9 @@ export class DriveScreen {
   private handle(events: ExploreEvent[]): void {
     if (events.length === 0) return;
     const { level } = this.options;
-    this.hear(cuesFor(events, (id) => this.session.run.robots.robots.find((robot) => robot.id === id)));
+    this.hear(cuesFor(events, (id) => this.session.run.robots.robots.find((robot) => robot.id === id), level.boss?.kind));
     for (const event of events) {
-      this.showBossEvent(event);
+      if (this.bossView && this.bossFall) showBossEvent(event, { view: this.bossView, fall: this.bossFall, explosion: this.explosion });
       this.showGuns(event);
       this.tips.note(event);
       this.placeView?.show?.(event);
@@ -613,39 +624,6 @@ export class DriveScreen {
     }
   }
 
-  /** The boss's doings: bursts and shakes. */
-  private showBossEvent(event: ExploreEvent): void {
-    const view = this.bossView;
-    if (!view) return;
-    switch (event.type) {
-      case 'bossHurt':
-        view.hit(event.part);
-        break;
-      case 'shieldBroke':
-        view.shieldBroke(event.x, event.y);
-        this.explosion.shakeScreen(0.15);
-        break;
-      case 'bossStomped':
-        view.thud(event.x);
-        this.explosion.shakeScreen(0.3);
-        break;
-      case 'bossLanded':
-        view.thud(event.x);
-        this.explosion.shakeScreen(0.4);
-        break;
-      case 'bossCrashed':
-        view.thud(event.x, 2);
-        this.explosion.shakeScreen(0.45);
-        break;
-      case 'lumpLanded':
-        view.lumpLanded(event.x, event.y);
-        break;
-      case 'bossDefeated':
-        this.bossFall?.start(event.x);
-        break;
-    }
-  }
-
   /** Dust behind each wheel on sand. */
   private kickUpDust(dt: number, pose: ReturnType<DriveSession['pose']>): void {
     const rotor = this.session.car.rotor;
@@ -671,7 +649,17 @@ export class DriveScreen {
   /** The boss is in bits. "Play again" starts the fight again for everyone in it. */
   private showBossWin(): void {
     const { onRestart, onGarage } = this.options;
-    this.cards.showBossWin(this.winners(), (choice) => (choice === 'again' ? onRestart?.() : onGarage()));
+    // Whoever is quick to leave is told about the prize first.
+    this.cards.showBossWin(this.winners(), this.options.level.boss!.kind, (choice) => this.tellPrize(() => (choice === 'again' ? onRestart?.() : onGarage())));
+    this.prizeTimer = setTimeout(() => this.tellPrize(), PRIZE_AFTER_MS);
+  }
+
+  /** The boss's prize, if this player has just won it for the first time, then `after`. */
+  private tellPrize(after: () => void = () => {}): void {
+    clearTimeout(this.prizeTimer);
+    const prize = this.options.takeUntoldPrize?.() ?? null;
+    if (!prize) return after();
+    this.cards.showPrize(prizeFind(prize, this.options.colour), (choice) => (choice === 'fitNow' ? this.options.onFitNow?.(prize) : after()));
   }
 
   private winners(): Winner[] {
@@ -690,7 +678,7 @@ export class DriveScreen {
   }
 
   private askRestart(): void {
-    this.cards.askRestart({ friends: this.friendsHere().map((friend) => friend.name), boss: this.session.run.boss !== null }, () => this.options.onRestart?.());
+    this.cards.askRestart({ friends: this.friendsHere().map((friend) => friend.name), boss: this.options.level.boss?.kind }, () => this.options.onRestart?.());
   }
 
   /** The server's answer to a chest: a part to celebrate, or nothing new. */
@@ -726,6 +714,7 @@ export class DriveScreen {
 
   destroy(): void {
     this.fightNotes.stop();
+    clearTimeout(this.prizeTimer);
     for (const stop of this.stopFinds) stop();
     this.explosion.clear();
     for (const stop of this.stopTogether) stop();

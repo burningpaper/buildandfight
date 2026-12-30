@@ -2,6 +2,7 @@
 import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { ExploreRun, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 
 /** One step of the simulation, seconds. */
@@ -17,9 +18,10 @@ export function play(run: ExploreRun, player: Player, seconds: number, until: (e
   return { events, seconds: t };
 }
 
-/** A whole level from the start, by someone who presses "stuck" when they're wedged. */
-export function playLevel(build: Build, level: LevelData, player: Player, seconds: number) {
+/** A whole level from the start, by someone who presses "stuck" when they're wedged, after `wait` seconds of doing nothing. */
+export function playLevel(build: Build, level: LevelData, player: Player, seconds: number, wait = 0) {
   const run = new ExploreRun(build, level, defaultTuning(), 'me');
+  play(run, () => NO_CONTROLS, wait);
   let wrecks = 0;
   for (let t = 0; t < seconds && !run.finished; t += STEP) {
     if (run.stuck) run.backToCheckpoint();

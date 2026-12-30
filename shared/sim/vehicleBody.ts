@@ -81,13 +81,15 @@ export interface WheelRig {
    * speed and pull as a wheel on ordinary ground.
    */
   gearing: number;
+  /** How much harder it pulls than a plain wheel. */
+  pull: number;
   /** Set for a hover pad: what carries it over a gap. */
   hover: HoverPad | null;
 }
 
 /** What an axle's part rolls on. */
 function treadOf(part: PartId | undefined): Tread {
-  return part === 'paddle' || part === 'spikes' || part === 'hover' || part === 'ball' ? part : 'wheel';
+  return part === 'paddle' || part === 'spikes' || part === 'hover' || part === 'ball' || part === 'monster' ? part : 'wheel';
 }
 
 /** The vehicle being built, and what every piece of it needs to know. */
@@ -194,7 +196,7 @@ function addWheel({ world, chassis, build, tuning, owner, filter }: Frame, mount
   const position = chassis.getWorldPoint(local);
   const body = world.createBody({ type: 'dynamic', position });
   const tread = treadOf(build.parts[mount]);
-  const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM, ball: tuning.ballRadiusM }[tread];
+  const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM, ball: tuning.ballRadiusM, monster: tuning.monsterRadiusM }[tread];
   const springMass = build.springs[mount] ? PARTS.spring.massKg : 0;
   body.createFixture(new Circle(r), {
     ...filter,
@@ -219,7 +221,7 @@ function addWheel({ world, chassis, build, tuning, owner, filter }: Frame, mount
     ),
   ) as WheelJoint;
   const hover = tread === 'hover' ? new HoverPad(body, world, tuning) : null;
-  return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r, hover };
+  return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r, pull: tread === 'monster' ? tuning.monsterPull : 1, hover };
 }
 
 /** How far its hull and parts stick out from its middle, metres. */

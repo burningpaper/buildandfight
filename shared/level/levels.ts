@@ -2,10 +2,11 @@
  * Every level on the map, in the map's order (LEVELS.md §2), whether or not
  * it has been built yet. The map shows them all; only built ones (those with
  * data in `registry.ts`) can be played. Numbers never change, so a level can
- * be built out of order without renumbering the map. The last stop isn't a
- * level to drive through but the fight with the boss.
+ * be built out of order without renumbering the map. The road ends at the
+ * fight with Clankosaurus. Side stops come after it in the list: they sit
+ * beside the road, and have no number.
  */
-import { BOSS_HINT, BOSS_NAME } from '../names.ts';
+import { BOSS_WORDS } from '../names.ts';
 
 export const LEVEL_IDS = [
   'green-hills',
@@ -20,20 +21,23 @@ export const LEVEL_IDS = [
   'moon-base',
   'dino-volcano',
   'clankosaurus',
+  'big-grudge',
 ] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
 
 export interface LevelInfo {
   id: LevelId;
-  /** Its number on the map, from 1. */
-  number: number;
+  /** Its number on the map, from 1. A side stop has none. */
+  number: number | null;
   name: string;
   /** The one thing about driving that's different here. */
   change: string;
-  /** The prize chest's part, by name. The boss's arena has no chest. */
+  /** The prize, by name: in a chest, or won from a boss. Clankosaurus has none. */
   prize: string | null;
   /** The stop's picture, a file in `art/prizes`: the prize, or the boss's face. */
   prizeArt: string;
+  /** The stop is a fight, not a level to drive through. */
+  boss: boolean;
 }
 
 const info = (id: LevelId, name: string, change: string, prize: string, prizeArt: string): LevelInfo => ({
@@ -43,6 +47,7 @@ const info = (id: LevelId, name: string, change: string, prize: string, prizeArt
   change,
   prize,
   prizeArt,
+  boss: false,
 });
 
 export const LEVELS: readonly LevelInfo[] = [
@@ -60,12 +65,25 @@ export const LEVELS: readonly LevelInfo[] = [
   {
     id: 'clankosaurus',
     number: LEVEL_IDS.indexOf('clankosaurus') + 1,
-    name: BOSS_NAME,
-    change: BOSS_HINT,
+    name: BOSS_WORDS.clankosaurus.name,
+    change: BOSS_WORDS.clankosaurus.hint,
     prize: null,
     prizeArt: 'boss',
+    boss: true,
+  },
+  {
+    id: 'big-grudge',
+    number: null,
+    name: BOSS_WORDS['big-grudge'].name,
+    change: BOSS_WORDS['big-grudge'].hint,
+    prize: 'Monster wheels',
+    prizeArt: 'grudge',
+    boss: true,
   },
 ];
+
+/** The stops along the road, in order, without the side stops. */
+export const ROAD: readonly LevelInfo[] = LEVELS.filter((level) => level.number !== null);
 
 export const FIRST_LEVEL: LevelId = 'green-hills';
 

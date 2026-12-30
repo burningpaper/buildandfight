@@ -54,7 +54,7 @@ export interface RobotLink {
 const NEWS_EVENTS: ReadonlySet<string> = new Set<(RobotEvent | BossEvent)['type']>([
   'robotWoke', 'robotWarning', 'robotAttacked', 'robotHurt', 'robotBlocked',
   'robotStunned', 'robotLetGo', 'robotDestroyed', 'pickupTaken', 'rocketExploded',
-  'bossWarning', 'bossLanded', 'bossStomped', 'bossSpat', 'bossSwept', 'bossCrashed',
+  'bossWarning', 'bossLanded', 'bossStomped', 'bossSpat', 'bossSwept', 'bossSnapped', 'bossFlamed', 'bossCrashed',
   'bossRoared', 'bossHurt', 'shieldBroke', 'shieldClosed', 'bossDefeated',
 ]);
 
@@ -296,6 +296,8 @@ export class SharedRobots {
       drillBox: state.drillBox,
       saw: state.saw === true,
       magnet: state.magnet === true,
+      monsterFront: state.monsterFront === true,
+      monsterBack: state.monsterBack === true,
       hurt: (attack) => blow({ kind: 'hurt', attack }),
       heal: (amount) => blow({ kind: 'heal', amount }),
       shove: (vx, vy) => blow({ kind: 'shove', vx, vy }),

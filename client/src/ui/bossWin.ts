@@ -3,7 +3,7 @@
  * the vehicle they built, under fireworks (still ones with Reduce Motion on).
  */
 import type { Build } from '../../../shared/build.ts';
-import { BOSS_WIN_LINE, BOSS_WIN_TITLE } from '../../../shared/names.ts';
+import { BOSS_WIN_TITLE } from '../../../shared/names.ts';
 import { escapeHtml } from './html.ts';
 import { trapTab } from './trapTab.ts';
 import { vehicleSvg } from './vehiclePreview.ts';
@@ -43,6 +43,7 @@ export class BossWin {
 
   constructor(
     winners: readonly Winner[],
+    winLine: string,
     private readonly onChoose: (choice: 'again' | 'garage') => void,
   ) {
     this.element.className = 'boss-win';
@@ -53,7 +54,7 @@ export class BossWin {
     this.element.innerHTML = `
       <div class="boss-win__sky" aria-hidden="true">${FIREWORKS.map(firework).join('')}</div>
       <h2 class="boss-win__title" id="boss-win-title">${BOSS_WIN_TITLE}</h2>
-      <p class="boss-win__line" id="boss-win-line">${BOSS_WIN_LINE}</p>
+      <p class="boss-win__line" id="boss-win-line">${winLine}</p>
       <ul class="boss-win__winners">${winners.map(winnerHtml).join('')}</ul>
       <div class="boss-win__buttons">
         <button type="button" class="big-button" data-choice="again">Play again</button>

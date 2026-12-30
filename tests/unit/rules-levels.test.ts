@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, LEVEL_IDS, isLevelId, levelInfo, type LevelId } from '../../shared/level/levels.ts';
+import { LEVELS, LEVEL_IDS, ROAD, isLevelId, levelInfo, type LevelId } from '../../shared/level/levels.ts';
 import { LEVEL_DATA, isBuilt } from '../../shared/level/registry.ts';
-import { finishLevel, nextLevel, openLevels, openedBy, sanitiseFinished } from '../../shared/rules/levels.ts';
+import { finishLevel, nextLevel, openLevels, openedBy, openersOf, sanitiseFinished } from '../../shared/rules/levels.ts';
 
 /** Pretend these levels are built, to try the rules ahead of the levels themselves. */
 const builtOnly = (...ids: LevelId[]) => (id: LevelId) => ids.includes(id);
 
 describe('the level list', () => {
-  it('has the map\'s eleven levels in order, and the boss last', () => {
-    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  it('has the map\'s eleven levels in order, then Clankosaurus, then the side stop, which has no number', () => {
+    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, null]);
+    expect(ROAD.map((l) => l.id)).toEqual(LEVEL_IDS.filter((id) => id !== 'big-grudge'));
     expect(LEVELS.map((l) => l.id)).toEqual([...LEVEL_IDS]);
     expect(levelInfo('dusty-dunes')).toMatchObject({ number: 3, name: 'Dusty Dunes', prize: 'Paddle wheels' });
   });
@@ -28,6 +29,24 @@ describe('the level list', () => {
     expect(openedBy('dino-volcano')).toBe('moon-base');
     expect(openedBy('dusty-dunes')).toBe('green-hills');
     expect(openedBy('green-hills')).toBeNull();
+  });
+
+  it("opens Big Grudge after Deep Sea or Giant's Playroom, and he opens nothing more", () => {
+    expect(openLevels([['deep-sea']]).has('big-grudge')).toBe(true);
+    expect(openLevels([['giants-playroom']]).has('big-grudge')).toBe(true);
+    for (const id of LEVEL_IDS.filter((level) => !['deep-sea', 'giants-playroom', 'big-grudge'].includes(level))) {
+      expect(openLevels([[id]]).has('big-grudge'), `after ${id}`).toBe(false);
+    }
+    expect(openersOf('big-grudge')).toEqual(['deep-sea', 'giants-playroom']);
+    expect(openedBy('big-grudge')).toBe('deep-sea');
+    expect(nextLevel('big-grudge')).toBeNull();
+    expect([...openLevels([['big-grudge']])].sort()).toEqual(['big-grudge', 'green-hills']);
+  });
+
+  it('names every level that opens another, and agrees with what finishing them does', () => {
+    expect(openersOf('green-hills')).toEqual([]);
+    for (const id of LEVEL_IDS) for (const before of openersOf(id)) expect(openLevels([[before]]).has(id), `${before} opens ${id}`).toBe(true);
+    expect(openersOf('big-grudge', builtOnly('giants-playroom', 'big-grudge'))).toEqual(['giants-playroom']);
   });
 
   it('opens both Whispering Woods and Dusty Dunes after Green Hills, so nobody loses the desert', () => {

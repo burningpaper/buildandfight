@@ -1,10 +1,10 @@
 /*
  * The level map (design: Map.dc.html). A six-by-two board of stops on a
- * winding road. Sizes scale with the screen, so the same board fits an iPad
- * and a phone held sideways.
+ * winding road, and a side stop past the bend. Sizes scale with the screen, so
+ * the same board fits an iPad and a phone held sideways.
  */
 .map {
-  --disc: clamp(64px, min(15vh, 11vw), 140px);
+  --disc: clamp(60px, min(15vh, 11vw), 140px);
   position: absolute;
   inset: 0;
   display: flex;
@@ -83,13 +83,18 @@
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  /* The last is for the side stop: room for the bend, the spur and the stop. */
+  grid-template-columns: repeat(6, minmax(0, 1fr)) calc(var(--disc) * 1.7);
+  column-gap: 8px;
   grid-template-rows: 1fr 1fr;
   align-items: center;
   justify-items: center;
 }
 
 .map__stop-cell {
+  display: grid;
+  justify-items: center;
+  width: 100%;
   animation: stop-pop 460ms var(--ease-spring) both;
   animation-delay: calc(120ms + var(--i) * 45ms);
 }
@@ -103,18 +108,24 @@
 .stop {
   position: relative;
   /* Room for the label underneath, centred on the disc. */
-  margin-bottom: clamp(36px, 8vh, 64px);
+  margin-bottom: clamp(36px, 15vh, 64px);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: clamp(4px, 1.2vh, 10px);
-  width: calc(var(--disc) + 32px);
+  /* As wide as its label may be, but never so wide that it meets the next stop's. */
+  width: min(100%, calc(var(--disc) + 32px));
   padding: 0;
   border: 0;
   background: none;
   color: var(--text);
   border-radius: var(--radius-m);
   cursor: pointer;
+}
+
+/* The side stop has a column to itself, and more to say: two levels open it. */
+.map__stop-cell[data-side] .stop {
+  width: 100%;
 }
 
 .stop__disc {
@@ -246,7 +257,7 @@
   position: absolute;
   top: calc(100% + clamp(4px, 1.2vh, 10px));
   left: 50%;
-  width: calc(var(--disc) + 48px);
+  width: 100%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -266,6 +277,9 @@
 .stop__note {
   font-size: clamp(11px, 1.8vh, 14px);
   font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
   color: var(--text-soft);
 }
 
@@ -391,7 +405,7 @@
   }
   .stop__name {
     font-size: 12px;
-    white-space: nowrap;
+    line-height: 1;
   }
   .stop__piece {
     width: 42%;

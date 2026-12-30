@@ -4,7 +4,7 @@
  * up to. While there's room in the game, a free place gives the code.
  */
 import { isWalker, type Build } from '../../../shared/build.ts';
-import { PRIZES, type PrizeId } from '../../../shared/parts.ts';
+import { BOSS_PRIZES, PRIZES, type PrizeId } from '../../../shared/parts.ts';
 import { PROFILE_IDS, type ProfileId } from '../../../shared/profile.ts';
 import { isWeaponId } from '../../../shared/pieces.ts';
 import type { RoomMember } from '../../../shared/protocol.ts';
@@ -25,8 +25,14 @@ export function partnerLines(partner: RoomMember, mine: ReadonlySet<PrizeId>): P
   const theirs = partsIn(partner.build).find((part) => !mine.has(part));
   return {
     title: `${name} is building too`,
-    line: theirs ? `They ${isWeaponId(theirs) ? 'built' : 'found'} the ${PRIZES[theirs].name.toLowerCase()}. You haven't yet.` : 'Their vehicle changes as they build.',
+    line: theirs ? `They ${howGot(theirs)} the ${PRIZES[theirs].name.toLowerCase()}. You haven't yet.` : 'Their vehicle changes as they build.',
   };
+}
+
+/** Weapons are built, a boss's prize is won, and the rest is found in chests. */
+function howGot(part: PrizeId): string {
+  if (isWeaponId(part)) return 'built';
+  return BOSS_PRIZES.includes(part) ? 'won' : 'found';
 }
 
 /** What the free place says before the code, or null when the game is full. */

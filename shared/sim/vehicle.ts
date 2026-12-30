@@ -36,6 +36,8 @@ import { addHull, addParts, addWheels, artToLocal, carFilter, clawOf, reachOf, s
 
 export { CLAW_IN_ART, ORIGIN_ART } from './vehicleBody.ts';
 
+/** Leaning more than this, it can't drive itself out of it: steeper than any slope in the game. */
+const TIPPED_ANGLE = Math.PI / 3;
 /** On its roof, a car's middle is no higher than this above what it lies on, metres. */
 const ROOF_REACH_M = 3;
 
@@ -106,7 +108,7 @@ export class Vehicle {
   /** Which way the booster pushes: 1 is right. */
   private boostWay: 1 | -1 = 1;
   private rechargeTimeLeft = 0;
-  private upsideDownTime = 0;
+  private tippedTime = 0;
   private hopWasDown = false;
   private boostWasDown = false;
 
@@ -230,13 +232,18 @@ export class Vehicle {
   private updateMotors(dt: number, onGround: boolean): void {
     const { tuning } = this;
     const throttle = Number(this.controls.right) - Number(this.controls.left);
+    const heavy = this.hasMonsterWheels;
+    const topSpin = tuning.wheelTopSpin * (heavy ? tuning.monsterTopSpeed : 1);
     // Clockwise spin (negative) drives the car to the right.
-    const target = -throttle * tuning.wheelTopSpin;
-    const maxChange = (tuning.wheelTopSpin / tuning.wheelSpinUpSeconds) * dt;
+    const target = -throttle * topSpin;
+    const spinUpSeconds = heavy ? tuning.monsterSpinUpSeconds : tuning.wheelSpinUpSeconds;
+    if (heavy) this.keepRolling(target);
+    const maxChange = (topSpin / spinUpSeconds) * dt;
     this.motorSpeed += Math.max(-maxChange, Math.min(maxChange, target - this.motorSpeed));
 
     const brake = this.brakeTorque();
-    for (const { joint, gearing } of this.wheels) {
+    for (const { joint, gearing, pull: ownPull } of this.wheels) {
+      const pull = this.isLopsided ? 1 : ownPull;
       joint.setSpringFrequencyHz(tuning.suspensionHz);
       joint.setSpringDampingRatio(tuning.suspensionDamping);
       // Motors fight the booster if left on (spec §5), and in the air they
@@ -250,12 +257,23 @@ export class Vehicle {
         // Hold still on hills instead of rolling back down.
         this.motorSpeed = 0;
         joint.setMotorSpeed(0);
-        joint.setMaxMotorTorque(brake / gearing);
+        joint.setMaxMotorTorque((brake * pull) / gearing);
       } else {
         joint.setMotorSpeed(this.motorSpeed * gearing);
-        joint.setMaxMotorTorque(this.driveTorque() / gearing);
+        joint.setMaxMotorTorque((this.driveTorque() * pull) / gearing);
       }
     }
+  }
+
+  /**
+   * Monster wheels take so long to spin up that a car already moving, whose
+   * player lets go and presses again, would be braked by its own motors. So
+   * they start from the speed it's rolling at.
+   */
+  private keepRolling(target: number): void {
+    const rolling = -this.chassis.getLinearVelocity().x / this.tuning.wheelRadiusM;
+    if (rolling * target <= 0 || Math.abs(rolling) <= Math.abs(this.motorSpeed)) return;
+    this.motorSpeed = Math.sign(target) * Math.min(Math.abs(rolling), Math.abs(target));
   }
 
   /** Torque per wheel that holds a parked car still. On a train or a crane it takes more, or the car would roll off as that speeds up. */
@@ -435,12 +453,11 @@ export class Vehicle {
     levelOut(this.chassis, target, gain);
   }
 
-  /** Upside down and nearly still for a while? Turn back over (spec §5). */
+  /** Upside down, or stood on its nose or tail, and nearly still for a while? Turn back over (spec §5). */
   private updateSelfRighting(dt: number): void {
     const angle = Math.abs(wrapAngle(this.chassis.getAngle()));
-    const upsideDown = angle > (100 * Math.PI) / 180;
-    if (!upsideDown) {
-      this.upsideDownTime = 0;
+    if (angle < TIPPED_ANGLE) {
+      this.tippedTime = 0;
       return;
     }
     // Lying on its roof on a moving train, it's still as far as the train is concerned.
@@ -448,8 +465,8 @@ export class Vehicle {
     const floor = footingBelow(this.world, x, y, ROOF_REACH_M);
     const speed = this.chassis.getLinearVelocity().clone().sub(new Vec2(floor?.vx ?? 0, floor?.vy ?? 0)).length();
     const still = speed < this.tuning.flipMaxSpeed && Math.abs(this.chassis.getAngularVelocity()) < 1.5;
-    this.upsideDownTime = still ? this.upsideDownTime + dt : 0;
-    if (this.upsideDownTime >= this.tuning.flipAfterSeconds) this.flipUpright();
+    this.tippedTime = still ? this.tippedTime + dt : 0;
+    if (this.tippedTime >= this.tuning.flipAfterSeconds) this.flipUpright();
   }
 
   /** Lifts the car a little, sets it upright and stops it. */
@@ -473,7 +490,7 @@ export class Vehicle {
       body.setAngularVelocity(0);
       body.setAwake(true);
     }
-    this.upsideDownTime = 0;
+    this.tippedTime = 0;
     this.motorSpeed = 0;
     this.boostWay = 1;
     for (const wheel of this.wheels) wheel.hover?.reset();
@@ -530,6 +547,19 @@ export class Vehicle {
     if (!this.claw) return null;
     const { x, y } = this.chassis.getWorldPoint(this.claw);
     return { x, y };
+  }
+
+  /** One monster wheel, and one of another kind. It gets none of the extra pull: with it, Whispering Woods could be rushed. */
+  private get isLopsided(): boolean {
+    return this.hasMonsterWheels && this.wheels.some(({ tread }) => tread !== 'monster');
+  }
+
+  private get hasMonsterWheels(): boolean {
+    return this.wheels.some(({ tread }) => tread === 'monster');
+  }
+
+  hasMonsterWheel(mount: AxleMountId): boolean {
+    return this.wheels.some((wheel) => wheel.mount === mount && wheel.tread === 'monster');
   }
 
   /** True with a saw blade on the nose. */

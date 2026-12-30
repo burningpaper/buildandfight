@@ -116,7 +116,7 @@ function isRobotEvent(v: unknown): boolean {
 }
 
 const PHASES: Record<BossPhase, true> = { resting: true, warning: true, attacking: true, stunned: true, defeated: true };
-const ATTACKS: Record<BossAttack, true> = { stomp: true, spit: true, sweep: true, charge: true, roar: true, pounce: true };
+const ATTACKS: Record<BossAttack, true> = { stomp: true, spit: true, sweep: true, charge: true, roar: true, pounce: true, snap: true, flame: true };
 const BOSS_NUMBERS = ['timer', 'x', 'y', 'speed', 'health', 'maxHealth', 'shield', 'openFor', 'lostThisOpening', 'mendTo', 'covered', 'attacks'] as const satisfies readonly (keyof BossState)[];
 
 const isOneOf = (v: unknown, all: object) => typeof v === 'string' && Object.hasOwn(all, v);
@@ -140,6 +140,8 @@ const BOSS_EVENTS: Record<Exclude<BossEvent['type'], 'lumpLanded'>, (v: Raw) => 
   bossSpat: (v) => listOf(v.lumps, (lump) => isObject(lump) && numbers(lump, FLIGHT)),
   bossLanded: (v) => numbers(v, ['x']),
   bossSwept: (v) => numbers(v, ['x']),
+  bossSnapped: (v) => numbers(v, ['x']),
+  bossFlamed: (v) => numbers(v, ['x']),
   bossCrashed: (v) => numbers(v, ['x']),
   bossRoared: () => true,
   bossHurt: (v) => (v.part === 'shield' || v.part === 'core') && numbers(v, ['x', 'y']),

@@ -33,6 +33,8 @@ const STONES = 118;
 const BOARD_ROWS = 16;
 const GRAIN_PER_BOARD = 34;
 const SPECKS = 560;
+/** Marks in a row of tyre tracks, across a piece. */
+const TREADS_ACROSS = 50;
 
 /** Everything in the soil, see-through, to lie over its colour. Repeats both ways. */
 export function soilDetail({ stone, detail }: GroundLook): Texture {
@@ -103,6 +105,21 @@ const DETAIL: Record<Exclude<NonNullable<GroundLook['detail']>, 'boards'>, (g: C
     for (let i = 0; i < 60; i++) {
       const [x, y] = [r() * PIECE_PX, r() * PIECE_PX];
       line(g, [[x, y], [x + 40, y - 5], [x + 90, y + 2]], 'rgba(255,225,160,.24)', 3);
+    }
+  },
+  /** Three rows of tracks from big tyres, just under the floor. */
+  treads(g) {
+    const every = PIECE_PX / TREADS_ACROSS;
+    g.fillStyle = 'rgba(40,18,8,.22)';
+    for (let row = 0; row < 3; row++) {
+      for (let x = 0; x < PIECE_PX; x += every) {
+        g.save();
+        g.translate(x, 38 + row * 46 + Math.sin((x / PIECE_PX) * TAU + row) * 5);
+        g.transform(1, 0, -0.5, 1, 0, 0);
+        g.fillRect(0, 0, 9, 11);
+        g.fillRect(4, 14, 9, 9);
+        g.restore();
+      }
     }
   },
 };

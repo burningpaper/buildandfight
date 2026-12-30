@@ -9,10 +9,13 @@
  * Frozen Peak still opens Giant's Playroom and Cloud Islands as well as Train
  * Yard, and Giant's Playroom still opens Cloud Islands as well as Skyscraper Site.
  *
+ * Big Grudge is a side stop: finishing Deep Sea or Giant's Playroom opens
+ * him, and beating him opens nothing more.
+ *
  * Playing together, a level is open if anyone in the room has opened it, so
  * nobody is left behind.
  */
-import { FIRST_LEVEL, LEVELS, isLevelId, type LevelId } from '../level/levels.ts';
+import { FIRST_LEVEL, LEVELS, ROAD, isLevelId, type LevelId } from '../level/levels.ts';
 import { isBuilt } from '../level/registry.ts';
 
 /** Which levels exist. Tests pass their own to try levels that aren't built yet. */
@@ -22,19 +25,27 @@ export type BuiltCheck = (id: LevelId) => boolean;
 const ALSO_OPENS: Partial<Record<LevelId, readonly LevelId[]>> = {
   'green-hills': ['dusty-dunes'],
   'frozen-peak': ['giants-playroom', 'cloud-islands'],
-  'giants-playroom': ['cloud-islands'],
+  'deep-sea': ['big-grudge'],
+  'giants-playroom': ['cloud-islands', 'big-grudge'],
   'moon-base': ['clankosaurus'],
 };
 
-/** The first built level after this one on the map, if there is one yet. */
+/** The first built level after this one along the road, if there is one yet. */
 export function nextLevel(id: LevelId, built: BuiltCheck = isBuilt): LevelId | null {
-  const after = LEVELS.slice(LEVELS.findIndex((level) => level.id === id) + 1);
+  const at = ROAD.findIndex((level) => level.id === id);
+  if (at < 0) return null;
+  const after = ROAD.slice(at + 1);
   return after.find((level) => built(level.id))?.id ?? null;
+}
+
+/** Every level whose finish opens this one, in the map's order. Finishing any one of them is enough. */
+export function openersOf(id: LevelId, built: BuiltCheck = isBuilt): LevelId[] {
+  return LEVELS.filter((level) => built(level.id) && (nextLevel(level.id, built) === id || ALSO_OPENS[level.id]?.includes(id))).map((level) => level.id);
 }
 
 /** The first level on the map whose finish opens this one, or null for the very first. */
 export function openedBy(id: LevelId, built: BuiltCheck = isBuilt): LevelId | null {
-  return LEVELS.find((level) => built(level.id) && (nextLevel(level.id, built) === id || ALSO_OPENS[level.id]?.includes(id)))?.id ?? null;
+  return openersOf(id, built)[0] ?? null;
 }
 
 /** Every level the players can start, from the lists of levels each player has finished. */

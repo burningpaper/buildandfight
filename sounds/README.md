@@ -33,3 +33,4 @@ If you download sounds, choose ones marked CC0. Those are free to use.
 | `fenceUp` | A fight starts |
 | `fenceDown` | The last robot falls and the road opens |
 | `health` | You pick up health |
+| `pump` | Big Grudge pumps his tyre up again |

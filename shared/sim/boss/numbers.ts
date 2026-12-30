@@ -59,10 +59,11 @@ export const BOSS = {
   nearM: 9,
 } as const;
 
-export type BossAttack = 'stomp' | 'spit' | 'sweep' | 'charge' | 'roar' | 'pounce';
+/** Everything any boss does. Which of them a boss does, and when, is on its data sheet (spec.ts). */
+export type BossAttack = 'stomp' | 'spit' | 'sweep' | 'charge' | 'roar' | 'pounce' | 'snap' | 'flame';
 
 /** How long each attack warns before it can hurt. */
-export const WARNING: Record<BossAttack, number> = { stomp: 1.5, spit: 1, sweep: 1.2, charge: 1.5, roar: 1.5, pounce: 1.2 };
+export const WARNING = { stomp: 1.5, spit: 1, sweep: 1.2, charge: 1.5, roar: 1.5, pounce: 1.2 } as const;
 
 /** The shockwave runs along the ground from its front foot. */
 export const STOMP = { speed: 9, length: 7, width: 0.8, height: 0.6, damage: 34, shove: 5, shoveUp: 4 } as const;

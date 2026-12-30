@@ -5,7 +5,7 @@
  */
 
 export const PART_IDS = [
-  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball', 'magnet', 'propeller', 'grab', 'laser', 'launcher',
+  'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball', 'magnet', 'propeller', 'grab', 'laser', 'launcher', 'monster',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -19,8 +19,8 @@ export interface PartDef {
   id: PartId;
   name: string;
   massKg: number;
-  /** Starter parts are always owned; chest parts must be found; built parts are made from pieces (pieces.ts). */
-  source: 'start' | 'chest' | 'built';
+  /** Starter parts are always owned; chest parts must be found; built parts are made from pieces (pieces.ts); boss parts are won. */
+  source: 'start' | 'chest' | 'built' | 'boss';
   /** Shown under the part in the tray and read out by screen readers. */
   does: string;
 }
@@ -47,6 +47,7 @@ export const PARTS: Record<PartId, PartDef> = {
   grab: { id: 'grab', name: 'Grabber', massKg: 22, source: 'chest', does: 'Grabs rocks and small robots, and throws them' },
   laser: { id: 'laser', name: 'Laser cannon', massKg: 15, source: 'built', does: 'A beam that never misses, and goes through every robot in line' },
   launcher: { id: 'launcher', name: 'Rocket launcher', massKg: 22, source: 'built', does: 'Slow rockets with a big blast. Keep your distance' },
+  monster: { id: 'monster', name: 'Monster wheel', massKg: 24, source: 'boss', does: 'Huge and heavy. It squashes Zipbugs and logs flat' },
 };
 
 /**
@@ -61,7 +62,7 @@ export const PRIZES: Record<PrizeId, { name: string; does: string }> = {
 };
 
 /** Parts that go on an axle and drive the car: a car needs one on each axle to leave the garage. */
-export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes', 'hover', 'ball'];
+export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster'];
 
 export function isRolling(part: PartId | undefined): boolean {
   return part !== undefined && ROLLING_PARTS.includes(part);
@@ -91,8 +92,8 @@ export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   cabinRoof: ['engine', ...GUNS, 'wing', 'propeller'],
   nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab'],
   back: ['booster'],
-  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
-  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'spring'],
+  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
   // The top of a helicopter's mast. A car has none (see `canFit`).
   rotor: ['turbo'],
 };
@@ -114,6 +115,9 @@ export const CHEST_PARTS: readonly PartId[] = PART_IDS.filter((id) => PARTS[id].
 
 /** Everything a chest can give: what a player has to find for themselves. */
 export const CHEST_PRIZES: readonly PrizeId[] = [...CHEST_PARTS, 'walker'];
+
+/** What the bosses give up when they fall (LevelBoss.prize). */
+export const BOSS_PRIZES: readonly PrizeId[] = PART_IDS.filter((id) => PARTS[id].source === 'boss');
 
 export function isPartId(value: unknown): value is PartId {
   return typeof value === 'string' && (PART_IDS as readonly string[]).includes(value);

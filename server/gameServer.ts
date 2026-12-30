@@ -11,7 +11,7 @@ import { CHESTS } from '../shared/level/chests.ts';
 import { PROFILE_IDS, cleanName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
-import { buildWeapon, openCache, openChest, ownedParts, type Collection } from '../shared/rules/collection.ts';
+import { buildWeapon, openCache, openChest, ownedParts, winPrize, type Collection } from '../shared/rules/collection.ts';
 import { finishLevel, openLevels } from '../shared/rules/levels.ts';
 import type { ProfileStore } from './profileStore.ts';
 
@@ -240,10 +240,12 @@ export class GameServer {
       console.warn(`[server] ${id} tried to finish ${level}, which isn't open for them`);
       return;
     }
-    const profile = await this.profiles.update(id, (p) =>
-      isThisGame(p, message) ? { ...p, finishedLevels: finishLevel(p.finishedLevels, level) } : p,
-    );
-    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null });
+    const [profile, won] = await this.profiles.transact(id, (p) => {
+      if (!isThisGame(p, message)) return [p, null];
+      const prize = winPrize(p, level);
+      return [{ ...p, ...prize.collection, finishedLevels: finishLevel(p.finishedLevels, level) }, prize.won];
+    });
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: won, chestId: null, ...(won ? { wonIn: level } : {}) });
     // The other players' maps open the next level too.
     this.rooms.onProfileChanged(profile);
   }

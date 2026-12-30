@@ -3,6 +3,8 @@
  * so a stray tap shouldn't do it on its own. Parts found and chests opened
  * are saved on the server and always stay.
  */
+import { BOSS_WORDS } from '../../../shared/names.ts';
+import type { BossKind } from '../../../shared/sim/boss/index.ts';
 import { listNames } from '../game/friends.ts';
 import { trapTab } from './trapTab.ts';
 
@@ -12,11 +14,11 @@ export class ConfirmRestart {
   readonly element = document.createElement('div');
   private closed = false;
 
-  /** `friends`: the names of the others it restarts for too. `boss`: it gets its health back. */
+  /** `friends`: the names of the others it restarts for too. `boss`: the one here, which gets its health back. */
   constructor(
     private readonly onChoice: (choice: RestartChoice) => void,
     friends: readonly string[] = [],
-    boss = false,
+    boss?: BossKind,
   ) {
     this.element.className = 'confirm-backdrop';
     this.element.innerHTML = `
@@ -33,7 +35,7 @@ export class ConfirmRestart {
       const who = `${listNames(['You', ...friends])} ${friends.length === 1 ? 'both' : 'all'}`;
       this.element.querySelector('.confirm__line')!.textContent = `${who} go back to the very start. You keep every part you've found.`;
     }
-    if (boss) this.element.querySelector('.confirm__line')!.textContent += ' Clankosaurus gets mended too.';
+    if (boss) this.element.querySelector('.confirm__line')!.textContent += ` ${BOSS_WORDS[boss].mended}`;
     this.element.querySelector('.confirm__keep')!.addEventListener('click', () => this.choose('keepGoing'));
     this.element.querySelector('.confirm__restart')!.addEventListener('click', () => this.choose('restart'));
     this.element.addEventListener('click', (event) => {

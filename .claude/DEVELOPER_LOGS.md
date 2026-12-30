@@ -4,6 +4,62 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stage 114: Mind your head
+
+"There are tunnels the walker can't get through. You may want to check that." We did, and it was worse than it sounded. Four low roads, three in Green Hills and one in Frozen Peak, stopped every walking robot dead. On paper there was half a metre to spare. But a robot bobs as it walks and a helicopter dips its nose to go, and nobody had measured them moving. The arches are now 3.4 m high instead of 2.7.
+
+That led down into the cave. Its step had been catching slow cars by the tail for days. Rounding the corner off seemed obvious and made it worse, because it gave the car more to rest on. A shorter drop onto a slope worked: 10 hang in 468 tries, not 82. Then a heavy car with no engine couldn't get back out, because the slope had eaten its run-up. So the pit grew too. Frozen Peak had the same trap where a car rolls off the tunnel's roof, and its hidden box moved 7 m along.
+
+`headroom.test.ts` now drives the seven tallest vehicles through every low place, both ways.
+
+---
+
+## 2026-12-30 — Stage 113: Wheels you have to win
+
+Monster wheels are half as big again as anything else in the garage. They crunch logs, climb kerbs and flatten Zipbugs. They also take three seconds to get going, so they're a different car, not just a better one.
+
+One of them was a problem. A car with a monster wheel at one end could rush Whispering Woods 6 times in 10. Slowing it down didn't help, and left it stuck at the Skyscraper's swinging girders. Taking away the extra pull unless both wheels match brought it down to 1 in 5, the same as any other odd pair.
+
+The server gives the prize in the same save as the win, so a flat battery can't lose it.
+
+---
+
+## 2026-12-30 — Stages 109 and 112: A second boss
+
+Clankosaurus was written as *the* boss. Now a boss is a page of numbers (`BossSpec`): how much he can take, which attacks he picks near and far, and how long he warns you. Big Grudge is the second page.
+
+Pop a tyre and he slumps on his engine, and that's when he can be hurt. Leave him and he pumps it up again. He charges, jumps, throws dirt and snaps. Hover over him and he drives underneath to breathe fire. That last one took some doing: at first nobody ever saw it, because he never bothered to go and stand below.
+
+The strangest find wasn't his fault. A car knocked onto its nose could stay balanced there for nineteen seconds, with no button that helped. The game only rescued cars that were properly upside down. Now anything tipped past 60 degrees and still for two seconds gets put back, in every level.
+
+---
+
+## 2026-12-30 — Stage 111: Big Grudge himself
+
+The drawing arrived whole: one purple truck, one svg. A puppet needs joints. So it was cut into sixteen groups, and a second drawing made for what the design never shows: a tyre with no air in it, and what's behind that jaw.
+
+The first question was where his code should live. Clankosaurus's rig, view and last moments were all written as if there would only ever be one boss. Adding "if it's the truck" to each would have worked, and nobody would have dared touch it again. Now a boss has a *look* (`bossLook.ts`): its puppet, its dust, its bangs, and the few things only it draws. The view, the marks and the flying bits are shared, and read their sizes from the boss's data sheet. Clankosaurus's gallery came out the same to the pixel, before and after.
+
+When a tyre pops he slumps, and the red core has to end up exactly where shells hit it. Tipping him round his back wheel slid it nearly 40 cm forwards. So he tips round the core itself, and it comes straight down. A test holds the drawing to the numbers, both ways round.
+
+Every warning has a pose and a mark of its own: arrows, a ring, a splash, a row of teeth, a column in the air. Reduce Motion stops the shaking and flashing and keeps all of those. One new sound, a pump, because the nearest one we had was already his engine revving.
+
+---
+
+## 2026-12-30 — Stage 110: A night at the stadium
+
+The stadium could already be driven round, but it was wearing Green Hills. Now it's night. Two floodlights, eight rows of fans jumping up in five waves, a wall shouting CRUNCH! and TURBO TYRES, and his own angry eyes on the big screen.
+
+The design puts the floor low on the screen. The game doesn't: the ground sits higher, and rises again as the camera pulls back in a fight, so the wall of adverts would have been buried. Everything moved up, and three rows of fans went. The design's jets of flame went too. In this fight, fire is something to run from, so it can't also be decoration.
+
+Five waves of fans would have meant five full-screen pictures. A painted layer can now cover just a strip of the screen, so they cost about as much as two.
+
+The squashed cars have no shape of their own. They take the ground's line over the hump, so what you see is always what you drive on.
+
+On the map, there was no room between the rows on the smallest phone: 41 px, for a stop that needs 44 before its name. So Big Grudge went past the bend instead, on a spur. Drawing it turned up an old slip. The road was measured while the stops were still popping in, so it sat about 18 px low until something redrew it. It now goes through their middles from the start.
+
+---
+
 ## 2026-12-30 — Stage 108: Trigger finger
 
 Until now the Fire button was a tap you left running. Hold it and the cannon pulsed; mash it and, most of the time, nothing happened, because the gun was still counting to 0.6. Every shooter teaches you the opposite: press, bang.

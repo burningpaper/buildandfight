@@ -476,11 +476,16 @@ export class ExploreRun {
       drillBox: this.car.drillBox(),
       saw: this.car.hasSaw,
       magnet: this.car.hasMagnet,
+      ...this.monsterWheels(),
       hurt: (attack) => events.push(...this.hurt(attack)),
       heal: (amount) => this.health.heal(amount),
       shove: (vx, vy) => this.shove(vx, vy),
       hold: (toX, toY) => this.holdCar(toX, toY),
     };
+  }
+
+  private monsterWheels(): { monsterFront: boolean; monsterBack: boolean } {
+    return { monsterFront: this.car.hasMonsterWheel('frontAxle'), monsterBack: this.car.hasMonsterWheel('rearAxle') };
   }
 
   private shove(vx: number, vy: number): void {
@@ -520,8 +525,8 @@ export class ExploreRun {
   // ---------------------------------------------------------------- shared with another device
 
   /** What the device running the robots needs to know about this car. */
-  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; magnet: boolean; carrying: boolean; respawns: number } {
-    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, magnet: this.car.hasMagnet, carrying: this.grabber?.holding != null, respawns: this.respawns };
+  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; magnet: boolean; monsterFront: boolean; monsterBack: boolean; carrying: boolean; respawns: number } {
+    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, magnet: this.car.hasMagnet, ...this.monsterWheels(), carrying: this.grabber?.holding != null, respawns: this.respawns };
   }
 
   /** The robots, run on another device, did this to this car. */

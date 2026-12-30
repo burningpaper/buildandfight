@@ -14,7 +14,8 @@
  * The workbench (ui/workbench.ts), where weapons are built, opens over it all.
  */
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
-import { PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
+import { BOSS_WORDS } from '../../../shared/names.ts';
+import { BOSS_PRIZES, PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
 import { mountPoint } from '../../../shared/placements.ts';
 import { AXLES, canFit, canLeaveGarage, fit, mountsFor, occupant, stripParts, switchBody, tapMount } from '../../../shared/rules/build.ts';
 import { buildStats } from '../../../shared/rules/stats.ts';
@@ -37,6 +38,8 @@ import { benchNews, benchWeapon, pieceCount } from '../ui/workbenchView.ts';
 const DRAG_THRESHOLD_PX = 8;
 const PLUS = 'M12 5V19M5 12H19';
 const MINUS = 'M5 12H19';
+/** On the tile of a boss's prize until it's won. There's one, so far. */
+const BEAT_BOSS = `Beat ${BOSS_WORDS['big-grudge'].name}`;
 
 export interface GarageOptions {
   ui: HTMLElement;
@@ -522,13 +525,14 @@ export class GarageScreen implements Screen {
       const part = tile.dataset.part as PartId;
       const have = owned.has(part);
       const isNew = have && part === this.newPart;
+      const fromBoss = BOSS_PRIZES.includes(part);
       tile.classList.toggle('is-locked', !have);
       tile.classList.toggle('is-new', isNew);
       tile.classList.toggle('is-selected', this.selected === part);
       tile.setAttribute('aria-pressed', String(this.selected === part));
-      const label = have ? `${PARTS[part].name}${isNew ? ', just found' : ''}: ${PARTS[part].does}` : `${PARTS[part].name}, not found yet`;
+      const label = have ? `${PARTS[part].name}${isNew ? `, just ${fromBoss ? 'won' : 'found'}` : ''}: ${PARTS[part].does}` : `${PARTS[part].name}, ${fromBoss ? `not won yet. ${BEAT_BOSS}` : 'not found yet'}`;
       tile.setAttribute('aria-label', label);
-      tile.querySelector('.part-tile__name')!.textContent = have ? PARTS[part].name : 'Find chest';
+      tile.querySelector('.part-tile__name')!.textContent = have ? PARTS[part].name : fromBoss ? BEAT_BOSS : 'Find chest';
     }
     this.renderWeapons();
     const body = bodyOf(this.build);

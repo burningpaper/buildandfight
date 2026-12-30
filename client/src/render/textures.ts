@@ -14,8 +14,8 @@ const PART_SVGS = import.meta.glob('../../../art/parts/*.svg', {
   eager: true,
 }) as Record<string, string>;
 
-// The design's first, flat scenery isn't loaded: render/living paints its place.
-const WORLD_SVGS = import.meta.glob(['../../../art/world/*.svg', '!**/{arena-sky,cloud,hills-far,hills-near,sun,tree}.svg'], {
+// The design's first, flat scenery isn't loaded: render/living paints its place. Nor are the bosses: each arena loads its own (bossLooks.ts).
+const WORLD_SVGS = import.meta.glob(['../../../art/world/*.svg', '!**/{arena-sky,cloud,hills-far,hills-near,sun,tree,boss,boss-shield,grudge,grudge-tyre}.svg'], {
   query: '?raw',
   import: 'default',
   eager: true,

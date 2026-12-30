@@ -12,6 +12,7 @@ import './styles/boss-win.css';
 import './styles/together.css';
 import './styles/map.css';
 import { normaliseRoomCode } from '../../shared/roomCode.ts';
+import type { BossKind } from '../../shared/sim/boss/index.ts';
 import { App } from './app.ts';
 import { Journey } from './game/journey.ts';
 import { loadResume } from './net/resume.ts';
@@ -26,13 +27,17 @@ function readLinkCode(): string | undefined {
   return (typed && normaliseRoomCode(typed)) ?? undefined;
 }
 
+/** `/?gallery=...` for each boss. */
+const BOSS_GALLERIES: Readonly<Record<string, BossKind | undefined>> = { boss: 'clankosaurus', grudge: 'big-grudge' };
+
 async function boot(): Promise<void> {
   const stage = document.getElementById('stage');
   const ui = document.getElementById('ui');
   if (!stage || !ui) throw new Error('page is missing #stage or #ui');
-  if (new URLSearchParams(location.search).get('gallery') === 'boss') {
+  const boss = BOSS_GALLERIES[new URLSearchParams(location.search).get('gallery') ?? ''];
+  if (boss) {
     const { showBossGallery } = await import('./dev/bossGallery.ts');
-    await showBossGallery(await createPixiStage(stage), ui);
+    await showBossGallery(await createPixiStage(stage), ui, boss);
     return;
   }
   if (new URLSearchParams(location.search).get('gallery') === 'robots') {

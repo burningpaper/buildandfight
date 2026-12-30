@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 252 190">
+<!-- Big Grudge's face, from the design's second boss (BossTruck): drawn closer together, so it reads when it's small. -->
+<defs><linearGradient id="grudgeshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"></stop><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"></stop><stop offset="0.6" stop-color="#000" stop-opacity="0.06"></stop><stop offset="1" stop-color="#000" stop-opacity="0.48"></stop></linearGradient><linearGradient id="grudgedark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a859c"></stop><stop offset="0.35" stop-color="#454e63"></stop><stop offset="1" stop-color="#1d2231"></stop></linearGradient><linearGradient id="grudgesteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fc"></stop><stop offset="0.4" stop-color="#aeb8ca"></stop><stop offset="0.55" stop-color="#7d879c"></stop><stop offset="1" stop-color="#4c556a"></stop></linearGradient></defs>
+<g id="grudge-body">
+<path d="M14 150V104Q18 82 60 78L112 74L132 40Q138 30 150 30H214Q228 30 232 44L240 78V150Z" fill="#6a4fc0"></path>
+<path d="M14 150V104Q18 82 60 78L112 74L132 40Q138 30 150 30H214Q228 30 232 44L240 78V150Z" fill="url(#grudgeshade)"></path>
+<path d="M240 92Q216 84 198 95Q172 82 150 96Q122 86 88 100Q122 100 132 111Q168 108 160 122Q180 118 190 134Q198 116 212 122Q216 140 240 146Z" fill="#b6f22e"></path>
+</g>
+<g id="grudge-horns">
+<path d="M150 34Q112 28 100 -4Q126 14 160 14Z" fill="#fff5df"></path>
+<path d="M150 34Q112 28 100 -4Q120 22 154 26Z" fill="#b99a6a"></path>
+<path d="M206 34Q238 26 244 -4Q222 14 196 14Z" fill="#fff5df"></path>
+<path d="M206 34Q238 26 244 -4Q230 22 200 26Z" fill="#b99a6a"></path>
+<rect x="142" y="14" width="66" height="18" rx="7" fill="url(#grudgedark)"></rect>
+</g>
+<g id="grudge-eye">
+<path d="M126 80L148 42H222L230 80Z" fill="#0f1122"></path>
+<path d="M136 78L144 58L218 72L220 78Z" fill="#ff3b4b"></path>
+<circle cx="164" cy="71" r="7" fill="#ffe9a8"></circle>
+<path d="M130 46L226 66" stroke="#20263a" stroke-width="12" stroke-linecap="round"></path>
+</g>
+<g id="grudge-engine">
+<path d="M28 34L18 10H112L102 34Z" fill="url(#grudgedark)"></path>
+<path d="M22 8H108" stroke="#b6f22e" stroke-width="8" stroke-linecap="round" stroke-dasharray="10 17"></path>
+<path d="M28 34H102V84H28Z" fill="url(#grudgesteel)"></path>
+<circle cx="65" cy="54" r="36" fill="#141a33"></circle>
+<circle cx="65" cy="54" r="28" fill="#ff3b4b"></circle>
+<circle cx="65" cy="54" r="13" fill="#fff2a8"></circle>
+</g>
+<g id="grudge-jaw">
+<path d="M2 116L150 108L156 170Q156 178 146 178H16Q4 178 4 168Z" fill="url(#grudgesteel)"></path>
+<path d="M14 126L140 119L144 164L16 168Z" fill="#0c0e15"></path>
+<path d="M14 126l26 -1.4l-12 24ZM40 124.600l25 -1.400l-12 24ZM65 123.200l25 -1.400l-12 24ZM90 121.800l25 -1.400l-12 24ZM115 120.400l25 -1.400l-11 24Z" fill="#fff"></path>
+<path d="M16 168l26 -0.800l-14 -20ZM42 167.200l25 -0.800l-13 -20ZM67 166.400l25 -0.800l-13 -20ZM92 165.600l25 -0.800l-13 -20ZM117 164.800l26 -0.800l-14 -20Z" fill="#dfe4f2"></path>
+</g>
+</svg>

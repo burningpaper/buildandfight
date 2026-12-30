@@ -1,14 +1,16 @@
 import { expect, type Page } from '@playwright/test';
 import { pickLevel } from './map.ts';
-import { PretendPlayer, openTheArena } from './pretendPlayer.ts';
+import { BOSS_WORDS } from '../../shared/names.ts';
+import { BOSS_SPECS, type BossKind } from '../../shared/sim/boss/index.ts';
+import { PretendPlayer, openTheArena, openTheStadium } from './pretendPlayer.ts';
 
 /**
  * Player 1, on a real screen, in the arena with a boss that's nearly beaten:
  * a pretend Player 2 has worn it down, as a very quick friend would. The last
  * of the fight, about 5% of its health, is Player 1's.
  */
-export async function nearlyBeaten(page: Page, baseURL: string): Promise<PretendPlayer> {
-  await openTheArena(baseURL);
+export async function nearlyBeaten(page: Page, baseURL: string, boss: BossKind = 'clankosaurus'): Promise<PretendPlayer> {
+  await (boss === 'big-grudge' ? openTheStadium : openTheArena)(baseURL);
   await page.goto(baseURL);
   await page.getByRole('radio', { name: 'Player 1' }).click();
   await page.getByRole('button', { name: 'Play together' }).click();
@@ -19,21 +21,25 @@ export async function nearlyBeaten(page: Page, baseURL: string): Promise<Pretend
   await friend.hears((m) => m.t === 'room');
   friend.say({ t: 'ready', ready: true, place: 'garage', level: null });
   await page.getByRole('button', { name: 'Go and explore' }).click();
-  await pickLevel(page, 'Clankosaurus');
-  const health = page.getByRole('meter', { name: "Clankosaurus's health" });
+  const { name } = BOSS_WORDS[boss];
+  await pickLevel(page, name);
+  const health = page.getByRole('meter', { name: `${name}'s health` });
   await expect(health).toBeVisible();
 
-  friend.say({ t: 'ready', ready: false, place: 'level', level: 'clankosaurus' });
+  friend.say({ t: 'ready', ready: false, place: 'level', level: boss });
   await friend.hears((m) => m.t === 'robots');
-  const hit = (id: string, damage: number) => friend.say({ t: 'hitRobot', hit: { level: 'clankosaurus', id, damage, shell: null } });
-  const openIt = () => [1, 2].forEach(() => hit('boss-shield', 100));
-  // The shield slams shut after an eighth of its health, so it takes a few goes.
-  for (let i = 0; i < 4; i++) {
+  const hit = (id: string, damage: number) => friend.say({ t: 'hitRobot', hit: { level: boss, id, damage, shell: null } });
+  const { shieldHealth, health: full, mostPerOpening } = BOSS_SPECS[boss];
+  const openIt = () => Array.from({ length: Math.ceil(shieldHealth / 100) }).forEach(() => hit('boss-shield', 100));
+  // The engine or core closes again after an eighth of its health, so it takes a few goes.
+  const hitsPerOpening = Math.ceil((full * mostPerOpening) / 100);
+  let left = full - full * 0.05;
+  for (; left > hitsPerOpening * 100; left -= hitsPerOpening * 100) {
     openIt();
-    for (let j = 0; j < 2; j++) hit('boss-core', 100);
+    for (let j = 0; j < hitsPerOpening; j++) hit('boss-core', 100);
   }
   openIt();
-  hit('boss-core', 55);
+  for (; left > 0; left -= 100) hit('boss-core', Math.min(100, left));
   await expect.poll(async () => Number(await health.getAttribute('aria-valuenow'))).toBeLessThan(8);
   return friend;
 }

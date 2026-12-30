@@ -4,6 +4,7 @@ import type { App, Screen } from '../../client/src/app.ts';
 import type { DriveScreenOptions } from '../../client/src/game/driveScreen.ts';
 import { Journey, type Restart } from '../../client/src/game/journey.ts';
 import type { LevelId } from '../../shared/level/levels.ts';
+import type { PrizeId } from '../../shared/parts.ts';
 import type { LevelPick, Place, RoomMember } from '../../shared/protocol.ts';
 import { LIVES } from '../../shared/sim/exploreRun.ts';
 
@@ -39,6 +40,9 @@ vi.mock('../../client/src/game/driveScreen.ts', () => ({
 const HILLS: LevelId = 'green-hills';
 const OTHER: LevelId = 'dusty-dunes';
 const BOSS: LevelId = 'clankosaurus';
+
+/** A boss's prize the player has yet to hear about. */
+const untold: PrizeId[] = [];
 
 let me: Pick<RoomMember, 'profile' | 'place' | 'level'>;
 let restartAsked: ReturnType<typeof vi.fn>;
@@ -79,7 +83,7 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
     setReady: (_ready: boolean, where: Place, which: LevelId | null = null) => (me = { profile: 'p1', place: where, level: which }),
     restartLevel: restartAsked,
   };
-  const player = { id: 'p1', profile: { name: 'Alex', finishedLevels: [], openedChests: [], foundPieces: [] }, onChange: () => () => {}, finishLevel: () => {} };
+  const player = { id: 'p1', profile: { name: 'Alex', finishedLevels: [], openedChests: [], foundPieces: [] }, onChange: () => () => {}, finishLevel: () => {}, takeUntoldPrize: () => untold.splice(0)[0] ?? null };
   const app = {
     onStartedOver: (_id: 'p1') => {},
     room,
@@ -105,6 +109,31 @@ beforeEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   };
+});
+
+describe("a boss's prize", () => {
+  it('is marked New! in the garage, for someone who left before hearing about it', () => {
+    begin();
+    untold.push('monster');
+    drive().onGarage();
+    expect(shown.name).toBe('garage');
+    expect(shown.options).toMatchObject({ newPart: 'monster' });
+  });
+
+  it('goes to the garage picked, with "Fit them now"', () => {
+    begin();
+    drive().onFitNow!('monster');
+    expect(shown.options).toMatchObject({ newPart: 'monster' });
+  });
+
+  it('is told once in the drive, and then is old news in the garage', () => {
+    begin();
+    untold.push('monster');
+    expect(drive().takeUntoldPrize!()).toBe('monster');
+    expect(drive().takeUntoldPrize!()).toBeNull();
+    drive().onGarage();
+    expect(shown.options).toMatchObject({ newPart: undefined });
+  });
 });
 
 describe('coming back after a reload', () => {
@@ -167,10 +196,10 @@ describe('when lives run out', () => {
     expect(drive()).toMatchObject({ startCheckpoint: 0, lives: { left: LIVES }, notice: `${LIVES} explosions! Back to the start.` });
   });
 
-  it('the boss stays as hurt as we left it, alone or together', () => {
-    begin({ together: false });
+  it.each([[BOSS, 'Clankosaurus'], ['big-grudge', 'Big Grudge']] as const)('the boss of %s stays as hurt as we left it, and we are told so', (level, name) => {
+    begin({ level, together: false });
     drive().lives!.onGone(0.4);
-    expect(drive()).toMatchObject({ bossLeft: 0.4, notice: `${LIVES} explosions! Back to the start. Clankosaurus is still hurt!` });
+    expect(drive()).toMatchObject({ bossLeft: 0.4, notice: `${LIVES} explosions! Back to the start. ${name} is still hurt!` });
     // Again by choice: whole.
     drive().onRestart!();
     expect(drive().bossLeft).toBe(1);

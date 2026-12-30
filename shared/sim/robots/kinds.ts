@@ -88,6 +88,8 @@ export const ZIPBUG = {
   bite: 15,
   /** Moving faster than this towards a Zipbug squashes it. */
   squashSpeed: 2,
+  /** A monster wheel only has to be rolling, and gets no bite. */
+  monsterSquashSpeed: 0.3,
   cooldown: 0.7,
   recoilSpeed: 4,
   recoilSeconds: 0.4,

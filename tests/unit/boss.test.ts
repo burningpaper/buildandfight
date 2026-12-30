@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { ARENA_DIP, CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import type { LevelData } from '../../shared/level/types.ts';
-import { BOSS, CHARGE, CORE_ID, POUNCE, SHIELD_ID, SPIT, STOMP, SWEEP, WARNING, isMending, type BossAttack } from '../../shared/sim/boss/index.ts';
+import { BOSS, CHARGE, CORE_ID, POUNCE, SHIELD_ID, SPIT, STOMP, SWEEP, WARNING, isMending } from '../../shared/sim/boss/index.ts';
 import { ExploreRun, LIVES, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
@@ -31,7 +31,7 @@ function waitingAt(build: Build, x: number, height = 0): ExploreRun {
 const hover = (run: ExploreRun, height: number): RunControls => ({ ...NO_CONTROLS, ...fly(run.car.rotor !== null && run.car.rotor.heightAboveGround() < height) });
 
 /** Makes the boss do one attack, and says how much it hurt. */
-function attacked(run: ExploreRun, attack: BossAttack, play: (run: ExploreRun) => RunControls = () => NO_CONTROLS): { hurt: number; events: ExploreEvent[] } {
+function attacked(run: ExploreRun, attack: keyof typeof WARNING, play: (run: ExploreRun) => RunControls = () => NO_CONTROLS): { hurt: number; events: ExploreEvent[] } {
   const { state } = run.boss!;
   const { x, y } = run.car.pose();
   Object.assign(state, { phase: 'warning', attack, timer: 0, facing: attack === 'sweep' ? 1 : -1, aim: attack === 'spit' ? { x, y } : null });

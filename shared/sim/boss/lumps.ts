@@ -32,7 +32,7 @@ export function throwLumps(from: { x: number; y: number }, at: { x: number; y: n
 export type LumpLanding = { type: 'lumpLanded'; x: number; y: number; hit: boolean };
 
 /** Moves every lump a step. One that touches a car, or lands beside it, hurts it. */
-export function moveLumps(lumps: Lump[], dt: number, world: World, preys: readonly Prey[]): LumpLanding[] {
+export function moveLumps(lumps: Lump[], dt: number, world: World, preys: readonly Prey[], damage: number = SPIT.damage): LumpLanding[] {
   const landings: LumpLanding[] = [];
   for (let i = lumps.length - 1; i >= 0; i--) {
     const lump = lumps[i]!;
@@ -46,7 +46,7 @@ export function moveLumps(lumps: Lump[], dt: number, world: World, preys: readon
     if (!hit && !landed && lump.age < SPIT.lifeSeconds) continue;
     // Each device decides whether its own car is hit, as with bullets.
     if (hit && !hit.remote) {
-      hit.hurt({ amount: SPIT.damage, from: { x: lump.x - lump.vx, y: lump.y - lump.vy }, shieldBlocks: false });
+      hit.hurt({ amount: damage, from: { x: lump.x - lump.vx, y: lump.y - lump.vy }, shieldBlocks: false });
     }
     lumps.splice(i, 1);
     landings.push({ type: 'lumpLanded', x: lump.x, y: lump.y, hit: hit !== undefined });

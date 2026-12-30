@@ -204,31 +204,57 @@ From the design canvas, "4. Second boss: Big Grudge" (project/BossTruck.dc.html)
 ## Stage 109: Room for two bosses
 Goal: The game stops assuming the only boss is Clankosaurus: the fight, its messages, the health bar, the win card and the map ask which boss it is. What every boss shares (health, mending, staying hurt, following another device) is in one place.
 Success Criteria: Nothing changes to play. Every Clankosaurus test passes as it is, and his fights last as long as before.
-Status: Not Started
+Status: Complete
 
 ## Stage 110: The stadium
 Goal: A dirt arena with the design's crowd, stands, floodlights, adverts, stacked tyres and squashed cars. Its own stop on the map, beside the road, without a number, so no other level changes its number. Finishing Deep Sea or Giant's Playroom opens it, for anyone who already has as well.
 Success Criteria: Looks like the design on every screen size. Runs as smoothly as the other levels. Everything open today stays open. The squashed cars can be driven over by every body and nobody gets stuck.
-Status: Not Started
+Status: Complete
 
 ## Stage 111: Big Grudge himself
 Goal: The truck from the design, moving: turning wheels, tyres that go flat, snapping jaw, flaming exhausts, a red engine that glows when it can be hurt, and a big finish when he's beaten.
 Success Criteria: Matches the design side by side. Each attack's warning can be told from the others. Reduce Motion is respected.
-Status: Not Started
+Status: Complete
 
 ## Stage 112: The fight
 Goal: Pop a tyre, with a gun or much faster with a drill or saw, and he slumps: the red engine can be hurt until he pumps it up again. Five attacks, each with a warning: a charge that stuns him if he hits the wall, a jump, thrown dirt, a snapping jaw close up, and exhaust fire at anyone above him. The last works on helicopters only.
 Success Criteria: Tests for every attack and how to dodge it, alone and with two and three players, and for a reload. Every body can win with starter parts. Standing still, hanging back or hovering doesn't win. Skilled simulated players take less time, or fewer goes, than against Clankosaurus; clumsy ones still win in the end.
-Status: Not Started
+Status: Complete
 
 ## Stage 113: Monster wheels
 Goal: Everyone in the fight wins them when he falls, and they're saved to each player. Bigger than any other wheel: they roll over rocks, logs and gaps that stop a normal car, and squash Zipbugs. Heavier and slower to get going.
 Success Criteria: Winning gives them once, and the garage has them. Every level can still be finished with them, no level can be rushed with them, and nothing gets stuck. Starting over takes them away.
-Status: Not Started
+Status: Complete
 
 ## Stage 114: All together
 Goal: Join it up, set how hard he is, and check it on every screen.
-Success Criteria: All unit and browser tests pass. A release note says what's new.
+Success Criteria: All unit and browser tests pass. Every vehicle, the tallest included, fits through every low place in every level. A release note says what's new.
+Status: Complete
+
+---
+
+# Milestone 27: Named players (approved 2026-12-30)
+
+Saves belong to a person, not to a slot. Today "Player 1" on any device is the same save, so children share what they find without meaning to. A game still holds three at most: any three. Starts once Milestone 26 is finished.
+
+## Stage 115: A save for each person
+Goal: The server keeps any number of players, one small file each, with an id of its own that never changes when the name does. Today's three saves become the first three players, with everything they've found. Create, rename, start again and delete; deleting keeps a copy.
+Success Criteria: The three real saves (tried on copies) come through with nothing lost, and running it twice changes nothing. Every save is backed up before it is first changed. Ids and names from a device are checked, and no id can reach a file outside the saves folder. There's a limit on how many players can be made.
+Status: Not Started
+
+## Stage 116: Seats in a game
+Goal: Joining gives you one of three seats. Colour comes from the player's favourite; if it's taken, whoever joined second gets a spare one for that game. A player who is already playing on another device can't be picked, and the screen says so; reloading or losing Wi-Fi on the same device still gets you straight back in.
+Success Criteria: Any three of many players can play together, and every test for two and three players passes. Two devices can't use one save at once. Nobody is locked out by a device that went to sleep.
+Status: Not Started
+
+## Stage 117: Who's playing?
+Goal: The start screen has a drop-down list of names, with "New player" last: type a name, pick a favourite colour, go. Each device remembers who played last. Rename, delete and "Start the whole game again" work from the list, for one player or everybody.
+Success Criteria: Works by touch, keyboard and screen reader on every screen size, with one player or twenty. Deleting asks first. Two players can't have the same name.
+Status: Not Started
+
+## Stage 118: All together
+Goal: Move the family's saves over, and check it all on several devices at once.
+Success Criteria: All unit and browser tests pass. A release note says what's new and what to do first.
 Status: Not Started
 
 ---
@@ -262,3 +288,5 @@ Status: Not Started
 25. **The helicopter stays where it's left (2026-12-30).** Lift takes it up, Down takes it down, and with neither it keeps its height, so nobody has to hold a button all level.
 26. **Version numbers (2026-12-30).** A release's number is how many commits Git has up to it (`git rev-list --count`). Commit the release first, then add its note to `client/releases/index.html` in a commit of its own, so numbers skip.
 27. **Every tap fires (2026-12-30).** Taps never wait for the gun. Full-strength taps would have let 8 to 10 levels of 11 be rushed and the rocket launcher beat Clankosaurus in 12 seconds, so a shot is as strong as its gun has recharged. The new guns gain the most from tapping (1.2 times holding).
+28. **Big Grudge (2026-12-30).** A side stop without a number, opened by Deep Sea or Giant's Playroom. A little easier than Clankosaurus, and he stays hurt when lives run out. Everyone in the fight wins monster wheels, once. A car stood on its nose now turns back over by itself, in every level.
+29. **Named players (2026-12-30).** Progress belongs to a named person, picked from a list, and three can play together. A player already playing on another device can't be picked. Each has a favourite colour; a clash gives the second to join a spare one for that game. No passwords. Saves stay as files on the Mac: a database only if the game goes on the internet. What is already mixed together in the old saves stays together.

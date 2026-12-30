@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { MOUNTS, cabinRoofPoint, placePart } from '../../shared/mounts.ts';
 import { MOUNT_IDS, PART_IDS } from '../../shared/parts.ts';
 import { LEVELS } from '../../shared/level/levels.ts';
+import { defaultTuning } from '../../shared/tuning.ts';
 
 const art = (...p: string[]) => path.resolve(import.meta.dirname, '../../art', ...p);
 
 /** Parts the design paints in the player's colour; the rest are fixed metal colours. */
-const PLAYER_COLOURED = ['cabin', 'wheel', 'engine', 'cannon', 'wing', 'shield'];
+const PLAYER_COLOURED = ['cabin', 'wheel', 'monster', 'engine', 'cannon', 'wing', 'shield'];
 
 /** What the walking robot is drawn from (client/src/render/walkerLegs.ts). */
 const WALKER_PIECES = ['walker-hull', 'walker-dome', 'walker-thigh', 'walker-shin', 'walker-foot'];
@@ -39,6 +40,23 @@ describe('art files', () => {
       expect(readFileSync(art('world', 'boss.svg'), 'utf8')).toContain(`<g id="${group}">`);
     },
   );
+
+  it.each(['chassis', 'pipes', 'flameBack', 'flameFront', 'body', 'eyes', 'horns', 'spikes', 'flag', 'engine', 'core', 'head', 'jawUpper', 'jawLower', 'wheelFront', 'wheelBack'])(
+    'Big Grudge has a movable %s group',
+    (group) => {
+      expect(readFileSync(art('world', 'grudge.svg'), 'utf8')).toContain(`<g id="${group}" `);
+    },
+  );
+
+  it.each(['flat', 'rim', 'wear1', 'wear2', 'wear3', 'ram', 'gullet'])('his flat tyre has a %s group', (group) => {
+    expect(readFileSync(art('world', 'grudge-tyre.svg'), 'utf8')).toContain(`<g id="${group}" `);
+  });
+
+  it.each(['grudge', 'grudge-tyre'])('%s.svg is self-contained, with nothing that runs', (name) => {
+    const svg = readFileSync(art('world', `${name}.svg`), 'utf8');
+    expect(svg).not.toMatch(/href=|url\((?!#)|<script|\son\w+=|style=/);
+    for (const [, id] of svg.matchAll(/url\(#([a-z]+)\)/g)) expect(svg).toContain(`id="${id}"`);
+  });
 });
 
 /** Every piece the robot rigs (client/src/render/robotRig.ts) build robots from. */
@@ -108,9 +126,31 @@ describe('mounts.json', () => {
   });
 });
 
+describe('the monster wheel', () => {
+  it('is drawn at the size it rolls at, knobs and all', () => {
+    const svg = readFileSync(art('parts', 'monster.svg'), 'utf8');
+    const { w, h } = MOUNTS.parts.monster!;
+    expect(svg).toContain(`viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"`);
+    // Drawn at 0.8: the knobs' ends are 115 out, and touch the ground.
+    expect(svg).toContain(`translate(${w / 2} ${h / 2}) scale(0.8)`);
+    expect(svg).toContain('M-15 -92L-19 -115H11L17 -92Z');
+    expect(defaultTuning().monsterRadiusM * 160).toBeCloseTo(115 * 0.8);
+  });
+});
+
 describe('prize pictures on the level map', () => {
   it.each(LEVELS.map((l) => [l.name, l.prizeArt]))('%s has its prize picture', (_name, prize) => {
     const svg = readFileSync(art('prizes', `${prize}.svg`), 'utf8');
     expect(svg).toMatch(/^<svg [^>]*viewBox="/);
+  });
+
+  it("Big Grudge's face is his own, the size of Clankosaurus's, and its ids can't clash", () => {
+    const [grudge, clankosaurus] = ['grudge', 'boss'].map((name) => readFileSync(art('prizes', `${name}.svg`), 'utf8'));
+    const viewBox = (svg: string) => svg.match(/viewBox="([^"]+)"/)?.[1];
+    expect(viewBox(grudge!)).toBe(viewBox(clankosaurus!));
+    expect(grudge).not.toMatch(/href=|url\((?!#)/);
+    const ids = [...grudge!.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    for (const id of ids) expect(id).toMatch(/^grudge/);
+    for (const [, id] of grudge!.matchAll(/url\(#([^)]+)\)/g)) expect(ids).toContain(id);
   });
 });

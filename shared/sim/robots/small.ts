@@ -2,7 +2,8 @@
  * The two small robots.
  *
  * - Zipbug: zooms at the car in a swarm. A car driving at it squashes it; a
- *   slow or stopped car gets bitten.
+ *   slow or stopped car gets bitten. A monster wheel rolls over it at any
+ *   speed, and isn't bitten.
  * - Buzzbolt: follows the car, hovering just ahead of it, glows, then fires
  *   a burst of four quick shots down at it. A hop into it, or a shell,
  *   finishes it. It climbs after a helicopter, and fires down on that too.
@@ -12,7 +13,7 @@ import { ANTI_AIR, BUZZBOLT, ROBOTS, ZIPBUG } from './kinds.ts';
 import { FIGHTING } from './fighting.ts';
 import { leadTarget, makeBullet } from './bullets.ts';
 import { rollAlong } from './ground.ts';
-import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Robot } from './types.ts';
+import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, rollsOver, type BrainContext, type Robot } from './types.ts';
 
 export function zipbug(robot: Robot, ctx: BrainContext): void {
   const { prey, dt, world } = ctx;
@@ -32,11 +33,13 @@ export function zipbug(robot: Robot, ctx: BrainContext): void {
     rollAlong(world, robot, robot.facing * Math.min(speed * dt, Math.max(gap, 0) + 0.01), ZIPBUG.maxStepUp, ZIPBUG.maxDrop);
     return;
   }
-  const towardIt = (robot.x - prey.x) * prey.vx > 0 && Math.abs(prey.vx) > ZIPBUG.squashSpeed;
+  const underMonsterWheel = rollsOver(prey, robot.x);
+  const squashSpeed = underMonsterWheel ? ZIPBUG.monsterSquashSpeed : ZIPBUG.squashSpeed;
+  const towardIt = (robot.x - prey.x) * prey.vx > 0 && Math.abs(prey.vx) > squashSpeed;
   if (towardIt) {
-    // Squashed, but it gets a bite in on the way under.
+    // Squashed. Under an ordinary wheel it gets a bite in on the way.
     ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'squash', x: robot.x, y: robot.y });
-    if (ctx.mayBite()) prey.hurt({ amount: ZIPBUG.bite, from: { x: robot.x, y: robot.y + 0.3 }, shieldBlocks: false });
+    if (!underMonsterWheel && ctx.mayBite()) prey.hurt({ amount: ZIPBUG.bite, from: { x: robot.x, y: robot.y + 0.3 }, shieldBlocks: false });
     ctx.damage(robot, robot.health);
     return;
   }

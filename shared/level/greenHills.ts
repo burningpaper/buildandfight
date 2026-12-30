@@ -136,7 +136,8 @@ function buildGreenHills() {
   // The cave, with the hardest chest; the Rumbleball rolls down the exit ramp.
   const hole = cave(b, { rockId: 'cave-rocks', chest: { id: 'cave-step', part: HARDEST_CHEST_PART } });
   // Everyone jumps down past it: it's behind them, in the hollow under the road.
-  b.cache({ id: 'under-the-road', piece: 'laser-1', x: hole.shelfX[1] + 0.9, y: hole.exitPit });
+  const [cacheX, cacheY] = hole.pastStep(0.9);
+  b.cache({ id: 'under-the-road', piece: 'laser-1', x: cacheX, y: cacheY });
   b.robotAt({ id: 'rumbleball-pit', kind: 'rumbleball', x: hole.exitRamp + 12.4, y: hole.exitPit + 5 });
 
   // After the cave: a breather, then the last gauntlet.

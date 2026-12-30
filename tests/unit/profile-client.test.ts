@@ -5,6 +5,7 @@ import { ProfileClient } from '../../client/src/net/profileClient.ts';
 import { RoomClient } from '../../client/src/net/roomClient.ts';
 import type { Build } from '../../shared/build.ts';
 import { defaultProfile } from '../../shared/profile.ts';
+import type { ServerMessage } from '../../shared/protocol.ts';
 import { FakeSocket } from '../support/fakeSocket.ts';
 
 const saved = defaultProfile('p1');
@@ -40,6 +41,31 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("a boss's prize", () => {
+  const collection = { foundParts: ['monster'], openedChests: [], foundPieces: [], finishedLevels: ['big-grudge'] } as const;
+  const says = (extra: object) => FakeSocket.newest.says({ t: 'collection', collection, found: null, chestId: null, ...extra } as unknown as ServerMessage);
+
+  it('waits to be told once, and is owned at once', () => {
+    says({ found: 'monster', wonIn: 'big-grudge' });
+    expect(player.owned().has('monster')).toBe(true);
+    expect(player.takeUntoldPrize()).toBe('monster');
+    expect(player.takeUntoldPrize()).toBeNull();
+  });
+
+  it("isn't told again for beating him again, nor for a weapon just built", () => {
+    says({});
+    says({ found: 'laser' });
+    expect(player.takeUntoldPrize()).toBeNull();
+  });
+
+  it('is forgotten when the whole game is started again', () => {
+    says({ found: 'monster', wonIn: 'big-grudge' });
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, startedAt: 1_700_000_000_000 } });
+    expect(player.takeUntoldPrize()).toBeNull();
+    expect(player.owned().has('monster')).toBe(false);
+  });
 });
 
 describe('a build', () => {

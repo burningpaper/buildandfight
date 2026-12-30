@@ -2,6 +2,7 @@
  * The levels that have been built, by id. A level on the map with no entry
  * here says "Coming soon". Adding a level is adding it to this list.
  */
+import { BIG_GRUDGE_STADIUM } from './bigGrudge.ts';
 import { CLOUD_ISLANDS } from './cloudIslands.ts';
 import { DEEP_SEA } from './deepSea.ts';
 import { DINO_VOLCANO } from './dinoVolcano.ts';
@@ -17,11 +18,11 @@ import { WHISPERING_WOODS } from './whisperingWoods.ts';
 import type { LevelId } from './levels.ts';
 import type { LevelData } from './types.ts';
 
-const BUILT: readonly LevelData[] = [GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, TRAIN_YARD, DEEP_SEA, GIANTS_PLAYROOM, SKYSCRAPER_SITE, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO, CLANKOSAURUS_ARENA];
+const BUILT: readonly LevelData[] = [GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, TRAIN_YARD, DEEP_SEA, GIANTS_PLAYROOM, SKYSCRAPER_SITE, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO, CLANKOSAURUS_ARENA, BIG_GRUDGE_STADIUM];
 
 export const LEVEL_DATA: ReadonlyMap<LevelId, LevelData> = new Map(BUILT.map((level) => [level.id, level]));
 
-/** The levels to drive through, without the boss's arena. */
+/** The levels to drive through, without the bosses' arenas. */
 export const LONG_LEVELS: readonly LevelData[] = BUILT.filter((level) => !level.boss);
 
 export function isBuilt(id: LevelId): boolean {

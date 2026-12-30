@@ -5,6 +5,7 @@
  */
 import { FIRST_LEVEL, levelInfo, type LevelId } from '../../../shared/level/levels.ts';
 import { levelData } from '../../../shared/level/registry.ts';
+import { BOSS_WORDS } from '../../../shared/names.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { WeaponId } from '../../../shared/pieces.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
@@ -36,7 +37,6 @@ export interface Restart {
 }
 
 const OWN_LIVES_GONE = `${LIVES} explosions! Back to the start.`;
-const BOSS_STILL_HURT = ' Clankosaurus is still hurt!';
 
 /** How long "Sam picked Dusty Dunes!" shows before the drive starts. */
 const PICK_NOTICE_MS = 1100;
@@ -153,6 +153,9 @@ export class Journey {
   private showGarage(id: ProfileId, { newPart, workbench }: { newPart?: PrizeId; workbench?: WeaponId } = {}): void {
     const { app } = this;
     const player = app.choosePlayer(id);
+    // Back here before they could be told what the boss gave them: it's marked New!.
+    const prize = player.takeUntoldPrize();
+    newPart ??= prize ?? undefined;
     if (!app.room.room) {
       this.show(
         () =>
@@ -326,6 +329,7 @@ export class Journey {
       },
       onFight: (record) => player.recordFight(record),
       together: app.room.room ? app.room : undefined,
+      takeUntoldPrize: () => player.takeUntoldPrize(),
       onFitNow: (part) => leave(() => this.showGarage(player.id, { newPart: part }))(),
       onGarage: leave(() => this.showGarage(player.id)),
       onMap: leave(() => this.showMap(player.id)),
@@ -369,7 +373,8 @@ export class Journey {
   /** A fresh drive from the first flag. The boss is whole again, unless an earlier go at it still counts. */
   private restartDrive(level: LevelId, notice?: string, bossLeft = 1): void {
     this.progress.startAfresh(this.app.requirePlayer().id, level);
-    this.showDrive(notice && bossLeft < 1 ? notice + BOSS_STILL_HURT : notice, bossLeft);
+    const { boss } = levelData(level);
+    this.showDrive(notice && boss && bossLeft < 1 ? `${notice} ${BOSS_WORDS[boss.kind].stillHurt}` : notice, bossLeft);
   }
 
   /** Someone's lives ran out, so everyone goes back to the start, wherever they are. */

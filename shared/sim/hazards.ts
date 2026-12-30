@@ -22,7 +22,7 @@
  *
  * - A log rumbles on its slope, then rolls down at you. Hop it, shoot it (one
  *   shell is enough) or saw it. Take it on the nose and it hurts a little and
- *   pushes you back.
+ *   pushes you back. A monster wheel rolls right over it.
  *
  * Everything comes back after a respawn (`reset`), so the slide and the
  * overhang are as dangerous the second time.
@@ -33,7 +33,7 @@ import type { World } from 'planck';
 import type { LevelData, LevelIcicle, LevelLog, LevelMeteor, LevelSnowball } from '../level/types.ts';
 import { groundBelow } from './physicsWorld.ts';
 import type { Target } from './turrets.ts';
-import type { Box, Prey } from './robots/index.ts';
+import { rollsOver, type Box, type Prey } from './robots/index.ts';
 
 export const SNOWBALL = {
   radius: 1.6,
@@ -314,6 +314,7 @@ export class Hazards {
       log.y = this.centreAt(log.x, log.y - LOG.radius, LOG.radius);
     }
     if (prey.alive() && this.logReaches(log, prey)) {
+      if (rollsOver(prey, log.x)) return this.breakLog(log, false, events);
       prey.hurt({ amount: LOG.damage, from: { x: log.x, y: log.y }, shieldBlocks: false });
       prey.shove(log.way * LOG.shove, LOG.shoveUp);
       this.breakLog(log, true, events);

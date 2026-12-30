@@ -1,11 +1,17 @@
-/** Simple players for the Clankosaurus fight: one that just shoots, and one that reads the warnings. */
+/** Simple players for a boss fight: one that just shoots, and one that reads the warnings. */
+import { STADIUM_PIT } from '../../shared/level/bigGrudge.ts';
 import { ARENA_DIP } from '../../shared/level/clankosaurus.ts';
-import { SPIT, WARNING } from '../../shared/sim/boss/index.ts';
+import { SPIT, type BossKind } from '../../shared/sim/boss/index.ts';
 import type { ExploreRun, RunControls } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { fly } from './pilots.ts';
 
-const DIP_MIDDLE = (ARENA_DIP.floor + ARENA_DIP.floorEnd) / 2;
+/** The place to hide in each arena, and how far left and right of it there's room to dodge. */
+const HIDING: Record<BossKind, { start: number; middle: number; from: number; to: number }> = {
+  clankosaurus: { start: ARENA_DIP.start, middle: (ARENA_DIP.floor + ARENA_DIP.floorEnd) / 2, from: -6, to: 19 },
+  'big-grudge': { start: STADIUM_PIT.start, middle: (STADIUM_PIT.floor + STADIUM_PIT.floorEnd) / 2, from: -7, to: 20 },
+};
+const hiding = (run: ExploreRun) => HIDING[run.boss!.spec.kind];
 
 /** Drives towards x and stops about there, braking in time. */
 function goTo(run: ExploreRun, x: number, slack = 0.7): Partial<RunControls> {
@@ -20,7 +26,7 @@ function flyAt(run: ExploreRun, height: number): Partial<RunControls> {
 }
 
 /** Parks where it can see the core, and shoots. Never dodges. */
-export const stander = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, fire: true, ...goTo(run, 12.5), ...flyAt(run, 2) });
+export const stander = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, fire: true, ...goTo(run, hiding(run).middle + 1), ...flyAt(run, 2) });
 
 /** Hangs back at the far end, and shoots: how the first players beat it (2026-12-29). */
 export const hangBack = (run: ExploreRun): RunControls => ({ ...NO_CONTROLS, fire: true, ...goTo(run, 2), ...flyAt(run, 2) });
@@ -39,9 +45,10 @@ function landings(run: ExploreRun): number[] {
 /** The nearest patch of ground with no scrap coming down on it. */
 function clearPatch(run: ExploreRun): number {
   const { x } = run.car.pose();
+  const { from, to } = hiding(run);
   const spots = landings(run);
   const worth = (at: number) => Math.min(5, ...spots.map((spot) => Math.abs(spot - at))) * 3 - Math.abs(at - x);
-  return Array.from({ length: 25 }, (_, i) => Math.max(-6, Math.min(19, x + i - 12))).reduce((best, at) => (worth(at) > worth(best) ? at : best));
+  return Array.from({ length: 25 }, (_, i) => Math.max(from, Math.min(to, x + i - 12))).reduce((best, at) => (worth(at) > worth(best) ? at : best));
 }
 
 /** Shoots, and does what each warning says. */
@@ -49,16 +56,19 @@ export function dodger(run: ExploreRun): RunControls {
   const boss = run.boss!;
   const { x } = run.car.pose();
   const { phase, attack } = boss.state;
+  const { start, middle } = hiding(run);
   const busy = phase === 'warning' || phase === 'attacking';
   const base = { ...NO_CONTROLS, fire: true };
-  if (busy && attack === 'charge') return { ...base, ...(run.car.rotor ? { lift: true } : goTo(run, DIP_MIDDLE)) };
-  if (busy && (attack === 'stomp' || attack === 'sweep')) return { ...base, ...goTo(run, Math.min(x, DIP_MIDDLE)), ...flyAt(run, 6) };
-  if (busy && attack === 'pounce') return { ...base, ...goTo(run, x < ARENA_DIP.start - 6 ? x - 6 : DIP_MIDDLE), ...flyAt(run, 7) };
+  if (busy && attack === 'charge') return { ...base, ...(run.car.rotor ? { lift: true } : goTo(run, middle)) };
+  if (busy && (attack === 'stomp' || attack === 'sweep' || attack === 'snap')) return { ...base, ...goTo(run, Math.min(x, middle)), ...flyAt(run, 6) };
+  // Out from over its fire, whichever way is shorter.
+  if (busy && attack === 'flame') return { ...base, ...goTo(run, x < boss.state.x ? x - 6 : x + 6), ...flyAt(run, 7) };
+  if (busy && attack === 'pounce') return { ...base, ...goTo(run, x < start - 6 ? x - 6 : middle), ...flyAt(run, 7) };
   // It aims where you're going until just before it spits. Hold still until then, and go.
-  const tracking = attack === 'spit' && WARNING.spit - boss.state.timer > SPIT.lockSeconds;
+  const tracking = attack === 'spit' && boss.spec.warning.spit! - boss.state.timer > SPIT.lockSeconds;
   if (tracking && boss.lumps.length === 0) return { ...base, ...flyAt(run, 2) };
   if (attack === 'spit' || boss.lumps.length > 0) return { ...base, ...goTo(run, clearPatch(run), 0.3), ...flyAt(run, 2) };
-  return { ...base, ...goTo(run, DIP_MIDDLE), ...flyAt(run, 2) };
+  return { ...base, ...goTo(run, middle), ...flyAt(run, 2) };
 }
 
 export interface FightResult {

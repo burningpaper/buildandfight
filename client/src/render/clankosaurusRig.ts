@@ -10,14 +10,15 @@
  * With Reduce Motion on it still takes up every warning pose, since those are
  * how you know what's coming, but it doesn't breathe, sway or shake.
  */
-import { Container, Sprite, type Texture } from 'pixi.js';
+import { Container, type Sprite, type Texture } from 'pixi.js';
 import { BOSS_ART, CHARGE, POUNCE, SWEEP, WARNING, type BossState } from '../../../shared/sim/boss/index.ts';
 import bossSvg from '../../../art/world/boss.svg?raw';
 import shieldSvg from '../../../art/world/boss-shield.svg?raw';
-import { BOSS_TEXTURE_SCALE, rasterise } from './textures.ts';
+import type { BossPuppet } from './bossLook.ts';
+import { brokenOff, cutOut, ease, hang, pieceLoader, type PieceCut } from './bossPieces.ts';
+import { BOSS_TEXTURE_SCALE } from './textures.ts';
 import type { CarPiece } from './vehicleView.ts';
 
-/** Each piece: the svg groups in it, the part of the drawing it covers, and the joint it turns round. */
 const PIECES = {
   tail: { groups: ['tail'], box: [394, 124, 208, 250], joint: [420, 305] },
   spikes: { groups: ['spikes'], box: [212, 92, 212, 102], joint: [295, 270] },
@@ -32,50 +33,29 @@ const PIECES = {
   crack1: { groups: ['crack-1'], box: [266, 208, 128, 128], joint: [330, 272] },
   crack2: { groups: ['crack-2'], box: [266, 208, 128, 128], joint: [330, 272] },
   crack3: { groups: ['crack-3'], box: [266, 208, 128, 128], joint: [330, 272] },
-} as const;
+} as const satisfies Record<string, PieceCut>;
 type PieceName = keyof typeof PIECES;
 const NAMES = Object.keys(PIECES) as PieceName[];
 
-export type BossTextures = Record<PieceName, Texture>;
+export type ClankosaurusTextures = Record<PieceName, Texture>;
 
-/** One piece as an svg of its own, with the drawing's gradients. */
+/** Every crack is a path in one group: this leaves only one of them. */
+const onlyCrack = (name: string) => (drawing: Element) => {
+  for (const path of [...drawing.querySelectorAll('#cracks > path')]) if (path.getAttribute('class') !== name) path.remove();
+};
+
 function pieceSvg(name: PieceName): string {
-  const source = name === 'shield' || name.startsWith('crack') ? shieldSvg : bossSvg;
-  const drawing = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
-  const wanted = new Set<string>(PIECES[name].groups);
-  const pathClass = [...wanted].find((group) => group.startsWith('crack-'));
-  for (const child of [...drawing.children]) {
-    if (child.tagName === 'defs' || wanted.has(child.id)) continue;
-    if (pathClass && child.id === 'cracks') {
-      for (const path of [...child.children]) if (path.getAttribute('class') !== pathClass) path.remove();
-      continue;
-    }
-    child.remove();
-  }
-  const [x, y, w, h] = PIECES[name].box;
-  drawing.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
-  drawing.setAttribute('width', String(w));
-  drawing.setAttribute('height', String(h));
-  return new XMLSerializer().serializeToString(drawing);
+  const { box, joint, groups: [group] } = PIECES[name];
+  if (group.startsWith('crack-')) return cutOut(shieldSvg, { groups: ['cracks'], box, joint }, onlyCrack(group));
+  return cutOut(name === 'shield' ? shieldSvg : bossSvg, PIECES[name]);
 }
 
-let loading: Promise<BossTextures> | null = null;
+/** His pieces as textures. Only his arena asks for them. */
+export const clankosaurusTextures = pieceLoader(NAMES, pieceSvg);
 
-/** The boss's pieces as textures. Only the arena asks for them. */
-export function bossTextures(): Promise<BossTextures> {
-  loading ??= Promise.all(NAMES.map(async (name) => [name, await rasterise(pieceSvg(name), BOSS_TEXTURE_SCALE)] as const))
-    .then((entries) => Object.fromEntries(entries) as BossTextures)
-    .catch((error: unknown) => {
-      loading = null;
-      throw new Error('could not load the boss', { cause: error });
-    });
-  return loading;
-}
-
-const ease = (t: number) => t * t * (3 - 2 * t);
 const FLASH = 0xff9a8a;
 
-export class BossRig {
+export class ClankosaurusRig implements BossPuppet {
   readonly root = new Container();
   private readonly sprites: Record<PieceName, Sprite>;
   /** The head and its jaw nod together. */
@@ -84,8 +64,8 @@ export class BossRig {
   /** 1 when the shield is on, 0 when it has dropped away. */
   private shieldOn = 1;
 
-  constructor(textures: BossTextures) {
-    this.sprites = Object.fromEntries(NAMES.map((name) => [name, this.piece(name, textures[name])])) as Record<PieceName, Sprite>;
+  constructor(textures: ClankosaurusTextures) {
+    this.sprites = Object.fromEntries(NAMES.map((name) => [name, hang(PIECES[name], textures[name])])) as Record<PieceName, Sprite>;
     const { tail, spikes, legBack, body, legFront, jaw, head, arm, core, shield, crack1, crack2, crack3 } = this.sprites;
     const [nx, ny] = PIECES.head.joint;
     this.neck.pivot.set(nx, ny);
@@ -93,15 +73,6 @@ export class BossRig {
     this.neck.addChild(jaw, head);
     this.root.addChild(tail, spikes, legBack, body, legFront, this.neck, arm, core, shield, crack1, crack2, crack3);
     this.root.pivot.set(BOSS_ART.middle, BOSS_ART.height);
-  }
-
-  private piece(name: PieceName, texture: Texture): Sprite {
-    const { box, joint } = PIECES[name];
-    const sprite = new Sprite(texture);
-    sprite.anchor.set((joint[0] - box[0]) / box[2], (joint[1] - box[1]) / box[3]);
-    sprite.position.set(joint[0], joint[1]);
-    sprite.scale.set(1 / BOSS_TEXTURE_SCALE);
-    return sprite;
   }
 
   /** The shield or the core was hit: it flashes. */
@@ -233,23 +204,7 @@ export class BossRig {
     core.tint = body.tint = this.flashes.core > 0 ? FLASH : 0xffffff;
   }
 
-  /** Every piece as it stands, to be thrown about when it's beaten. */
   pieces(): CarPiece[] {
-    const layer = this.root.parent;
-    if (!layer) return [];
-    const mirrored = Math.sign(this.root.scale.x);
-    return NAMES.filter((name) => !name.startsWith('crack') && name !== 'shield').map((name) => {
-      const sprite = this.sprites[name];
-      const at = layer.toLocal(sprite.parent!.toGlobal(sprite.position));
-      return {
-        texture: sprite.texture,
-        anchor: { x: sprite.anchor.x, y: sprite.anchor.y },
-        x: at.x,
-        y: at.y,
-        rotation: sprite.rotation * mirrored,
-        scaleX: sprite.scale.x * this.root.scale.x,
-        scaleY: sprite.scale.y * this.root.scale.y,
-      };
-    });
+    return brokenOff(this.root, NAMES.filter((name) => !name.startsWith('crack') && name !== 'shield').map((name) => this.sprites[name]));
   }
 }

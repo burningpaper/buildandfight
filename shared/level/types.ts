@@ -1,4 +1,5 @@
 /** The shape of a level, as data: every level is built from these. Metres, x right, y up. */
+import type { BossKind } from '../sim/boss/spec.ts';
 import type { PrizeId } from '../parts.ts';
 import type { PieceId } from '../pieces.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
@@ -334,6 +335,7 @@ export interface LevelPhysics {
 
 /** The boss of an arena: where its feet are, and where its charge ends, at the far wall. */
 export interface LevelBoss {
+  kind: BossKind;
   x: number;
   y: number;
   chargeTo: number;
@@ -341,6 +343,16 @@ export interface LevelBoss {
   chargeBackTo: number;
   /** The flat stretches it paces on and lands on, each from one x to another. */
   flats: readonly (readonly [number, number])[];
+  /** What everyone in the fight wins when it falls, the first time. */
+  prize?: PrizeId;
+}
+
+/** A squashed car on the stadium floor: `x` is its middle, `y` the floor. The ground itself goes over it. */
+export interface LevelWreck {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface LevelData {
@@ -407,4 +419,6 @@ export interface LevelData {
   /** Segments allowed to be steeper than 25°: the faces of walls, steps and edges. */
   walls: [GroundPoint, GroundPoint][];
   bounds: { left: number; right: number; bottom: number };
+  /** Squashed cars to draw, in Big Grudge's stadium. */
+  wrecks?: readonly LevelWreck[];
 }

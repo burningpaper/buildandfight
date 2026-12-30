@@ -21,7 +21,7 @@ const DIP = { start: 5, floor: 9.2, floorEnd: 13.8, end: 18, depth: 1.85 } as co
 /** Room above a standing boss for a helicopter to fly over it. */
 const CEILING_M = 8;
 
-const BOSS_PLACE: LevelBoss = { x: 26, y: 0, chargeTo: LEFT + 3.5, chargeBackTo: RIGHT - 3.5, flats: [[LEFT + 3.5, 3], [19.5, 26]] };
+const BOSS_PLACE: LevelBoss = { kind: 'clankosaurus', x: 26, y: 0, chargeTo: LEFT + 3.5, chargeBackTo: RIGHT - 3.5, flats: [[LEFT + 3.5, 3], [19.5, 26]] };
 
 function buildArena(): LevelData {
   const b = new LevelBuilder('clankosaurus', LEFT, 0, 'rock', 20);

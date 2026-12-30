@@ -59,7 +59,7 @@ test.beforeEach(({ baseURL }) => startingBuild(baseURL!));
 test('pieces fill in a weapon, and a full set builds it, for good', async ({ browser, baseURL }) => {
   await newGameWith(baseURL!, 'p1', { laser: 3 });
   const page = await garage(browser);
-  await expect(page.locator('.garage__found')).toHaveText('You have 7 of 21');
+  await expect(page.locator('.garage__found')).toHaveText('You have 7 of 22');
   await expect(page.getByRole('button', { name: 'Laser cannon, 3 of 4 pieces found. Open the workbench' })).toHaveText(/Build it\s*3 of 4/);
   await page.getByRole('button', { name: 'Workbench. 3 new pieces!' }).click();
 
@@ -79,7 +79,7 @@ test('pieces fill in a weapon, and a full set builds it, for good', async ({ bro
 
   await expect(bench(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Laser cannon, just found:/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.garage__found')).toHaveText('You have 8 of 21');
+  await expect(page.locator('.garage__found')).toHaveText('You have 8 of 22');
   await page.getByRole('button', { name: 'Fit the laser cannon to the bonnet' }).click();
   await expect(page.locator('.part[data-mount="bonnet"].part--laser')).toHaveCount(1);
   await page.waitForTimeout(800); // the garage batches saves for a moment

@@ -4,6 +4,7 @@ import { rolling, wrap } from '../../client/src/render/living/noise.ts';
 import { TILE, skyline } from '../../client/src/render/living/paint.ts';
 import { dashesAlong } from '../../client/src/render/living/live.ts';
 import { passing } from '../../client/src/render/living/scene.ts';
+import { standsBow } from '../../client/src/render/living/scenes/stadium.ts';
 
 describe('scenery that repeats', () => {
   it('has noise that comes round to where it began', () => {
@@ -17,6 +18,12 @@ describe('scenery that repeats', () => {
     const height = skyline({ y: 500, h: 200, w: 190, seed: 4, sharp });
     expect(height(TILE)).toBeCloseTo(height(0), 6);
     expect(Math.abs(height(TILE - 1) - height(TILE))).toBeLessThan(12);
+  });
+
+  it("has stadium stands with no step at the join, and lowest in the middle of an iPad's screen", () => {
+    for (const x of [0, 40, 900]) expect(standsBow(x + TILE)).toBeCloseTo(standsBow(x), 6);
+    expect(standsBow(597)).toBeCloseTo(0);
+    expect(standsBow(0)).toBeLessThan(-10);
   });
 
   it('wraps either way', () => {

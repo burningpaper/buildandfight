@@ -9,6 +9,7 @@ import { frozenPeak } from './frozenPeak.ts';
 import { giantsPlayroom } from './giantsPlayroom.ts';
 import { greenHills } from './greenHills.ts';
 import { moonBase } from './moonBase.ts';
+import { stadium } from './stadium.ts';
 import { trainYard } from './trainYard.ts';
 import { skyscraperSite } from './skyscraperSite.ts';
 import { whisperingWoods } from './whisperingWoods.ts';
@@ -26,6 +27,7 @@ const SCENES: Partial<Record<LevelId, LivingScene>> = {
   'moon-base': moonBase,
   'dino-volcano': dinoVolcano,
   clankosaurus: arena,
+  'big-grudge': stadium,
 };
 
 export const sceneFor = (level: LevelId): LivingScene => SCENES[level] ?? greenHills;

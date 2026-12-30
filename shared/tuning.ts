@@ -57,6 +57,14 @@ export interface Tuning {
   hoverGlideM: number;
   /** A bouncy wheel's radius: the ball as it is drawn. */
   ballRadiusM: number;
+  /** Monster wheels: the biggest there are. */
+  monsterRadiusM: number;
+  /** A car on a monster wheel takes this long to get up to speed, where others take `wheelSpinUpSeconds`. */
+  monsterSpinUpSeconds: number;
+  /** ...and its top speed is this share of theirs. */
+  monsterTopSpeed: number;
+  /** How much harder a pair of monster wheels pulls than plain ones. It has its own weight to carry up hills. */
+  monsterPull: number;
   /** Bouncy wheels only bounce when the car lands harder than this, m/s, so ordinary bumps don't set them off. */
   bounceFromSpeed: number;
   /** How much of the height it fell a bounce gives back, 0 to 1. */
@@ -118,6 +126,12 @@ export function defaultTuning(): Tuning {
     // A 3 m gap (LEVELS.md §3), and a little over so the pad is safely across.
     hoverGlideM: 3.4,
     ballRadiusM: 60 / 160,
+    // Its knobs reach 92 art units out against the plain tyre's 57.
+    monsterRadiusM: 92 / 160,
+    monsterSpinUpSeconds: 3,
+    // Still enough to get away from Frozen Peak's snowball. Any faster and some levels could be rushed.
+    monsterTopSpeed: 0.85,
+    monsterPull: 1.25,
     // What a car reaches falling 0.3 m.
     bounceFromSpeed: 2.5,
     bounceKeeps: 0.65,

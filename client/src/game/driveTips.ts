@@ -6,12 +6,13 @@
 import { isHelicopter, type Build } from '../../../shared/build.ts';
 import { isGun, type PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
-import type { BossAttack } from '../../../shared/sim/boss/index.ts';
+import type { BossAttack, BossKind } from '../../../shared/sim/boss/index.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
 import { VINE } from '../../../shared/sim/vines.ts';
 
 /** What to do about each of the boss's attacks, said the first time it warns of one. */
-const BOSS_TIPS: Record<BossAttack, { car: string; helicopter: string }> = {
+type BossTips = Partial<Record<BossAttack, { car: string; helicopter: string }>>;
+const CLANKOSAURUS_TIPS: BossTips = {
   stomp: { car: 'Back away!', helicopter: 'Get off the ground!' },
   spit: { car: 'Move! Scrap is coming!', helicopter: 'Move! Scrap is coming!' },
   sweep: { car: 'Its tail! Back away!', helicopter: 'Its tail! Fly up!' },
@@ -19,6 +20,14 @@ const BOSS_TIPS: Record<BossAttack, { car: string; helicopter: string }> = {
   pounce: { car: 'It is jumping! Get out from under it!', helicopter: 'It is jumping! Fly clear!' },
   roar: { car: 'It is calling for help!', helicopter: 'It is calling for help!' },
 };
+const BIG_GRUDGE_TIPS: BossTips = {
+  charge: { car: 'Hide in the pit!', helicopter: 'Fly over him!' },
+  pounce: { car: 'He is jumping! Get out from under him!', helicopter: 'He is jumping! Fly clear!' },
+  spit: { car: 'Move! Dirt is coming!', helicopter: 'Move! Dirt is coming!' },
+  snap: { car: 'His jaw! Back away!', helicopter: 'His jaw! Fly up!' },
+  flame: { car: 'Fire! Stay low!', helicopter: 'Fire! Get out from over him!' },
+};
+const BOSS_TIPS: Record<BossKind, BossTips> = { clankosaurus: CLANKOSAURUS_TIPS, 'big-grudge': BIG_GRUDGE_TIPS };
 
 /** Seconds between "Keep driving!" reminders while sinking. */
 const SINK_WARNING_EVERY = 1.6;
@@ -39,6 +48,8 @@ export class DriveTips {
   private readonly fitted: readonly PartId[];
   private readonly flies: boolean;
   private readonly hops: boolean;
+  /** Logs come from ahead: only the front wheel meets them. */
+  private readonly monsterInFront: boolean;
   private time = 0;
   private sinkWarnedAt = -Infinity;
   /** Set when the sand or the clouds swallow the car, so "Go!" doesn't talk over it. */
@@ -46,7 +57,7 @@ export class DriveTips {
 
   constructor(
     build: Build,
-    private readonly level: Pick<LevelData, 'lava' | 'railways' | 'caches'>,
+    private readonly level: Pick<LevelData, 'lava' | 'railways' | 'caches' | 'boss'>,
     private readonly run: Pick<ExploreRun, 'wrecked' | 'fences' | 'car' | 'isCacheOpen'>,
     private readonly say: (text: string, seconds?: number) => void,
     /** Whether a robot that names a player means the one with this screen. */
@@ -54,6 +65,7 @@ export class DriveTips {
   ) {
     this.fitted = Object.values(build.parts);
     this.flies = isHelicopter(build);
+    this.monsterInFront = build.parts.frontAxle === 'monster';
     this.hops = Boolean(build.springs.rearAxle || build.springs.frontAxle);
   }
 
@@ -64,6 +76,11 @@ export class DriveTips {
     // Coming to the first platform's edge: nobody has to drive over the gap.
     const line = this.level.railways?.[0];
     if (line && x > line.from[0] - TRAIN_NOTICE_M && x < line.from[0]) this.once('train', 'Wait for a train, then ride it!', 2.6);
+  }
+
+  private bossTip(attack: BossAttack): void {
+    const tip = this.level.boss && BOSS_TIPS[this.level.boss.kind][attack];
+    if (tip) this.once(`boss ${attack}`, tip[this.flies ? 'helicopter' : 'car'], 1.6);
   }
 
   /** Call every frame with how deep the car is in the sand, from 0 to 1. */
@@ -138,7 +155,7 @@ export class DriveTips {
         if (!this.run.wrecked) this.say('+25 health', 1);
         break;
       case 'bossWarning':
-        this.once(`boss ${event.attack}`, BOSS_TIPS[event.attack][this.flies ? 'helicopter' : 'car'], 1.6);
+        this.bossTip(event.attack);
         break;
       case 'sunk':
         this.swallowed('The sand swallowed you! Back to the flag.');
@@ -198,6 +215,7 @@ export class DriveTips {
 
   private logAdvice(): string {
     if (this.fitted.includes('saw')) return 'Rolling logs! Saw through them!';
+    if (this.monsterInFront) return 'Rolling logs! Drive right over them!';
     if (this.flies) return 'Rolling logs! Shoot them or fly over!';
     return this.hops ? 'Rolling logs! Shoot them or hop over!' : 'Rolling logs! Shoot them!';
   }

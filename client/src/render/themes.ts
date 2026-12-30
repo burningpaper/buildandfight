@@ -2,7 +2,7 @@
  * How each level's ground looks, how far its camera sees, and the colour of
  * its dust. The colours come from the design's living backgrounds (Explore
  * for Green Hills, then LevelForest, LevelDesert, LevelIce, LevelClouds, LevelMoon,
- * LevelVolcano and Boss). The scenery behind is in living/scenes.
+ * LevelVolcano, Boss and BossTruck). The scenery behind is in living/scenes.
  *
  * A level without a theme of its own wears Green Hills', so a new level is
  * playable before it has been dressed.
@@ -33,14 +33,14 @@ export interface CapLook {
   flowers?: readonly string[];
 }
 
-export type SoilDetail = 'ice' | 'ripples' | 'boards';
+export type SoilDetail = 'ice' | 'ripples' | 'boards' | 'treads';
 
 export interface GroundLook {
   /** The soil: just under the surface, further down, and deep. */
   soil: readonly [string, string, string];
   /** The colour of the stones in it, see-through. */
   stone: string;
-  /** What else is in it: cracks in the ice, ripples in the sand. Floorboards have nothing else in them, stones least of all. */
+  /** What else is in it: cracks in the ice, ripples in the sand, the tracks of big tyres in the stadium's dirt. Floorboards have nothing else in them, stones least of all. */
   detail?: SoilDetail;
   /** How much darker the undersides of floating islands are, from 0 to 1. */
   shade?: number;
@@ -247,6 +247,21 @@ export const ARENA_THEME: LevelTheme = {
   dust: '#c98a78',
 };
 
+export const STADIUM_THEME: LevelTheme = {
+  // As much room as Clankosaurus's arena has.
+  viewHeightM: 13,
+  ground: {
+    soil: ['#a8683c', '#6d3f26', '#3d2318'],
+    stone: 'rgba(255,220,170,.15)',
+    detail: 'treads',
+    cave: '#3d2318',
+    cap: { depth: 14, edge: ['#e2a05e', '#c07a42', '#8f5630'] },
+    capped: [...SOFT, 'rock'],
+    strokes: lines({ colour: '#c07a42', width: 0.3 }, { colour: '#c07a42', width: 0.3 }),
+  },
+  dust: '#e2aa73',
+};
+
 const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'green-hills': GREEN_HILLS_THEME,
   'whispering-woods': WHISPERING_WOODS_THEME,
@@ -260,6 +275,7 @@ const THEMES: Partial<Record<LevelId, LevelTheme>> = {
   'moon-base': MOON_BASE_THEME,
   'dino-volcano': DINO_VOLCANO_THEME,
   clankosaurus: ARENA_THEME,
+  'big-grudge': STADIUM_THEME,
 };
 
 export function themeFor(level: LevelId): LevelTheme {

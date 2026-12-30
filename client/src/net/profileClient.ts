@@ -65,6 +65,8 @@ export interface CacheOpened {
 
 export class ProfileClient {
   profile: Profile;
+  /** A boss's prize this player has won and hasn't been told about yet. */
+  private untoldPrize: PrizeId | null = null;
   private readonly listeners = new Set<(p: Profile) => void>();
   private readonly chestListeners = new Set<(c: ChestOpened) => void>();
   private readonly cacheListeners = new Set<(c: CacheOpened) => void>();
@@ -100,7 +102,8 @@ export class ProfileClient {
       connection.on('profile', ({ profile }) => {
         if (profile.id === id) this.hearProfile(profile);
       }),
-      connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId }) => {
+      connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId, wonIn }) => {
+        if (found && wonIn) this.untoldPrize = found;
         this.replace({ ...this.profile, ...collection });
         if (chestId) for (const listener of this.chestListeners) listener({ chestId, found });
         if (cacheId) for (const listener of this.cacheListeners) listener({ cacheId, piece: foundPiece ?? null });
@@ -134,6 +137,7 @@ export class ProfileClient {
     if (startedOver) {
       // What was built here belonged to the old game.
       this.forgetWaitingBuild();
+      this.untoldPrize = null;
       this.replace(profile);
       this.onStartedOver();
       return;
@@ -162,6 +166,13 @@ export class ProfileClient {
   onCacheOpened(listener: (c: CacheOpened) => void): () => void {
     this.cacheListeners.add(listener);
     return () => this.cacheListeners.delete(listener);
+  }
+
+  /** The prize to tell this player about, if there is one. It's given out once: whoever asks does the telling. */
+  takeUntoldPrize(): PrizeId | null {
+    const prize = this.untoldPrize;
+    this.untoldPrize = null;
+    return prize;
   }
 
   owned(): Set<PrizeId> {
