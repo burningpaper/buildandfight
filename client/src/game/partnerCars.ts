@@ -1,6 +1,6 @@
 /**
  * Every friend's vehicle in my world, with an arrow to each one that's off
- * the screen. Friends can join or leave the game while I drive, so this keeps
+ * the screen, and with two friends a name over each one that's on it. Friends can join or leave the game while I drive, so this keeps
  * one PartnerCar for each friend in the room.
  */
 import { Container } from 'pixi.js';
@@ -10,7 +10,7 @@ import { LIVES } from '../../../shared/sim/exploreRun.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import type { Camera } from '../render/camera.ts';
 import type { FriendHealth } from '../ui/healthPanel.ts';
-import { arrowPoints } from '../ui/partnerArrow.ts';
+import { arrowPoints, nameTags } from '../ui/partnerArrow.ts';
 import { PartnerCar } from './partnerCar.ts';
 
 export class PartnerCars {
@@ -49,8 +49,10 @@ export class PartnerCars {
 
   update(dt: number, camera: Camera, width: number, height: number): void {
     const cars = [...this.cars.values()];
-    const points = arrowPoints(cars.map((car) => car.update(dt, camera)), width, height);
-    cars.forEach((car, i) => car.arrow.show(points[i]!));
+    const places = cars.map((car) => car.update(dt, camera));
+    const arrows = arrowPoints(places.map((place) => place?.middle ?? null), width, height);
+    const tags = nameTags(places.map((place) => place?.top ?? null), arrows, height);
+    cars.forEach((car, i) => car.arrow.show(arrows[i]!, tags[i]!));
   }
 
   /** Every friend's health and lives, as their devices last told us. */

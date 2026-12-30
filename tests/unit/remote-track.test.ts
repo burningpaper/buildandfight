@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REMOTE_DELAY_MS, REMOTE_STALE_MS, RemoteTrack } from '../../client/src/game/remoteTrack.ts';
-import { arrowPoints, edgePoint } from '../../client/src/ui/partnerArrow.ts';
+import { arrowPoints, edgePoint, nameTags } from '../../client/src/ui/partnerArrow.ts';
 import type { MoveState } from '../../shared/protocol.ts';
 
 function move(x: number, sentAt: number): MoveState {
@@ -86,7 +86,7 @@ describe('arrows to two friends', () => {
             for (const arrow of [one!, two!]) {
               expect(arrow.x).toBeGreaterThanOrEqual(51);
               expect(arrow.x).toBeLessThanOrEqual(width - 51);
-              expect(arrow.y).toBeGreaterThanOrEqual(83);
+              expect(arrow.y).toBeGreaterThanOrEqual(77);
               expect(arrow.y).toBeLessThanOrEqual(height - 51);
             }
           }
@@ -104,5 +104,22 @@ describe('arrows to two friends', () => {
     const lone = edgePoint(5000, 400, 1194, 834, 52, 122);
     expect(arrowPoints([{ x: 5000, y: 400 }], 1194, 834)).toEqual([lone]);
     expect(arrowPoints([{ x: 100, y: 400 }, { x: 5000, y: 400 }, null], 1194, 834)).toEqual([null, lone, null]);
+  });
+});
+
+describe("names over friends' vehicles", () => {
+  const here = { x: 400, y: 300 };
+  const arrow = { x: 52, y: 300, angle: Math.PI };
+
+  it('are only needed with two friends, and only for one without an arrow', () => {
+    expect(nameTags([here], [null], 834)).toEqual([null]);
+    expect(nameTags([here, here], [arrow, null], 834)).toEqual([null, here]);
+    expect(nameTags([null, here], [null, null], 834)).toEqual([null, here]);
+  });
+
+  it('sit one above the other when the vehicles are side by side, and below the panels', () => {
+    const [a, b] = nameTags([{ x: 400, y: 60 }, { x: 420, y: 60 }], [null, null], 834);
+    expect(b!.y - a!.y).toBeGreaterThanOrEqual(26);
+    expect(a!.y).toBeGreaterThanOrEqual(122);
   });
 });

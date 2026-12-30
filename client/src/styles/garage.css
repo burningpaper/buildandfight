@@ -659,6 +659,11 @@
   animation: waiting-pulse 1.4s ease-in-out infinite;
 }
 
+.partner-strip__title,
+.garage__go.is-waiting {
+  text-wrap: balance;
+}
+
 /* Two friends share the width. */
 .partner-strip--two .partner-strip__friend {
   gap: 14px;
@@ -758,6 +763,59 @@
   }
   .garage__go.is-waiting {
     font-size: 17px;
+  }
+  /* It names them both. */
+  .garage:has(.partner-strip--two) .garage__go.is-waiting {
+    font-size: 14px;
+  }
+}
+
+/* Hardly any height at all: a line of words for each friend. */
+@media (max-height: 300px) {
+  .garage--together {
+    row-gap: 4px;
+  }
+  .garage--together .garage__go.is-waiting,
+  .garage:has(.partner-strip--two) .garage__go.is-waiting {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .garage--together .garage__go {
+    min-height: 0;
+    margin: 0 0 4px;
+    padding: 6px 8px;
+    font-size: 16px;
+  }
+  .partner-strip,
+  .partner-strip--two {
+    gap: 2px;
+  }
+  .partner-strip .partner-strip__friend {
+    flex: 1 0 17px;
+    padding: 0 6px;
+    border-width: 1px;
+    border-radius: 6px;
+  }
+  .partner-strip .partner-strip__car {
+    display: none;
+  }
+  .partner-strip .partner-strip__title {
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .partner-strip__free {
+    padding: 0 4px;
+    border-width: 1px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    line-height: 14px;
+  }
+  .partner-strip__free strong {
+    font-size: 12px;
   }
 }
 

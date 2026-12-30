@@ -53,6 +53,10 @@
   animation-delay: 560ms;
 }
 
+.boss-win__winner:nth-child(3) {
+  animation-delay: 720ms;
+}
+
 .boss-win__car {
   width: 300px;
   height: 190px;
@@ -70,6 +74,10 @@
 
 .boss-win__winner:nth-child(2) .boss-win__svg {
   animation-delay: -0.55s;
+}
+
+.boss-win__winner:nth-child(3) .boss-win__svg {
+  animation-delay: -0.28s;
 }
 
 .boss-win__name {
@@ -178,6 +186,25 @@
   .boss-win__buttons .big-button {
     min-height: 52px;
     font-size: 22px;
+  }
+}
+
+@media (max-height: 300px) {
+  .boss-win__title {
+    font-size: 32px;
+  }
+  .boss-win__line {
+    display: none;
+  }
+  .boss-win__winners {
+    margin: 0 0 8px;
+  }
+  .boss-win__car {
+    width: 120px;
+    height: 68px;
+  }
+  .boss-win__buttons .big-button {
+    min-height: 46px;
   }
 }
 

@@ -333,6 +333,39 @@
   box-shadow: inset 0 0 0 2px var(--partner);
 }
 
+/* No longer than this at the edge, or it runs off the screen. */
+.partner-arrow:not(.is-tag) .partner-arrow__name {
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-height: 300px) {
+  .partner-arrow__point {
+    left: -18px;
+    top: -18px;
+    width: 36px;
+    height: 36px;
+  }
+  .partner-arrow__name {
+    top: 15px;
+    font-size: 12px;
+  }
+}
+
+/* Over a friend's vehicle: only the name, sitting on the spot, and under any card. */
+.partner-arrow.is-tag {
+  z-index: 3;
+}
+
+.partner-arrow.is-tag .partner-arrow__point {
+  display: none;
+}
+
+.partner-arrow.is-tag .partner-arrow__name {
+  top: -24px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .partner-arrow {
     animation: none;
@@ -356,7 +389,7 @@
 
 /* In the arena, under the boss's panel. */
 .boss-bar ~ .dropouts {
-  top: calc(120px + var(--safe-top));
+  top: calc(142px + var(--safe-top));
 }
 
 .dropout {
@@ -414,6 +447,27 @@
   .dropout__carry-on {
     padding: 0 12px;
     font-size: 14px;
+  }
+}
+
+/* Between the buttons and the controls there's room for one row. */
+@media (max-height: 300px) {
+  .dropouts,
+  .boss-bar ~ .dropouts {
+    top: calc(62px + var(--safe-top));
+    flex-direction: row;
+    max-width: calc(100% - 16px - var(--safe-left) - var(--safe-right));
+  }
+  .boss-bar ~ .dropouts {
+    max-width: calc(100% - 156px - var(--safe-left) - var(--safe-right));
+  }
+  .dropout {
+    padding: 2px 2px 2px 10px;
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .dropout__carry-on {
+    min-height: 44px;
   }
 }
 
@@ -1016,6 +1070,40 @@
   }
   .drive-top--together ~ .boss-bar {
     width: calc(50vw - 124px - var(--safe-right));
+  }
+}
+
+/* Hardly any height at all. */
+@media (max-height: 300px) {
+  .health-panel:has(~ .boss-bar) {
+    top: calc(4px + var(--safe-top));
+    gap: 2px;
+  }
+  .health-panel:has(~ .boss-bar) .health-panel__friends {
+    gap: 2px;
+  }
+  .health-panel:has(~ .boss-bar) .health-pill {
+    padding-top: 3px;
+    padding-bottom: 4px;
+  }
+  .boss-bar {
+    padding: 3px 10px 5px;
+  }
+  .boss-bar__top {
+    margin-bottom: 2px;
+  }
+  .boss-bar__name {
+    display: none;
+  }
+  .boss-bar__hint {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .boss-bar__track {
+    height: 9px;
+  }
+  .boss-bar__shield {
+    margin-top: 3px;
   }
 }
 

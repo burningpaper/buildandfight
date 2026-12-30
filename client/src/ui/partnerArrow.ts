@@ -36,8 +36,10 @@ export function edgePoint(sx: number, sy: number, width: number, height: number,
 const ARROW_MARGIN = 52;
 /** On a phone the health panels, buttons and driving controls are smaller. */
 const PHONE_HEIGHT = 500;
+/** Under a browser's bars there's less still, and the arrow is smaller too (controls.css). */
+const TINY_HEIGHT = 300;
 /** Below the health panels and buttons: up a tower, a friend is often straight overhead. */
-const arrowTop = (height: number) => (height <= PHONE_HEIGHT ? 84 : 122);
+const arrowTop = (height: number) => (height <= TINY_HEIGHT ? 78 : height <= PHONE_HEIGHT ? 84 : 122);
 /** Above the driving controls. */
 const arrowBottom = (height: number) => Math.max(arrowTop(height), height - (height <= PHONE_HEIGHT ? 160 : 206));
 /** Room for an arrow with a long name under it, so that one doesn't hide the other. */
@@ -58,6 +60,23 @@ export function arrowPoints(points: readonly (ScreenPoint | null)[], width: numb
   return arrows;
 }
 
+/** How far one name must be from another, over vehicles driving side by side. */
+const TAG_HEIGHT = 26;
+
+/**
+ * A name over each friend's vehicle that's on the screen, given the top of
+ * each vehicle and the arrows. Only with two friends: with one, it's plain
+ * who it is.
+ */
+export function nameTags(tops: readonly (ScreenPoint | null)[], arrows: readonly (EdgePoint | null)[], height: number): (ScreenPoint | null)[] {
+  if (tops.length < 2) return tops.map(() => null);
+  const highest = arrowTop(height);
+  const tags = tops.map((top, i) => (top && !arrows[i] ? { x: top.x, y: Math.max(top.y, highest) } : null));
+  const [a, b] = tags;
+  if (a && b && Math.abs(a.x - b.x) < ARROW_WIDTH && Math.abs(a.y - b.y) < TAG_HEIGHT) [a.y, b.y] = pair(a.y, b.y, TAG_HEIGHT, highest, Infinity);
+  return tags;
+}
+
 /** Up and down if there's the height for it, or else sideways. The first friend's is always above, or on the left, so the two don't swap about. */
 function moveApart(a: EdgePoint, b: EdgePoint, { width, top, bottom }: { width: number; top: number; bottom: number }): void {
   if (Math.abs(a.x - b.x) >= ARROW_WIDTH || Math.abs(a.y - b.y) >= ARROW_HEIGHT) return;
@@ -74,7 +93,7 @@ function pair(a: number, b: number, gap: number, min: number, max: number): [num
 export class PartnerArrow {
   readonly element = document.createElement('div');
   private readonly pointer: SVGElement;
-  private shown: EdgePoint | null = null;
+  private shown: (ScreenPoint & { angle: number | null }) | null = null;
 
   constructor() {
     this.element.className = 'partner-arrow';
@@ -91,14 +110,16 @@ export class PartnerArrow {
     this.element.querySelector('.partner-arrow__name')!.textContent = name;
   }
 
-  /** Shows the arrow there, or hides it. Called every frame. */
-  show(point: EdgePoint | null): void {
+  /** Shows the arrow, or just the name, or neither. Called every frame. */
+  show(arrow: EdgePoint | null, tag: ScreenPoint | null): void {
+    const point = arrow ?? (tag && { ...tag, angle: null });
     const { shown } = this;
     if (point?.x === shown?.x && point?.y === shown?.y && point?.angle === shown?.angle) return;
     this.shown = point;
     this.element.hidden = point === null;
     if (!point) return;
     this.element.style.transform = `translate(${point.x}px, ${point.y}px)`;
-    this.pointer.style.transform = `rotate(${point.angle}rad)`;
+    this.element.classList.toggle('is-tag', point.angle === null);
+    if (point.angle !== null) this.pointer.style.transform = `rotate(${point.angle}rad)`;
   }
 }

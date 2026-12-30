@@ -260,3 +260,77 @@
     font-size: 19px;
   }
 }
+
+/* A small phone under a browser's bars: the title goes between the corner buttons, and everything still fits. */
+@media (max-height: 300px) {
+  .start {
+    gap: 8px;
+  }
+  .start__title {
+    font-size: 30px;
+    line-height: 44px;
+  }
+  .start__ask {
+    display: none;
+  }
+  .start__notice {
+    font-size: 13px;
+    padding: 2px 12px;
+  }
+  .player-card__pick {
+    height: 88px;
+    gap: 2px;
+    border-width: 4px;
+  }
+  .player-card.is-chosen .player-card__pick {
+    transform: none;
+  }
+  .player-card__car {
+    width: 58%;
+  }
+  .player-card__name {
+    max-width: 94%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 17px;
+  }
+  .player-card__rename {
+    top: 0;
+    right: 0;
+  }
+  .start__play {
+    margin-top: 0;
+  }
+  .start__play .big-button {
+    min-height: 48px;
+    font-size: 21px;
+  }
+  .start__over,
+  .start .sound-button {
+    top: calc(6px + var(--safe-top));
+  }
+  .start-over .confirm__line {
+    margin: 4px 0 6px;
+    font-size: 13px;
+  }
+  .confirm.start-over {
+    padding: 8px 14px;
+  }
+  .start-over .confirm__title {
+    font-size: 19px;
+  }
+  .start-over__who {
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .start-over__player {
+    padding: 0 7px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .start-over__player .dot {
+    width: 10px;
+    height: 10px;
+  }
+}

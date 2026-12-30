@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapView, newPick, restartReachesWinners } from '../../client/src/game/mapTogether.ts';
 import type { RoomMember } from '../../shared/protocol.ts';
+import { PLAYER_COLOURS } from '../../shared/names.ts';
 import { emptyBuild } from '../../shared/build.ts';
 
 function partner(over: Partial<RoomMember> = {}): RoomMember {
@@ -51,7 +52,7 @@ describe('the map together', () => {
   });
 
   it('shows both friends, and a level opened by either', () => {
-    const third = partner({ profile: 'p3', name: 'Robin', colour: '#8be000', place: 'level', level: 'dusty-dunes', finishedLevels: ['green-hills'] });
+    const third = partner({ profile: 'p3', name: 'Robin', colour: PLAYER_COLOURS.p3, place: 'level', level: 'dusty-dunes', finishedLevels: ['green-hills'] });
     const view = mapView([], [partner({ place: 'level', level: 'green-hills' }), third]);
     expect(view.friends.map(({ name, level }) => [name, level])).toEqual([['Sam', 'green-hills'], ['Robin', 'dusty-dunes']]);
     expect(view.open.has('dusty-dunes')).toBe(true);
