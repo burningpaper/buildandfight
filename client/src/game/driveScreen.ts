@@ -470,7 +470,6 @@ export class DriveScreen {
     this.showSinking(run.sinkDepth);
     this.kickUpDust(dt, pose);
     this.levelView.update(dt);
-    this.robotView.update(run.robots, dt);
     this.shellView.update(run.shellsInSight(), dt);
     this.updateHealth();
     this.notices.wreckCountdown(run.wreckSecondsLeft, run.finished ? Infinity : run.lives);
@@ -486,6 +485,7 @@ export class DriveScreen {
     }
     this.camera.apply(this.world);
     const view = { left: this.camera.leftEdge(), width: this.camera.visibleWidth() };
+    this.robotView.update(run.robots, dt, view);
     this.hazardView.update(run.hazards, dt, view);
     this.fenceView?.update(run.fences.fences, run.robots.robots, pose.x, dt, view, pose.y);
     this.hitFlash.update(run.health.value, run.wrecked);

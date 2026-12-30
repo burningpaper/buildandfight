@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stage 93: Fifty robots nobody could see
+
+We had a list of eight things that might make the game lighter, and a rule: measure first. Before rewriting a drawing, we switched it off altogether to see the most it could ever save. Deep Sea's bubbles? Nothing you could measure. The cracks in the volcano's pillars, the blinking crane lamps? Nothing. Off the list, unwritten.
+
+Then we switched off the robots that weren't on the screen, and the cost of a frame nearly halved.
+
+A level has about fifty robots, each a dozen pictures with blinking eyes, and every one was being drawn sixty times a second, a kilometre away, for nobody. Now only those within five metres of the screen's edge are. A frame went from about 2.1 ms to 1.2 ms on the Mac, and from about 60 drawing commands to 15. This will matter more on an iPad, which has less to spare, but that hasn't been measured.
+
+Three smaller finds. Every visit to a level left a few buffers behind in graphics memory, because Pixi frees a shape but keeps its numbers unless you say otherwise: `destroy(true)`. Every colour you painted a car stayed in graphics memory for good; six colours held 69 pictures, and now it settles back to 28. And the explosion takes so long to work out that making the sounds could swallow a tap, so a worker makes them now, off the page. The samples came out identical.
+
+---
+
 ## 2026-12-30 — Stages 91 and 92: The things nobody had reported
 
 After three weeks of adding, we stopped to read everything. Four of us took a part of the game each and looked for trouble, and the trouble was nearly all in the gaps: the moment between two screens, the second after a crash, the iPad that has been asleep on the sofa.

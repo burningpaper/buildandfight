@@ -96,6 +96,8 @@ async function loadPaintJob(colours: PaintColours): Promise<TextureSet> {
     plainTextures(),
     loadSet(PAINTED_SVGS, (svg, name) => svg.replaceAll('currentColor', colourOfArt(name, colours))),
   ]);
+  // Pixi holds on to a drawn picture for good unless it's told it may let go of one nobody is using.
+  for (const texture of painted.values()) texture.source.autoGarbageCollect = true;
   return new Map([...plain, ...painted]);
 }
 

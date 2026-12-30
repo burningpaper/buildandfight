@@ -108,12 +108,12 @@ Status: Complete
 ## Stage 93: Speed and battery
 Goal: Simulation work per robot shared (prototype: 8 to 37% less on the long levels, identical results); robots off screen not redrawn; health panel written only when it changes; drawing stops in the garage and map; buffers and old paint jobs freed; sounds made without holding up the page; files sent compressed (1.1 MB to about 0.3 MB).
 Success Criteria: Before and after figures for every change. Any that shows no gain is dropped. (Already dropped: separate drawing groups for the scenery, measured at no gain. Left out: putting far-off platforms to sleep, because it changes how Train Yard plays.)
-Status: In Progress
+Status: Complete. Dropped after measuring: jet bubbles, volcano cracks, crane lamps, backdrop specks (0 to 0.2 ms at best).
 
 ## Stage 94: Tidy the code
 Goal: `driveScreen.ts` (962 lines) split into tips, scenery, cards and buttons; `main.ts` screen flow into its own testable module; `vehicle.ts` split; helpers copied between files (`swarm` x10, on-screen test x8, drawing scale x11) shared; dead code removed.
 Success Criteria: Level data and simulation identical before and after; pictures of every level match.
-Status: Not Started
+Status: In Progress
 
 ## Stage 95: Tests and documents
 Goal: `npm run test:quick` for everyday work, with `npm test` still running everything; test helpers shared; a README; SPEC.md corrected where the game has moved on; finished milestones moved to an archive.

@@ -19,6 +19,8 @@ const WEAK = 0xff3b3b;
 const TRACER = 0xff5a1f;
 const HEAL = 0x3fcf6a;
 const POP_SECONDS = 0.5;
+/** Robots further than this past the edge of the screen aren't drawn, metres. More than the biggest one's reach. */
+const OUT_OF_SIGHT_M = 5;
 
 /** The parts of a squad the view draws. */
 export interface RobotScene {
@@ -80,6 +82,11 @@ interface Pop {
   age: number;
 }
 
+interface View {
+  left: number;
+  width: number;
+}
+
 export class RobotView {
   readonly root = new Container();
   private readonly rigLayer = new Container();
@@ -112,9 +119,15 @@ export class RobotView {
     this.rigs.get(id)?.hit();
   }
 
-  update(scene: RobotScene, dt: number): void {
+  /**
+   * `view` is the part of the level on screen; without one, everybody is drawn.
+   * Drawing only those in sight halves the work of a frame: a level has about
+   * fifty robots, and each is a dozen pictures.
+   */
+  update(scene: RobotScene, dt: number, view?: View): void {
     this.clock += dt;
     const frame = { dt, clock: this.clock, calm: this.calm };
+    const inSight = (x: number) => !view || (x > view.left - OUT_OF_SIGHT_M && x < view.left + view.width + OUT_OF_SIGHT_M);
     const g = this.effects.clear();
     for (const pickup of scene.pickups) this.drawPickup(g, pickup.x, pickup.y);
     for (const robot of scene.robots) {
@@ -123,6 +136,8 @@ export class RobotView {
         continue;
       }
       const rig = this.rigFor(robot);
+      rig.root.visible = inSight(robot.x);
+      if (!rig.root.visible) continue;
       rig.update(robot, frame);
       if (robot.kind === 'buzzbolt' && robot.state === 'warning') this.drawSpot(g, robot.x, -robot.y);
       if (robot.kind === 'blockhead') this.drawLauncher(g, robot);

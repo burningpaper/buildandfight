@@ -2,17 +2,18 @@
  * Plays the game's sounds.
  *
  * An iPad allows no sound until the first tap, so nothing exists until then.
- * On that tap the sounds are made, one at a time so the page never hitches,
+ * On that tap the sounds are made, in a worker so the page never hitches,
  * and by the time a level opens they're all ready. If anything about sound
  * goes wrong the game carries on without it.
  */
 import { onVisibilityChange } from '../shell/deviceShell.ts';
 import type { Cue } from './cues.ts';
 import { Crowd, carried, type Ear } from './hearing.ts';
-import { level, tidyRecording } from './loudness.ts';
+import { tidyRecording } from './loudness.ts';
 import { RECIPES, SOUND_NAMES, type SoundName } from './recipes.ts';
 import { RECORDINGS } from './recordings.ts';
 import { SAMPLE_RATE } from './sketch.ts';
+import { makeSounds } from './soundMaker.ts';
 
 const KEY = 'bnf.sound';
 /** Safari counts these as a tap; `pointerdown` and `touchstart` aren't enough. */
@@ -103,11 +104,7 @@ export class SoundPlayer {
 
   private async load(context: AudioContext): Promise<void> {
     if (RECORDINGS.strays.length > 0) console.warn('[sound] these files in sounds/ aren\'t used; check their names:', RECORDINGS.strays.join(', '));
-    for (const name of SOUND_NAMES) {
-      const samples = level(RECIPES[name].make().samples, SAMPLE_RATE);
-      this.made.set(name, bufferOf(context, samples, SAMPLE_RATE));
-      await pause();
-    }
+    await makeSounds(({ name, samples }) => this.made.set(name, bufferOf(context, samples, SAMPLE_RATE)));
     await Promise.all(SOUND_NAMES.map((name) => this.loadRecording(context, name)));
   }
 
@@ -144,8 +141,6 @@ function bufferOf(context: AudioContext, samples: Float32Array<ArrayBuffer>, sam
   buffer.copyToChannel(samples, 0);
   return buffer;
 }
-
-const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 function loadMuted(): boolean {
   try {

@@ -104,11 +104,11 @@ function strip(runs: readonly Column[][], texture: Texture, abovePx: number, bel
   return new Mesh({ geometry: new MeshGeometry(shape), texture });
 }
 
-/** Destroys these drawings, and the shapes of any strips, which Pixi leaves behind. */
+/** Destroys these drawings, and the shapes of any strips and their buffers, which Pixi leaves behind. */
 export function destroyWithShapes(root: Container): void {
   const shapes = root.children.filter((child) => child instanceof Mesh).map((mesh) => mesh.geometry);
   root.destroy({ children: true });
-  for (const shape of shapes) shape.destroy();
+  for (const shape of shapes) shape.destroy(true);
 }
 
 function solid(shapes: readonly GroundPoint[][], color: string, alpha = 1): Graphics {
