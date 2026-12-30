@@ -19,7 +19,7 @@ After changing anything, or downloading a newer version, stop it (Ctrl+C), run `
 
 ## The saves
 
-Everything the players have won is in `data/`: `p1.json` and `p2.json`. They aren't in git, so **copy that folder somewhere safe now and then**. The server also keeps a spare copy of each beside it, made each time it starts (`p1.json.bak`). To go back to one, stop the game, rename `p1.json.bak` to `p1.json`, and start again. Do it before the next restart, because every start replaces the spare copy.
+Everything the players have won is in `data/`: `p1.json`, `p2.json` and `p3.json`, each made the first time that player plays. They aren't in git, so **copy that folder somewhere safe now and then**. The server also keeps a spare copy of each beside it, made each time it starts (`p1.json.bak`). To go back to one, stop the game, rename `p1.json.bak` to `p1.json`, and start again. Do it before the next restart, because every start replaces the spare copy.
 
 `data/fights.jsonl` has a line for every fight at a fence: how long it took and how much it hurt. That's how we find out which ones are too easy.
 
