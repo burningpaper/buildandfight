@@ -141,7 +141,7 @@ The server and the simulation already keep players in a list. The screens assume
 ## Stage 98: A third player on the server and in the simulation
 Goal: Player 3 has a save, a name and a colour. A room holds three. One device runs the robots for the other two, and hands over if it goes. Everyone's lives, restarts and win cards follow today's rules. Robots and the boss are tougher again with three.
 Success Criteria: Simulated three-player rooms: join, drop out, come back, runner leaves, lives gone. One and two players give the same results as before. Existing saves untouched.
-Status: Not Started
+Status: Complete
 
 ## Stage 99: Three on every screen
 Goal: Three player cards at the start; two friends in the together screen, garage and map; two friends' vehicles, arrows and health in a level; notices that name who; "waiting for" both.
@@ -151,7 +151,7 @@ Status: Not Started
 ## Stage 100: Hard enough for three
 Goal: Fights stay a struggle with three, and three can still get through.
 Success Criteria: Balance tests with three bots on all 12 levels, and against Clankosaurus. One- and two-player balance unchanged.
-Status: Not Started
+Status: Complete
 
 # Milestone 24: Weapons you build from pieces (agreed 2026-12-30)
 
@@ -179,7 +179,7 @@ Status: Not Started
 
 ## Decisions (agreed 2026-12-27)
 
-1. **Profiles.** Exactly two household profiles, Player 1 (orange) and Player 2 (blue), pickable from any device. A room refuses the same profile twice.
+1. **Profiles.** Three household profiles, Player 1 (orange), Player 2 (blue) and, since Stage 98, Player 3 (green), pickable from any device. A room refuses the same profile twice.
 2. **Climbing.** Engines are made clearly more powerful (per-engine torque raised above the spec's 150 N·m, tuned in Stage 3). Tests: a light no-engine car still climbs 25° (spec); every legal build with at least one engine climbs 25°. If a car stalls on a hill, show a picture hint to add an engine.
 3. **Boss entry.** The gate leads to the arena as its own scene; the fight starts when the first player enters; the second can drive in at any time.
 4. **Boss hint wording.** The boss's steel shutter is called a "shield" in all player-facing text (kept in `shared/names.ts`).
