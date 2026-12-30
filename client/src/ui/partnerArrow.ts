@@ -93,7 +93,7 @@ function pair(a: number, b: number, gap: number, min: number, max: number): [num
 export class PartnerArrow {
   readonly element = document.createElement('div');
   private readonly pointer: SVGElement;
-  private shown: (ScreenPoint & { angle: number | null }) | null = null;
+  private shown: EdgePoint | null = null;
 
   constructor() {
     this.element.className = 'partner-arrow';
@@ -110,16 +110,14 @@ export class PartnerArrow {
     this.element.querySelector('.partner-arrow__name')!.textContent = name;
   }
 
-  /** Shows the arrow, or just the name, or neither. Called every frame. */
-  show(arrow: EdgePoint | null, tag: ScreenPoint | null): void {
-    const point = arrow ?? (tag && { ...tag, angle: null });
+  /** Shows the arrow there, or hides it. Called every frame. */
+  show(point: EdgePoint | null): void {
     const { shown } = this;
     if (point?.x === shown?.x && point?.y === shown?.y && point?.angle === shown?.angle) return;
     this.shown = point;
     this.element.hidden = point === null;
     if (!point) return;
     this.element.style.transform = `translate(${point.x}px, ${point.y}px)`;
-    this.element.classList.toggle('is-tag', point.angle === null);
-    if (point.angle !== null) this.pointer.style.transform = `rotate(${point.angle}rad)`;
+    this.pointer.style.transform = `rotate(${point.angle}rad)`;
   }
 }

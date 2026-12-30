@@ -235,6 +235,7 @@ export class DriveScreen {
     this.world.addChild(this.levelView.front);
     if (this.placeView?.front) this.world.addChild(this.placeView.front);
     this.world.addChild(this.shellView.root);
+    if (this.friends) this.world.addChild(this.friends.names);
     if (this.fenceView) this.world.addChild(this.fenceView.front);
     for (let i = 1; i <= this.session.run.lastCheckpoint; i++) this.levelView.raiseFlag(i);
     for (const id of opened) this.levelView.openChest(id, false);

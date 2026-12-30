@@ -13,7 +13,7 @@ const LEVEL = 'green-hills';
 const go = (page: Page) => page.getByRole('button', { name: 'Go and explore' }).click();
 const driving = (page: Page) => expect(page.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
 const lives = (page: Page, name: string) => page.getByRole('img', { name: new RegExp(`^${name}'s lives: `) });
-const arrow = (page: Page, name: string) => page.locator('.partner-arrow:not(.is-tag) .partner-arrow__name', { hasText: name });
+const arrow = (page: Page, name: string) => page.locator('.partner-arrow__name', { hasText: name });
 
 /** All three from their garages into a level that Player 1 picks. */
 async function driveTogether(pages: Page[], level?: string): Promise<void> {
@@ -83,8 +83,9 @@ test('three in one level: panels, arrows and names for both friends, and one dro
   await driveTogether([one, two, three]);
   for (const page of [one, two, three]) await expect(page.locator('.health-pill')).toHaveCount(3);
 
-  // Side by side at the start, each friend has a name overhead and no arrow.
-  await expect(one.locator('.partner-arrow.is-tag .partner-arrow__name')).toHaveText(['Player 2', 'Player 3']);
+  // Side by side at the start, nobody needs an arrow.
+  await one.waitForTimeout(800);
+  for (const friend of ['Player 2', 'Player 3']) await expect(arrow(one, friend)).toBeHidden();
 
   await one.getByRole('button', { name: 'Start the level again' }).click();
   await expect(one.getByText('You, Player 2 and Player 3 all go back to the very start.')).toBeVisible();
@@ -133,7 +134,7 @@ test('a third player joins while the other two are out in a level', async ({ bro
   await pickLevel(three);
   await driving(three);
   for (const page of [one, two, three]) await expect(page.locator('.health-pill')).toHaveCount(3);
-  await expect(one.locator('.partner-arrow.is-tag .partner-arrow__name', { hasText: 'Player 3' })).toBeVisible();
+  await expect(lives(one, 'Player 3')).toBeVisible();
 });
 
 test("one player's last life sends all three back", async ({ browser, baseURL }) => {

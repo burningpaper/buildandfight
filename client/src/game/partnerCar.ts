@@ -15,20 +15,18 @@ import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState, RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
-import type { Camera } from '../render/camera.ts';
 import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
 import { partTextures } from '../render/textures.ts';
+import { NameTag } from '../render/nameTag.ts';
 import { VehicleView } from '../render/vehicleView.ts';
-import { PartnerArrow, type ScreenPoint } from '../ui/partnerArrow.ts';
+import { PartnerArrow } from '../ui/partnerArrow.ts';
 import { friendsIn } from './friends.ts';
 import { RemoteTrack } from './remoteTrack.ts';
-
-/** A friend's name goes this far above the middle of their vehicle, metres: over a cannon on the roof. */
-const TAG_ABOVE_M = 2.2;
 
 export class PartnerCar {
   readonly root = new Container();
   readonly arrow = new PartnerArrow();
+  readonly tag = new NameTag();
   private view: VehicleView | null = null;
   /** Under water, their car rides in one too. */
   private bubble: AirBubble | null = null;
@@ -50,8 +48,8 @@ export class PartnerCar {
     });
   }
 
-  /** Draws the car where it was ~100 ms ago. Returns where on the screen that is, for its arrow and name. */
-  update(dt: number, camera: Camera): { middle: ScreenPoint; top: ScreenPoint } | null {
+  /** Draws the car where it was ~100 ms ago. Returns where that is in the world, or null if it isn't there. */
+  update(dt: number): { x: number; y: number } | null {
     const here = friendsIn(this.level, this.room.partners()).some((friend) => friend.profile === this.id);
     const state = here ? this.track.sample(performance.now()) : null;
     this.root.visible = state !== null && this.view !== null;
@@ -62,7 +60,7 @@ export class PartnerCar {
       this.view.update(state, dt);
       this.view.aimTurrets(state.aims);
     }
-    return state && { middle: camera.toScreen(state.x, state.y + 0.6), top: camera.toScreen(state.x, state.y + TAG_ABOVE_M) };
+    return state;
   }
 
   /** What their device last told us, or null before the first update. */
@@ -73,6 +71,7 @@ export class PartnerCar {
   /** Looks and is named as they are now. */
   matchLook(partner: RoomMember): void {
     this.arrow.setPartner(partner.name, partner.colour);
+    this.tag.setName(partner.name, partner.colour);
     // Out of sight in the garage: whatever they end up with is drawn when they leave.
     if (partner.place === 'garage') return;
     const look = JSON.stringify(partner.build) + partner.colour;
@@ -101,6 +100,7 @@ export class PartnerCar {
     this.destroyed = true;
     this.stopMoves();
     this.arrow.element.remove();
+    this.tag.root.destroy({ children: true });
     this.bubble?.destroy();
     this.root.destroy({ children: true }); // takes the car view with it
   }

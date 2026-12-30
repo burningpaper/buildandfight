@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stage 99: Room for one more
+
+The game had a word for the other player: "the partner". One word, one person, written into every screen. With three playing, the third child would have been in the room, in the level and in the fight, and on nobody's screen. Worse, if the first friend's Wi-Fi blinked, a device decided there was no one left to talk to and stopped telling the third anything.
+
+So "the partner" became a list, and everything that asked for one now asks for everyone. The garage waits for all of them and says who's slow. The map shows them both. The code used to disappear once two had met; now it sits in the garage in an empty place, "One more can join", because the third child always turns up late.
+
+The hard part was a phone 220 pixels tall. Two friends' health had to fit where one's did, so theirs are smaller and stacked. Then a test went looking for anything covering anything else, and found the trouble was older than the third player: in the arena the boss's panel lay over the sound button, and "Waiting for Player 2" lay over the boss. Those are fixed for everyone.
+
+With two friends driving close together, each has a name overhead. The first version made the names part of the page, like the arrows. Measured, the names cost more than the third car did: about 20% more work with them, 8% without. Drawn with the world instead, the third player costs about 10%.
+
+---
+
 ## 2026-12-30 — Stages 96 and 97: Quiet, please, and start again
 
 The speaker button used to live only in the levels, which is no help to a grown-up on a phone call while three garages clank. Now it's on every screen. The only place it didn't fit was the garage on a phone, where it squeezed the back button to half its width. The test now checks for that too.

@@ -146,7 +146,7 @@ Status: Complete
 ## Stage 99: Three on every screen
 Goal: Three player cards at the start; two friends in the together screen, garage and map; two friends' vehicles, arrows and health in a level; notices that name who; "waiting for" both.
 Success Criteria: Browser tests with three devices. Nothing overlaps on the smallest iPhone. Frame time measured with three vehicles. Pictures checked.
-Status: Not Started
+Status: Complete
 
 ## Stage 100: Hard enough for three
 Goal: Fights stay a struggle with three, and three can still get through.

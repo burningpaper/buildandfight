@@ -13,8 +13,13 @@ import type { FriendHealth } from '../ui/healthPanel.ts';
 import { arrowPoints, nameTags } from '../ui/partnerArrow.ts';
 import { PartnerCar } from './partnerCar.ts';
 
+/** A friend's name goes this far above the middle of their vehicle, metres: over a cannon on the roof. */
+const TAG_ABOVE_M = 1.8;
+
 export class PartnerCars {
   readonly root = new Container();
+  /** Their names, to go in front of everything in the world. */
+  readonly names = new Container();
   /** The arrows, for the page. */
   readonly arrows = document.createElement('div');
   private readonly cars = new Map<ProfileId, PartnerCar>();
@@ -41,6 +46,7 @@ export class PartnerCars {
         car = new PartnerCar(this.room, this.level, friend.profile);
         this.cars.set(friend.profile, car);
         this.root.addChild(car.root);
+        this.names.addChild(car.tag.root);
         this.arrows.append(car.arrow.element);
       }
       car.matchLook(friend);
@@ -49,10 +55,18 @@ export class PartnerCars {
 
   update(dt: number, camera: Camera, width: number, height: number): void {
     const cars = [...this.cars.values()];
-    const places = cars.map((car) => car.update(dt, camera));
-    const arrows = arrowPoints(places.map((place) => place?.middle ?? null), width, height);
-    const tags = nameTags(places.map((place) => place?.top ?? null), arrows, height);
-    cars.forEach((car, i) => car.arrow.show(arrows[i]!, tags[i]!));
+    const places = cars.map((car) => car.update(dt));
+    const above = (metres: number) => places.map((place) => place && camera.toScreen(place.x, place.y + metres));
+    const arrows = arrowPoints(above(0.6), width, height);
+    const tops = above(TAG_ABOVE_M);
+    const tags = nameTags(tops, arrows, height);
+    const metresPerPixel = camera.visibleWidth() / width;
+    cars.forEach((car, i) => {
+      car.arrow.show(arrows[i]!);
+      const [place, top, tag] = [places[i], tops[i], tags[i]];
+      const at = place && top && tag ? { x: place.x, y: -(place.y + TAG_ABOVE_M) + (tag.y - top.y) * metresPerPixel } : null;
+      car.tag.show(at, metresPerPixel);
+    });
   }
 
   /** Every friend's health and lives, as their devices last told us. */
@@ -69,5 +83,6 @@ export class PartnerCars {
     this.cars.clear();
     this.arrows.remove();
     this.root.destroy({ children: true });
+    this.names.destroy({ children: true });
   }
 }
