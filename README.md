@@ -1,6 +1,6 @@
 # Build and Fight
 
-You build a car out of parts, drive it into trouble, and shoot your way out. Then you find a better part and do it again. It's for one or two players, each on their own iPad or iPhone, on the same Wi-Fi as a Mac that runs the game.
+You build a car out of parts, drive it into trouble, and shoot your way out. Then you find a better part and do it again. It's for one, two or three players, each on their own iPad or iPhone, on the same Wi-Fi as a Mac that runs the game.
 
 There are twelve stops on the map. Eleven are levels full of robots. The twelfth is Clankosaurus, a robot dinosaur who does not want visitors.
 
@@ -13,7 +13,7 @@ npm install        # the first time only
 npm run play
 ```
 
-It prints an address and a QR code. Open either on an iPad or iPhone, turn it sideways, and pick a player. For two players, one taps **Play together** and **New game**, and the other scans the code on their screen or types its four letters.
+It prints an address and a QR code. Open either on an iPad or iPhone, turn it sideways, and pick a player. To play together, one taps **Play together** and **New game**, and the others scan the code on their screen or type its four letters. A third player can join at any time: the garage goes on showing the code.
 
 After changing anything, or downloading a newer version, stop it (Ctrl+C), run `npm run play` again and refresh the iPads.
 
@@ -57,7 +57,7 @@ Never test against the players' real saves. `DATA_DIR=/tmp/somewhere PORT=8090 n
 |---|---|
 | `shared/` | The game itself: parts, rules, levels and the simulation. No screens, so tests can run it alone |
 | `client/` | What you see, touch and hear |
-| `server/` | Hands out the pages, keeps the saves, and passes messages between two players |
+| `server/` | Hands out the pages, keeps the saves, and passes messages between the players |
 | `art/` | The drawings, unpacked from the design by `tools/` |
 | `sounds/` | Your recordings, if you make any |
 | `tests/` | `unit` and `e2e` |
