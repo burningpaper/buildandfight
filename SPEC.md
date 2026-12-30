@@ -1,5 +1,15 @@
 # Build and Fight: v1 spec
 
+> **This is the spec for the first version, and the game has grown since.** Where they differ, the numbered decisions at the end of `IMPLEMENTATION_PLAN.md` win. The main changes:
+>
+> | Section | What it says | What the game does now |
+> |---|---|---|
+> | 2 | One level, 10 parts, buggies only | Twelve levels, a part to win in nearly every one, and helicopter and walker bodies |
+> | 7 | "There are no lives and nothing is lost" | Five explosions send everyone back to the start of the level. Parts and chests are still never lost |
+> | 8 | Health recovers after 5 seconds | Health comes back only from pickups, vines and new flags |
+> | 8 | Cannons aim within 35° of straight ahead | Cannons aim all round |
+> | 9 | `hitBoss` and boss messages | One device runs all the robots and the boss, using the messages in `shared/protocol.ts` |
+
 ## 1. The game
 
 Two players, each on their own iPad or iPhone, build vehicles from parts, explore a level, find chests that unlock new parts, and beat a robot dinosaur boss together.

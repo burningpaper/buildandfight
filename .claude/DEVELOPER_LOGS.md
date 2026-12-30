@@ -4,6 +4,22 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stages 91 and 92: The things nobody had reported
+
+After three weeks of adding, we stopped to read everything. Four of us took a part of the game each and looked for trouble, and the trouble was nearly all in the gaps: the moment between two screens, the second after a crash, the iPad that has been asleep on the sofa.
+
+**One crash, two lives.** Blow up over a pit and the game could take a heart for the explosion and another for the fall. A wrecked car now stops there. Seven kinds of falling have a test each.
+
+**Two games at once.** Tap quickly on a slow iPad, and the level you'd left could finish loading behind the garage and carry on, unseen, with its robots and its sounds. Each screen now gets a turn number, and one that has been overtaken is never built.
+
+**The iPad that nods off.** This was the deep one. A sleeping iPad's connection still looks fine from both ends, so the server now asks "are you there?" every ten seconds and lets go after two silences. The iPad, for its part, opens a new connection if it slept for more than twenty seconds, and only shuts the old one once it's back in the room, so a friend never sees a false "left". Then the order of things: whatever you did offline used to be sent *before* you were back in the room, where the server ignored it. Now a smashed rock waits its turn, a build changed in the garage survives, and "start the level again" is never sent late, because by then your friend may be somewhere good.
+
+**A server that stands its ground.** A file that couldn't be read used to stop the whole game. It answers with an error now. Every start copies the good saves to `p1.json.bak`; a damaged save is never written over. `npm run play` checks the port *before* it rebuilds, so a second start can't swap the files under a game being played. Other websites can't open a connection to it. The page is also sent squeezed: 320 KB, not 1.1 MB.
+
+**One change you might notice.** If you've won and your friend starts the level again, your "You did it!" card no longer vanishes into a fresh level. You go to the map, win safely banked.
+
+---
+
 ## 2026-12-30 — Stage 90: Five lives
 
 A wreck used to cost three seconds. You blew up, you came back at the last flag, and the robots you'd beaten stayed beaten, so enough wrecks would get anybody through anything. Now an explosion costs a heart. Lose five and the level starts again, for both of you.
