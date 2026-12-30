@@ -197,6 +197,40 @@ Goal: Each tap of Fire is a shot that very moment, like any shooter. Holding Fir
 Success Criteria: Tests: every tap fires in the same step, even one shorter than a frame; a faster thumb gains little; no gun, tapped, rushes more than two of the eleven levels in three minutes, or beats Clankosaurus in under a minute and a half; friends' screens get the size of each shot.
 Status: Complete
 
+# Milestone 26: Big Grudge, the monster truck (planned 2026-12-30)
+
+From the design canvas, "4. Second boss: Big Grudge" (project/BossTruck.dc.html). Agreed: a stop of his own halfway along the map; charges, jumps, throws dirt, snaps his jaw, and burns helicopters with his exhausts; a little easier than Clankosaurus; stays hurt when lives run out; the prize is monster wheels.
+
+## Stage 109: Room for two bosses
+Goal: The game stops assuming the only boss is Clankosaurus: the fight, its messages, the health bar, the win card and the map ask which boss it is. What every boss shares (health, mending, staying hurt, following another device) is in one place.
+Success Criteria: Nothing changes to play. Every Clankosaurus test passes as it is, and his fights last as long as before.
+Status: Not Started
+
+## Stage 110: The stadium
+Goal: A dirt arena with the design's crowd, stands, floodlights, adverts, stacked tyres and squashed cars. Its own stop on the map, beside the road, without a number, so no other level changes its number. Finishing Deep Sea or Giant's Playroom opens it, for anyone who already has as well.
+Success Criteria: Looks like the design on every screen size. Runs as smoothly as the other levels. Everything open today stays open. The squashed cars can be driven over by every body and nobody gets stuck.
+Status: Not Started
+
+## Stage 111: Big Grudge himself
+Goal: The truck from the design, moving: turning wheels, tyres that go flat, snapping jaw, flaming exhausts, a red engine that glows when it can be hurt, and a big finish when he's beaten.
+Success Criteria: Matches the design side by side. Each attack's warning can be told from the others. Reduce Motion is respected.
+Status: Not Started
+
+## Stage 112: The fight
+Goal: Pop a tyre, with a gun or much faster with a drill or saw, and he slumps: the red engine can be hurt until he pumps it up again. Five attacks, each with a warning: a charge that stuns him if he hits the wall, a jump, thrown dirt, a snapping jaw close up, and exhaust fire at anyone above him. The last works on helicopters only.
+Success Criteria: Tests for every attack and how to dodge it, alone and with two and three players, and for a reload. Every body can win with starter parts. Standing still, hanging back or hovering doesn't win. Skilled simulated players take less time, or fewer goes, than against Clankosaurus; clumsy ones still win in the end.
+Status: Not Started
+
+## Stage 113: Monster wheels
+Goal: Everyone in the fight wins them when he falls, and they're saved to each player. Bigger than any other wheel: they roll over rocks, logs and gaps that stop a normal car, and squash Zipbugs. Heavier and slower to get going.
+Success Criteria: Winning gives them once, and the garage has them. Every level can still be finished with them, no level can be rushed with them, and nothing gets stuck. Starting over takes them away.
+Status: Not Started
+
+## Stage 114: All together
+Goal: Join it up, set how hard he is, and check it on every screen.
+Success Criteria: All unit and browser tests pass. A release note says what's new.
+Status: Not Started
+
 ---
 
 ## Decisions (agreed 2026-12-27)
