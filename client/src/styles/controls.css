@@ -209,7 +209,7 @@
   /* As wide as its words, and over the level's name card. */
   width: max-content;
   max-width: 94vw;
-  z-index: 6;
+  z-index: 8;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -288,7 +288,7 @@
   }
 }
 
-/* ---- the arrow to the other player when they're off screen ---- */
+/* ---- the arrow to a friend who's off screen ---- */
 
 .partner-arrow {
   position: absolute;
@@ -339,15 +339,27 @@
   }
 }
 
-/* ---- "Waiting for Player 2…" when their connection drops ---- */
+/* ---- "Waiting for Player 2…" when a friend's connection drops, one for each ---- */
 
-.dropout {
+.dropouts {
   position: absolute;
   top: calc(16px + var(--safe-top));
   right: calc(16px + var(--safe-right));
-  /* Never as far as the garage button in the top centre. */
-  max-width: calc(50% - 90px);
+  /* Never as far as the four buttons in the top centre. */
+  max-width: calc(50% - 170px);
   z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* In the arena, under the boss's panel. */
+.boss-bar ~ .dropouts {
+  top: calc(120px + var(--safe-top));
+}
+
+.dropout {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -380,21 +392,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dropout__alone {
+.dropout__carry-on {
   min-height: 48px;
   flex-shrink: 0;
   white-space: nowrap;
 }
 
 @media (max-height: 500px) {
-  .dropout {
-    top: calc(8px + var(--safe-top));
+  /* The buttons need the whole top row: under them, and under the words in the middle. */
+  .dropouts,
+  .boss-bar ~ .dropouts {
+    top: calc(112px + var(--safe-top));
     right: calc(8px + var(--safe-right));
+    max-width: 60%;
+  }
+  .dropout {
     font-size: 14px;
     padding: 4px 4px 4px 12px;
     gap: 8px;
   }
-  .dropout__alone {
+  .dropout__carry-on {
     padding: 0 12px;
     font-size: 14px;
   }
@@ -505,6 +522,12 @@
   pointer-events: none;
 }
 
+.health-panel__friends {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .health-pill {
   /* Two of them fit left of the four buttons in the middle, even on a small iPad. */
   width: min(236px, calc((50vw - 194px - var(--safe-left)) / 2));
@@ -603,6 +626,47 @@
   }
 }
 
+/* Two friends share one friend's room: a name, small hearts beside it, and the bar. */
+.is-shared .health-pill {
+  position: relative;
+  padding: 5px 12px 7px;
+  border-radius: var(--radius-s);
+}
+
+.is-shared .health-pill__top {
+  gap: 7px;
+  margin-bottom: 4px;
+  padding-right: 66px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.is-shared .health-pill .dot {
+  width: 11px;
+  height: 11px;
+}
+
+.is-shared .health-pill__parts {
+  display: none;
+}
+
+.is-shared .health-pill__track {
+  height: 7px;
+}
+
+.is-shared .health-pill__lives {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  margin: 0;
+  gap: 2px;
+}
+
+.is-shared .health-pill__lives svg {
+  width: 10px;
+  height: 10px;
+}
+
 @media (max-height: 500px) {
   .health-panel {
     top: calc(8px + var(--safe-top));
@@ -635,6 +699,34 @@
   .health-pill__lives svg {
     width: 12px;
     height: 12px;
+  }
+  .health-panel__friends {
+    gap: 4px;
+  }
+  .is-shared .health-pill {
+    padding: 3px 8px 5px;
+  }
+  .is-shared .health-pill__top {
+    gap: 4px;
+    margin-bottom: 3px;
+    padding-right: 45px;
+    font-size: 11px;
+  }
+  .is-shared .health-pill .dot {
+    width: 8px;
+    height: 8px;
+  }
+  .is-shared .health-pill__track {
+    height: 5px;
+  }
+  .is-shared .health-pill__lives {
+    top: 5px;
+    right: 8px;
+    gap: 1px;
+  }
+  .is-shared .health-pill__lives svg {
+    width: 8px;
+    height: 8px;
   }
 }
 
@@ -785,7 +877,7 @@
   top: calc(20px + var(--safe-top));
   right: calc(24px + var(--safe-right));
   /* What's left beside the four buttons in the middle. */
-  width: min(560px, calc(50vw - 160px));
+  width: min(560px, calc(50vw - 178px - var(--safe-right)));
   padding: 12px 18px 14px;
   border-radius: var(--radius-m);
   background: rgba(20, 26, 51, 0.94);
@@ -887,8 +979,12 @@
   .boss-bar {
     top: calc(8px + var(--safe-top));
     right: calc(10px + var(--safe-right));
-    width: min(330px, calc(50vw - 110px));
+    width: min(330px, calc(50vw - 124px - var(--safe-right)));
     padding: 6px 12px 8px;
+  }
+  /* Together, the buttons have moved along, so there's less left. */
+  .drive-top--together ~ .boss-bar {
+    width: min(330px, calc(50vw - 124px - var(--safe-right)), calc(100vw - 520px - var(--safe-left) - var(--safe-right)));
   }
   .boss-bar__top {
     margin-bottom: 4px;
@@ -905,6 +1001,21 @@
   .boss-bar__shield {
     height: 5px;
     margin-top: 4px;
+  }
+}
+
+/* The smallest phones can't fit the panels, the buttons and the boss in a row, so the panels go in a column. */
+@media (max-height: 500px) and (max-width: 788px) {
+  .health-panel:has(~ .boss-bar) {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .drive-top--together:has(~ .boss-bar) {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .drive-top--together ~ .boss-bar {
+    width: calc(50vw - 124px - var(--safe-right));
   }
 }
 

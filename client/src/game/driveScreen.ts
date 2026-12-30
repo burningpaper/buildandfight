@@ -12,6 +12,7 @@ import { Container, type Application, type Ticker } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
+import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import { LIVES, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
@@ -54,7 +55,8 @@ import { DriveCards } from './driveCards.ts';
 import { DriveSession } from './driveSession.ts';
 import { DriveTips } from './driveTips.ts';
 import { FixedStep } from './fixedStep.ts';
-import { PartnerCar } from './partnerCar.ts';
+import { friendsIn } from './friends.ts';
+import { PartnerCars } from './partnerCars.ts';
 
 /** Spec §9: each device sends its car's position 20 times a second. */
 const MOVE_INTERVAL = 1 / 20;
@@ -93,7 +95,7 @@ export interface DriveScreenOptions {
   /** Said as the level starts, such as who started it again. */
   notice?: string;
   chests?: ChestLink;
-  /** Playing together: the other player's car, shared rocks, "found something!". */
+  /** Playing together: the friends' cars, shared rocks, "found something!". */
   together?: RoomClient;
   /** Told each time a new checkpoint is reached. */
   onCheckpoint?(index: number): void;
@@ -162,7 +164,7 @@ export class DriveScreen {
   private readonly cards: DriveCards;
   private readonly stopChests: () => void;
   private readonly controls: TouchControls;
-  private readonly partner: PartnerCar | null = null;
+  private readonly friends: PartnerCars | null = null;
   private sharedRobots: SharedRobots | null = null;
   /** Shells fired since the last move was sent. */
   private readonly shotsToTell: MoveState['shots'] = [];
@@ -170,7 +172,7 @@ export class DriveScreen {
   private dropout: DropoutBanner | null = null;
   private readonly stopTogether: (() => void)[] = [];
   private readonly robotShots = new NewShots();
-  private friendWrecked = false;
+  private readonly friendsWrecked = new Set<ProfileId>();
   private moveTimer = 0;
   private readonly loop = new FixedStep(() => tuning.step);
   private readonly debug: DebugPanel | null;
@@ -211,7 +213,7 @@ export class DriveScreen {
     const dressing = this.placeView?.dressing;
     if (dressing) this.levelView.dress(dressing.under, dressing.over);
     this.fenceView = level.fights ? new FenceView(prefersReducedMotion(), level.tower) : null;
-    this.fightNotes = new FightNotes(level.id, () => this.friendHere() !== null, (record) => options.onFight?.(record));
+    this.fightNotes = new FightNotes(level.id, () => this.friendsHere().length > 0, (record) => options.onFight?.(record));
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.placeView?.behind) this.world.addChild(this.placeView.behind);
@@ -223,8 +225,8 @@ export class DriveScreen {
     this.world.addChild(this.robotView.root);
     if (options.together) {
       // Under my car, so mine is always the one in front.
-      this.partner = new PartnerCar(options.together, level.id);
-      this.world.addChild(this.partner.root);
+      this.friends = new PartnerCars(options.together, level.id);
+      this.world.addChild(this.friends.root);
     }
     this.carView = new VehicleView(build, parts, prefersReducedMotion());
     this.bubble = airBubbleFor(level.id, build, prefersReducedMotion());
@@ -262,7 +264,7 @@ export class DriveScreen {
     this.tips = new DriveTips(build, level, this.session.run, (text, seconds) => this.notices.say(text, seconds), (player) => this.isMe(player));
     this.cards = new DriveCards(ui, () => this.controls.releaseAll());
     if (level.boss) this.notices.element.classList.add('drive-notices--boss');
-    if (options.together) this.joinPartner(options.together);
+    if (options.together) this.joinFriends(options.together);
     if (options.notice) this.notices.say(options.notice, 2.4);
     app.canvas.hidden = false;
     this.debug = debugEnabled() ? new DebugPanel(tuning) : null;
@@ -286,30 +288,31 @@ export class DriveScreen {
     });
   }
 
-  /** Rocks the other player already smashed are gone, and so are ones they smash while I drive. */
-  private joinPartner(room: RoomClient): void {
+  /** Rocks the others already smashed are gone, and so are ones they smash while I drive. */
+  private joinFriends(room: RoomClient): void {
     for (const id of room.room?.smashedRocks ?? []) this.removeRock(id, false);
-    this.options.ui.appendChild(this.partner!.arrow.element);
+    this.options.ui.appendChild(this.friends!.arrows);
     this.dropout = new DropoutBanner(room, (text, seconds) => this.notices.say(text, seconds));
     this.options.ui.appendChild(this.dropout.element);
     const { run } = this.session;
     if (room.you) this.sharedRobots = new SharedRobots(room, run, this.options.level.id, room.you, (events) => this.handle(events));
     this.stopTogether.push(
-      room.onMove((_from, state) => {
+      room.onMove((from, state) => {
         if (state.place !== 'level' || state.level !== this.options.level.id) return;
         run.addPartnerShells(state.shots);
-        this.hearFriend(state);
+        this.hearFriend(from, state);
       }),
       room.onRockSmashed((id) => this.removeRock(id, true)),
       room.onFoundSomething((name) => this.notices.say(`${name} found something!`, 2.4)),
     );
   }
 
-  /** The other player's cannon, and their wreck. */
-  private hearFriend({ shots, wrecked, x, y }: MoveState): void {
+  /** A friend's cannon, and their wreck. */
+  private hearFriend(from: ProfileId, { shots, wrecked, x, y }: MoveState): void {
     const cues: Cue[] = shots.map((shot) => ({ sound: 'cannon', at: { x: shot.x, y: shot.y }, gain: FRIEND_GAIN }));
-    if (wrecked && !this.friendWrecked) cues.push({ sound: 'explosion', at: { x, y }, gain: FRIEND_GAIN });
-    this.friendWrecked = wrecked;
+    if (wrecked && !this.friendsWrecked.has(from)) cues.push({ sound: 'explosion', at: { x, y }, gain: FRIEND_GAIN });
+    if (wrecked) this.friendsWrecked.add(from);
+    else this.friendsWrecked.delete(from);
     this.hear(cues);
   }
 
@@ -333,12 +336,8 @@ export class DriveScreen {
   }
 
   private updateHealth(): void {
-    const { build, name, colour, together } = this.options;
-    const partner = together?.partner();
-    const partnerHealth = partner
-      ? { name: partner.name, colour: partner.colour, build: partner.build, health: this.partner?.latestHealth() ?? 100, lives: this.partner?.latestLives() ?? LIVES }
-      : null;
-    this.healthPanel.update({ name, colour, build, health: this.session.run.health.value, lives: Math.min(LIVES, this.session.run.lives) }, partnerHealth);
+    const { build, name, colour } = this.options;
+    this.healthPanel.update({ name, colour, build, health: this.session.run.health.value, lives: Math.min(LIVES, this.session.run.lives) }, this.friends?.health() ?? []);
   }
 
   private layout(): void {
@@ -391,7 +390,7 @@ export class DriveScreen {
     this.world.x += shake.x * this.world.scale.x;
     this.world.y += shake.y * this.world.scale.y;
     const { width, height } = this.options.app.screen;
-    this.partner?.update(dt, this.camera, width, height);
+    this.friends?.update(dt, this.camera, width, height);
     this.dropout?.update(dt);
     this.sendMove(dt);
     this.backdrop.update(this.camera.x, this.camera.usualPixelsPerMetre, this.time, this.options.level.tower ? Math.max(0, this.camera.y) : 0);
@@ -618,14 +617,12 @@ export class DriveScreen {
 
   private winners(): Winner[] {
     const { name, colour, build } = this.options;
-    const friend = this.friendHere();
-    return [{ name, colour, build }, ...(friend ? [friend] : [])];
+    return [{ name, colour, build }, ...this.friendsHere()];
   }
 
-  /** The other player, if they're in this level too. */
-  private friendHere() {
-    const partner = this.options.together?.partner();
-    return partner?.connected && partner.place === 'level' && partner.level === this.options.level.id ? partner : null;
+  /** The other players who are in this level too. */
+  private friendsHere() {
+    return friendsIn(this.options.level.id, this.options.together?.partners() ?? []);
   }
 
   /** Alone, robots only ever mean me. */
@@ -634,7 +631,7 @@ export class DriveScreen {
   }
 
   private askRestart(): void {
-    this.cards.askRestart(this.friendHere()?.name, () => this.options.onRestart?.());
+    this.cards.askRestart(this.friendsHere().map((friend) => friend.name), () => this.options.onRestart?.());
   }
 
   /** The server's answer to a chest: a part to celebrate, or nothing new. */
@@ -656,7 +653,7 @@ export class DriveScreen {
     this.explosion.clear();
     for (const stop of this.stopTogether) stop();
     this.sharedRobots?.destroy();
-    this.partner?.destroy();
+    this.friends?.destroy();
     this.dropout?.destroy();
     this.cards.close();
     const { app } = this.options;

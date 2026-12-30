@@ -75,7 +75,7 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
     join: roomChanged,
     leave: () => {},
     me: () => me,
-    partner: () => null,
+    partners: () => [],
     setReady: (_ready: boolean, where: Place, which: LevelId | null = null) => (me = { profile: 'p1', place: where, level: which }),
     restartLevel: restartAsked,
   };

@@ -32,13 +32,13 @@ export class DriveCards {
     return this.win !== null;
   }
 
-  /** `friend`: the other player's name, when the level starts again for them too. */
-  askRestart(friend: string | undefined, onRestart: () => void): void {
+  /** `friends`: the names of the others the level starts again for too. */
+  askRestart(friends: readonly string[], onRestart: () => void): void {
     if (this.open) return;
     this.confirm = new ConfirmRestart((choice) => {
       this.confirm = null;
       if (choice === 'restart') onRestart();
-    }, friend);
+    }, friends);
     this.show(this.confirm);
   }
 

@@ -1,18 +1,19 @@
 /**
- * Readying up in a two-player garage (spec §6: "The game starts when both
- * are ready").
+ * Readying up in a garage together (spec §6: "The game starts when both are
+ * ready").
  *
- * Tapping Go marks you ready and waits. You leave together as soon as the
- * other player is ready too. If they're already out exploring, or have
- * dropped out, there's nothing to wait for, so Go just goes. Tapping Go
- * again, or changing your vehicle, takes the "ready" back.
+ * Tapping Go marks you ready and waits. You leave together as soon as every
+ * friend is ready too. A friend who's already out exploring, or has dropped
+ * out, isn't waited for. Tapping Go again, or changing your vehicle, takes
+ * the "ready" back.
  */
 import type { RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
+import { listNames } from './friends.ts';
 
-/** True when nothing stops this player leaving the garage now. */
-export function partnerLetsUsGo(partner: RoomMember | null): boolean {
-  return !partner || !partner.connected || partner.place !== 'garage' || partner.ready;
+/** The friends who keep this player in the garage: here, and not ready yet. */
+export function stillBuilding(friends: readonly RoomMember[]): RoomMember[] {
+  return friends.filter((friend) => friend.connected && friend.place === 'garage' && !friend.ready);
 }
 
 export interface WaitingDisplay {
@@ -38,14 +39,11 @@ export class GarageReady {
       this.cancel();
       return;
     }
-    const partner = this.room.partner();
-    if (partnerLetsUsGo(partner)) {
-      this.go();
-      return;
+    if (stillBuilding(this.room.partners()).length > 0) {
+      this.waiting = true;
+      this.room.setReady(true, 'garage');
     }
-    this.waiting = true;
-    this.room.setReady(true, 'garage');
-    this.display.setWaiting(waitingLabel(partner));
+    this.goOrWait();
   }
 
   buildChanged(): void {
@@ -53,10 +51,13 @@ export class GarageReady {
   }
 
   private check(): void {
-    if (!this.waiting) return;
-    const partner = this.room.partner();
-    if (partnerLetsUsGo(partner)) this.go();
-    else this.display.setWaiting(waitingLabel(partner));
+    if (this.waiting) this.goOrWait();
+  }
+
+  private goOrWait(): void {
+    const slow = stillBuilding(this.room.partners());
+    if (slow.length === 0) this.go();
+    else this.display.setWaiting(`Waiting for ${listNames(slow.map((friend) => friend.name))}…`);
   }
 
   private cancel(): void {
@@ -68,8 +69,4 @@ export class GarageReady {
   destroy(): void {
     this.stopListening();
   }
-}
-
-function waitingLabel(partner: RoomMember | null): string {
-  return `Waiting for ${partner?.name ?? 'them'}…`;
 }

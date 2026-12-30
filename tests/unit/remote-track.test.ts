@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REMOTE_DELAY_MS, REMOTE_STALE_MS, RemoteTrack } from '../../client/src/game/remoteTrack.ts';
-import { edgePoint } from '../../client/src/ui/partnerArrow.ts';
+import { arrowPoints, edgePoint } from '../../client/src/ui/partnerArrow.ts';
 import type { MoveState } from '../../shared/protocol.ts';
 
 function move(x: number, sentAt: number): MoveState {
@@ -68,5 +68,41 @@ describe('the arrow to the other player', () => {
   it('stays below the buttons at the top when they are straight overhead, and low when they are below', () => {
     expect(edgePoint(400, -900, 800, 600, 50, 120)!.y).toBeCloseTo(120);
     expect(edgePoint(400, 1500, 800, 600, 50, 120)!.y).toBeCloseTo(550);
+  });
+});
+
+describe('arrows to two friends', () => {
+  const SIZES = [[1194, 834], [1024, 768], [956, 340], [844, 390], [667, 375], [637, 220]] as const;
+  const far = [{ x: 9000, y: 200 }, { x: -9000, y: 200 }, { x: 300, y: -5000 }, { x: 300, y: 5000 }, { x: 9000, y: -7000 }, { x: 9000, y: 7000 }];
+
+  it('never hide each other or go off the screen, wherever the two are', () => {
+    for (const [width, height] of SIZES) {
+      for (const a of far) {
+        for (const b of far) {
+          for (const nudge of [0, 40, -40]) {
+            const [one, two] = arrowPoints([a, { x: b.x + nudge, y: b.y + nudge }], width, height);
+            const apart = Math.abs(one!.x - two!.x) >= 149 || Math.abs(one!.y - two!.y) >= 71;
+            expect(apart, JSON.stringify({ width, height, one, two })).toBe(true);
+            for (const arrow of [one!, two!]) {
+              expect(arrow.x).toBeGreaterThanOrEqual(51);
+              expect(arrow.x).toBeLessThanOrEqual(width - 51);
+              expect(arrow.y).toBeGreaterThanOrEqual(83);
+              expect(arrow.y).toBeLessThanOrEqual(height - 51);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('do not jump about when one friend overtakes the other', () => {
+    const at = (dy: number) => arrowPoints([{ x: 5000, y: 400 }, { x: 5000, y: 400 + dy }], 1194, 834)[0]!.y;
+    expect(Math.abs(at(1) - at(-1))).toBeLessThan(2);
+  });
+
+  it('leave a lone arrow where it was, and a friend on the screen without one', () => {
+    const lone = edgePoint(5000, 400, 1194, 834, 52, 122);
+    expect(arrowPoints([{ x: 5000, y: 400 }], 1194, 834)).toEqual([lone]);
+    expect(arrowPoints([{ x: 100, y: 400 }, { x: 5000, y: 400 }, null], 1194, 834)).toEqual([null, lone, null]);
   });
 });

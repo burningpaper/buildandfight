@@ -1,85 +1,109 @@
 /**
- * When the other player's connection drops (spec §9): "Waiting for Player 2"
- * for up to 60 seconds, with a "Carry on alone" button.
+ * When a friend's connection drops (spec §9): "Waiting for Player 2" for up
+ * to 60 seconds, with a button to put the notice away. Each friend who drops
+ * gets their own.
  *
- * Nobody's car stops: each device drives its own. "Carry on alone" just puts
- * the banner away. If they come back, even after that, they simply appear
- * again with a cheery "Player 2 is back!".
+ * Nobody's car stops: each device drives its own. If they come back, even
+ * after the notice is put away, they simply appear again with a cheery
+ * "Player 2 is back!".
  */
 import { DROP_GRACE_SECONDS } from '../../../shared/config.ts';
+import type { ProfileId } from '../../../shared/profile.ts';
+import type { RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 
 type Say = (text: string, seconds?: number) => void;
 
-export class DropoutBanner {
+/** One friend we're waiting for. */
+class Notice {
   readonly element = document.createElement('div');
-  private readonly stopListening: () => void;
-  private wasConnected: boolean;
-  private partnerName: string | null;
-  private secondsLeft = 0;
+  private secondsLeft = DROP_GRACE_SECONDS;
 
   constructor(
-    private readonly room: RoomClient,
-    private readonly say: Say,
+    private readonly name: string,
+    /** Nobody else is left to play with. */
+    alone: boolean,
   ) {
     this.element.className = 'dropout';
     this.element.setAttribute('role', 'status');
-    this.element.hidden = true;
     this.element.innerHTML = `
       <span class="dropout__pulse" aria-hidden="true"></span>
       <span class="dropout__text"></span>
-      <button type="button" class="soft-button dropout__alone">Carry on alone</button>`;
-    this.element.querySelector('.dropout__alone')!.addEventListener('click', () => (this.element.hidden = true));
-    const partner = room.partner();
-    this.wasConnected = partner?.connected ?? false;
-    this.partnerName = partner?.name ?? null;
-    if (partner && !partner.connected) this.dropped();
-    this.stopListening = room.onChange(({ gone }) => this.changed(gone !== undefined));
+      <button type="button" class="soft-button dropout__carry-on">${alone ? 'Carry on alone' : 'Carry on'}</button>`;
+    this.element.querySelector('.dropout__carry-on')!.addEventListener('click', () => this.element.remove());
+    this.renderText();
   }
 
-  /** Counts down; call every frame. */
   update(dt: number): void {
-    if (this.element.hidden || this.secondsLeft <= 0) return;
+    if (this.secondsLeft <= 0) return;
     const before = Math.ceil(this.secondsLeft);
     this.secondsLeft = Math.max(0, this.secondsLeft - dt);
     if (Math.ceil(this.secondsLeft) !== before) this.renderText();
   }
 
+  private renderText(): void {
+    const seconds = Math.ceil(this.secondsLeft);
+    this.element.querySelector('.dropout__text')!.textContent =
+      seconds > 0 ? `Waiting for ${this.name}… ${seconds}` : `${this.name} hasn't come back yet`;
+  }
+}
+
+export class DropoutBanner {
+  readonly element = document.createElement('div');
+  private readonly stopListening: () => void;
+  /** The friends in the game when we last looked. */
+  private known: RoomMember[] = [];
+  private readonly notices = new Map<ProfileId, Notice>();
+
+  constructor(
+    private readonly room: RoomClient,
+    private readonly say: Say,
+  ) {
+    this.element.className = 'dropouts';
+    this.known = room.partners();
+    for (const friend of this.known) if (!friend.connected) this.waitFor(friend);
+    this.stopListening = room.onChange(({ gone }) => this.changed(gone !== undefined));
+  }
+
+  /** Counts down; call every frame. */
+  update(dt: number): void {
+    for (const notice of this.notices.values()) notice.update(dt);
+  }
+
   private changed(roomGone: boolean): void {
-    const partner = this.room.partner();
+    const before = this.known;
+    this.known = this.room.partners();
     if (roomGone) {
-      this.element.hidden = true;
+      for (const { profile } of before) this.stopWaitingFor(profile);
       this.say("You're playing on your own now.", 2.4);
       return;
     }
-    if (!partner) {
-      if (this.partnerName) this.say(`${this.partnerName} left the game`, 2.4);
-      this.element.hidden = true;
-      this.partnerName = null;
-      this.wasConnected = false;
-      return;
+    for (const { profile, name } of before) {
+      if (this.known.some((friend) => friend.profile === profile)) continue;
+      this.stopWaitingFor(profile);
+      this.say(`${name} left the game`, 2.4);
     }
-    this.partnerName = partner.name;
-    if (partner.connected && !this.wasConnected) {
-      this.element.hidden = true;
-      this.say(`${partner.name} is back!`, 2);
-    } else if (!partner.connected && this.wasConnected) {
-      this.dropped();
+    for (const friend of this.known) {
+      const was = before.find(({ profile }) => profile === friend.profile);
+      if (!was) this.say(`${friend.name} joined the game!`, 2.4);
+      if (friend.connected && was?.connected === false) {
+        this.stopWaitingFor(friend.profile);
+        this.say(`${friend.name} is back!`, 2);
+      } else if (!friend.connected && was?.connected !== false) {
+        this.waitFor(friend);
+      }
     }
-    this.wasConnected = partner.connected;
   }
 
-  private dropped(): void {
-    this.secondsLeft = DROP_GRACE_SECONDS;
-    this.renderText();
-    this.element.hidden = false;
+  private waitFor({ profile, name }: RoomMember): void {
+    const notice = new Notice(name, this.room.partners().length === 1);
+    this.notices.set(profile, notice);
+    this.element.append(notice.element);
   }
 
-  private renderText(): void {
-    const name = this.partnerName ?? 'the other player';
-    const seconds = Math.ceil(this.secondsLeft);
-    this.element.querySelector('.dropout__text')!.textContent =
-      seconds > 0 ? `Waiting for ${name}… ${seconds}` : `${name} hasn't come back yet`;
+  private stopWaitingFor(id: ProfileId): void {
+    this.notices.get(id)?.element.remove();
+    this.notices.delete(id);
   }
 
   destroy(): void {

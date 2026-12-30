@@ -158,7 +158,7 @@ export class Journey {
       );
       return;
     }
-    // Two players: the other one's vehicle in a strip, and Go readies up.
+    // Together: the friends' vehicles in a strip, and Go readies up.
     this.remember(id, 'garage');
     this.show(() => {
       const strip = new PartnerStrip(app.room, () => player.owned());
@@ -200,7 +200,7 @@ export class Journey {
           new MapScreen({
             ui: app.ui,
             sounds: app.sounds,
-            view: mapView(player.profile.finishedLevels, null),
+            view: mapView(player.profile.finishedLevels, []),
             onPick: go,
             onGarage: () => this.showGarage(id),
           }),
@@ -216,17 +216,17 @@ export class Journey {
       const map = new MapScreen({
         ui: app.ui,
         sounds: app.sounds,
-        view: mapView(player.profile.finishedLevels, room.partner()),
+        view: mapView(player.profile.finishedLevels, room.partners()),
         // The room may have closed while we looked at the map: then there's nobody to ask.
         onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
         onGarage: () => this.showGarage(id),
       });
-      const refresh = () => map.update(mapView(player.profile.finishedLevels, room.partner()));
+      const refresh = () => map.update(mapView(player.profile.finishedLevels, room.partners()));
       const stopRoom = room.onChange(({ room: state }) => {
         refresh();
         const pick = newPick(state?.pick ?? null, seen);
         if (!pick || leaving) return;
-        const name = pick.by === id ? 'You' : (room.partner()?.name ?? 'Your friend');
+        const name = pick.by === id ? 'You' : (room.partners().find((friend) => friend.profile === pick.by)?.name ?? 'Your friend');
         map.say(`${name} picked ${levelInfo(pick.level).name}!`);
         leaving = setTimeout(() => go(pick.level), PICK_NOTICE_MS);
       });
@@ -284,7 +284,7 @@ export class Journey {
           this.remember(player.id, 'level');
         },
         onGone: () => {
-          // Together, the server sends us both back.
+          // Together, the server sends us all back.
           if (!app.room.restartLevel(level, true)) this.restartDrive(level, OWN_LIVES_GONE);
         },
       },
@@ -310,7 +310,7 @@ export class Journey {
       onMap: leave(() => this.showMap(player.id)),
       onRestart: () => {
         // Found parts and opened chests are saved on the server, so they stay.
-        // Together, the server tells us both to start again, me included.
+        // Together, the server tells us all to start again, me included.
         if (!app.room.restartLevel(level)) this.restartDrive(level);
       },
       notice,
@@ -366,7 +366,7 @@ export class Journey {
     this.remember(id, this.here);
   }
 
-  /** Leaving with no lives left: the level still starts again, for the other player too. */
+  /** Leaving with no lives left: the level still starts again, for the others too. */
   private payUp(level: LevelId): void {
     const { id } = this.app.requirePlayer();
     if (this.progress.of(id, level).lives > 0) return;

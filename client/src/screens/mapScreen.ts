@@ -13,6 +13,7 @@
  */
 import { LEVELS, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
 import { openedBy } from '../../../shared/rules/levels.ts';
+import { listNames } from '../game/friends.ts';
 import type { SoundPlayer } from '../audio/soundPlayer.ts';
 import { escapeHtml, sentence } from '../ui/html.ts';
 import { prizeUrl } from '../ui/prizeArt.ts';
@@ -53,13 +54,13 @@ function cell(level: LevelInfo): { row: number; column: number } {
 export interface MapView {
   open: ReadonlySet<LevelId>;
   finished: ReadonlySet<LevelId>;
-  /** Playing together: the other player, and the level they're driving in, if any. */
-  partner: { name: string; colour: string; level: LevelId | null } | null;
+  /** Playing together: each friend, and the level they're driving in, if any. */
+  friends: { name: string; colour: string; level: LevelId | null }[];
 }
 
 /** Everything the stops show, as one string, to tell whether a redraw would change anything. */
 function viewKey(view: MapView): string {
-  return JSON.stringify([[...view.open].sort(), [...view.finished].sort(), view.partner]);
+  return JSON.stringify([[...view.open].sort(), [...view.finished].sort(), view.friends]);
 }
 
 export interface MapScreenOptions {
@@ -113,7 +114,7 @@ export class MapScreen {
     });
   }
 
-  /** New facts (the other player finished a level, or moved): redraw the stops. */
+  /** New facts (a friend finished a level, or moved): redraw the stops. */
   update(view: MapView): void {
     // A pick the room didn't take up shouldn't leave the map stuck, even if nothing else changed.
     this.picked = false;
@@ -148,7 +149,7 @@ export class MapScreen {
     const state = this.stateOf(level.id);
     const finished = this.view.finished.has(level.id);
     const newest = state === 'open' && !finished && level.id === this.newestOpen();
-    const partnerHere = this.view.partner?.level === level.id ? this.view.partner : null;
+    const here = this.view.friends.filter((friend) => friend.level === level.id);
     const { row, column } = cell(level);
     const item = document.createElement('li');
     item.className = 'map__stop-cell';
@@ -164,14 +165,14 @@ export class MapScreen {
     button.dataset.level = level.id;
     button.style.setProperty('--stop', STOP_COLOURS[level.id]);
     if (state !== 'open') button.setAttribute('aria-disabled', 'true');
-    button.setAttribute('aria-label', this.label(level, state, finished, partnerHere?.name));
+    button.setAttribute('aria-label', this.label(level, state, finished, listNames(here.map((friend) => friend.name)), here.length));
     button.innerHTML = `
       <span class="stop__disc">
         <img class="stop__prize" src="${prizeUrl(level.prizeArt)}" alt="">
         <span class="stop__number">${level.prize === null ? STAR : level.number}</span>
         ${finished ? `<span class="stop__badge stop__badge--done">${TICK}</span>` : ''}
         ${state !== 'open' ? `<span class="stop__badge stop__badge--lock">${PADLOCK}</span>` : ''}
-        ${partnerHere ? `<span class="stop__partner" style="--partner:${partnerHere.colour}">${escapeHtml(partnerHere.name)}</span>` : ''}
+        ${here.length ? `<span class="stop__friends">${here.map(({ name, colour }) => `<span class="stop__friend" style="--partner:${colour}">${escapeHtml(name)}</span>`).join('')}</span>` : ''}
       </span>
       <span class="stop__label">
         <span class="stop__name">${escapeHtml(level.name)}</span>
@@ -182,7 +183,7 @@ export class MapScreen {
     return item;
   }
 
-  private label(level: LevelInfo, state: StopState, finished: boolean, partner?: string): string {
+  private label(level: LevelInfo, state: StopState, finished: boolean, friends: string, howMany: number): string {
     const parts = [
       level.prize === null
         ? `Boss fight, ${level.name}. ${sentence(level.change)}`
@@ -190,7 +191,7 @@ export class MapScreen {
     ];
     if (finished) parts.push('Finished.');
     if (state === 'locked') parts.push(`Finish ${opener(level)} to open it.`);
-    if (partner) parts.push(`${partner} is here.`);
+    if (howMany > 0) parts.push(`${friends} ${howMany === 1 ? 'is' : 'are'} here.`);
     return parts.join(' ');
   }
 
