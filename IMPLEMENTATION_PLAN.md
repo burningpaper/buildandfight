@@ -151,7 +151,7 @@ Status: Not Started
 ## Stage 100: Hard enough for three
 Goal: Fights stay a struggle with three, and three can still get through.
 Success Criteria: Balance tests with three bots on all 12 levels, and against Clankosaurus. One- and two-player balance unchanged.
-Status: Not Started
+Status: Complete
 
 # Milestone 24: Weapons you build from pieces (agreed 2026-12-30)
 
