@@ -106,6 +106,8 @@ export interface DriveScreenOptions {
   onGarage(): void;
   /** Back to the level map. Without it, no map button. */
   onMap?(): void;
+  /** The share of the boss's health an earlier go at it left. */
+  bossLeft?: number;
   /** Start the level again from the first flag. Without it, there's no restart button. */
   onRestart?(): void;
   /** Said as the level starts, such as who started it again. */
@@ -129,10 +131,10 @@ export interface DriveScreenOptions {
 /** What happens as lives are lost. */
 export interface LivesLink {
   left: number;
-  /** A wreck cost one. */
-  onLost(left: number): void;
+  /** A wreck cost one. In the arena, `bossLeft` is the share of the boss's health still to go. */
+  onLost(left: number, bossLeft?: number): void;
   /** None left, and the last explosion is over: start the level again. */
-  onGone(): void;
+  onGone(bossLeft?: number): void;
 }
 
 /** What happens when the gate is reached. */
@@ -224,7 +226,7 @@ export class DriveScreen {
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
-    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened, options.caches?.opened);
+    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened, options.caches?.opened, options.bossLeft);
     if (options.lives) this.session.run.lives = options.lives.left;
     const theme = themeFor(level.id);
     this.backdrop = new LivingBackdrop(level.id, prefersReducedMotion());
@@ -581,7 +583,7 @@ export class DriveScreen {
           break;
         case 'wrecked': {
           const { run } = this.session;
-          if (!run.finished) this.options.lives?.onLost(run.lives);
+          if (!run.finished) this.options.lives?.onLost(run.lives, run.boss?.healthLeft);
           this.notices.wreckCountdown(run.wreckSecondsLeft, run.finished ? Infinity : run.lives);
           const { x, y } = this.session.car.pose();
           this.explosion.blowUp(this.carView.pieces(), x, -y);
@@ -589,7 +591,7 @@ export class DriveScreen {
         }
         case 'livesGone':
           // This screen is about to be torn down, so let the frame finish first.
-          queueMicrotask(() => this.options.lives?.onGone());
+          queueMicrotask(() => this.options.lives?.onGone(this.session.run.boss?.healthLeft));
           break;
         case 'splashed':
           this.hazardView.splash(event.x, event.y);
@@ -687,7 +689,7 @@ export class DriveScreen {
   }
 
   private askRestart(): void {
-    this.cards.askRestart(this.friendsHere().map((friend) => friend.name), () => this.options.onRestart?.());
+    this.cards.askRestart({ friends: this.friendsHere().map((friend) => friend.name), boss: this.session.run.boss !== null }, () => this.options.onRestart?.());
   }
 
   /** The server's answer to a chest: a part to celebrate, or nothing new. */

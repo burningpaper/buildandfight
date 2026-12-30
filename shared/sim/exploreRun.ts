@@ -221,6 +221,8 @@ export class ExploreRun {
     startCheckpoint = 0,
     openedChests: readonly string[] = [],
     openedCaches: readonly string[] = [],
+    /** The share of the boss's health an earlier go at it left. */
+    bossLeft = 1,
   ) {
     this.openedChests = new Set(openedChests);
     this.openedCaches = new Set(openedCaches);
@@ -241,7 +243,7 @@ export class ExploreRun {
     this.checkpointIndex = clampIndex(data, startCheckpoint);
     this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower);
     this.fences = new Fences(this.world, this.robots.robots, data.fights, data.tower);
-    this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn()) : null;
+    this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn(), bossLeft) : null;
     this.hazards = new Hazards(this.world, data.hazards);
     this.marbles = new Marbles(this.world, data.marbleRuns);
     this.gusts = new Gusts(data.gusts);

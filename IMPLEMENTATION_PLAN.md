@@ -175,6 +175,13 @@ Goal: Nine caches, one in each of the first nine or so levels, off the easy road
 Success Criteria: Every cache reached and opened in a test, by each body or with parts the player must already have by then. Existing chests, robots and level ends stay where they are.
 Status: Complete
 
+# Milestone 25: What the players say (from 2026-12-30)
+
+## Stage 105: Clankosaurus stays hurt
+Goal: Nobody has finished the arena. When a player's fifth life goes, everyone still goes back with five new lives, but Clankosaurus keeps the damage he has taken. His shield is up again. He's whole again if you beat him, choose to start again, or leave.
+Success Criteria: Tests: alone, together, and when someone leaves with no lives left. Simulated players who can't win on five lives do win after a few goes.
+Status: Complete
+
 ---
 
 ## Decisions (agreed 2026-12-27)
@@ -197,8 +204,9 @@ Status: Complete
 16. **Drive, stop, fight, go on (2026-12-29).** A pack holds the road with a glowing energy fence, which dies when its last robot falls. After a wreck, beaten robots stay beaten and the survivors of that fight are whole again. Robots hit about 1.5 times as hard. 6 to 8 fights a level, then Snapjaw. Green Hills first; the other six levels wait for the players' verdict. Clankosaurus is unchanged.
 17. **Paint (2026-12-29).** Twelve colours, on two coats: the body and the parts. Paint belongs to the build and follows the player to every body. Orange and blue stay the players' own colours for names, health and the arrow, even on a repainted car. Two players may pick the same paint.
 18. **Sound (2026-12-30).** Made in code first, with any sound replaceable by a recording in `sounds/`. Fighting sounds come first, then driving, then everything else, then each level's background. No music for now.
-19. **Five lives (2026-12-30).** A player's fifth explosion in a level sends both players back to its start, with robots back and five lives each. Each player has their own five. Only explosions count. Clankosaurus's arena follows the same rule, so he is whole again too.
+19. **Five lives (2026-12-30).** A player's fifth explosion in a level sends both players back to its start, with robots back and five lives each. Each player has their own five. Only explosions count. Clankosaurus's arena follows the same rule, so he is whole again too. (Changed the same day: see 24.)
 20. **Order of the next features (2026-12-30).** The sound button everywhere, then starting the whole game again, then a third player, then weapons built from pieces, so the weapons are balanced once, for one, two and three.
 21. **Starting the whole game again (2026-12-30).** It asks each time whether to clear one player or everybody. The server keeps a copy of each save first.
 22. **Player 3 (2026-12-30).** Green.
 23. **Weapons built from pieces (2026-12-30).** The laser cannon needs four pieces (Green Hills to Frozen Peak) and the rocket launcher five (Train Yard to Cloud Islands), one in each level, in caches that look different from chests. Each player finds their own. Each weapon goes where a cannon would. The names can change if the players have better ones.
+24. **Clankosaurus stays hurt (2026-12-30).** Nobody was finishing him. Running out of lives no longer mends him: the next five lives start from the damage already done. Starting again by choice, or leaving, still does.

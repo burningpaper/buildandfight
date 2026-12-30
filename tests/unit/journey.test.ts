@@ -167,6 +167,30 @@ describe('when lives run out', () => {
     expect(drive()).toMatchObject({ startCheckpoint: 0, lives: { left: LIVES }, notice: `${LIVES} explosions! Back to the start.` });
   });
 
+  it('the boss stays as hurt as we left it, alone or together', () => {
+    begin({ together: false });
+    drive().lives!.onGone(0.4);
+    expect(drive()).toMatchObject({ bossLeft: 0.4, notice: `${LIVES} explosions! Back to the start. Clankosaurus is still hurt!` });
+    // Again by choice: whole.
+    drive().onRestart!();
+    expect(drive().bossLeft).toBe(1);
+  });
+
+  it('a friend out of lives leaves me the same hurt boss', () => {
+    begin({ level: BOSS });
+    serverSays({ level: BOSS, by: 'p2', name: 'Sam', livesGone: true, bossLeft: 0.4 });
+    expect(drive()).toMatchObject({ bossLeft: 0.4, notice: `Sam exploded ${LIVES} times! Back to the start. Clankosaurus is still hurt!` });
+    friend(BOSS);
+    expect(drive().bossLeft).toBe(1);
+  });
+
+  it('leaving with none left still says how hurt the boss was, for whoever stays', () => {
+    begin({ level: BOSS });
+    drive().lives!.onLost(0, 0.3);
+    drive().onGarage();
+    expect(restartAsked).toHaveBeenCalledExactlyOnceWith(BOSS, true, 0.3);
+  });
+
   it("the other player's send me back too, and say why", () => {
     begin();
     friend(HILLS, true);
@@ -211,7 +235,7 @@ describe('leaving a drive', () => {
     begin();
     drive().lives!.onLost(0);
     drive().onGarage();
-    expect(restartAsked).toHaveBeenCalledExactlyOnceWith(HILLS, true);
+    expect(restartAsked).toHaveBeenCalledExactlyOnceWith(HILLS, true, undefined);
   });
 
   it('for the garage keeps my flag and lives', () => {

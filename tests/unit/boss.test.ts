@@ -7,7 +7,7 @@ import type { Build } from '../../shared/build.ts';
 import { ARENA_DIP, CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { BOSS, CHARGE, CORE_ID, POUNCE, SHIELD_ID, SPIT, STOMP, SWEEP, WARNING, isMending, type BossAttack } from '../../shared/sim/boss/index.ts';
-import { ExploreRun, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
+import { ExploreRun, LIVES, type ExploreEvent, type RunControls } from '../../shared/sim/exploreRun.ts';
 import { groundBelow } from '../../shared/sim/physicsWorld.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
@@ -231,6 +231,28 @@ describe('the fight', () => {
       before = phase;
     }
     expect(kinds).toEqual(new Set(['spit', 'charge', 'roar', 'pounce', 'stomp', 'sweep']));
+  });
+
+  it('starts the next go as hurt as the last one left it, with its shield up, and never mends past that', () => {
+    const run = new ExploreRun(starterFull, CLANKOSAURUS_ARENA, defaultTuning(), 'me', 0, [], [], 0.6);
+    const boss = run.boss!;
+    expect(boss.healthLeft).toBeCloseTo(0.6);
+    expect(boss.state).toMatchObject({ shield: BOSS.shieldHealth, maxHealth: BOSS.health });
+    for (let t = 0; t < 10; t += STEP) run.step(NO_CONTROLS, STEP);
+    expect(boss.healthLeft).toBeCloseTo(0.6);
+  });
+
+  it('wins against a starter car that never dodges on five lives, but a few goes wear it down', () => {
+    const left = [1];
+    while (left.at(-1)! > 0 && left.length <= 8) {
+      const run = new ExploreRun(starterFull, CLANKOSAURUS_ARENA, defaultTuning(), 'me', 0, [], [], left.at(-1));
+      run.lives = LIVES;
+      for (let t = 0; t < 300 && run.lives > 0 && !run.finished; t += STEP) run.step(stander(run), STEP);
+      left.push(run.finished ? 0 : run.boss!.healthLeft);
+    }
+    expect(left[1]).toBeGreaterThan(0);
+    expect(left).toEqual([...left].sort((a, b) => b - a));
+    expect(left.at(-1)).toBe(0);
   });
 
   it('keeps its damage when you are wrecked, and goes back to its end', () => {

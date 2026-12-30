@@ -105,8 +105,8 @@ export type ClientMessage =
   | { t: 'robots'; update: RobotsUpdate }
   | { t: 'robotEvents'; news: RobotNews }
   | { t: 'hitRobot'; hit: RobotHit }
-  /** `livesGone`: not a choice, they ran out of lives. */
-  | { t: 'restartLevel'; level: LevelId; livesGone?: boolean };
+  /** `livesGone`: not a choice, they ran out of lives. Then `bossLeft` is the share of the boss's health still to go. */
+  | { t: 'restartLevel'; level: LevelId; livesGone?: boolean; bossLeft?: number };
 
 export type ServerMessage =
   | { t: 'profile'; profile: Profile }
@@ -129,7 +129,7 @@ export type ServerMessage =
   | { t: 'robotEvents'; news: RobotNews }
   | { t: 'hitRobot'; from: ProfileId; hit: RobotHit }
   /** Everyone in the level starts it again. Sent to them all, the one who asked included. With `livesGone`, to anyone who has gone to the garage or map too. */
-  | { t: 'restartLevel'; level: LevelId; by: ProfileId; name: string; livesGone?: boolean }
+  | { t: 'restartLevel'; level: LevelId; by: ProfileId; name: string; livesGone?: boolean; bossLeft?: number }
   | { t: 'error'; message: string };
 
 // ---------------------------------------------------------------- validation
@@ -188,6 +188,14 @@ function isBuildShape(v: unknown): v is Build {
 }
 
 /** Checks a message from a device. Returns null for anything malformed. */
+/** Only running out of lives leaves the boss hurt: starting again by choice makes it whole. */
+function parseRestart({ level, livesGone, bossLeft }: Raw): ClientMessage | null {
+  if (!isLevelId(level) || !isMaybe(livesGone)) return null;
+  if (bossLeft !== undefined && !(isFiniteNumber(bossLeft) && bossLeft > 0 && bossLeft <= 1)) return null;
+  if (!livesGone) return { t: 'restartLevel', level };
+  return { t: 'restartLevel', level, livesGone: true, ...(bossLeft === undefined ? {} : { bossLeft }) };
+}
+
 export function parseClient(text: string): ClientMessage | null {
   let m: unknown;
   try {
@@ -244,7 +252,7 @@ export function parseClient(text: string): ClientMessage | null {
     case 'hitRobot':
       return isRobotHit(m.hit) ? { t: 'hitRobot', hit: m.hit } : null;
     case 'restartLevel':
-      return isLevelId(m.level) && isMaybe(m.livesGone) ? { t: 'restartLevel', level: m.level, ...(m.livesGone ? { livesGone: true } : {}) } : null;
+      return parseRestart(m);
     default:
       return null;
   }

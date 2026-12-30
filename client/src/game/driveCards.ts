@@ -31,13 +31,13 @@ export class DriveCards {
     return this.win !== null;
   }
 
-  /** `friends`: the names of the others the level starts again for too. */
-  askRestart(friends: readonly string[], onRestart: () => void): void {
+  /** `friends`: the names of the others the level starts again for too. `boss`: there's one here, and it gets mended. */
+  askRestart({ friends, boss }: { friends: readonly string[]; boss: boolean }, onRestart: () => void): void {
     if (this.open) return;
     this.confirm = new ConfirmRestart((choice) => {
       this.confirm = null;
       if (choice === 'restart') onRestart();
-    }, friends);
+    }, friends, boss);
     this.show(this.confirm);
   }
 

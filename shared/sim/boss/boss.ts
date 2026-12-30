@@ -138,10 +138,13 @@ export class Boss {
     private readonly place: LevelBoss,
     /** Called once, when it roars for help. */
     private readonly callRobots: () => void,
+    /** The share of its health it starts with: what an earlier go at it left. */
+    healthLeft = 1,
   ) {
+    const health = BOSS.health * healthLeft;
     this.state = {
       phase: 'resting', attack: null, timer: BOSS.firstRest, x: place.x, y: 0, facing: -1, speed: 0,
-      health: BOSS.health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0, mendTo: BOSS.health, covered: 0,
+      health, maxHealth: BOSS.health, shield: BOSS.shieldHealth, openFor: 0, lostThisOpening: 0, mendTo: health, covered: 0,
       aim: null, wave: null, attacks: 0, roared: false,
     };
     this.goalX = place.x;
@@ -150,6 +153,11 @@ export class Boss {
 
   get defeated(): boolean {
     return this.state.phase === 'defeated';
+  }
+
+  /** The share of its health it still has: the next go at it starts from there. */
+  get healthLeft(): number {
+    return Math.min(1, this.state.health / this.state.maxHealth);
   }
 
   /** Below half health: its eye glows brighter and it rests less. */

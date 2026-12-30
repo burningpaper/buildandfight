@@ -331,6 +331,9 @@ describe('news and hits', () => {
       { t: 'restartLevel', level: 'nowhere' },
       { t: 'restartLevel' },
       { t: 'restartLevel', level: HILLS, livesGone: 'yes' },
+      { t: 'restartLevel', level: 'clankosaurus', livesGone: true, bossLeft: 0 },
+      { t: 'restartLevel', level: 'clankosaurus', livesGone: true, bossLeft: 1.5 },
+      { t: 'restartLevel', level: 'clankosaurus', livesGone: true, bossLeft: '0.5' },
     ];
     for (const message of bad) await one.say(JSON.stringify(message));
     await two.say(JSON.stringify({ t: 'hitRobot', hit: { ...HIT, damage: 1e9 } }));
@@ -458,6 +461,14 @@ describe('starting the level again', () => {
     await goTo(two, 'garage');
     await one.say({ t: 'restartLevel', level: HILLS, livesGone: true });
     for (const d of [one, two]) expect(d.last('restartLevel')).toEqual({ t: 'restartLevel', level: HILLS, by: 'p1', name: 'Player 1', livesGone: true });
+  });
+
+  it('says how hurt the boss still is when lives ran out, and never when it was a choice', async () => {
+    const { one, two } = await bothInHills();
+    await one.say({ t: 'restartLevel', level: HILLS, livesGone: true, bossLeft: 0.4 });
+    for (const d of [one, two]) expect(d.last('restartLevel')).toMatchObject({ livesGone: true, bossLeft: 0.4 });
+    await one.say({ t: 'restartLevel', level: HILLS, bossLeft: 0.4 });
+    for (const d of [one, two]) expect(d.last('restartLevel')).not.toHaveProperty('bossLeft');
   });
 
   it('can tell which level a rock is in: no two levels share a rock id', () => {

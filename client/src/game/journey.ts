@@ -31,9 +31,12 @@ export interface Restart {
   by: ProfileId;
   name: string;
   livesGone?: boolean;
+  /** The share of the boss's health still to go: running out of lives doesn't mend it. */
+  bossLeft?: number;
 }
 
 const OWN_LIVES_GONE = `${LIVES} explosions! Back to the start.`;
+const BOSS_STILL_HURT = ' Clankosaurus is still hurt!';
 
 /** How long "Sam picked Dusty Dunes!" shows before the drive starts. */
 const PICK_NOTICE_MS = 1100;
@@ -49,6 +52,9 @@ export class Journey {
   private won = false;
   /** Why the next drive starts from the first flag, for someone who wasn't there to see. */
   private sentBack: { level: LevelId; why: string } | null = null;
+
+  /** How hurt the boss was when this player's last life went, in case they leave before the level starts again. */
+  private bossLeft: number | undefined;
 
   /** The start screen is showing. */
   private atStart = false;
@@ -249,14 +255,14 @@ export class Journey {
     });
   }
 
-  private showDrive(notice?: string): void {
+  private showDrive(notice?: string, bossLeft?: number): void {
     const { app } = this;
     const player = app.requirePlayer();
     const level = this.currentLevel;
     this.won = false;
     const why = this.sentBack?.level === level ? this.sentBack.why : undefined;
     this.sentBack = null;
-    const options = this.driveOptions(player, level, notice ?? why);
+    const options = { ...this.driveOptions(player, level, notice ?? why), bossLeft };
     app.room.setReady(false, 'level', level);
     this.remember(player.id, 'level');
     this.show((wanted) => DriveScreen.create(options, wanted));
@@ -286,13 +292,14 @@ export class Journey {
       },
       lives: {
         left: lives,
-        onLost: (left) => {
+        onLost: (left, bossLeft) => {
+          this.bossLeft = bossLeft;
           progress.change(player.id, level, { lives: left });
           this.remember(player.id, 'level');
         },
-        onGone: () => {
+        onGone: (bossLeft) => {
           // Together, the server sends us all back.
-          if (!app.room.restartLevel(level, true)) this.restartDrive(level, OWN_LIVES_GONE);
+          if (!app.room.restartLevel(level, true, bossLeft)) this.restartDrive(level, OWN_LIVES_GONE, bossLeft);
         },
       },
       chests: {
@@ -343,12 +350,12 @@ export class Journey {
   }
 
   /** The server says a level starts again, for whoever is in it. */
-  private levelRestarted({ level, by, name, livesGone }: Restart): void {
+  private levelRestarted({ level, by, name, livesGone, bossLeft }: Restart): void {
     const me = this.app.room.me();
     const mine = by === me?.profile;
     if (livesGone) {
       // If it was me and I've already left, that's settled.
-      if (!mine || this.here === 'level') this.sendBack(level, mine ? OWN_LIVES_GONE : `${name} exploded ${LIVES} times! Back to the start.`);
+      if (!mine || this.here === 'level') this.sendBack(level, mine ? OWN_LIVES_GONE : `${name} exploded ${LIVES} times! Back to the start.`, bossLeft);
       return;
     }
     if (me?.place !== 'level' || me.level !== level || level !== this.currentLevel) return;
@@ -359,17 +366,17 @@ export class Journey {
     this.restartDrive(level, mine ? undefined : `${name} started the level again`);
   }
 
-  /** Someone started the level again: a fresh drive from the first flag. */
-  private restartDrive(level: LevelId, notice?: string): void {
+  /** A fresh drive from the first flag. The boss is whole again, unless an earlier go at it still counts. */
+  private restartDrive(level: LevelId, notice?: string, bossLeft = 1): void {
     this.progress.startAfresh(this.app.requirePlayer().id, level);
-    this.showDrive(notice);
+    this.showDrive(notice && bossLeft < 1 ? notice + BOSS_STILL_HURT : notice, bossLeft);
   }
 
   /** Someone's lives ran out, so everyone goes back to the start, wherever they are. */
-  private sendBack(level: LevelId, why: string): void {
+  private sendBack(level: LevelId, why: string, bossLeft?: number): void {
     const drivingIt = this.here === 'level' && level === this.currentLevel;
     if (drivingIt && !this.won) {
-      this.restartDrive(level, why);
+      this.restartDrive(level, why, bossLeft);
       return;
     }
     const { id } = this.app.requirePlayer();
@@ -385,7 +392,7 @@ export class Journey {
     const { id } = this.app.requirePlayer();
     if (this.progress.of(id, level).lives > 0) return;
     this.progress.startAfresh(id, level);
-    this.app.room.restartLevel(level, true);
+    this.app.room.restartLevel(level, true, this.bossLeft);
   }
 
   /** In a game together: remember it in this tab, so a reload drops straight back in. */

@@ -64,3 +64,16 @@ test('beating it says "You did it!", saves the win, and Play again starts afresh
   await expect(page.getByRole('button', { name: /^Boss fight, Clankosaurus\..* Finished\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('out of lives, everyone goes back to the start, and Clankosaurus is as hurt as they left him', async ({ page, baseURL }) => {
+  const friend = await nearlyBeaten(page, baseURL!);
+  const health = page.getByRole('meter', { name: "Clankosaurus's health" });
+  friend.say({ t: 'restartLevel', level: 'clankosaurus', livesGone: true, bossLeft: 0.05 });
+  await expect(page.getByText('Player 2 exploded 5 times! Back to the start. Clankosaurus is still hurt!')).toBeVisible();
+  expect(Number(await health.getAttribute('aria-valuenow'))).toBeLessThan(8);
+
+  // By choice, it's a new fight.
+  friend.say({ t: 'restartLevel', level: 'clankosaurus' });
+  await expect.poll(async () => Number(await health.getAttribute('aria-valuenow'))).toBe(100);
+  friend.leave();
+});

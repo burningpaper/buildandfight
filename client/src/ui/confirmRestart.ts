@@ -12,10 +12,11 @@ export class ConfirmRestart {
   readonly element = document.createElement('div');
   private closed = false;
 
-  /** `friends`: the names of the others it restarts for too. */
+  /** `friends`: the names of the others it restarts for too. `boss`: it gets its health back. */
   constructor(
     private readonly onChoice: (choice: RestartChoice) => void,
     friends: readonly string[] = [],
+    boss = false,
   ) {
     this.element.className = 'confirm-backdrop';
     this.element.innerHTML = `
@@ -32,6 +33,7 @@ export class ConfirmRestart {
       const who = `${listNames(['You', ...friends])} ${friends.length === 1 ? 'both' : 'all'}`;
       this.element.querySelector('.confirm__line')!.textContent = `${who} go back to the very start. You keep every part you've found.`;
     }
+    if (boss) this.element.querySelector('.confirm__line')!.textContent += ' Clankosaurus gets mended too.';
     this.element.querySelector('.confirm__keep')!.addEventListener('click', () => this.choose('keepGoing'));
     this.element.querySelector('.confirm__restart')!.addEventListener('click', () => this.choose('restart'));
     this.element.addEventListener('click', (event) => {

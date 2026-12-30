@@ -16,6 +16,20 @@ With two friends driving close together, each has a name overhead. The first ver
 
 ---
 
+## 2026-12-30 — Stage 105: He remembers
+
+We'd made Clankosaurus twice as hard because the children were beating him with ease. Then we gave everyone five lives. Each was a fair idea, and nobody checked what they did to each other. The word from the sofa: nobody can finish the level.
+
+They were right, and it was worse than hard. We sent sixteen simulated players in with five lives each, good drivers and bad ones, in the children's own vehicles and the starter car. None of them won. Even the one that reads every warning and dodges every attack ran out of lives with a little of him still to go, and then the arena made a brand new dinosaur.
+
+So now he stays hurt. Lose your fifth life and you all go back to the start with five more, but the health bar is where you left it. His shield is up, and he doesn't mend while you're gone. The same good driver now wins on the second or third go, and a clumsy one in either child's own vehicle takes five to nine.
+
+It's one number, the share of his health still to go, and it rides along with the message that sends everyone back. The device whose player ran out sends it, the server passes it on, and each new arena starts from there. If somebody taps the garage button with no lives left, the number goes too, so the friend still fighting doesn't lose everybody's work.
+
+Choosing "Start again" still makes him whole, and now the question says so.
+
+---
+
 ## 2026-12-30 — Stages 101 to 104: Some assembly required
 
 Until today everything in the game came whole. You drove into a chest and out came a drill. The laser cannon and the rocket launcher don't work like that: they're scattered over nine levels in nine purple boxes, a battery here, a set of fins there, and nobody hands you anything until you've got the lot.

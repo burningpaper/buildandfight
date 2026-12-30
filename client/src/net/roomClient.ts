@@ -211,12 +211,12 @@ export class RoomClient {
   }
 
   /** Start the level again, for everyone in it. The server tells us all. False if it can't be asked just now. */
-  restartLevel(level: LevelId, livesGone = false): boolean {
+  restartLevel(level: LevelId, livesGone = false, bossLeft?: number): boolean {
     if (!this.room) return false;
-    return this.connection.send({ t: 'restartLevel', level, ...(livesGone ? { livesGone } : {}) });
+    return this.connection.send({ t: 'restartLevel', level, ...(livesGone ? { livesGone } : {}), ...(bossLeft === undefined ? {} : { bossLeft }) });
   }
 
-  onRestart(listener: (restart: { level: LevelId; by: ProfileId; name: string; livesGone?: boolean }) => void): () => void {
+  onRestart(listener: (restart: { level: LevelId; by: ProfileId; name: string; livesGone?: boolean; bossLeft?: number }) => void): () => void {
     return this.connection.on('restartLevel', listener);
   }
 
