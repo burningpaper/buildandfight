@@ -19,9 +19,17 @@ After changing anything, or downloading a newer version, stop it (Ctrl+C), run `
 
 ## The saves
 
-Everything the players have won is in `data/`: `p1.json`, `p2.json` and `p3.json`, each made the first time that player plays. They aren't in git, so **copy that folder somewhere safe now and then**. The server also keeps a spare copy of each beside it, made each time it starts (`p1.json.bak`). To go back to one, stop the game, rename `p1.json.bak` to `p1.json`, and start again. Do it before the next restart, because every start replaces the spare copy.
+Everybody who plays has a name. Pick yours from the list on the start screen, or choose "New player" at the bottom of it. The pencil beside the list changes a name or a favourite colour, or deletes a player. There can be twenty players, and any three of them can be in a game together. One player can only play on one device at a time.
 
-"Start the whole game again", on the start screen, clears one player or everybody. It keeps the old game first, as `p1.before-starting-over-<date and time>.json`, and nothing ever replaces that one. To bring it back, stop the game, rename it to `p1.json`, and start again.
+Everything the players have won is in `data/`, one small file each. The first three are `p1.json`, `p2.json` and `p3.json`; everyone since has a longer, random name, and the player's own name is inside. They aren't in git, so **copy that folder somewhere safe now and then**. The server also keeps a spare copy of each beside it, made each time it starts (`p1.json.bak`). To go back to one, stop the game, rename `p1.json.bak` to `p1.json`, and start again. Do it before the next restart, because every start replaces the spare copy.
+
+Three more kinds of copy are never replaced:
+
+- `before-named-players/` has the saves as they were before players had names.
+- `p1.before-starting-over-<date and time>.json` is the old game, kept when somebody uses "Start the whole game again".
+- `p1.deleted-<date and time>.json` is a deleted player.
+
+To bring one of these back, stop the game, copy it to `p1.json` (or whatever its name starts with), and start again.
 
 `data/fights.jsonl` has a line for every fight at a fence: how long it took and how much it hurt. That's how we find out which ones are too easy.
 

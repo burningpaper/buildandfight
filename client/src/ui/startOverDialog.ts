@@ -23,12 +23,14 @@ export class StartOverDialog {
   readonly element = document.createElement('div');
   private readonly hold = holdButton('Hold to start again', () => this.startOver());
   private readonly stopListening: () => void;
-  private chosen: StartOverPlayer[] = [];
+  private chosen: readonly StartOverPlayer[] = [];
   private waiting: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly connection: Connection,
-    private readonly players: StartOverPlayer[],
+    /** Whoever is chosen on the start screen. */
+    private readonly player: StartOverPlayer,
+    private readonly everybody: readonly StartOverPlayer[],
     private readonly onClose: () => void,
   ) {
     this.element.className = 'confirm-backdrop';
@@ -36,7 +38,7 @@ export class StartOverDialog {
       <div class="confirm start-over" role="alertdialog" aria-modal="true" aria-labelledby="start-over-title" aria-describedby="start-over-line">
         <h2 id="start-over-title" class="confirm__title">Start the whole game again?</h2>
         <div class="start-over__who" role="group" aria-label="Whose game">
-          ${players.map((p) => `<button type="button" class="start-over__player" data-who="${p.id}" aria-pressed="false" style="--player:${p.colour}"><span class="dot"></span>${escapeHtml(p.name)}</button>`).join('')}
+          <button type="button" class="start-over__player" data-who="one" aria-pressed="false" style="--player:${player.colour}"><span class="dot"></span>${escapeHtml(player.name)}</button>
           <button type="button" class="start-over__player" data-who="all" aria-pressed="false">Everybody</button>
         </div>
         <p id="start-over-line" class="confirm__line" role="status">Whose game should start again?</p>
@@ -67,7 +69,7 @@ export class StartOverDialog {
   }
 
   private choose(who: string): void {
-    this.chosen = who === 'all' ? this.players : this.players.filter((p) => p.id === who);
+    this.chosen = who === 'all' ? this.everybody : [this.player];
     for (const button of this.element.querySelectorAll<HTMLElement>('[data-who]')) {
       button.setAttribute('aria-pressed', String(button.dataset.who === who));
     }

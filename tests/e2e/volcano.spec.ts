@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeDevices, newDevice } from './devices.ts';
+import { choosePlayer, closeDevices, newDevice } from './devices.ts';
 import { pickLevel } from './map.ts';
 import { openTheArena } from './pretendPlayer.ts';
 
@@ -11,7 +11,7 @@ test('Moon Base opens Dino Volcano and keeps Clankosaurus open, and the volcano 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await expect(page.getByRole('button', { name: /^Boss fight, Clankosaurus\./ })).not.toHaveAttribute('aria-disabled');

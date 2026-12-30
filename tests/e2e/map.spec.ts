@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { meet, closeDevices } from './devices.ts';
+import { choosePlayer, closeDevices, meet } from './devices.ts';
 import { pickLevel } from './map.ts';
 import { PretendPlayer } from './pretendPlayer.ts';
 import { tapTheWire } from './wire.ts';
@@ -18,7 +18,7 @@ async function device(browser: Browser, width = 1194, height = 834): Promise<Pag
 
 async function toMap(page: Page, player: 'Player 1' | 'Player 2' | 'Player 3' = 'Player 1'): Promise<void> {
   await page.goto('/');
-  await page.getByRole('radio', { name: player }).click();
+  await choosePlayer(page, player);
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
@@ -238,14 +238,14 @@ test('on a phone held sideways, every stop is on screen and none overlap', async
 test('together: either player picks, and both go to that level', async ({ browser }) => {
   const one = await device(browser);
   await one.goto('/');
-  await one.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(one, 'Player 1');
   await one.getByRole('button', { name: 'Play together' }).click();
   await one.getByRole('button', { name: 'New game' }).click();
   const label = await one.getByRole('img', { name: /^Game code/ }).getAttribute('aria-label');
   const code = label!.replace('Game code ', '').replace(/ /g, '');
   const two = await device(browser);
   await two.goto(`/?join=${code}`);
-  await two.getByRole('radio', { name: 'Player 2' }).click();
+  await choosePlayer(two, 'Player 2');
   await two.getByRole('button', { name: `Join game ${code}` }).click();
 
   await one.getByRole('button', { name: 'Go and explore' }).click();

@@ -9,10 +9,17 @@
  * Each start also copies every good save to `p1.json.bak`. To go back to it,
  * stop the game and rename it to `p1.json`. Starting the whole game again
  * keeps a copy of its own, with the time in its name, and nothing replaces that.
+ *
+ * A player exists if their file does. The first start since players got names
+ * (Stage 115) copies every save into `before-named-players/`, once, and makes
+ * any of the first three who never played.
  */
-import { mkdir, open, readFile, rename as renameFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { access, copyFile, mkdir, open, readFile, readdir, rename as renameFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { PROFILE_IDS, defaultProfile, sanitiseProfile, startedOver, type Profile, type ProfileId } from '../shared/profile.ts';
+import { FIRST_PLAYERS, defaultProfile, isProfileId, sanitiseProfile, startedOver, type Profile, type ProfileId } from '../shared/profile.ts';
+
+const BEFORE_NAMES = 'before-named-players';
 
 export interface ProfileStoreOptions {
   /** Swappable for tests that simulate a crash between write and rename. */
@@ -25,6 +32,8 @@ export class ProfileStore {
   private readonly rename: (from: string, to: string) => Promise<void>;
   /** Players whose damaged save is still in the way: nothing may be written over it. */
   private readonly inTheWay = new Set<ProfileId>();
+  /** Deleted since we started: a late message mustn't bring one back. */
+  private readonly deleted = new Set<ProfileId>();
   private tempCounter = 0;
 
   constructor(
@@ -38,9 +47,62 @@ export class ProfileStore {
     return path.join(this.dir, `${id}.json`);
   }
 
+  /** Moves the saves from before players had names over to now. Does nothing if it's been done. */
+  async prepare(): Promise<void> {
+    const kept = path.join(this.dir, BEFORE_NAMES);
+    if (await exists(kept)) return;
+    // Copied to one side first: the folder only gets its name once everything is in it.
+    const half = `${kept}.tmp`;
+    await rm(half, { recursive: true, force: true });
+    await mkdir(half, { recursive: true });
+    for (const id of await this.ids()) await copyFile(this.file(id), path.join(half, `${id}.json`));
+    for (const id of FIRST_PLAYERS) if (!(await this.has(id))) await this.update(id, (p) => p);
+    await renameFile(half, kept);
+    console.log(`[profiles] players have names now. The saves as they were are in ${kept}`);
+  }
+
+  /** Everybody, the first three first and then by name. */
+  async list(): Promise<Profile[]> {
+    const players = await Promise.all((await this.ids()).map((id) => this.load(id)));
+    const place = (id: ProfileId) => (FIRST_PLAYERS as readonly string[]).indexOf(id) + 1 || FIRST_PLAYERS.length + 1;
+    return players.sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
+  }
+
+  has(id: ProfileId): Promise<boolean> {
+    return this.deleted.has(id) ? Promise.resolve(false) : exists(this.file(id));
+  }
+
+  private async ids(): Promise<ProfileId[]> {
+    let files: string[];
+    try {
+      files = await readdir(this.dir);
+    } catch (error) {
+      if (isMissing(error)) return [];
+      throw error;
+    }
+    return files.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -'.json'.length)).filter(isProfileId);
+  }
+
+  /** Someone new, with an id nobody has had. */
+  async create(name: string, colour: string): Promise<Profile> {
+    const id = `p${randomBytes(5).toString('hex')}`;
+    return this.update(id, (p) => ({ ...p, name, colour }));
+  }
+
+  /** Off the list. The save is renamed, never thrown away. */
+  delete(id: ProfileId, now: number): Promise<void> {
+    return this.inLine(id, async () => {
+      const kept = path.join(this.dir, `${id}.deleted-${stamp(now)}.json`);
+      await this.rename(this.file(id), kept);
+      this.deleted.add(id);
+      this.cache.delete(id);
+      console.log(`[profiles] ${id} was deleted. Their save is kept as ${kept}`);
+    });
+  }
+
   /** Copies each save that can be read. A damaged one never replaces a good copy. */
   async backUp(): Promise<void> {
-    for (const id of PROFILE_IDS) {
+    for (const id of await this.ids()) {
       try {
         const text = await readFile(this.file(id), 'utf8');
         parseSave(text);
@@ -103,6 +165,7 @@ export class ProfileStore {
    */
   transact<T>(id: ProfileId, change: (current: Profile) => [Profile, T]): Promise<[Profile, T]> {
     return this.inLine(id, async () => {
+      if (this.deleted.has(id)) throw new Error(`${id} has been deleted`);
       const [updated, result] = change(await this.load(id));
       await this.write(updated);
       this.cache.set(id, updated);
@@ -128,7 +191,7 @@ export class ProfileStore {
         if (isMissing(error)) return; // never played: nothing to keep
         throw error;
       }
-      const kept = path.join(this.dir, `${id}.before-starting-over-${new Date(now).toISOString().replace(/[:.]/g, '-')}.json`);
+      const kept = path.join(this.dir, `${id}.before-starting-over-${stamp(now)}.json`);
       await this.replace(kept, text);
       console.log(`[profiles] ${id} is starting the whole game again. The old save is kept as ${kept}`);
     });
@@ -157,6 +220,17 @@ export class ProfileStore {
     await this.rename(temp, target);
   }
 }
+
+const stamp = (now: number) => new Date(now).toISOString().replace(/[:.]/g, '-');
+
+const exists = (file: string): Promise<boolean> =>
+  access(file).then(
+    () => true,
+    (error: unknown) => {
+      if (isMissing(error)) return false;
+      throw error;
+    },
+  );
 
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 

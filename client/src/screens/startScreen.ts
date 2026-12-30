@@ -1,13 +1,20 @@
 /**
- * Start: the game's name, two big player buttons (names can be changed),
- * then "Play alone" or "Play together" (spec §6). Opened from a scanned QR
- * link, the second button joins that game straight away. A small button in the
- * corner starts the whole game again.
+ * Start: the game's name, who's playing, then "Play alone" or "Play together"
+ * (spec §6). Players are picked by name from a drop-down list, with "New
+ * player" at the bottom, and each device remembers who played last. Opened from
+ * a scanned QR link, the second button joins that game straight away. A small
+ * button in the corner starts the whole game again.
+ *
+ * Choosing a name only looks. A player is taken when "Play" is tapped, and
+ * the server may say no: they could be on another device.
  */
-import { GAME_NAME } from '../../../shared/names.ts';
-import { MAX_NAME_LENGTH, PROFILE_IDS, defaultProfile, type ProfileId } from '../../../shared/profile.ts';
+import { FAVOURITE_COLOURS, GAME_NAME } from '../../../shared/names.ts';
+import type { ProfileId } from '../../../shared/profile.ts';
+import type { PlayerCard } from '../../../shared/protocol.ts';
 import type { App, Screen } from '../app.ts';
-import { lastChosenProfile } from '../net/profileClient.ts';
+import { cantPlayLine } from '../net/cantPlay.ts';
+import { deviceId, lastPlayer } from '../net/profileClient.ts';
+import { PlayerDialog } from '../ui/playerDialog.ts';
 import { StartOverDialog } from '../ui/startOverDialog.ts';
 import { soundButton } from '../ui/soundButton.ts';
 import { vehicleSvg } from '../ui/vehiclePreview.ts';
@@ -22,126 +29,194 @@ export interface StartActions {
   notice?: string;
 }
 
+const NEW = 'new';
+/** Without an answer after this long, play anyway: it's saved here until the server's back. */
+const ANSWER_MS = 4000;
+
 export class StartScreen implements Screen {
   private readonly root = document.createElement('section');
-  private chosen: ProfileId;
-  private dialog: StartOverDialog | null = null;
+  /** Everybody, as the server last said. Until it does, whoever played here last. */
+  private players: PlayerCard[];
+  private chosen: ProfileId | null;
+  private dialog: { close(): void } | null = null;
+  /** Waiting to hear whether we may play. */
+  private stopAsking: (() => void) | null = null;
   private readonly unsubscribe: (() => void)[] = [];
 
   constructor(
     private readonly app: App,
     private readonly actions: StartActions,
   ) {
-    this.chosen = app.player?.id ?? lastChosenProfile() ?? 'p1';
+    const last = lastPlayer();
+    this.players = last ? [{ ...last, playing: false }] : [];
+    this.chosen = last?.id ?? null;
     this.root.className = 'start screen-enter';
     this.root.innerHTML = `
       <h1 class="start__title">${GAME_NAME}</h1>
-      ${actions.notice ? `<p class="start__notice" role="status">${escapeHtml(actions.notice)}</p>` : ''}
-      <p class="start__ask">Who's playing?</p>
-      <div class="start__players" role="radiogroup" aria-label="Choose your player">
-        ${PROFILE_IDS.map((id) => this.playerCard(id)).join('')}
+      <p class="start__notice" role="status"></p>
+      <div class="start__who">
+        <div class="start__car"></div>
+        <label class="start__ask" for="who">Who's playing?</label>
+        <div class="start__pick">
+          <select id="who" class="start__list"></select>
+          <button type="button" class="start__change">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
       </div>
       <div class="start__play">
         <button type="button" class="big-button" data-action="alone">Play alone</button>
-        ${actions.playTogether ? `<button type="button" class="big-button big-button--blue" data-action="together">${actions.joinCode ? `Join game ${actions.joinCode}` : 'Play together'}</button>` : ''}
+        ${actions.playTogether ? `<button type="button" class="big-button big-button--blue" data-action="together">${actions.joinCode ? `Join game ${escapeHtml(actions.joinCode)}` : 'Play together'}</button>` : ''}
       </div>
       <button type="button" class="soft-button start__over">Start the whole game again</button>`;
     this.root.append(soundButton(app.sounds));
     app.ui.appendChild(this.root);
-    for (const id of PROFILE_IDS) this.wireCard(id);
-    this.root.querySelector('[data-action="alone"]')!.addEventListener('click', () => actions.playAlone(this.chosen));
-    this.root.querySelector('[data-action="together"]')?.addEventListener('click', () => actions.playTogether?.(this.chosen));
+    this.list.addEventListener('change', () => this.listChanged());
+    this.root.querySelector('.start__change')!.addEventListener('click', () => this.openPlayerDialog(this.player));
+    this.root.querySelector('[data-action="alone"]')!.addEventListener('click', () => this.play((id) => actions.playAlone(id)));
+    this.root.querySelector('[data-action="together"]')?.addEventListener('click', () => this.play((id) => actions.playTogether?.(id)));
     this.root.querySelector('.start__over')!.addEventListener('click', () => this.askStartOver());
-    this.select(this.chosen);
-    // Show each player's saved name once the server sends it.
+    this.notice(actions.notice ?? '');
+    this.render();
     this.unsubscribe.push(
-      app.connection.on('players', ({ players }) => {
-        for (const p of players) this.setName(p.id, p.name);
-      }),
-      app.connection.onOpen(() => app.connection.send({ t: 'listPlayers' })),
+      app.connection.on('players', ({ players }) => this.hearPlayers(players)),
+      app.connection.onOpen(() => app.connection.send({ t: 'listPlayers', device: deviceId() })),
     );
   }
 
-  private playerCard(id: ProfileId): string {
-    const profile = defaultProfile(id);
-    return `
-      <div class="player-card" data-player="${id}" style="--player:${profile.colour}">
-        <button type="button" class="player-card__pick" role="radio" aria-checked="false">
-          ${vehicleSvg(profile.build, profile.colour, 'player-card__car')}
-          <span class="player-card__name">${escapeHtml(profile.name)}</span>
-        </button>
-        <button type="button" class="player-card__rename" aria-label="Change ${escapeHtml(profile.name)}'s name">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>
-        </button>
-      </div>`;
+  private get list(): HTMLSelectElement {
+    return this.root.querySelector('.start__list')!;
   }
 
-  private wireCard(id: ProfileId): void {
-    const card = this.root.querySelector<HTMLElement>(`[data-player="${id}"]`)!;
-    card.querySelector('.player-card__pick')!.addEventListener('click', () => this.select(id));
-    card.querySelector('.player-card__rename')!.addEventListener('click', () => this.startRename(id, card));
+  private get player(): PlayerCard | null {
+    return this.players.find((p) => p.id === this.chosen) ?? null;
   }
 
-  private select(id: ProfileId): void {
-    this.chosen = id;
-    this.app.choosePlayer(id);
-    for (const card of this.root.querySelectorAll<HTMLElement>('.player-card')) {
-      const on = card.dataset.player === id;
-      card.classList.toggle('is-chosen', on);
-      card.querySelector('.player-card__pick')!.setAttribute('aria-checked', String(on));
+  private hearPlayers(players: PlayerCard[]): void {
+    this.players = players;
+    if (!this.player) this.chosen = players.find((p) => !p.playing)?.id ?? players[0]?.id ?? null;
+    this.render();
+  }
+
+  // ---------------------------------------------------------------- what's on screen
+
+  private render(): void {
+    const { player, list } = this;
+    const options = this.players.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}${p.playing ? ' (playing)' : ''}</option>`);
+    if (!player) options.unshift('<option value="" disabled>Choose a player</option>');
+    options.push(`<option value="${NEW}">New player…</option>`);
+    // Redrawing a list that's open would shut it.
+    const html = options.join('');
+    if (list.dataset.drawn !== html) {
+      list.innerHTML = html;
+      list.dataset.drawn = html;
     }
+    list.value = player?.id ?? '';
+    this.root.style.setProperty('--player', player?.colour ?? FAVOURITE_COLOURS[0].hex);
+    this.renderCar(player);
+    const change = this.root.querySelector<HTMLButtonElement>('.start__change')!;
+    change.hidden = !player;
+    change.setAttribute('aria-label', `Change ${player?.name ?? 'player'}`);
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('.start__play button')) button.disabled = !player || player.playing || this.stopAsking !== null;
+    this.root.querySelector<HTMLButtonElement>('.start__over')!.disabled = !player;
+    if (player?.playing) this.notice(cantPlayLine(player.name, 'busy'), 'busy');
+    else if (this.root.dataset.notice === 'busy') this.notice('');
+  }
+
+  private renderCar(player: PlayerCard | null): void {
+    const box = this.root.querySelector<HTMLElement>('.start__car')!;
+    const look = player ? JSON.stringify([player.id, player.build, player.colour]) : '';
+    if (box.dataset.look === look) return;
+    box.dataset.look = look;
+    box.innerHTML = player ? vehicleSvg(player.build, player.colour, 'start__svg') : '';
+  }
+
+  private notice(text: string, kind = ''): void {
+    const line = this.root.querySelector<HTMLElement>('.start__notice')!;
+    if (line.textContent !== text) line.textContent = text;
+    this.root.dataset.notice = kind;
+  }
+
+  // ---------------------------------------------------------------- choosing and playing
+
+  private listChanged(): void {
+    if (this.list.value === NEW) {
+      this.list.value = this.chosen ?? '';
+      this.openPlayerDialog(null);
+      return;
+    }
+    this.chosen = this.list.value;
+    this.notice('');
+    this.render();
+  }
+
+  /** Takes the player, if the server lets us, and off we go. */
+  private play(go: (id: ProfileId) => void): void {
+    const id = this.chosen;
+    if (!id || this.stopAsking) return;
+    const { connection } = this.app;
+    const off = [
+      connection.on('profile', ({ profile }) => {
+        if (profile.id === id) start();
+      }),
+      connection.on('cantPlay', ({ profile, name, reason }) => {
+        if (profile !== id) return;
+        done();
+        this.app.leavePlayer();
+        this.render();
+        this.notice(cantPlayLine(name, reason));
+        connection.send({ t: 'listPlayers', device: deviceId() });
+      }),
+    ];
+    const timer = setTimeout(() => start(), ANSWER_MS);
+    const done = () => {
+      clearTimeout(timer);
+      for (const stop of off) stop();
+      this.stopAsking = null;
+    };
+    const start = () => {
+      done();
+      go(id);
+    };
+    this.stopAsking = done;
+    this.render();
+    this.app.choosePlayer(id);
+  }
+
+  // ---------------------------------------------------------------- the boxes that open
+
+  private openPlayerDialog(player: PlayerCard | null): void {
+    if (this.dialog) return;
+    // The next colour round, so three new players start out different.
+    const suggested = FAVOURITE_COLOURS[this.players.length % FAVOURITE_COLOURS.length]!.hex;
+    const dialog = new PlayerDialog(this.app.connection, player, suggested, ({ saved }) => {
+      this.dialog = null;
+      if (saved) this.chosen = saved;
+      this.render();
+      this.list.focus();
+    });
+    this.showDialog(dialog);
   }
 
   private askStartOver(): void {
-    if (this.dialog) return;
-    const players = PROFILE_IDS.map((id) => ({
-      id,
-      name: this.root.querySelector(`[data-player="${id}"] .player-card__name`)?.textContent ?? defaultProfile(id).name,
-      colour: defaultProfile(id).colour,
-    }));
-    this.dialog = new StartOverDialog(this.app.connection, players, () => {
+    const { player } = this;
+    if (this.dialog || !player) return;
+    const dialog = new StartOverDialog(this.app.connection, player, this.players, () => {
       this.dialog = null;
       this.root.querySelector<HTMLElement>('.start__over')!.focus();
     });
-    this.root.append(this.dialog.element);
-    this.dialog.focus();
+    this.showDialog(dialog);
   }
 
-  private setName(id: ProfileId, name: string): void {
-    const card = this.root.querySelector<HTMLElement>(`[data-player="${id}"]`);
-    const label = card?.querySelector('.player-card__name');
-    if (label && !card?.querySelector('input')) label.textContent = name;
-    card?.querySelector('.player-card__rename')?.setAttribute('aria-label', `Change ${name}'s name`);
-  }
-
-  private startRename(id: ProfileId, card: HTMLElement): void {
-    const label = card.querySelector<HTMLElement>('.player-card__name')!;
-    const input = document.createElement('input');
-    input.className = 'player-card__input';
-    input.maxLength = MAX_NAME_LENGTH;
-    input.value = label.textContent ?? '';
-    input.setAttribute('aria-label', 'New name');
-    input.enterKeyHint = 'done';
-    label.replaceWith(input);
-    input.focus();
-    input.select();
-    const finish = (save: boolean) => {
-      const name = input.value.trim();
-      input.replaceWith(label);
-      if (save && name) {
-        label.textContent = name;
-        this.app.connection.send({ t: 'rename', profile: id, name });
-      }
-    };
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') finish(true);
-      if (e.key === 'Escape') finish(false);
-    });
-    input.addEventListener('blur', () => finish(true), { once: true });
+  private showDialog(dialog: PlayerDialog | StartOverDialog): void {
+    this.dialog = dialog;
+    this.root.append(dialog.element);
+    dialog.focus();
   }
 
   destroy(): void {
     for (const off of this.unsubscribe) off();
+    this.stopAsking?.();
     this.dialog?.close();
     this.root.remove();
   }

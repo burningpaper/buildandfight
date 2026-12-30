@@ -147,6 +147,7 @@ describe('GameServer saving', () => {
     await ipad.say({ t: 'hello', profile: 'p2', device: 'ipad' });
     await ipad.say({ t: 'rename', profile: 'p2', name: '   Captain   Wonderful Pants  ' });
     expect(ipad.last('profile')?.profile.name).toBe('Captain Wonderfu');
+    await ipad.say({ t: 'listPlayers' });
     expect(ipad.last('players')?.players.find((p) => p.id === 'p2')?.name).toBe('Captain Wonderfu');
   });
 

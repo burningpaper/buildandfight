@@ -56,3 +56,9 @@ export const HARDEST_CHEST_PART: PartId = 'shield';
  */
 export const PLAYER_COLOURS = { p1: '#ff7a1a', p2: '#3d8bff', p3: '#93db2e' } as const;
 export const DEFAULT_PLAYER_NAMES = { p1: 'Player 1', p2: 'Player 2', p3: 'Player 3' } as const;
+/** A player's favourite colour: one for each seat in a game, so nobody has to share. */
+export const FAVOURITE_COLOURS = [
+  { name: 'Orange', hex: PLAYER_COLOURS.p1 },
+  { name: 'Blue', hex: PLAYER_COLOURS.p2 },
+  { name: 'Green', hex: PLAYER_COLOURS.p3 },
+] as const;

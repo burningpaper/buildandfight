@@ -31,7 +31,7 @@ export class TogetherScreen implements Screen {
     private readonly options: TogetherOptions,
   ) {
     this.root.className = 'together screen-enter';
-    this.root.style.setProperty('--player', app.requirePlayer().profile.colour);
+    this.root.style.setProperty('--player', app.requirePlayer().colour);
     this.root.innerHTML = this.skeleton();
     this.root.querySelector('.together__header')!.append(soundButton(app.sounds));
     app.ui.appendChild(this.root);

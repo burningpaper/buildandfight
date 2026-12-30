@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { CACHES } from '../../shared/level/caches.ts';
 import type { ProfileId } from '../../shared/profile.ts';
 import { WEAPONS, type WeaponId } from '../../shared/pieces.ts';
-import { closeDevices } from './devices.ts';
+import { choosePlayer, closeDevices } from './devices.ts';
 import { PretendPlayer, startingBuild } from './pretendPlayer.ts';
 import { tapTheWire } from './wire.ts';
 
@@ -46,7 +46,7 @@ async function garage(browser: Browser, [width, height]: readonly [number, numbe
 
 async function intoGarage(page: Page, player = 'Player 1'): Promise<void> {
   await page.goto('/');
-  await page.getByRole('radio', { name: player }).click();
+  await choosePlayer(page, player);
   await page.getByRole('button', { name: 'Play alone' }).click();
   await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
 }
@@ -157,6 +157,8 @@ test('the map marks each level that hides a piece, and which are found', async (
     await expect(page.locator('.map')).toHaveClass(/is-settled/);
     for (const marker of await page.locator('.stop__piece').all()) await expect(marker).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `${SHOTS}/bench-map-${size.join('x')}.png` });
+    // One player, one device: the next screen can't have them until this one is gone.
+    await page.close();
   }
 });
 

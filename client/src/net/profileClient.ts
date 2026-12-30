@@ -35,17 +35,21 @@ function writeStorage(key: string, value: string): void {
 }
 
 export function deviceId(): string {
-  let id = readStorage(DEVICE_KEY);
-  if (!id) {
-    id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    writeStorage(DEVICE_KEY, id);
-  }
-  return id;
+  const saved = readStorage(DEVICE_KEY);
+  if (saved) return saved;
+  writeStorage(DEVICE_KEY, NEW_DEVICE);
+  return NEW_DEVICE;
 }
 
-export function lastChosenProfile(): ProfileId | null {
-  const value = readStorage(LAST_PROFILE_KEY);
-  return isProfileId(value) ? value : null;
+/** One for as long as the page is open, even if it can't be saved: a device that keeps changing would shut itself out. */
+const NEW_DEVICE = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+/** Whoever played on this device last, as it remembers them. */
+export function lastPlayer(): Profile | null {
+  const id = readStorage(LAST_PROFILE_KEY);
+  if (!isProfileId(id)) return null;
+  const cached = readStorage(profileKey(id));
+  return cached ? safeParse(cached, id) : null;
 }
 
 export interface ChestOpened {
@@ -65,6 +69,8 @@ export interface CacheOpened {
 
 export class ProfileClient {
   profile: Profile;
+  /** Their colour in the game they're in, when somebody else had their favourite. */
+  private seatColour: string | null = null;
   /** A boss's prize this player has won and hasn't been told about yet. */
   private untoldPrize: PrizeId | null = null;
   private readonly listeners = new Set<(p: Profile) => void>();
@@ -173,6 +179,16 @@ export class ProfileClient {
     const prize = this.untoldPrize;
     this.untoldPrize = null;
     return prize;
+  }
+
+  /** What to paint them in: their favourite, or their colour in this game. */
+  get colour(): string {
+    return this.seatColour ?? this.profile.colour;
+  }
+
+  /** The room says which colour they have in it; null once they've left. */
+  sitDown(colour: string | null): void {
+    this.seatColour = colour;
   }
 
   owned(): Set<PrizeId> {

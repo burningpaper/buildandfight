@@ -1,9 +1,10 @@
 import { pickLevel } from './map.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { choosePlayer } from './devices.ts';
 
 async function openGarage(page: Page, player: 'Player 1' | 'Player 2' = 'Player 1'): Promise<void> {
   await page.goto('/');
-  await page.getByRole('radio', { name: player }).click();
+  await choosePlayer(page, player);
   await page.getByRole('button', { name: 'Play alone' }).click();
   await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeVisible();
 }
@@ -23,7 +24,7 @@ async function backToCar(page: Page): Promise<void> {
 async function expectSaved(page: Page, check: () => Promise<void>): Promise<void> {
   await expect(async () => {
     await page.reload();
-    await page.getByRole('radio', { name: 'Player 1' }).click();
+    await choosePlayer(page, 'Player 1');
     await page.getByRole('button', { name: 'Play alone' }).click();
     await check();
   }).toPass({ timeout: 10_000 });
@@ -214,7 +215,7 @@ test('a helicopter saved last time becomes a car with plain wheels', async ({ pa
   await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(0);
   await page.waitForTimeout(500); // let the save reach the server
   await page.reload();
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await expect(page.getByRole('radio', { name: 'Helicopter' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'Car' }).click();

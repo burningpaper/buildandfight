@@ -169,7 +169,7 @@ describe('messages about robots', () => {
     ['a broken robot', isRobotsUpdate, { ...update, robots: [{ id: 'a' }] }],
     ['far too many robots', isRobotsUpdate, { ...update, robots: Array(500).fill({ id: 'a' }) }],
     ['a blow of no kind', isRobotNews, { ...news, blows: [{ to: 'p2', blow: { kind: 'tickle' } }] }],
-    ['a blow to nobody', isRobotNews, { ...news, blows: [{ to: 'p9', blow: { kind: 'heal', amount: 1 } }] }],
+    ['a blow to nobody', isRobotNews, { ...news, blows: [{ to: 'nobody', blow: { kind: 'heal', amount: 1 } }] }],
     ['a monstrous hit', isRobotHit, { ...hit, damage: 1e6 }],
     ['a hit that heals', isRobotHit, { ...hit, damage: -5 }],
     ['nothing at all', isRobotHit, null],

@@ -50,6 +50,7 @@ describe('connections', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const profiles = new ProfileStore(await tempDir());
+    await profiles.prepare();
     const game = new GameServer(profiles);
     rooms = new Rooms({ loadProfile: (id) => profiles.load(id) });
     game.rooms = rooms;
@@ -117,13 +118,13 @@ describe('connections', () => {
       { t: 'ready', ready: false, place: 'level', level: 'green-hills' },
     );
     await once(asleep.socket, 'close');
-    await vi.waitFor(() => expect(friend.room()!.members[0]).toMatchObject({ profile: 'p1', connected: false, place: 'level' }));
+    await vi.waitFor(() => expect(friend.room()!.members.find((m) => m.profile === 'p1')).toMatchObject({ connected: false, place: 'level' }));
 
     const back = await connect();
     back.say({ t: 'hello', profile: 'p1', device: 'one' }, { t: 'join', code });
-    await vi.waitFor(() => expect(friend.room()!.members[0]).toMatchObject({ profile: 'p1', connected: true }));
+    await vi.waitFor(() => expect(friend.room()!.members.find((m) => m.profile === 'p1')).toMatchObject({ connected: true }));
     expect(back.room()).toMatchObject({ code, smashedRocks: ['cave-rocks'] });
-    expect(back.room()!.members[0]).toMatchObject({ place: 'level', level: 'green-hills' });
+    expect(back.room()!.members.find((m) => m.profile === 'p1')).toMatchObject({ place: 'level', level: 'green-hills' });
     expect(back.inbox.find((m) => m.t === 'profile')).toMatchObject({ profile: { openedChests: ['hilltop'] } });
     expect(rooms.roomCount()).toBe(1);
   });

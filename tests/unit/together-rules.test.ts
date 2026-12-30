@@ -138,7 +138,7 @@ describe('remembering a game for a reload', () => {
 
   it('ignores anything odd', () => {
     expect(parseResume(null)).toBeNull();
-    expect(parseResume({ profile: 'p4', code: 'KQXF', place: 'hills', checkpoint: 0 })).toBeNull();
+    expect(parseResume({ profile: 'P4', code: 'KQXF', place: 'hills', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KO', place: 'hills', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'moon', checkpoint: 0 })).toBeNull();
     expect(parseResume({ profile: 'p1', code: 'KQXF', place: 'garage', checkpoint: -4 })!.checkpoint).toBe(0);

@@ -1,7 +1,7 @@
 import { pickLevel } from './map.ts';
 import { tapTheWire } from './wire.ts';
 import { expect, test, type Page } from '@playwright/test';
-import { closeDevices, meet, newDevice, openAs } from './devices.ts';
+import { choosePlayer, closeDevices, meet, newDevice, openAs } from './devices.ts';
 
 test.afterEach(closeDevices);
 
@@ -83,23 +83,18 @@ test('a scanned QR link joins straight away', async ({ browser }) => {
 
   const two = await newDevice(browser);
   await two.goto(`/?join=${code}`);
-  await two.getByRole('radio', { name: 'Player 2' }).click();
+  await choosePlayer(two, 'Player 2');
   await two.getByRole('button', { name: `Join game ${code}` }).click();
   await expect(two.getByRole('heading', { name: 'Player 1 is building too' })).toBeVisible();
   expect(new URL(two.url()).search).toBe('');
 });
 
-test('a wrong code says so, and the same player twice is turned away', async ({ browser }) => {
-  const { code } = await meet(browser);
+test('a wrong code says so', async ({ browser }) => {
   const stranger = await openAs(browser, 'Player 1');
   await stranger.getByRole('button', { name: 'Play together' }).click();
   await stranger.getByLabel(/Game code/).fill('QQQQ');
   await stranger.getByRole('button', { name: 'Join' }).click();
   await expect(stranger.getByRole('alert')).toContainText('No game called QQQQ');
-
-  await stranger.getByLabel(/Game code/).fill(code);
-  await stranger.getByRole('button', { name: 'Join' }).click();
-  await expect(stranger.getByRole('alert')).toContainText('already in that game');
 });
 
 test('driving together: an arrow follows the other car, and its finds are announced', async ({ browser }) => {

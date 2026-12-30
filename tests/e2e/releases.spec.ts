@@ -15,5 +15,5 @@ test('the release notes open, scroll on any screen, and lead back to the game', 
     await expect(last).toBeInViewport({ ratio: 1 });
   }
   await page.getByRole('link', { name: 'Play' }).click();
-  await expect(page.getByRole('radio', { name: 'Player 1' })).toBeVisible();
+  await expect(page.getByLabel("Who's playing?")).toBeVisible();
 });

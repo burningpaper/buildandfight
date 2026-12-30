@@ -240,22 +240,22 @@ Saves belong to a person, not to a slot. Today "Player 1" on any device is the s
 ## Stage 115: A save for each person
 Goal: The server keeps any number of players, one small file each, with an id of its own that never changes when the name does. Today's three saves become the first three players, with everything they've found. Create, rename, start again and delete; deleting keeps a copy.
 Success Criteria: The three real saves (tried on copies) come through with nothing lost, and running it twice changes nothing. Every save is backed up before it is first changed. Ids and names from a device are checked, and no id can reach a file outside the saves folder. There's a limit on how many players can be made.
-Status: Not Started
+Status: Complete
 
 ## Stage 116: Seats in a game
 Goal: Joining gives you one of three seats. Colour comes from the player's favourite; if it's taken, whoever joined second gets a spare one for that game. A player who is already playing on another device can't be picked, and the screen says so; reloading or losing Wi-Fi on the same device still gets you straight back in.
 Success Criteria: Any three of many players can play together, and every test for two and three players passes. Two devices can't use one save at once. Nobody is locked out by a device that went to sleep.
-Status: Not Started
+Status: Complete
 
 ## Stage 117: Who's playing?
 Goal: The start screen has a drop-down list of names, with "New player" last: type a name, pick a favourite colour, go. Each device remembers who played last. Rename, delete and "Start the whole game again" work from the list, for one player or everybody.
 Success Criteria: Works by touch, keyboard and screen reader on every screen size, with one player or twenty. Deleting asks first. Two players can't have the same name.
-Status: Not Started
+Status: Complete
 
 ## Stage 118: All together
 Goal: Move the family's saves over, and check it all on several devices at once.
 Success Criteria: All unit and browser tests pass. A release note says what's new and what to do first.
-Status: Not Started
+Status: Complete
 
 ---
 

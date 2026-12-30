@@ -89,6 +89,7 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
     room,
     ui: { appendChild: () => {} },
     choosePlayer: () => player,
+    leavePlayer: () => {},
     requirePlayer: () => player,
     show: (make: (wanted: () => boolean) => Screen) => {
       up?.destroy();

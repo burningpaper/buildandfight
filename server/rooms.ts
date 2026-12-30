@@ -1,10 +1,10 @@
 /**
  * Rooms: how two or three devices play together (spec §9).
  *
- * A room has a four-letter code, up to three players (one per household
- * profile), a host, and the rocks smashed so far. The server only passes
- * messages along; each device runs its own car, and the host's device runs
- * the boss. Robots are shared level by level: see robotLedger.ts.
+ * A room has a four-letter code, up to three players (any three), a host, and
+ * the rocks smashed so far. The server only passes messages along; each device
+ * runs its own car, and the host's device runs the boss. Robots are shared
+ * level by level: see robotLedger.ts.
  *
  * Wi-Fi blinks and Safari sleeps, so a player whose connection drops stays
  * in the room for a minute. Their device rejoins with the same code and
@@ -12,7 +12,8 @@
  * host straight away so the boss keeps going.
  */
 import { DROP_GRACE_SECONDS } from '../shared/config.ts';
-import { PROFILE_IDS, type Profile, type ProfileId } from '../shared/profile.ts';
+import { FAVOURITE_COLOURS } from '../shared/names.ts';
+import { MAX_SEATS, type Profile, type ProfileId } from '../shared/profile.ts';
 import type { ClientMessage, LevelPick, RoomMember, RoomState, ServerMessage } from '../shared/protocol.ts';
 import { openLevels } from '../shared/rules/levels.ts';
 import { newRoomCode, normaliseRoomCode } from '../shared/roomCode.ts';
@@ -122,7 +123,6 @@ export class Rooms implements RoomHooks {
       const member = room.members.get(profile.id);
       if (!member) continue;
       member.name = profile.name;
-      member.colour = profile.colour;
       member.finishedLevels = profile.finishedLevels;
       this.broadcast(room);
     }
@@ -133,7 +133,7 @@ export class Rooms implements RoomHooks {
   private async create(session: Session): Promise<void> {
     const id = session.profile;
     if (!id) return;
-    const member = await this.newMember(id, session);
+    const member = newMember(await this.deps.loadProfile(id), session, []);
     this.leave(session, false);
     const code = newRoomCode(new Set(this.rooms.keys()), this.deps.random);
     const room = this.newRoom(code, id);
@@ -147,6 +147,8 @@ export class Rooms implements RoomHooks {
   private async join(session: Session, typed: string): Promise<void> {
     const id = session.profile;
     if (!id) return;
+    // Before looking at who's here: nobody else can sit down between the look and the seat.
+    const profile = await this.deps.loadProfile(id);
     const code = normaliseRoomCode(typed);
     const room = code ? this.rooms.get(code) : undefined;
     if (!room) {
@@ -159,11 +161,11 @@ export class Rooms implements RoomHooks {
     }
     const existing = room.members.get(id);
     if (existing?.session && existing.session.device !== session.device) {
-      // Spec decision 1: a room never holds the same household profile twice.
+      // A room never holds the same player twice.
       send(session, { t: 'roomGone', reason: 'sameProfile' });
       return;
     }
-    if (!existing && room.members.size >= PROFILE_IDS.length) {
+    if (!existing && room.members.size >= MAX_SEATS) {
       send(session, { t: 'roomGone', reason: 'full' });
       return;
     }
@@ -171,7 +173,7 @@ export class Rooms implements RoomHooks {
     if (existing) {
       this.reattach(room, existing, session);
     } else {
-      room.members.set(id, await this.newMember(id, session));
+      room.members.set(id, newMember(profile, session, [...room.members.values()]));
       console.log(`[rooms] ${id} joined ${room.code}`);
     }
     room.host ??= id;
@@ -311,23 +313,6 @@ export class Rooms implements RoomHooks {
     return room;
   }
 
-  private async newMember(id: ProfileId, session: Session): Promise<Member> {
-    const profile = await this.deps.loadProfile(id);
-    return {
-      profile: id,
-      name: profile.name,
-      colour: profile.colour,
-      build: profile.build,
-      ready: false,
-      place: 'garage',
-      level: null,
-      finishedLevels: profile.finishedLevels,
-      session,
-      movedAt: -Infinity,
-      cancelDrop: null,
-    };
-  }
-
   private connectedOther(room: Room, id: ProfileId): ProfileId | null {
     for (const member of room.members.values()) if (member.profile !== id && member.session) return member.profile;
     return null;
@@ -349,12 +334,40 @@ export class Rooms implements RoomHooks {
   }
 }
 
+/** Their favourite, unless somebody here has it. Then it's one nobody has, for this game only. */
+function spareColour(favourite: string, others: Member[]): string {
+  const free = (hex: string) => !others.some((m) => m.colour === hex);
+  if (free(favourite)) return favourite;
+  return FAVOURITE_COLOURS.map(({ hex }) => hex).find(free) ?? favourite;
+}
+
+function newMember(profile: Profile, session: Session, others: Member[]): Member {
+  return {
+    profile: profile.id,
+    name: profile.name,
+    colour: spareColour(profile.colour, others),
+    build: profile.build,
+    ready: false,
+    place: 'garage',
+    level: null,
+    finishedLevels: profile.finishedLevels,
+    session,
+    movedAt: -Infinity,
+    cancelDrop: null,
+  };
+}
+
 function roomState(room: Room): RoomState {
-  const members: RoomMember[] = PROFILE_IDS.flatMap((id) => {
-    const m = room.members.get(id);
-    return m
-      ? [{ profile: m.profile, name: m.name, colour: m.colour, ready: m.ready, connected: m.session !== null, place: m.place, level: m.level, finishedLevels: m.finishedLevels, build: m.build }]
-      : [];
-  });
+  const members: RoomMember[] = [...room.members.values()].map(({ profile, name, colour, ready, session, place, level, finishedLevels, build }) => ({
+    profile,
+    name,
+    colour,
+    ready,
+    connected: session !== null,
+    place,
+    level,
+    finishedLevels,
+    build,
+  }));
   return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks], runners: room.robots.runners(), pick: room.pick };
 }

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { nearlyBeaten } from './bossFight.ts';
 import { closeDevices, joinAs, meet, meetThree } from './devices.ts';
 import { pickLevel } from './map.ts';
@@ -183,23 +183,6 @@ test('three panels and two dropped friends cover nothing, in a level or the aren
   await one.setViewportSize({ width: 844, height: 390 });
   await one.waitForTimeout(450);
   expect(await clashes(one, parts), 'the arena with a notch').toEqual([]);
-});
-
-test('three player cards fit on every screen, with long names too', async ({ page }) => {
-  await page.goto('/');
-  const fits = async (what: string) => {
-    for (const [width, height] of SCREENS) {
-      await page.setViewportSize({ width, height });
-      await page.waitForTimeout(200);
-      const buttons: Locator[] = await page.locator('.start button:visible').all();
-      for (const button of buttons) await expect(button, `${what}, ${width} by ${height}`).toBeInViewport({ ratio: 1 });
-      expect(await clashes(page, ['.player-card__pick', '.start__play button', '.start__over', '.start .sound-button', '.start__title']), `${what}, ${width} by ${height}`).toEqual([]);
-      expect(await clashes(page, ['.player-card__rename', '.start__play button', '.start__over', '.start .sound-button']), `${what}, ${width} by ${height}`).toEqual([]);
-    }
-  };
-  await fits('short names');
-  await page.locator('.player-card__name').evaluateAll((names) => names.forEach((name) => (name.textContent = 'Wilhelmina Grace')));
-  await fits('long names');
 });
 
 test('all three are on the "You did it!" card, and it fits on every screen', async ({ page, baseURL }) => {

@@ -1,6 +1,6 @@
 /** Big Grudge's prize, the monster wheels: won once, told once, fitted, and out for a drive. */
 import { expect, test, type Page } from '@playwright/test';
-import { closeDevices } from './devices.ts';
+import { choosePlayer, closeDevices } from './devices.ts';
 import { pickLevel } from './map.ts';
 import { PretendPlayer, startingBuild } from './pretendPlayer.ts';
 
@@ -21,7 +21,7 @@ async function openTheStadium(baseURL: string): Promise<void> {
 /** In the stadium with a pretend Player 2, who does all the fighting. */
 async function enterTogether(page: Page, baseURL: string): Promise<PretendPlayer> {
   await page.goto(baseURL);
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play together' }).click();
   await page.getByRole('button', { name: 'New game' }).click();
   const label = await page.getByRole('img', { name: /^Game code/ }).getAttribute('aria-label');
@@ -108,7 +108,7 @@ test('until then, the garage says how to get them', async ({ page, baseURL }) =>
   await player.hears((m) => m.t === 'startOverDone' && m.ok);
   player.leave();
   await page.goto(baseURL!);
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await expect(page.getByRole('button', { name: 'Monster wheel, not won yet. Beat Big Grudge' })).toHaveText(/Beat Big Grudge/);
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { choosePlayer } from './devices.ts';
 import { pickLevel } from './map.ts';
 
 const SCREENS = [[1194, 834], [1024, 768], [956, 340], [844, 390], [667, 375], [637, 220]] as const;
@@ -31,7 +32,7 @@ test('the sound button is on every screen, in nobody\'s way, and turns off the w
   const on = page.getByRole('button', { name: 'Turn the sound off' });
   const off = page.getByRole('button', { name: 'Turn the sound on' });
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await expect(on).toBeVisible();
   await hasRoom(page, 'start');
 

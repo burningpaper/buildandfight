@@ -7,7 +7,7 @@ import { QUIET_RUNNER_MS } from '../../server/robotLedger.ts';
 import { DROP_GRACE_MS, Rooms } from '../../server/rooms.ts';
 import type { LevelId } from '../../shared/level/levels.ts';
 import { levelData } from '../../shared/level/registry.ts';
-import { PROFILE_IDS, defaultProfile, isProfileId, type ProfileId } from '../../shared/profile.ts';
+import { FIRST_PLAYERS, defaultProfile, isProfileId, type ProfileId } from '../../shared/profile.ts';
 import type { MoveState, ServerMessage } from '../../shared/protocol.ts';
 import type { RobotCopy, RobotHit, RobotsUpdate } from '../../shared/robotMessages.ts';
 import { fakeTimers, makeServer, tempDir, type FakeDevice } from '../support/fakeServer.ts';
@@ -117,10 +117,10 @@ describe('a room of three', () => {
   });
 
   it('still refuses the same player twice', async () => {
-    const { player, code } = await roomOfThree();
+    const { player } = await roomOfThree();
     const again = await player('p3', 'a-phone');
-    await again.say({ t: 'join', code });
-    expect(again.last('roomGone')).toEqual({ t: 'roomGone', reason: 'sameProfile' });
+    expect(again.last('cantPlay')).toMatchObject({ profile: 'p3', reason: 'busy' });
+    expect(again.last('profile')).toBeUndefined();
   });
 
   it('sends moves to both of the others, saying whose they are', async () => {
@@ -251,9 +251,9 @@ describe('one device runs the robots for three', () => {
 });
 
 describe('the third save', () => {
-  it('counts p3 as a player, and nobody after', () => {
-    expect(PROFILE_IDS).toEqual(['p1', 'p2', 'p3']);
-    expect(['p1', 'p2', 'p3', 'p4', 'P3', '', null, 3].filter(isProfileId)).toEqual(['p1', 'p2', 'p3']);
+  it('is one of the three a new game starts with', () => {
+    expect(FIRST_PLAYERS).toEqual(['p1', 'p2', 'p3']);
+    expect(FIRST_PLAYERS.every(isProfileId)).toBe(true);
   });
 
   it('is a new game beside two old saves, which are left as they were', async () => {

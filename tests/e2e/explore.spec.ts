@@ -1,9 +1,10 @@
 import { pickLevel } from './map.ts';
 import { expect, test } from '@playwright/test';
+import { choosePlayer } from './devices.ts';
 
 test('exploring starts with a clear screen: no "Stuck?" button until you are stuck', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await pickLevel(page);
@@ -18,7 +19,7 @@ test('driving into the hilltop chest finds the drill, and "Fit it now" brings it
   const first = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   const page = await first.newPage();
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await pickLevel(page);
@@ -43,12 +44,12 @@ test('driving into the hilltop chest finds the drill, and "Fit it now" brings it
   const second = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   const again = await second.newPage();
   await again.goto('/');
-  await again.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(again, 'Player 1');
   await again.getByRole('button', { name: 'Play alone' }).click();
   await expect(again.getByRole('button', { name: /^Drill:/ })).toBeVisible();
   // Player 2 never opened it: their drill is still waiting in the chest.
   await again.getByRole('button', { name: 'Back to start' }).click();
-  await again.getByRole('radio', { name: 'Player 2' }).click();
+  await choosePlayer(again, 'Player 2');
   await again.getByRole('button', { name: 'Play alone' }).click();
   await expect(again.getByRole('button', { name: 'Drill, not found yet' })).toBeVisible();
   await second.close();
@@ -56,7 +57,7 @@ test('driving into the hilltop chest finds the drill, and "Fit it now" brings it
 
 test('starting the level again asks first, and "Keep going" changes nothing', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await pickLevel(page);
@@ -80,7 +81,7 @@ test('Fire appears only with a cannon fitted, and works while driving', async ({
   const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   const page = await context.newPage();
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Player 2' }).click();
+  await choosePlayer(page, 'Player 2');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await pickLevel(page);

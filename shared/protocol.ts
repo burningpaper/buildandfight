@@ -8,7 +8,7 @@ import type { Build } from './build.ts';
 import { isLevelId, type LevelId } from './level/levels.ts';
 import type { PrizeId } from './parts.ts';
 import { isWeaponId, type PieceId, type WeaponId } from './pieces.ts';
-import { isProfileId, type Profile, type ProfileId } from './profile.ts';
+import { MAX_PLAYERS, isFavourite, isProfileId, type Profile, type ProfileId } from './profile.ts';
 import type { Collection } from './rules/collection.ts';
 import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotHit, type RobotNews, type RobotsUpdate } from './robotMessages.ts';
 import type { Box } from './sim/robots/index.ts';
@@ -56,6 +56,7 @@ export interface MoveState extends VehiclePose {
 export interface RoomMember {
   profile: ProfileId;
   name: string;
+  /** Theirs in this game: their favourite, or a spare if somebody had it first. */
   colour: string;
   ready: boolean;
   connected: boolean;
@@ -85,10 +86,28 @@ export interface RoomState {
   pick: LevelPick | null;
 }
 
+/** Someone on the list at the start. */
+export interface PlayerCard {
+  id: ProfileId;
+  name: string;
+  colour: string;
+  build: Build;
+  /** On another device, now. */
+  playing: boolean;
+}
+
+/** Why a player couldn't be made, changed or deleted: the name is somebody else's, there's no room for more, or they're playing. */
+export type PlayerRefusal = 'taken' | 'full' | 'busy' | 'gone';
+
 export type ClientMessage =
   | { t: 'hello'; profile: ProfileId; device: string }
-  | { t: 'listPlayers' }
-  | { t: 'rename'; profile: ProfileId; name: string }
+  /** This device's player has gone back to the start: somebody else may play them. */
+  | { t: 'goodbye' }
+  | { t: 'listPlayers'; device?: string }
+  | { t: 'newPlayer'; name: string; colour: string }
+  | { t: 'rename'; profile: ProfileId; name: string; colour?: string }
+  /** Their save is kept as a copy on the computer. */
+  | { t: 'deletePlayer'; profile: ProfileId }
   /** Everything found goes, for these players. The names stay. */
   | { t: 'startOver'; players: ProfileId[] }
   /** `startedAt`: which game this belongs to (Profile.startedAt), so one that arrives late can't put anything back. */
@@ -113,7 +132,13 @@ export type ClientMessage =
 
 export type ServerMessage =
   | { t: 'profile'; profile: Profile }
-  | { t: 'players'; players: { id: ProfileId; name: string; colour: string }[] }
+  /** The answer to `hello` when they can't be played: on another device already, or deleted. */
+  | { t: 'cantPlay'; profile: ProfileId; name: string; reason: 'busy' | 'gone' }
+  | { t: 'players'; players: PlayerCard[] }
+  /** To the one who made or changed a player. */
+  | { t: 'playerSaved'; profile: ProfileId }
+  | { t: 'playerDeleted'; profile: ProfileId }
+  | { t: 'playerRefused'; reason: PlayerRefusal }
   /** To the one who asked. If it failed, somebody still has their old game. */
   | { t: 'startOverDone'; ok: boolean }
   /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already. `wonIn`: `found` is the prize for beating that level's boss. */
@@ -212,13 +237,21 @@ export function parseClient(text: string): ClientMessage | null {
   switch (m.t) {
     case 'hello':
       return isProfileId(m.profile) && isShortString(m.device, 64) ? { t: 'hello', profile: m.profile, device: m.device } : null;
+    case 'goodbye':
+      return { t: 'goodbye' };
     case 'listPlayers':
-      return { t: 'listPlayers' };
+      return m.device === undefined ? { t: 'listPlayers' } : isShortString(m.device, 64) ? { t: 'listPlayers', device: m.device } : null;
+    case 'newPlayer':
+      return isShortString(m.name, 64) && m.name.trim() !== '' && isFavourite(m.colour) ? { t: 'newPlayer', name: m.name, colour: m.colour } : null;
     case 'rename':
-      return isProfileId(m.profile) && isShortString(m.name, 64) ? { t: 'rename', profile: m.profile, name: m.name } : null;
+      if (!isProfileId(m.profile) || !isShortString(m.name, 64)) return null;
+      if (m.colour === undefined) return { t: 'rename', profile: m.profile, name: m.name };
+      return isFavourite(m.colour) ? { t: 'rename', profile: m.profile, name: m.name, colour: m.colour } : null;
+    case 'deletePlayer':
+      return isProfileId(m.profile) ? { t: 'deletePlayer', profile: m.profile } : null;
     case 'startOver': {
       const players: unknown = m.players;
-      return Array.isArray(players) && players.length > 0 && players.every(isProfileId) ? { t: 'startOver', players: [...new Set(players)] } : null;
+      return Array.isArray(players) && players.length > 0 && players.length <= MAX_PLAYERS && players.every(isProfileId) ? { t: 'startOver', players: [...new Set(players)] } : null;
     }
     case 'build':
       return isBuildShape(m.build) && isGame(m.startedAt) ? { t: 'build', build: m.build, ...ofGame(m.startedAt) } : null;

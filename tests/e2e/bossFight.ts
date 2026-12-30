@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { choosePlayer } from './devices.ts';
 import { pickLevel } from './map.ts';
 import { BOSS_WORDS } from '../../shared/names.ts';
 import { BOSS_SPECS, type BossKind } from '../../shared/sim/boss/index.ts';
@@ -12,7 +13,7 @@ import { PretendPlayer, openTheArena, openTheStadium } from './pretendPlayer.ts'
 export async function nearlyBeaten(page: Page, baseURL: string, boss: BossKind = 'clankosaurus'): Promise<PretendPlayer> {
   await (boss === 'big-grudge' ? openTheStadium : openTheArena)(baseURL);
   await page.goto(baseURL);
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play together' }).click();
   await page.getByRole('button', { name: 'New game' }).click();
   const label = await page.getByRole('img', { name: /^Game code/ }).getAttribute('aria-label');

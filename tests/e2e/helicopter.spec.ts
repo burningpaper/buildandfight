@@ -1,5 +1,6 @@
 /** The helicopter's two buttons (Stage 106): it stays where it's left, and both fit with every other button. */
 import { expect, test, type Page } from '@playwright/test';
+import { choosePlayer } from './devices.ts';
 import { demoBuild } from '../../shared/build.ts';
 import { CHESTS } from '../../shared/level/chests.ts';
 import { fit, switchBody } from '../../shared/rules/build.ts';
@@ -26,7 +27,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   await player.hears((m) => m.t === 'profile' && m.profile.build.parts.nose === 'grab');
   player.leave();
   await page.goto('/');
-  await page.getByRole('radio', { name: 'Player 3' }).click();
+  await choosePlayer(page, 'Player 3');
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
   await pickLevel(page);

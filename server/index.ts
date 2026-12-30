@@ -43,6 +43,7 @@ httpServer.on('error', (error: NodeJS.ErrnoException) => {
 });
 
 // Before anyone can play, so the copies are of how things were left last time.
+await profiles.prepare();
 await profiles.backUp();
 
 httpServer.listen(port, HOST, () => {

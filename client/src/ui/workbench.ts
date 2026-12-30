@@ -141,7 +141,7 @@ export class Workbench {
   }
 
   private card(id: WeaponId): string {
-    const picture = partIconUrl(id, this.options.player.profile.colour);
+    const picture = partIconUrl(id, this.options.player.colour);
     return `
       <section class="bench-card" data-weapon="${id}" aria-labelledby="bench-${id}">
         <div class="bench-card__head">

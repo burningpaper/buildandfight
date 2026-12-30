@@ -9,10 +9,10 @@ const dialog = (page: Page) => page.getByRole('alertdialog', { name: /Start the 
 
 /** Holds the button for this long. */
 async function hold(page: Page, ms: number): Promise<void> {
-  await page.getByRole('button', { name: 'Hold to start again' }).hover();
-  await page.mouse.down();
+  const button = page.getByRole('button', { name: /^Hold to start again|^OK$/ });
+  await button.dispatchEvent('pointerdown');
   await page.waitForTimeout(ms);
-  await page.mouse.up();
+  await button.dispatchEvent('pointerup');
 }
 
 test('one player starts the whole game again, while they are out in a level on another device', async ({ browser, baseURL }) => {
@@ -23,6 +23,7 @@ test('one player starts the whole game again, while they are out in a level on a
   helper.say({ t: 'openChest', chestId: 'hilltop' });
   helper.say({ t: 'finishLevel', level: 'green-hills' });
   await helper.hears((m) => m.t === 'collection' && m.collection.finishedLevels.includes('green-hills'));
+  helper.leave();
 
   const driving = await openAs(browser, 'Player 1');
   await driving.getByRole('button', { name: 'Play alone' }).click();
@@ -33,6 +34,7 @@ test('one player starts the whole game again, while they are out in a level on a
 
   const start = await newDevice(browser);
   await start.goto('/');
+  await start.getByLabel("Who's playing?").selectOption('p1');
   await start.getByRole('button', { name: 'Start the whole game again' }).click();
   // Nothing can happen until somebody is picked, or if it's let go too soon.
   await expect(start.getByRole('button', { name: 'Hold to start again' })).toBeDisabled();
@@ -53,7 +55,6 @@ test('one player starts the whole game again, while they are out in a level on a
   await expect(driving.getByText('Find chest')).toHaveCount(12);
   await driving.getByRole('button', { name: 'Go and explore' }).click();
   await expect(driving.getByRole('button', { name: /^Level 3, Dusty Dunes\..*Finish Green Hills to open it/ })).toBeVisible();
-  helper.leave();
 });
 
 test('the question fits on every screen, and can be closed', async ({ page }) => {

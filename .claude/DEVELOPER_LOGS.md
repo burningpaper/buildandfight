@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stages 115 to 118: Everybody gets a name
+
+"Player 1" was a slot, and slots don't care who's sitting in them. A child on the iPad and a child on the phone could both be Player 1, and each kept finding the other's drill in their garage. So a save now belongs to a person.
+
+The ids stayed. `p1`, `p2` and `p3` are still those files, untouched, and everyone new gets `p` and ten random letters. An id becomes a file's name, so only small letters and digits get through. The list of players is simply the list of files: there's no index to fall out of step. Before the first change, every save is copied into `before-named-players/`. That folder doubles as the note saying the move is done, so it only gets its name once the copies are inside.
+
+Two devices can't be the same person any more. The hard part was not locking anybody out. An iPad that comes back from sleep opens a new connection before we've noticed the old one die, so a device never blocks itself. A player is taken when you press Play, not when you look at their name in the list, and let go when you're back at the start.
+
+Colour used to come with the slot. Now it's a favourite, and three friends may all like green. The first to join keeps it. The others get a spare for that game, and nothing in their save changes.
+
+---
+
 ## 2026-12-30 — Stage 114: Mind your head
 
 "There are tunnels the walker can't get through. You may want to check that." We did, and it was worse than it sounded. Four low roads, three in Green Hills and one in Frozen Peak, stopped every walking robot dead. On paper there was half a metre to spare. But a robot bobs as it walks and a helicopter dips its nose to go, and nobody had measured them moving. The arches are now 3.4 m high instead of 2.7.

@@ -5,7 +5,7 @@
  */
 import { isWalker, type Build } from '../../../shared/build.ts';
 import { BOSS_PRIZES, PRIZES, type PrizeId } from '../../../shared/parts.ts';
-import { PROFILE_IDS, type ProfileId } from '../../../shared/profile.ts';
+import { MAX_SEATS, type ProfileId } from '../../../shared/profile.ts';
 import { isWeaponId } from '../../../shared/pieces.ts';
 import type { RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
@@ -37,7 +37,7 @@ function howGot(part: PrizeId): string {
 
 /** What the free place says before the code, or null when the game is full. */
 export function freePlace(friends: number): string | null {
-  const free = PROFILE_IDS.length - 1 - friends;
+  const free = MAX_SEATS - 1 - friends;
   if (free <= 0) return null;
   return `${free === 1 ? 'One' : free} more can join:`;
 }

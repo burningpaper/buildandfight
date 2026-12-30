@@ -24,9 +24,10 @@ const LONG_SLEEP_MS = 20_000;
  * only true for a moment. Starting a level again, or picking one, would by then
  * interrupt whatever the others have gone on to do. RoomClient says where
  * we are again itself, and ProfileClient does the same with a build. Starting
- * the whole game again happens while you watch, or not at all.
+ * the whole game again, and changing who the players are, happen while you
+ * watch or not at all.
  */
-const STALE_IF_LATE: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot', 'restartLevel', 'pickLevel', 'ready', 'build', 'startOver']);
+const STALE_IF_LATE: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot', 'restartLevel', 'pickLevel', 'ready', 'build', 'startOver', 'newPlayer', 'rename', 'deletePlayer', 'goodbye', 'listPlayers']);
 
 /** The server ignores these from someone who isn't in a room. */
 const ONLY_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot', 'restartLevel', 'pickLevel', 'ready', 'rockSmashed']);

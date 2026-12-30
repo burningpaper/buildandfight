@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeDevices, meet } from './devices.ts';
+import { choosePlayer, closeDevices, meet } from './devices.ts';
 import { pickLevel } from './map.ts';
 import { PretendPlayer } from './pretendPlayer.ts';
 
@@ -16,7 +16,7 @@ const lives = (page: Page, name: string) => page.getByRole('img', { name: new Re
 /** Player 1 on a real screen in Green Hills, with a pretend Player 2 there first, whose device runs the robots. */
 async function withFriend(page: Page, baseURL: string): Promise<PretendPlayer> {
   await page.goto(baseURL);
-  await page.getByRole('radio', { name: 'Player 1' }).click();
+  await choosePlayer(page, 'Player 1');
   await page.getByRole('button', { name: 'Play together' }).click();
   await page.getByRole('button', { name: 'New game' }).click();
   const label = await page.getByRole('img', { name: /^Game code/ }).getAttribute('aria-label');

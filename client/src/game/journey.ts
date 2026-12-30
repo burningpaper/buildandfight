@@ -8,6 +8,7 @@ import { levelData } from '../../../shared/level/registry.ts';
 import { BOSS_WORDS } from '../../../shared/names.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { WeaponId } from '../../../shared/pieces.ts';
+import { cantPlayLine } from '../net/cantPlay.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { Place } from '../../../shared/protocol.ts';
 import { openedCaches } from '../../../shared/rules/collection.ts';
@@ -72,6 +73,10 @@ export class Journey {
     });
     app.room.onRestart((restart) => this.levelRestarted(restart));
     app.onStartedOver = (id) => this.startedOver(id);
+    // The start screen says so itself.
+    app.onCantPlay = (name, reason) => {
+      if (!this.atStart) this.showStart(cantPlayLine(name, reason));
+    };
   }
 
   // ---------------------------------------------------------------- the screens
@@ -85,6 +90,7 @@ export class Journey {
     const { app } = this;
     this.stopRejoining();
     app.room.leave();
+    app.leavePlayer();
     clearResume();
     this.show(
       () =>
@@ -286,7 +292,7 @@ export class Journey {
       sounds: app.sounds,
       build: player.profile.build,
       name: player.profile.name,
-      colour: player.profile.colour,
+      colour: player.colour,
       level: levelData(level),
       startCheckpoint: checkpoint,
       onCheckpoint: (index) => {

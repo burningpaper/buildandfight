@@ -22,6 +22,8 @@ export class App {
   player: ProfileClient | null = null;
   /** Told when this device's player has started the whole game again, here or on another device. */
   onStartedOver: (id: ProfileId) => void = () => {};
+  /** Told when the server won't have this device's player: they're on another device, or deleted. */
+  onCantPlay: (name: string, reason: 'busy' | 'gone') => void = () => {};
   private screen: Screen | null = null;
   /** Counts the screens asked for, so one that loads slowly can tell it's been overtaken. */
   private asked = 0;
@@ -32,6 +34,10 @@ export class App {
   ) {
     this.connection.start();
     this.sounds.install();
+    this.room.onChange(() => this.player?.sitDown(this.room.me()?.colour ?? null));
+    this.connection.on('cantPlay', ({ profile, name, reason }) => {
+      if (profile === this.player?.id) this.onCantPlay(name, reason);
+    });
     onVisibilityChange((visible) => {
       if (visible) this.connection.wake();
       else this.connection.hidden();
@@ -44,6 +50,14 @@ export class App {
       this.player = new ProfileClient(this.connection, id, () => this.onStartedOver(id));
     }
     return this.player;
+  }
+
+  /** Nobody is playing here now, so somebody else may play them. */
+  leavePlayer(): void {
+    if (!this.player) return;
+    this.player.dispose();
+    this.player = null;
+    this.connection.send({ t: 'goodbye' });
   }
 
   requirePlayer(): ProfileClient {

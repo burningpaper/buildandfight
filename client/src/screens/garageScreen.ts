@@ -95,7 +95,7 @@ export class GarageScreen implements Screen {
     this.build = player.profile.build;
     this.newPart = options.newPart;
     this.root.className = 'garage screen-enter';
-    this.root.style.setProperty('--player', player.profile.colour);
+    this.root.style.setProperty('--player', player.colour);
     this.root.innerHTML = this.skeleton(player.profile);
     this.root.querySelector('.garage__header')!.append(soundButton(options.sounds));
     options.ui.appendChild(this.root);
@@ -462,7 +462,7 @@ export class GarageScreen implements Screen {
   // ------------------------------------------------------------ drawing
 
   private colours(): PaintColours {
-    return paintColours(this.build, this.options.player.profile.colour);
+    return paintColours(this.build, this.options.player.colour);
   }
 
   /** The tray's pictures and the body switch wear the vehicle's paint too. */
@@ -510,12 +510,11 @@ export class GarageScreen implements Screen {
   }
 
   private render(): void {
-    const { profile } = this.options.player;
     const owned = this.options.player.owned();
     const check = canLeaveGarage(this.build);
 
     const car = this.root.querySelector<HTMLElement>('.garage__car')!;
-    car.innerHTML = vehicleSvg(this.build, profile.colour, 'garage__svg') + (this.painting ? '' : this.mountButtons(check));
+    car.innerHTML = vehicleSvg(this.build, this.options.player.colour, 'garage__svg') + (this.painting ? '' : this.mountButtons(check));
     for (const button of car.querySelectorAll<HTMLButtonElement>('.mount')) {
       button.addEventListener('click', () => this.tap(button.dataset.mount as MountId));
     }

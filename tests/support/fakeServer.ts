@@ -20,7 +20,9 @@ export async function tempDir(): Promise<string> {
 
 export async function makeServer(dir?: string): Promise<{ server: GameServer; dir: string; device(): FakeDevice }> {
   const dataDir = dir ?? (await tempDir());
-  const server = new GameServer(new ProfileStore(dataDir));
+  const store = new ProfileStore(dataDir);
+  await store.prepare();
+  const server = new GameServer(store);
   return {
     server,
     dir: dataDir,

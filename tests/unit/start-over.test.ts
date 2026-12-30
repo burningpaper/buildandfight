@@ -48,11 +48,12 @@ describe('starting the whole game again', () => {
     const one = device();
     await played(one, 'p1');
     const before = await readFile(path.join(dir, 'p1.json'), 'utf8');
-    await one.say({ t: 'startOver', players: ['p1', 'p2'] }); // p2 has never played: nothing to keep
+    await one.say({ t: 'startOver', players: ['p1', 'pnobody'] }); // who doesn't exist, and still won't
     expect(one.last('startOverDone')!.ok).toBe(true);
     const kept = await copies(dir);
     expect(kept).toHaveLength(1);
     expect(kept[0]).toMatch(/^p1\./);
+    expect(await readdir(dir)).not.toContain('pnobody.json');
     expect(await readFile(path.join(dir, kept[0]!), 'utf8')).toBe(before);
     await new ProfileStore(dir).backUp();
     expect(await copies(dir)).toEqual(kept);
@@ -83,14 +84,14 @@ describe('starting the whole game again', () => {
     await played(one, 'p1');
     const { startedAt } = profileOf(one);
     await one.say({ t: 'startOver', players: ['p1'] });
-    await late.say({ t: 'hello', profile: 'p1', device: 'late' });
+    await late.say({ t: 'hello', profile: 'p1', device: 'p1' });
     const fresh = profileOf(late);
     await late.say({ t: 'openChest', chestId: 'hilltop', startedAt });
     await late.say({ t: 'openCache', cacheId: CACHES[0]!.id, startedAt });
     await late.say({ t: 'buildWeapon', weapon: 'laser', startedAt });
     await late.say({ t: 'finishLevel', level: 'green-hills', startedAt });
     await late.say({ t: 'build', build: { parts: {}, springs: {} }, startedAt });
-    await late.say({ t: 'hello', profile: 'p1', device: 'late' });
+    await late.say({ t: 'hello', profile: 'p1', device: 'p1' });
     expect(profileOf(late)).toEqual(fresh);
     // And the new game goes on as usual.
     await late.say({ t: 'openChest', chestId: 'hilltop', startedAt: fresh.startedAt });
@@ -106,7 +107,7 @@ describe('starting the whole game again', () => {
 
   it('only listens to a list of real players', () => {
     expect(parseClient('{"t":"startOver","players":["p1","p1"]}')).toEqual({ t: 'startOver', players: ['p1'] });
-    for (const players of ['[]', '["p9"]', '"p1"', 'null']) expect(parseClient(`{"t":"startOver","players":${players}}`)).toBeNull();
+    for (const players of ['[]', '["p1/../../x"]', '"p1"', 'null']) expect(parseClient(`{"t":"startOver","players":${players}}`)).toBeNull();
     expect(parseClient('{"t":"openChest","chestId":"hilltop","startedAt":"x"}')).toBeNull();
   });
 });

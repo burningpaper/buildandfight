@@ -8,8 +8,8 @@
 import type { FightLog } from './fightLog.ts';
 import { cacheById } from '../shared/level/caches.ts';
 import { CHESTS } from '../shared/level/chests.ts';
-import { PROFILE_IDS, cleanName, type Profile, type ProfileId } from '../shared/profile.ts';
-import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
+import { MAX_PLAYERS, cleanName, sameName, type Profile, type ProfileId } from '../shared/profile.ts';
+import { parseClient, type ClientMessage, type PlayerRefusal, type ServerMessage } from '../shared/protocol.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
 import { buildWeapon, openCache, openChest, ownedParts, winPrize, type Collection } from '../shared/rules/collection.ts';
 import { finishLevel, openLevels } from '../shared/rules/levels.ts';
@@ -57,6 +57,8 @@ export function send(session: Session, message: ServerMessage): void {
 
 export class GameServer {
   readonly sessions = new Set<Session>();
+  /** Players are made, renamed and deleted one at a time, so two can't take the same name at once. */
+  private roster: Promise<unknown> = Promise.resolve();
   rooms: RoomHooks = NO_ROOMS;
 
   constructor(
@@ -74,7 +76,10 @@ export class GameServer {
   /** What they asked for before they went is finished first: a chest opened just in time still counts. */
   disconnect(session: Session): Promise<void> {
     this.sessions.delete(session);
-    return this.inTurn(session, () => this.rooms.onLeave(session));
+    return this.inTurn(session, async () => {
+      this.rooms.onLeave(session);
+      if (session.profile) await this.tellWhoIsPlaying();
+    });
   }
 
   receive(session: Session, text: string): Promise<void> {
@@ -109,21 +114,24 @@ export class GameServer {
     if (message.t === 'hello') {
       // Switching player on the same device takes the old player out of any room.
       if (session.profile && session.profile !== message.profile) await this.rooms.onMessage(session, { t: 'leaveRoom' });
-      session.profile = message.profile;
-      session.device = message.device;
-      send(session, { t: 'profile', profile: await this.profiles.load(message.profile) });
+      await this.hello(session, message.profile, message.device);
+      return;
+    }
+    if (message.t === 'goodbye') {
+      await this.rooms.onMessage(session, { t: 'leaveRoom' });
+      session.profile = null;
+      await this.tellWhoIsPlaying();
       return;
     }
     if (message.t === 'listPlayers') {
-      send(session, await this.playersMessage());
+      session.device = message.device ?? session.device;
+      send(session, await this.playersMessage(session));
       return;
     }
-    if (message.t === 'rename') {
-      const profile = await this.profiles.update(message.profile, (p) => ({ ...p, name: cleanName(message.name, p.id) }));
-      this.sendToProfile(profile.id, { t: 'profile', profile });
-      const players = await this.playersMessage();
-      for (const other of this.sessions) send(other, players);
-      this.rooms.onProfileChanged(profile);
+    if (message.t === 'newPlayer' || message.t === 'rename' || message.t === 'deletePlayer') {
+      const change = this.roster.catch(() => {}).then(() => this.changePlayers(session, message));
+      this.roster = change;
+      await change;
       return;
     }
     if (message.t === 'startOver') {
@@ -164,6 +172,59 @@ export class GameServer {
           console.warn(`[server] ${message.t} arrived outside a room; ignored`);
         }
     }
+  }
+
+  /** This device's player from now on, unless they're on another device or have been deleted. */
+  private async hello(session: Session, id: ProfileId, device: string): Promise<void> {
+    session.device = device;
+    const exists = await this.profiles.has(id);
+    if (!exists || this.isPlayedElsewhere(id, device)) {
+      session.profile = null;
+      const name = exists ? (await this.profiles.load(id)).name : '';
+      send(session, { t: 'cantPlay', profile: id, name, reason: exists ? 'busy' : 'gone' });
+      return;
+    }
+    session.profile = id;
+    send(session, { t: 'profile', profile: await this.profiles.load(id) });
+    await this.tellWhoIsPlaying();
+  }
+
+  /** The same device can come back before we've noticed it went, so it never locks itself out. */
+  private isPlayedElsewhere(id: ProfileId, device: string | null): boolean {
+    return [...this.sessions].some((s) => s.profile === id && s.device !== device);
+  }
+
+  private async changePlayers(session: Session, message: Extract<ClientMessage, { t: 'newPlayer' | 'rename' | 'deletePlayer' }>): Promise<void> {
+    const refuse = (reason: PlayerRefusal) => send(session, { t: 'playerRefused', reason });
+    const players = await this.profiles.list();
+    if (message.t === 'newPlayer') {
+      const name = cleanName(message.name, '');
+      if (players.length >= MAX_PLAYERS) return refuse('full');
+      if (players.some((p) => sameName(p.name, name))) return refuse('taken');
+      const { id } = await this.profiles.create(name, message.colour);
+      send(session, { t: 'playerSaved', profile: id });
+    } else {
+      const { profile: id } = message;
+      if (!players.some((p) => p.id === id)) return refuse('gone');
+      if (message.t === 'deletePlayer') {
+        if (this.isPlayedElsewhere(id, session.device)) return refuse('busy');
+        await this.profiles.delete(id, Date.now());
+        send(session, { t: 'playerDeleted', profile: id });
+      } else {
+        const name = cleanName(message.name, id);
+        if (players.some((p) => p.id !== id && sameName(p.name, name))) return refuse('taken');
+        const profile = await this.profiles.update(id, (p) => ({ ...p, name, colour: message.colour ?? p.colour }));
+        this.sendToProfile(id, { t: 'profile', profile });
+        this.rooms.onProfileChanged(profile);
+        send(session, { t: 'playerSaved', profile: id });
+      }
+    }
+    await this.tellWhoIsPlaying();
+  }
+
+  /** Everyone still choosing sees the list change. */
+  private async tellWhoIsPlaying(): Promise<void> {
+    for (const session of this.sessions) if (!session.profile) send(session, await this.playersMessage(session));
   }
 
   /** Chest rules 2–4: save straight away, tell only the opener what, tell others only who. */
@@ -251,9 +312,12 @@ export class GameServer {
   }
 
   /** Everyone's old save is kept before anyone's is cleared: if one can't be, nothing is lost. */
-  private async startOver(session: Session, players: ProfileId[]): Promise<void> {
+  private async startOver(session: Session, asked: ProfileId[]): Promise<void> {
     const now = Date.now();
     try {
+      // Somebody deleted since that list was drawn has no game to start.
+      const real = new Set((await this.profiles.list()).map((p) => p.id));
+      const players = asked.filter((id) => real.has(id));
       await Promise.all(players.map((id) => this.profiles.keep(id, now)));
       for (const id of players) {
         const profile = await this.profiles.startOver(id, now);
@@ -268,9 +332,9 @@ export class GameServer {
     send(session, { t: 'startOverDone', ok: true });
   }
 
-  private async playersMessage(): Promise<ServerMessage> {
-    const players = await Promise.all(PROFILE_IDS.map((id) => this.profiles.load(id)));
-    return { t: 'players', players: players.map((p) => ({ id: p.id, name: p.name, colour: p.colour })) };
+  private async playersMessage({ device }: Session): Promise<ServerMessage> {
+    const players = await this.profiles.list();
+    return { t: 'players', players: players.map(({ id, name, colour, build }) => ({ id, name, colour, build, playing: this.isPlayedElsewhere(id, device) })) };
   }
 
   /** The same profile can be open on more than one screen; keep them all in step. */

@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 import { SharedRobots, type RobotLink } from '../../client/src/game/sharedRobots.ts';
 import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
-import { PROFILE_IDS, type ProfileId } from '../../shared/profile.ts';
+import { FIRST_PLAYERS, type ProfileId } from '../../shared/profile.ts';
 import type { MoveState } from '../../shared/protocol.ts';
 import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotCopy, type RobotHit, type RobotNews, type RobotsUpdate } from '../../shared/robotMessages.ts';
 import type { BossState } from '../../shared/sim/boss/index.ts';
@@ -119,7 +119,7 @@ export class Party {
   readonly devices: readonly Device[];
 
   constructor(data: LevelData, builds: readonly Build[], flags: readonly number[] = []) {
-    this.devices = builds.map((build, i) => new Device(this, PROFILE_IDS[i]!, data, build, flags[i]));
+    this.devices = builds.map((build, i) => new Device(this, FIRST_PLAYERS[i]!, data, build, flags[i]));
   }
 
   others(device: Device): Device[] {

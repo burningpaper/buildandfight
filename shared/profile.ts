@@ -1,17 +1,32 @@
-/** A player's saved profile: the real copy lives on the server (spec §9 "Saving"). */
+/**
+ * A player's saved profile: the real copy lives on the server (spec §9 "Saving").
+ *
+ * A player is a person with a name (Stage 115), and there can be up to twenty.
+ * The id never changes when the name does. A game holds any three of them.
+ */
 import { demoBuild, type Build } from './build.ts';
-import { DEFAULT_PLAYER_NAMES, PLAYER_COLOURS } from './names.ts';
+import { DEFAULT_PLAYER_NAMES, FAVOURITE_COLOURS, PLAYER_COLOURS } from './names.ts';
 import { sanitiseBuild } from './rules/build.ts';
 import { emptyCollection, ownedParts, sanitiseCollection, type Collection } from './rules/collection.ts';
 
-export const PROFILE_IDS = ['p1', 'p2', 'p3'] as const;
-export type ProfileId = (typeof PROFILE_IDS)[number];
+/** `p1` to `p3` for the first three, and `p` with random letters after that. */
+export type ProfileId = string;
+
+/** The players a new game starts with, and the three there were before players had names. */
+export const FIRST_PLAYERS = ['p1', 'p2', 'p3'] as const;
+
+/** How many can play in one game. */
+export const MAX_SEATS = 3;
+
+/** How many players the server will keep. */
+export const MAX_PLAYERS = 20;
 
 export const MAX_NAME_LENGTH = 16;
 
 export interface Profile extends Collection {
   id: ProfileId;
   name: string;
+  /** Their favourite. In a game with somebody who has it already, they get a spare one. */
   colour: string;
   build: Build;
   /** When this player last started the whole game again, ms; 0 if never. Anything a device says about an earlier game is ignored. */
@@ -19,33 +34,46 @@ export interface Profile extends Collection {
 }
 
 export function isProfileId(value: unknown): value is ProfileId {
-  return (PROFILE_IDS as readonly unknown[]).includes(value);
+  // It becomes a file's name, so nothing but small letters and digits gets through.
+  return typeof value === 'string' && /^p[a-z0-9]{1,12}$/.test(value);
 }
+
+export function isFavourite(value: unknown): value is string {
+  return FAVOURITE_COLOURS.some(({ hex }) => hex === value);
+}
+
+const isFirstPlayer = (id: ProfileId): id is (typeof FIRST_PLAYERS)[number] => (FIRST_PLAYERS as readonly string[]).includes(id);
+
+const defaultName = (id: ProfileId): string => (isFirstPlayer(id) ? DEFAULT_PLAYER_NAMES[id] : 'Player');
+const defaultColour = (id: ProfileId): string => (isFirstPlayer(id) ? PLAYER_COLOURS[id] : PLAYER_COLOURS.p1);
+
+/** Two names a child would call the same: capitals and spaces don't count. */
+export const sameName = (a: string, b: string): boolean => a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase();
 
 export function defaultProfile(id: ProfileId): Profile {
   return {
     id,
-    name: DEFAULT_PLAYER_NAMES[id],
-    colour: PLAYER_COLOURS[id],
+    name: defaultName(id),
+    colour: defaultColour(id),
     build: demoBuild(),
     ...emptyCollection(),
     startedAt: 0,
   };
 }
 
-/** The whole game from the beginning. Only the name stays. */
+/** The whole game from the beginning. Only the name and favourite colour stay. */
 export function startedOver(profile: Profile, now: number): Profile {
   // Always later than the last time, even if the computer's clock went back.
-  return { ...defaultProfile(profile.id), name: profile.name, startedAt: Math.max(now, profile.startedAt + 1) };
+  return { ...defaultProfile(profile.id), name: profile.name, colour: profile.colour, startedAt: Math.max(now, profile.startedAt + 1) };
 }
 
 /** Trims a name to something short and printable; falls back to the default. */
 export function cleanName(input: unknown, id: ProfileId): string {
-  if (typeof input !== 'string') return DEFAULT_PLAYER_NAMES[id];
+  if (typeof input !== 'string') return defaultName(id);
   // Strip control characters and angle brackets on purpose: names are shown on screen.
   // eslint-disable-next-line no-control-regex
   const cleaned = input.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH);
-  return cleaned || DEFAULT_PLAYER_NAMES[id];
+  return cleaned || defaultName(id);
 }
 
 /** Makes a profile read from disk safe and complete. */
@@ -55,7 +83,7 @@ export function sanitiseProfile(input: unknown, id: ProfileId): Profile {
   return {
     id,
     name: cleanName(raw.name, id),
-    colour: PLAYER_COLOURS[id],
+    colour: isFavourite(raw.colour) ? raw.colour : defaultColour(id),
     ...collection,
     build: raw.build === undefined ? demoBuild() : sanitiseBuild(raw.build, ownedParts(collection)),
     startedAt: typeof raw.startedAt === 'number' && Number.isSafeInteger(raw.startedAt) && raw.startedAt > 0 ? raw.startedAt : 0,

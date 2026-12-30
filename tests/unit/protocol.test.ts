@@ -30,7 +30,7 @@ describe('parseClient', () => {
   it.each([
     'nope',
     '{}',
-    '{"t":"hello","profile":"p4","device":"x"}',
+    '{"t":"hello","profile":"../p1","device":"x"}',
     '{"t":"move","state":{"x":"1"}}',
     JSON.stringify({ t: 'move', state: { ...move, x: null } }),
     JSON.stringify({ t: 'move', state: { ...move, wheels: [{}, {}, {}] } }),

@@ -110,7 +110,8 @@ describe('rooms', () => {
     const { code, player } = await roomOfTwo();
     const another = await player('p1', 'p1-phone');
     await another.say({ t: 'join', code });
-    expect(another.last('roomGone')).toEqual({ t: 'roomGone', reason: 'sameProfile' });
+    expect(another.last('cantPlay')).toMatchObject({ profile: 'p1', reason: 'busy' });
+    expect(another.last('room')).toBeUndefined();
   });
 
   it('needs a player before anything happens', async () => {
@@ -143,7 +144,7 @@ describe('rooms', () => {
     const { one, two, code, player } = await roomOfTwo();
     await one.say({ t: 'rockSmashed', rockId: 'cave-rocks' });
     expect(two.last('rockSmashed')).toEqual({ t: 'rockSmashed', rockId: 'cave-rocks' });
-    await two.say({ t: 'leaveRoom' });
+    await two.say({ t: 'goodbye' });
     const back = await player('p2', 'p2-other');
     await back.say({ t: 'join', code });
     expect(back.last('room')!.room.smashedRocks).toEqual(['cave-rocks']);
@@ -303,7 +304,7 @@ describe('messages in a hurry', () => {
       back.say({ t: 'join', code }),
       back.say({ t: 'ready', ready: false, place: 'level', level: 'green-hills' }),
     ]);
-    expect(two.last('room')!.room.members[0]).toMatchObject({ profile: 'p1', place: 'level', level: 'green-hills' });
+    expect(two.last('room')!.room.members.find((m) => m.profile === 'p1')).toMatchObject({ place: 'level', level: 'green-hills' });
   });
 
   it('a chest opened just before the connection went still counts', async () => {

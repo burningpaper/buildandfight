@@ -16,7 +16,7 @@ export async function newDevice(browser: Browser): Promise<Page> {
 export async function openAs(browser: Browser, player: 'Player 1' | 'Player 2' | 'Player 3'): Promise<Page> {
   const page = await newDevice(browser);
   await page.goto('/');
-  await page.getByRole('radio', { name: player }).click();
+  await choosePlayer(page, player);
   return page;
 }
 
@@ -53,4 +53,14 @@ export async function meetThree(browser: Browser): Promise<{ one: Page; two: Pag
   const three = await joinAs(browser, 'Player 3', code);
   await expect(one.getByRole('heading', { name: 'Player 3 is building too' })).toBeVisible();
   return { one, two, three, code };
+}
+
+/**
+ * Picks a player from the list on the start screen. This page then counts as
+ * the same device as a PretendPlayer with that player, so a test can find them
+ * a part while they play: a different device would be turned away.
+ */
+export async function choosePlayer(page: Page, name: string): Promise<void> {
+  await page.evaluate((id) => localStorage.setItem('bnf.device', id), `pretend-${name.replace('Player ', 'p')}`);
+  await page.getByLabel("Who's playing?").selectOption({ label: name });
 }
