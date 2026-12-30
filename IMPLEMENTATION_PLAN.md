@@ -113,11 +113,66 @@ Status: Complete. Dropped after measuring: jet bubbles, volcano cracks, crane la
 ## Stage 94: Tidy the code
 Goal: `driveScreen.ts` (962 lines) split into tips, scenery, cards and buttons; `main.ts` screen flow into its own testable module; `vehicle.ts` split; helpers copied between files (`swarm` x10, on-screen test x8, drawing scale x11) shared; dead code removed.
 Success Criteria: Level data and simulation identical before and after; pictures of every level match.
-Status: In Progress
+Status: Complete
 
 ## Stage 95: Tests and documents
 Goal: `npm run test:quick` for everyday work, with `npm test` still running everything; test helpers shared; a README; SPEC.md corrected where the game has moved on; finished milestones moved to an archive.
 Success Criteria: Quick tests under a minute; no test lost; a new developer can start from the README.
+Status: Complete
+
+---
+
+# Milestone 22: Sound button and new game (PROPOSED 2026-12-30, not agreed)
+
+## Stage 96: A sound button on every screen
+Goal: The on/off button that's in a level today is also on the start, together, garage and map screens. One setting for the device, remembered as now.
+Success Criteria: Browser test: off in the garage is still off in a level and after a reload. It covers no other button at the six screen sizes.
+Status: Not Started
+
+## Stage 97: Start the whole game again
+Goal: "Start the whole game again" on the start screen. It puts a player back to a new save: starter parts, every chest shut, only Green Hills open, no flags or lives carried over. Names stay. Not possible by accident: it says what will be lost, and has to be held down for three seconds. The server first keeps a dated copy of the save, so a grown-up can undo it.
+Success Criteria: Server tests on a scratch data folder: everything found is gone, the copy is there, and a failed copy means no reset. A device that was offline can't put the old build or parts back. Works while the others are in a level.
+Status: Not Started
+
+# Milestone 23: Three players (PROPOSED 2026-12-30, not agreed)
+
+The server and the simulation already keep players in a list. The screens assume one friend.
+
+## Stage 98: A third player on the server and in the simulation
+Goal: Player 3 has a save, a name and a colour. A room holds three. One device runs the robots for the other two, and hands over if it goes. Everyone's lives, restarts and win cards follow today's rules. Robots and the boss are tougher again with three.
+Success Criteria: Simulated three-player rooms: join, drop out, come back, runner leaves, lives gone. One and two players give the same results as before. Existing saves untouched.
+Status: Not Started
+
+## Stage 99: Three on every screen
+Goal: Three player cards at the start; two friends in the together screen, garage and map; two friends' vehicles, arrows and health in a level; notices that name who; "waiting for" both.
+Success Criteria: Browser tests with three devices. Nothing overlaps on the smallest iPhone. Frame time measured with three vehicles. Pictures checked.
+Status: Not Started
+
+## Stage 100: Hard enough for three
+Goal: Fights stay a struggle with three, and three can still get through.
+Success Criteria: Balance tests with three bots on all 12 levels, and against Clankosaurus. One- and two-player balance unchanged.
+Status: Not Started
+
+# Milestone 24: Weapons you build from pieces (PROPOSED 2026-12-30, not agreed)
+
+## Stage 101: Pieces, and the workbench
+Goal: A new kind of thing to find: a piece of a weapon. Pieces are in caches that look different from chests, and each player finds their own. The garage has a workbench with an outline of each weapon, filled in piece by piece. With the last one the player taps "Build it", and owns the part.
+Success Criteria: Tests: a piece counts once for each player; a full set makes the part, exactly once; Stage 97's reset clears them; old saves load.
+Status: Not Started
+
+## Stage 102: The laser cannon
+Goal: A top-mounted weapon that fires a straight beam. It hits at once, goes through a line of robots, then recharges. Good against fast and flying robots. Seen and heard on every device.
+Success Criteria: Works on car, helicopter and walker. Balance tests: better than a cannon at its own job, but no level can be won by holding Fire and driving.
+Status: Not Started
+
+## Stage 103: The rocket launcher
+Goal: A top-mounted weapon that fires slow homing rockets with a wide blast. Good against packs and big robots, poor up close.
+Success Criteria: As Stage 102. A blast never hurts a player.
+Status: Not Started
+
+## Stage 104: Hide the caches
+Goal: Nine caches, one in each of the first nine or so levels, off the easy road. The map shows how many of a level's are found.
+Success Criteria: Every cache reached and opened in a test, by each body or with parts the player must already have by then. Existing chests, robots and level ends stay where they are.
 Status: Not Started
 
 ---

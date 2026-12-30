@@ -4,6 +4,20 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stages 94 and 95: Same game, fewer copies
+
+Tidying is dangerous in a way that building isn't. When you add a thing you can see whether it's there. When you tidy, the best you can hope for is that nothing happens, and "nothing" is hard to check by eye.
+
+So we made nothing measurable. The level data had to come out the same to the byte, and did. The simulation played all twelve levels and 460,800 random steps, and matched. For the drawing we stopped the clock: a page whose time moves only when told, photographed twice in every level, old code against new. Twenty-four pictures, not one pixel different.
+
+With that to lean on, we went at the copies. Nine levels each had their own `swarm`. Eight views each decided for themselves what was on the screen. The armour and shield numbers were written twice, and the tests were checking the copy the game didn't use. They all have one home now: `render/space.ts`, `sim/angles.ts`, `rules/damage.ts`.
+
+The two files everybody dreaded came apart as well. `main.ts` had quietly become the whole story of the game; it's 61 lines now, and the story is in `game/journey.ts`, where it can be tested. `driveScreen.ts` gave up its tips, its cards, its buttons and the seven special level views, and went from 968 lines to 680. It could be shorter, but what's left is one line for each thing that can happen, and that's worth reading in one place.
+
+There's a README at last, a plan you can read in a sitting, and `npm run test:quick` for the times you only want to know if you've broken something obvious. Two browser tests used to fail if they ran after certain others, because they all share a save. They now start by putting the car back as they need it.
+
+---
+
 ## 2026-12-30 — Stage 93: Fifty robots nobody could see
 
 We had a list of eight things that might make the game lighter, and a rule: measure first. Before rewriting a drawing, we switched it off altogether to see the most it could ever save. Deep Sea's bubbles? Nothing you could measure. The cracks in the volcano's pillars, the blinking crane lamps? Nothing. Off the list, unwritten.
