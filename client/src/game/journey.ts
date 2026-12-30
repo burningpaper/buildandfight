@@ -201,6 +201,7 @@ export class Journey {
             ui: app.ui,
             sounds: app.sounds,
             view: mapView(player.profile.finishedLevels, null),
+            foundPieces: player.profile.foundPieces,
             onPick: go,
             onGarage: () => this.showGarage(id),
           }),
@@ -217,6 +218,7 @@ export class Journey {
         ui: app.ui,
         sounds: app.sounds,
         view: mapView(player.profile.finishedLevels, room.partner()),
+        foundPieces: player.profile.foundPieces,
         // The room may have closed while we looked at the map: then there's nobody to ask.
         onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
         onGarage: () => this.showGarage(id),

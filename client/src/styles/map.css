@@ -182,6 +182,38 @@
   color: var(--text-soft);
 }
 
+.stop__piece {
+  position: absolute;
+  left: -10%;
+  bottom: -6%;
+  display: grid;
+  place-items: center;
+  width: 36%;
+  height: 36%;
+  border-radius: 28%;
+  background: #6d3bc4;
+  box-shadow: 0 3px 0 rgba(10, 14, 34, 0.35);
+}
+
+.stop__piece img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+/* Found: the box is open, and has a tick of its own. */
+.stop__piece.is-found svg {
+  position: absolute;
+  right: -22%;
+  top: -22%;
+  width: 56%;
+  height: 56%;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+}
+
 .stop__partner {
   position: absolute;
   top: -14%;
@@ -331,5 +363,34 @@
   }
   .stop__disc {
     transition: none;
+  }
+}
+
+/* A zoomed-in phone: smaller stops with only their names, so both rows are on screen. A tap still says what opens a level. */
+@media (max-height: 280px) {
+  .map {
+    --disc: 46px;
+    padding-top: calc(var(--safe-top) + 6px);
+    padding-bottom: calc(var(--safe-bottom) + 2px);
+  }
+  .map__sub,
+  .stop__note {
+    display: none;
+  }
+  .stop {
+    margin-bottom: 18px;
+  }
+  .stop__name {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .stop__piece {
+    width: 42%;
+    height: 42%;
+  }
+  .map__status {
+    font-size: 13px;
+    line-height: 1.2;
+    min-height: 1.2em;
   }
 }
