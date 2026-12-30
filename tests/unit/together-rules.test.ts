@@ -31,6 +31,8 @@ describe('what the partner strip says', () => {
     expect(partnerLines(partner(), mine)).toEqual({ title: 'Sam is building too', line: 'Their vehicle changes as they build.' });
     const withDrill = partner({ build: { ...partner().build, parts: { ...partner().build.parts, nose: 'drill' } } });
     expect(partnerLines(withDrill, mine).line).toBe("They found the drill. You haven't yet.");
+    const withLaser = partner({ build: { ...partner().build, parts: { ...partner().build.parts, bonnet: 'laser' } } });
+    expect(partnerLines(withLaser, mine).line).toBe("They built the laser cannon. You haven't yet.");
   });
 
   it('follows them from ready to exploring to dropping out', () => {

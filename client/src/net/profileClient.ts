@@ -198,9 +198,9 @@ export class ProfileClient {
     this.connection.send({ t: 'openCache', cacheId, startedAt: this.profile.startedAt });
   }
 
-  /** Puts a weapon together. It's in `owned()` once the server says so. */
-  buildWeapon(weapon: WeaponId): void {
-    this.connection.send({ t: 'buildWeapon', weapon, startedAt: this.profile.startedAt });
+  /** Puts a weapon together. It's in `owned()` once the server says so. False if it has to wait for the connection. */
+  buildWeapon(weapon: WeaponId): boolean {
+    return this.connection.send({ t: 'buildWeapon', weapon, startedAt: this.profile.startedAt });
   }
 
   /** How a fight went, for the server to write down. */

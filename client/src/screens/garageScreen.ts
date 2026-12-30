@@ -11,6 +11,7 @@
  * to the car again. The walker is locked until its chest has been found.
  *
  * Paint swaps the parts tray for the paint tray (ui/paintTray.ts), and back.
+ * The workbench (ui/workbench.ts), where weapons are built, opens over it all.
  */
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
 import { PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
@@ -18,6 +19,7 @@ import { mountPoint } from '../../../shared/placements.ts';
 import { AXLES, canFit, canLeaveGarage, fit, mountsFor, occupant, stripParts, switchBody, tapMount } from '../../../shared/rules/build.ts';
 import { buildStats } from '../../../shared/rules/stats.ts';
 import { tuning } from '../../../shared/tuning.ts';
+import { isWeaponId, type WeaponId } from '../../../shared/pieces.ts';
 import type { Profile } from '../../../shared/profile.ts';
 import { paintColours, repaint, type Coat, type PaintColours, type PaintId } from '../../../shared/paint.ts';
 import type { Screen } from '../app.ts';
@@ -25,9 +27,12 @@ import type { SoundPlayer } from '../audio/soundPlayer.ts';
 import type { ProfileClient } from '../net/profileClient.ts';
 import { escapeHtml } from '../ui/html.ts';
 import { PaintTray, paintSplash } from '../ui/paintTray.ts';
+import { seenPieces } from '../ui/seenPieces.ts';
 import { soundButton } from '../ui/soundButton.ts';
 import { paintedIconUrl } from '../ui/partIcons.ts';
 import { previewPercent, vehicleSvg } from '../ui/vehiclePreview.ts';
+import { Workbench } from '../ui/workbench.ts';
+import { benchNews, benchWeapon, pieceCount } from '../ui/workbenchView.ts';
 
 const DRAG_THRESHOLD_PX = 8;
 const PLUS = 'M12 5V19M5 12H19';
@@ -41,6 +46,8 @@ export interface GarageOptions {
   /** Just found in a chest ("Fit it now"): a part is picked and marked New; the walking robot is switched to. */
   sounds: SoundPlayer;
   newPart?: PrizeId;
+  /** Opens straight at the workbench, at this weapon. */
+  workbench?: WeaponId;
   /** Two-player: the strip under the vehicle shows the other player's build. */
   partnerStrip?: HTMLElement;
   /** Two players: told when the build changes, so a "ready" can be taken back. */
@@ -72,6 +79,9 @@ export class GarageScreen implements Screen {
   private readonly paintTray = new PaintTray((coat, paint) => this.paint(coat, paint));
   /** The paint tray is out instead of the parts. */
   private painting = false;
+  private workbench: Workbench | null = null;
+  /** The part marked New! in the tray: from a chest, or just built. */
+  private newPart: PrizeId | undefined;
   /** The helicopter's turbo rotor, kept while you try another body. */
   private parkedRotor: PartId | null = null;
   /** The car's wheels and springs, kept while you try another body. */
@@ -80,6 +90,7 @@ export class GarageScreen implements Screen {
   constructor(private readonly options: GarageOptions) {
     const { player } = options;
     this.build = player.profile.build;
+    this.newPart = options.newPart;
     this.root.className = 'garage screen-enter';
     this.root.style.setProperty('--player', player.profile.colour);
     this.root.innerHTML = this.skeleton(player.profile);
@@ -96,9 +107,9 @@ export class GarageScreen implements Screen {
     if (newBody) {
       this.switchTo('walker');
     } else if (options.newPart) {
-      const tile = this.root.querySelector<HTMLElement>(`.part-tile[data-part="${options.newPart}"]`);
-      tile?.scrollIntoView({ inline: 'center', block: 'nearest' });
+      this.tileOf(options.newPart)?.scrollIntoView({ inline: 'center', block: 'nearest' });
     }
+    if (options.workbench) this.openWorkbench(options.workbench);
     // The server may send a fresher profile (say, a chest found on another screen).
     this.stopListening = player.onChange((profile) => {
       if (this.changing) return;
@@ -125,6 +136,10 @@ export class GarageScreen implements Screen {
               <button type="button" class="soft-button garage__paint" aria-pressed="false">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4H17V10H4ZM17 7H21V13H12V16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 16H14V22H10Z" fill="currentColor"/></svg>
                 <span>Paint</span>
+              </button>
+              <button type="button" class="soft-button garage__bench" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5H14L19 8V10H4Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 11V21" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+                <span class="garage__bench-word">Workbench</span><span class="garage__bench-news"></span>
               </button>
               <button type="button" class="soft-button garage__clear">Start again</button>
             </div>
@@ -184,6 +199,7 @@ export class GarageScreen implements Screen {
     window.addEventListener('pointercancel', this.onPointerCancel);
 
     this.root.querySelector('.garage__paint')!.addEventListener('click', () => this.setPainting(!this.painting));
+    this.root.querySelector('.garage__bench')!.addEventListener('click', () => this.openWorkbench());
     this.root.querySelector('.garage__clear')!.addEventListener('click', () => this.startAgain());
     this.root.querySelector('.toast__action')!.addEventListener('click', () => this.undo());
     this.root.querySelector('.garage__go')!.addEventListener('click', () => this.go());
@@ -194,11 +210,43 @@ export class GarageScreen implements Screen {
 
   private pick(part: PartId): void {
     if (!this.options.player.owned().has(part)) {
+      if (isWeaponId(part)) return this.openWorkbench(part);
       this.shake(this.root.querySelector(`[data-part="${part}"]`));
       return;
     }
     this.selected = this.selected === part ? null : part;
     this.render();
+  }
+
+  private openWorkbench(first?: WeaponId): void {
+    if (this.workbench) return;
+    this.workbench = new Workbench({
+      player: this.options.player,
+      first,
+      onFit: (weapon) => this.takeFromWorkbench(weapon),
+      onClose: () => this.closeWorkbench(),
+    });
+    this.root.append(this.workbench.element);
+    this.workbench.focus();
+    this.renderWeapons();
+  }
+
+  private closeWorkbench(): void {
+    this.workbench?.destroy();
+    this.workbench = null;
+    this.root.querySelector<HTMLElement>('.garage__bench')!.focus();
+  }
+
+  /** In hand, with the places it can go lit up. */
+  private takeFromWorkbench(weapon: WeaponId): void {
+    this.closeWorkbench();
+    this.newPart = weapon;
+    this.selected = weapon;
+    this.painting = false;
+    this.render();
+    const tile = this.tileOf(weapon);
+    tile?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    tile?.focus({ preventScroll: true });
   }
 
   private tap(mount: MountId): void {
@@ -434,6 +482,30 @@ export class GarageScreen implements Screen {
     button.setAttribute('aria-pressed', String(this.painting));
   }
 
+  private tileOf(part: PrizeId): HTMLElement | null {
+    return this.root.querySelector<HTMLElement>(`.part-tile[data-part="${part}"]`);
+  }
+
+  /** Weapons aren't in chests: until one is built, its tile counts its pieces and leads to the workbench. */
+  private renderWeapons(): void {
+    const { profile } = this.options.player;
+    for (const id of PART_IDS.filter(isWeaponId)) {
+      const weapon = benchWeapon(profile, id);
+      const tile = this.tileOf(id)!;
+      tile.classList.toggle('is-unbuilt', weapon.state !== 'built');
+      tile.classList.toggle('is-ready', weapon.state === 'ready');
+      if (weapon.state === 'built') continue;
+      tile.querySelector('.part-tile__name')!.innerHTML = `Build it<span class="part-tile__count">${pieceCount(weapon)}</span>`;
+      tile.setAttribute('aria-label', `${weapon.name}, ${pieceCount(weapon)} pieces found. Open the workbench`);
+      tile.removeAttribute('aria-pressed');
+    }
+    const { badge, label } = benchNews(profile, seenPieces(profile));
+    const button = this.root.querySelector<HTMLElement>('.garage__bench')!;
+    button.setAttribute('aria-label', label);
+    button.classList.toggle('has-news', badge !== '');
+    button.querySelector('.garage__bench-news')!.textContent = badge;
+  }
+
   private render(): void {
     const { profile } = this.options.player;
     const owned = this.options.player.owned();
@@ -449,7 +521,7 @@ export class GarageScreen implements Screen {
     for (const tile of this.root.querySelectorAll<HTMLButtonElement>('.part-tile')) {
       const part = tile.dataset.part as PartId;
       const have = owned.has(part);
-      const isNew = have && part === this.options.newPart;
+      const isNew = have && part === this.newPart;
       tile.classList.toggle('is-locked', !have);
       tile.classList.toggle('is-new', isNew);
       tile.classList.toggle('is-selected', this.selected === part);
@@ -458,6 +530,7 @@ export class GarageScreen implements Screen {
       tile.setAttribute('aria-label', label);
       tile.querySelector('.part-tile__name')!.textContent = have ? PARTS[part].name : 'Find chest';
     }
+    this.renderWeapons();
     const body = bodyOf(this.build);
     for (const option of this.root.querySelectorAll<HTMLButtonElement>('.body-switch__option')) {
       const on = option.dataset.body === body;
@@ -469,7 +542,7 @@ export class GarageScreen implements Screen {
       option.setAttribute('aria-disabled', String(!have));
       option.setAttribute('aria-label', have ? name : `${name}, not found yet`);
     }
-    this.root.querySelector('.garage__found')!.textContent = `${PART_IDS.filter((id) => owned.has(id)).length} of ${PART_IDS.length} found`;
+    this.root.querySelector('.garage__found')!.textContent = `You have ${PART_IDS.filter((id) => owned.has(id)).length} of ${PART_IDS.length}`;
     this.root.querySelector('.garage__hint')!.textContent = this.hint();
     this.renderStats();
     this.renderPaint();
@@ -553,6 +626,7 @@ export class GarageScreen implements Screen {
 
   destroy(): void {
     this.stopListening();
+    this.workbench?.destroy();
     if (this.undoTimer) clearTimeout(this.undoTimer);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
