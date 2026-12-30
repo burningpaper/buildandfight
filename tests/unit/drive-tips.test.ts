@@ -5,16 +5,16 @@ import type { Build } from '../../shared/build.ts';
 import type { ExploreEvent, ExploreRun } from '../../shared/sim/exploreRun.ts';
 
 let said: string[];
-let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null } };
+let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null }; isCacheOpen(): boolean };
 
-function tips(parts: Build['parts'] = {}, springs: Build['springs'] = {}, level: ConstructorParameters<typeof DriveTips>[1] = {}): DriveTips {
+function tips(parts: Build['parts'] = {}, springs: Build['springs'] = {}, level: ConstructorParameters<typeof DriveTips>[1] = { caches: [] }): DriveTips {
   return new DriveTips({ parts, springs }, level, run as unknown as ExploreRun, (text) => said.push(text), (player) => player === 'p1');
 }
 const event = (e: object) => e as ExploreEvent;
 
 beforeEach(() => {
   said = [];
-  run = { wrecked: false, car: { pose: () => ({ x: 0, y: 0 }) }, fences: { holdingUp: () => null } };
+  run = { wrecked: false, car: { pose: () => ({ x: 0, y: 0 }) }, fences: { holdingUp: () => null }, isCacheOpen: () => false };
 });
 
 describe('advice', () => {
@@ -75,4 +75,26 @@ it('says "Go!" after a wreck, but not over the news of being swallowed', () => {
   expect(said).toEqual(['The sand swallowed you! Back to the flag.']);
   tip.note(event({ type: 'respawned' }));
   expect(said.at(-1)).toBe('Go!');
+});
+
+describe('a hidden cache', () => {
+  const at = (y: number) => ({ caches: [{ id: 'c', piece: 'laser-1' as const, x: 5, y }] });
+
+  it('up on a ledge: says how to get to it, once', () => {
+    const tip = tips({}, {}, at(3.4));
+    for (let i = 0; i < 3; i++) tip.update(0);
+    expect(said.filter((words) => words.includes('secret box'))).toEqual(['A secret box! Drive past, then turn round!']);
+  });
+
+  it('down a hollow: says where to look', () => {
+    tips({}, {}, at(-3)).update(0);
+    expect(said).toContain('A secret box! Look under the road!');
+  });
+
+  it('far off, or open already, goes unmentioned', () => {
+    tips({}, {}, at(30)).update(0);
+    run.isCacheOpen = () => true;
+    tips({}, {}, at(3)).update(0);
+    expect(said.filter((words) => words.includes('secret box'))).toEqual([]);
+  });
 });

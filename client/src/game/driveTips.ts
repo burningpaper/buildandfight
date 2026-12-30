@@ -4,6 +4,7 @@
  * build being driven, and is given once in each drive.
  */
 import { isHelicopter, type Build } from '../../../shared/build.ts';
+import { isGun, type PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { BossAttack } from '../../../shared/sim/boss/index.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
@@ -26,12 +27,16 @@ const SINK_WARNING_DEPTH = 0.25;
 /** How far before the first platform's edge, in metres, it's time to say "Wait for a train". */
 const TRAIN_NOTICE_M = 16;
 
-const WEAPONS = ['cannon', 'drill', 'saw', 'grab'];
+/** How near a hidden cache is worth a word, metres. */
+const CACHE_NOTICE_M = 9;
+const SAME_LEVEL_M = 1.5;
+
+const CLOSE_WEAPONS = ['drill', 'saw', 'grab'];
 
 export class DriveTips {
   /** What's been said, and won't be again. */
   private readonly told = new Set<string>();
-  private readonly fitted: readonly string[];
+  private readonly fitted: readonly PartId[];
   private readonly flies: boolean;
   private readonly hops: boolean;
   private time = 0;
@@ -41,8 +46,8 @@ export class DriveTips {
 
   constructor(
     build: Build,
-    private readonly level: Pick<LevelData, 'lava' | 'railways'>,
-    private readonly run: Pick<ExploreRun, 'wrecked' | 'fences' | 'car'>,
+    private readonly level: Pick<LevelData, 'lava' | 'railways' | 'caches'>,
+    private readonly run: Pick<ExploreRun, 'wrecked' | 'fences' | 'car' | 'isCacheOpen'>,
     private readonly say: (text: string, seconds?: number) => void,
     /** Whether a robot that names a player means the one with this screen. */
     private readonly isMe: (player: string | undefined) => boolean,
@@ -55,6 +60,7 @@ export class DriveTips {
   /** Call every frame with how far along the car is drawn, for advice about places. */
   update(x: number): void {
     this.askForWeapon();
+    this.pointOutCache();
     // Coming to the first platform's edge: nobody has to drive over the gap.
     const line = this.level.railways?.[0];
     if (line && x > line.from[0] - TRAIN_NOTICE_M && x < line.from[0]) this.once('train', 'Wait for a train, then ride it!', 2.6);
@@ -168,14 +174,26 @@ export class DriveTips {
   }
 
   private shoots(): boolean {
-    return this.fitted.includes('cannon');
+    return this.fitted.some(isGun);
   }
 
   /** At a shut fence with nothing to fight with: say what's missing. */
   private askForWeapon(): void {
-    if (this.told.has('weapon') || this.fitted.some((part) => WEAPONS.includes(part))) return;
+    if (this.told.has('weapon') || this.fitted.some((part) => isGun(part) || CLOSE_WEAPONS.includes(part))) return;
     const { x, y } = this.run.car.pose();
     if (this.run.fences.holdingUp(x, y)) this.once('weapon', 'You need a cannon! Fit one in the garage.', 4);
+  }
+
+  /** They're off the road on purpose. Seeing one is half the fun, but turning round for it takes telling. */
+  private pointOutCache(): void {
+    for (const { id, x, y } of this.level.caches) {
+      if (this.told.has(`cache ${id}`) || this.run.isCacheOpen(id)) continue;
+      const me = this.run.car.pose();
+      const up = y - me.y;
+      // Level with it, they've found their own way.
+      if (Math.abs(me.x - x) > CACHE_NOTICE_M || Math.abs(up) > CACHE_NOTICE_M || Math.abs(up) < SAME_LEVEL_M) continue;
+      this.once(`cache ${id}`, up > 0 ? 'A secret box! Drive past, then turn round!' : 'A secret box! Look under the road!', 3);
+    }
   }
 
   private logAdvice(): string {

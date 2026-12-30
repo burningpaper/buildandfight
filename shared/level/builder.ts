@@ -194,7 +194,6 @@ export class LevelBuilder {
   cacheOnLedge(id: string, piece: LevelCache['piece'], footX: number): this {
     const { ledge, cache } = ledgeAt(`${id}-ledge`, [footX, this.heightAt(footX)]);
     this.ledgeList.push(ledge);
-    this.strokeList.push({ style: this.defaultStyle, points: ledge.points });
     return this.cache({ id, piece, x: cache[0], y: cache[1] });
   }
 

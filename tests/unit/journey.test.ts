@@ -79,7 +79,7 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
     setReady: (_ready: boolean, where: Place, which: LevelId | null = null) => (me = { profile: 'p1', place: where, level: which }),
     restartLevel: restartAsked,
   };
-  const player = { id: 'p1', profile: { name: 'Alex', finishedLevels: [], openedChests: [] }, onChange: () => () => {}, finishLevel: () => {} };
+  const player = { id: 'p1', profile: { name: 'Alex', finishedLevels: [], openedChests: [], foundPieces: [] }, onChange: () => () => {}, finishLevel: () => {} };
   const app = {
     onStartedOver: (_id: 'p1') => {},
     room,

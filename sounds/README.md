@@ -14,6 +14,8 @@ If you download sounds, choose ones marked CC0. Those are free to use.
 | File name | When you hear it |
 |---|---|
 | `cannon` | You fire your cannon |
+| `laser` | You fire a laser cannon |
+| `launch` | You fire a rocket launcher |
 | `clang` | Your shot hits something |
 | `ting` | A shield stops your shot |
 | `thud` | A shot lands on the ground |

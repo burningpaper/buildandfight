@@ -35,6 +35,21 @@ export const RECIPES = {
       .noise({ below: 5200, settle: 500, above: 180, gain: 0.8, decay: 0.045 })
       .crunch(1.8),
   }),
+  laser: recipe({
+    label: 'Laser cannon', when: 'You fire a laser cannon', volume: 0.36, most: 3, gap: 0.06, wander: 0.04,
+    make: () => new Sketch(0.55, 31)
+      .tone({ from: 3200, to: 520, slide: 0.09, gain: 0.6, decay: 0.11, wave: 'saw' })
+      .tone({ from: 1600, to: 380, slide: 0.12, gain: 0.7, decay: 0.15, wave: 'triangle' })
+      .noise({ below: 9000, settle: 3000, above: 1500, gain: 0.3, decay: 0.03 })
+      .crunch(1.3),
+  }),
+  launch: recipe({
+    label: 'Rocket launcher', when: 'You fire a rocket launcher', volume: 0.46, most: 3, gap: 0.08, wander: 0.05,
+    make: () => new Sketch(1, 32)
+      .tone({ from: 340, to: 120, slide: 0.05, gain: 1, decay: 0.08, wave: 'triangle' })
+      .noise({ at: 0.04, below: 1200, settle: 3600, above: 300, gain: 0.9, attack: 0.04, decay: 0.24 })
+      .crunch(1.6),
+  }),
   clang: recipe({
     label: 'Clang', when: 'Your shot hits something', volume: 0.36, most: 4, gap: 0.05, wander: 0.09,
     make: () => new Sketch(0.45, 12)

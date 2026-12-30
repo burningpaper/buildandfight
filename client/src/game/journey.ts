@@ -8,6 +8,7 @@ import { levelData } from '../../../shared/level/registry.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { Place } from '../../../shared/protocol.ts';
+import { openedCaches } from '../../../shared/rules/collection.ts';
 import { nextLevel } from '../../../shared/rules/levels.ts';
 import { LIVES } from '../../../shared/sim/exploreRun.ts';
 import type { App } from '../app.ts';
@@ -292,6 +293,13 @@ export class Journey {
         opened: player.profile.openedChests,
         open: (chestId) => player.openChest(chestId),
         onOpened: (listener) => player.onChestOpened(listener),
+      },
+      caches: {
+        opened: openedCaches(player.profile),
+        open: (cacheId) => player.openCache(cacheId),
+        onOpened: (listener) => player.onCacheOpened(listener),
+        pieces: () => player.profile.foundPieces,
+        onBuildNow: () => leave(() => this.showGarage(player.id))(),
       },
       finish: {
         next: next ? levelInfo(next) : null,

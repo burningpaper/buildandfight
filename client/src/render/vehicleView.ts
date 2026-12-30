@@ -17,7 +17,7 @@
 import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
 import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE, WALKER_ART, type Rect } from '../../../shared/mounts.ts';
-import { isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
+import { isGun, isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements, type Placement } from '../../../shared/placements.ts';
 import { PIVOT_IN_ART } from '../../../shared/sim/turrets.ts';
 import { CLAW_IN_ART, ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
@@ -153,7 +153,7 @@ export class VehicleView {
     this.root.addChild(this.body);
 
     const placements = partPlacements(build);
-    const cannons = placements.filter((p) => p.part === 'cannon');
+    const guns = placements.filter((p) => isGun(p.part));
     const order = MOUNTS.drawOrder;
     const layerOf = (mount: MountId) => order.indexOf(mount);
     this.drawFlame(build, placements);
@@ -204,11 +204,11 @@ export class VehicleView {
           continue;
         }
         const sprite = artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y);
-        if (p.part === 'cannon') {
+        if (isGun(p.part)) {
           // Turns on the middle of its dome, where the sim fires from.
           sprite.anchor.set(PIVOT_IN_ART.x, PIVOT_IN_ART.y);
           sprite.position.set(p.rect.x + p.rect.w * PIVOT_IN_ART.x, p.rect.y + p.rect.h * PIVOT_IN_ART.y);
-          this.turrets[cannons.indexOf(p)] = sprite;
+          this.turrets[guns.indexOf(p)] = sprite;
         }
         this.body.addChild(sprite);
       }
