@@ -122,7 +122,7 @@ Status: Complete
 
 ---
 
-# Milestone 22: Sound button and new game (PROPOSED 2026-12-30, not agreed)
+# Milestone 22: Sound button and new game (agreed 2026-12-30)
 
 ## Stage 96: A sound button on every screen
 Goal: The on/off button that's in a level today is also on the start, together, garage and map screens. One setting for the device, remembered as now.
@@ -134,7 +134,7 @@ Goal: "Start the whole game again" on the start screen. It puts a player back to
 Success Criteria: Server tests on a scratch data folder: everything found is gone, the copy is there, and a failed copy means no reset. A device that was offline can't put the old build or parts back. Works while the others are in a level.
 Status: Not Started
 
-# Milestone 23: Three players (PROPOSED 2026-12-30, not agreed)
+# Milestone 23: Three players (agreed 2026-12-30)
 
 The server and the simulation already keep players in a list. The screens assume one friend.
 
@@ -153,7 +153,7 @@ Goal: Fights stay a struggle with three, and three can still get through.
 Success Criteria: Balance tests with three bots on all 12 levels, and against Clankosaurus. One- and two-player balance unchanged.
 Status: Not Started
 
-# Milestone 24: Weapons you build from pieces (PROPOSED 2026-12-30, not agreed)
+# Milestone 24: Weapons you build from pieces (agreed 2026-12-30)
 
 ## Stage 101: Pieces, and the workbench
 Goal: A new kind of thing to find: a piece of a weapon. Pieces are in caches that look different from chests, and each player finds their own. The garage has a workbench with an outline of each weapon, filled in piece by piece. With the last one the player taps "Build it", and owns the part.
@@ -198,3 +198,7 @@ Status: Not Started
 17. **Paint (2026-12-29).** Twelve colours, on two coats: the body and the parts. Paint belongs to the build and follows the player to every body. Orange and blue stay the players' own colours for names, health and the arrow, even on a repainted car. Two players may pick the same paint.
 18. **Sound (2026-12-30).** Made in code first, with any sound replaceable by a recording in `sounds/`. Fighting sounds come first, then driving, then everything else, then each level's background. No music for now.
 19. **Five lives (2026-12-30).** A player's fifth explosion in a level sends both players back to its start, with robots back and five lives each. Each player has their own five. Only explosions count. Clankosaurus's arena follows the same rule, so he is whole again too.
+20. **Order of the next features (2026-12-30).** The sound button everywhere, then starting the whole game again, then a third player, then weapons built from pieces, so the weapons are balanced once, for one, two and three.
+21. **Starting the whole game again (2026-12-30).** It asks each time whether to clear one player or everybody. The server keeps a copy of each save first.
+22. **Player 3 (2026-12-30).** Green.
+23. **Weapons built from pieces (2026-12-30).** The laser cannon needs four pieces (Green Hills to Frozen Peak) and the rocket launcher five (Train Yard to Cloud Islands), one in each level, in caches that look different from chests. Each player finds their own. Each weapon goes where a cannon would. The names can change if the players have better ones.
