@@ -1,10 +1,12 @@
 /**
  * Health at the top left (reference/2-explore.png): one dark pill per
  * player with their colour, name, parts count and a health bar. When
- * playing together the other player's pill sits beside yours, fed by the
- * health their device sends with each move.
+ * playing together each friend's pill sits beside yours, fed by the health
+ * their device sends with each move. Two friends' are smaller, one above the
+ * other, so they take no more room than one.
  */
 import type { Build } from '../../../shared/build.ts';
+import type { ProfileId } from '../../../shared/profile.ts';
 import { LIVES } from '../../../shared/sim/exploreRun.ts';
 import { MAX_HEALTH } from '../../../shared/sim/health.ts';
 
@@ -15,6 +17,10 @@ export interface PlayerHealth {
   health: number;
   /** Hearts left, out of LIVES. */
   lives: number;
+}
+
+export interface FriendHealth extends PlayerHealth {
+  id: ProfileId;
 }
 
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 2 12 2 8a5.3 5.3 0 0 1 10-2.6A5.3 5.3 0 0 1 22 8c0 4-3 7.5-10 13Z"/></svg>';
@@ -89,17 +95,31 @@ class Pill {
 export class HealthPanel {
   readonly element = document.createElement('div');
   private readonly mine = new Pill();
-  private readonly partner = new Pill();
+  private readonly friendsBox = document.createElement('div');
+  private readonly friends = new Map<ProfileId, Pill>();
 
   constructor() {
     this.element.className = 'health-panel';
-    this.element.append(this.mine.element, this.partner.element);
-    this.partner.element.hidden = true;
+    this.friendsBox.className = 'health-panel__friends';
+    this.element.append(this.mine.element, this.friendsBox);
   }
 
-  update(mine: PlayerHealth, partner: PlayerHealth | null): void {
+  /** Called every frame, so the page is only touched when something changes. */
+  update(mine: PlayerHealth, friends: readonly FriendHealth[]): void {
     this.mine.show(mine);
-    if (this.partner.element.hidden !== (partner === null)) this.partner.element.hidden = partner === null;
-    if (partner) this.partner.show(partner);
+    this.matchFriends(friends);
+    for (const friend of friends) this.friends.get(friend.id)!.show(friend);
+  }
+
+  private matchFriends(friends: readonly FriendHealth[]): void {
+    if (friends.length === this.friends.size && friends.every(({ id }) => this.friends.has(id))) return;
+    for (const [id, pill] of this.friends) {
+      if (friends.some((friend) => friend.id === id)) continue;
+      pill.element.remove();
+      this.friends.delete(id);
+    }
+    for (const { id } of friends) if (!this.friends.has(id)) this.friends.set(id, new Pill());
+    this.friendsBox.append(...friends.map(({ id }) => this.friends.get(id)!.element));
+    this.friendsBox.classList.toggle('is-shared', friends.length > 1);
   }
 }

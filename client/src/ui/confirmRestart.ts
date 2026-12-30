@@ -3,6 +3,7 @@
  * so a stray tap shouldn't do it on its own. Parts found and chests opened
  * are saved on the server and always stay.
  */
+import { listNames } from '../game/friends.ts';
 import { trapTab } from './trapTab.ts';
 
 export type RestartChoice = 'restart' | 'keepGoing';
@@ -11,10 +12,10 @@ export class ConfirmRestart {
   readonly element = document.createElement('div');
   private closed = false;
 
-  /** `friend`: the other player's name, when it restarts for them too. */
+  /** `friends`: the names of the others it restarts for too. */
   constructor(
     private readonly onChoice: (choice: RestartChoice) => void,
-    friend?: string,
+    friends: readonly string[] = [],
   ) {
     this.element.className = 'confirm-backdrop';
     this.element.innerHTML = `
@@ -27,7 +28,10 @@ export class ConfirmRestart {
         </div>
       </div>`;
     // Set as text: a name is whatever a child typed.
-    if (friend) this.element.querySelector('.confirm__line')!.textContent = `You and ${friend} both go back to the very start. You keep every part you've found.`;
+    if (friends.length > 0) {
+      const who = `${listNames(['You', ...friends])} ${friends.length === 1 ? 'both' : 'all'}`;
+      this.element.querySelector('.confirm__line')!.textContent = `${who} go back to the very start. You keep every part you've found.`;
+    }
     this.element.querySelector('.confirm__keep')!.addEventListener('click', () => this.choose('keepGoing'));
     this.element.querySelector('.confirm__restart')!.addEventListener('click', () => this.choose('restart'));
     this.element.addEventListener('click', (event) => {

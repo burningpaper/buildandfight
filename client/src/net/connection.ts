@@ -22,7 +22,7 @@ const LONG_SLEEP_MS = 20_000;
 /**
  * No use after a reconnect. The first four are sent many times a second and
  * only true for a moment. Starting a level again, or picking one, would by then
- * interrupt whatever the other player has gone on to do. RoomClient says where
+ * interrupt whatever the others have gone on to do. RoomClient says where
  * we are again itself, and ProfileClient does the same with a build. Starting
  * the whole game again happens while you watch, or not at all.
  */
@@ -32,7 +32,7 @@ const STALE_IF_LATE: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots
 const ONLY_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['move', 'robots', 'robotEvents', 'hitRobot', 'restartLevel', 'pickLevel', 'ready', 'rockSmashed']);
 
 /**
- * These count without a room, but are better in one: the other player hears
+ * These count without a room, but are better in one: the others hear
  * about a find, and may be the one who has the level open.
  */
 const BETTER_IN_ROOM: MessageTypes = new Set<ClientMessage['t']>(['openChest', 'openCache', 'buildWeapon', 'finishLevel']);
@@ -114,7 +114,7 @@ export class Connection {
 
   /**
    * Done with this socket, but not closed yet. It may still work, and closing
-   * it before we're back in the room would tell the other player we'd left.
+   * it before we're back in the room would tell the others we'd left.
    */
   private setSocketAside(): void {
     this.closeOldSocket();

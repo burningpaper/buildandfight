@@ -543,27 +543,71 @@
   }
 }
 
-/* ---- two players: the other player's vehicle under yours ---- */
+/* ---- playing together: the friends' vehicles under yours ---- */
 
 .partner-strip {
-  flex-direction: row;
-  align-items: center;
-  gap: 22px;
-  min-height: 0;
+  display: flex;
+  gap: 16px;
   height: 128px;
   flex-shrink: 0;
+}
+
+.partner-strip__friend {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 22px;
   padding: 12px 22px;
   border: 3px solid transparent;
+  border-radius: var(--radius-l);
+  background: var(--navy-panel);
   transition:
     border-color 200ms,
     background-color 200ms;
 }
 
-.partner-strip.is-ready {
+.partner-strip__friend.is-ready {
   border-color: var(--partner);
 }
 
-.partner-strip.is-away {
+.partner-strip__friend.is-away {
+  background: #273263;
+}
+
+/* Room for a third player: how to get in. */
+.partner-strip__free,
+.partner-strip__alone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border-radius: var(--radius-l);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--text-soft);
+}
+
+.partner-strip__free {
+  flex: 0 0 148px;
+  padding: 8px 14px;
+  border: 3px dashed var(--navy-500);
+}
+
+.partner-strip__free strong {
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+
+.partner-strip__alone {
+  flex: 1;
+  font-size: 19px;
   background: #273263;
 }
 
@@ -576,7 +620,7 @@
   justify-content: center;
 }
 
-.partner-strip.is-away .partner-strip__car {
+.partner-strip__friend.is-away .partner-strip__car {
   opacity: 0.45;
   filter: grayscale(0.6);
 }
@@ -604,7 +648,7 @@
   color: var(--text-soft);
 }
 
-.partner-strip.is-ready .partner-strip__title::after {
+.partner-strip__friend.is-ready .partner-strip__title::after {
   content: '';
   display: inline-block;
   width: 14px;
@@ -615,6 +659,32 @@
   animation: waiting-pulse 1.4s ease-in-out infinite;
 }
 
+.partner-strip__title,
+.garage__go.is-waiting {
+  text-wrap: balance;
+}
+
+/* Two friends share the width. */
+.partner-strip--two .partner-strip__friend {
+  gap: 14px;
+  padding: 10px 14px;
+}
+
+.partner-strip--two .partner-strip__car {
+  width: 112px;
+}
+
+.partner-strip--two .partner-strip__title {
+  font-size: 19px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.partner-strip--two .partner-strip__line {
+  font-size: 14px;
+  line-height: 1.2;
+}
+
 .garage__go.is-waiting {
   background: var(--navy-500);
   color: var(--text);
@@ -623,16 +693,22 @@
 }
 
 @media (max-height: 500px) {
-  /* Room is tight: the other player takes the stats' place, title only. */
+  /* Room is tight: the friends take the stats' place, title only. */
   .garage--together .garage__stats {
     display: none;
   }
   .partner-strip {
     grid-area: stats;
     flex-direction: column;
+    gap: 6px;
+    height: auto;
+    min-height: 0;
+  }
+  .partner-strip__friend {
+    flex-direction: column;
     justify-content: center;
     gap: 2px;
-    height: auto;
+    min-height: 0;
     padding: 4px 8px;
     border-width: 2px;
     text-align: center;
@@ -652,14 +728,100 @@
   .partner-strip__line {
     display: none;
   }
+  .partner-strip__free {
+    flex: none;
+    flex-direction: row;
+    gap: 5px;
+    padding: 3px 6px;
+    border-width: 2px;
+    border-radius: var(--radius-s);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .partner-strip__free strong {
+    font-size: 15px;
+    letter-spacing: 0.04em;
+  }
+  .partner-strip__alone {
+    font-size: 15px;
+  }
+  .partner-strip--two .partner-strip__friend {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 2px 8px;
+    text-align: left;
+  }
+  .partner-strip--two .partner-strip__car {
+    width: 52px;
+    height: 100%;
+    flex: none;
+  }
+  .partner-strip--two .partner-strip__title {
+    font-size: 13px;
+    line-height: 1.1;
+  }
   .garage__go.is-waiting {
     font-size: 17px;
+  }
+  /* It names them both. */
+  .garage:has(.partner-strip--two) .garage__go.is-waiting {
+    font-size: 14px;
+  }
+}
+
+/* Hardly any height at all: a line of words for each friend. */
+@media (max-height: 300px) {
+  .garage--together {
+    row-gap: 4px;
+  }
+  .garage--together .garage__go.is-waiting,
+  .garage:has(.partner-strip--two) .garage__go.is-waiting {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .garage--together .garage__go {
+    min-height: 0;
+    margin: 0 0 4px;
+    padding: 6px 8px;
+    font-size: 16px;
+  }
+  .partner-strip,
+  .partner-strip--two {
+    gap: 2px;
+  }
+  .partner-strip .partner-strip__friend {
+    flex: 1 0 17px;
+    padding: 0 6px;
+    border-width: 1px;
+    border-radius: 6px;
+  }
+  .partner-strip .partner-strip__car {
+    display: none;
+  }
+  .partner-strip .partner-strip__title {
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .partner-strip__free {
+    padding: 0 4px;
+    border-width: 1px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    line-height: 14px;
+  }
+  .partner-strip__free strong {
+    font-size: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .partner-strip__car.is-changed,
-  .partner-strip.is-ready .partner-strip__title::after {
+  .partner-strip__friend.is-ready .partner-strip__title::after {
     animation: none;
   }
 }

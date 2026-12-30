@@ -21,7 +21,7 @@ export interface Cue {
   pitch?: number;
 }
 
-/** How loud the other player's own noises are here. Theirs come out of their own iPad too. */
+/** How loud a friend's own noises are here. Theirs come out of their own iPad too. */
 export const FRIEND_GAIN = 0.4;
 /** Damage that sounds as loud as damage gets. */
 const BIG_HIT = 25;

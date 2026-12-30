@@ -41,9 +41,9 @@ export interface GarageOptions {
   /** Just found in a chest ("Fit it now"): a part is picked and marked New; the walking robot is switched to. */
   sounds: SoundPlayer;
   newPart?: PrizeId;
-  /** Two-player: the strip under the vehicle shows the other player's build. */
+  /** Together: the strip under the vehicle shows the friends' builds. */
   partnerStrip?: HTMLElement;
-  /** Two players: told when the build changes, so a "ready" can be taken back. */
+  /** Together: told when the build changes, so a "ready" can be taken back. */
   onBuildChanged?(): void;
 }
 
@@ -66,7 +66,7 @@ export class GarageScreen implements Screen {
   private suppressClick = false;
   /** The build is being changed here, and will be drawn once that's done. */
   private changing = false;
-  /** Set while this player is ready and waiting for the other one. */
+  /** Set while this player is ready and waiting for the others. */
   private waitingLabel: string | null = null;
   private readonly stopListening: () => void;
   private readonly paintTray = new PaintTray((coat, paint) => this.paint(coat, paint));
@@ -301,7 +301,7 @@ export class GarageScreen implements Screen {
     this.changing = false;
   }
 
-  /** Two players: shows "Waiting for …" on the Go button (tap it again to take it back). */
+  /** Together: shows "Waiting for …" on the Go button (tap it again to take it back). */
   setWaiting(label: string | null): void {
     this.waitingLabel = label;
     if (!this.changing) this.render();

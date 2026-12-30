@@ -96,7 +96,7 @@ export class RoomClient {
     this.connection.roomSettled(false);
   }
 
-  /** The time by the server's clock, seconds: the same on both devices. Null until the server has said. */
+  /** The time by the server's clock, seconds: the same on every device. Null until the server has said. */
   sharedSeconds(): number | null {
     return this.clockAhead === null ? null : (Date.now() + this.clockAhead) / 1000;
   }
@@ -109,9 +109,14 @@ export class RoomClient {
     return this.room?.members.find((m) => m.profile === this.you) ?? null;
   }
 
-  /** The other player, if there is one. */
-  partner(): RoomMember | null {
-    return this.room?.members.find((m) => m.profile !== this.you) ?? null;
+  /** The other players, whether or not they're connected just now. */
+  partners(): RoomMember[] {
+    return this.room?.members.filter((m) => m.profile !== this.you) ?? [];
+  }
+
+  /** Whether there's anyone to hear me. */
+  private heard(): boolean {
+    return this.partners().some((friend) => friend.connected);
   }
 
   create(): void {
@@ -137,21 +142,21 @@ export class RoomClient {
     if (this.room) this.connection.send({ t: 'ready', ready, place, level });
   }
 
-  /** On the map together: this level, for both of us. The room tells everyone, me included. */
+  /** On the map together: this level, for all of us. The room tells everyone, me included. */
   pickLevel(level: LevelId): void {
     if (this.room) this.connection.send({ t: 'pickLevel', level });
   }
 
   /** My car's position, 20 times a second while driving. Only sent if someone is there to see it. */
   sendMove(state: MoveState): void {
-    if (this.partner()?.connected) this.connection.send({ t: 'move', state });
+    if (this.heard()) this.connection.send({ t: 'move', state });
   }
 
   onMove(listener: (from: ProfileId, state: MoveState) => void): () => void {
     return this.connection.on('move', ({ from, state }) => listener(from, state));
   }
 
-  /** I smashed a rock: it goes for the other player too (spec §9). */
+  /** I smashed a rock: it goes for the others too (spec §9). */
   smashRock(rockId: string): void {
     if (this.room) this.connection.send({ t: 'rockSmashed', rockId });
   }
@@ -186,7 +191,7 @@ export class RoomClient {
   }
 
   sendRobotNews(news: RobotNews): void {
-    if (this.partner()?.connected) this.connection.send({ t: 'robotEvents', news });
+    if (this.heard()) this.connection.send({ t: 'robotEvents', news });
   }
 
   sendRobotHit(hit: RobotHit): void {
@@ -205,7 +210,7 @@ export class RoomClient {
     return this.connection.on('hitRobot', ({ hit }) => listener(hit));
   }
 
-  /** Start the level again, for everyone in it. The server tells us both. False if it can't be asked just now. */
+  /** Start the level again, for everyone in it. The server tells us all. False if it can't be asked just now. */
   restartLevel(level: LevelId, livesGone = false): boolean {
     if (!this.room) return false;
     return this.connection.send({ t: 'restartLevel', level, ...(livesGone ? { livesGone } : {}) });
@@ -215,7 +220,7 @@ export class RoomClient {
     return this.connection.on('restartLevel', listener);
   }
 
-  /** The other player opened a chest with a new part in it (never says which). */
+  /** Another player opened a chest with a new part in it (never says which). */
   onFoundSomething(listener: (name: string) => void): () => void {
     return this.connection.on('foundSomething', ({ name }) => listener(name));
   }

@@ -10,7 +10,7 @@ import type { Build } from '../../../shared/build.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { PieceId, WeaponId } from '../../../shared/pieces.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
-import { defaultProfile, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
+import { defaultProfile, isProfileId, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
 import { ownedParts } from '../../../shared/rules/collection.ts';
 import type { Connection } from './connection.ts';
 
@@ -45,7 +45,7 @@ export function deviceId(): string {
 
 export function lastChosenProfile(): ProfileId | null {
   const value = readStorage(LAST_PROFILE_KEY);
-  return value === 'p1' || value === 'p2' ? value : null;
+  return isProfileId(value) ? value : null;
 }
 
 export interface ChestOpened {
@@ -113,7 +113,7 @@ export class ProfileClient {
     );
   }
 
-  /** Stops listening; used when the device switches to the other player. */
+  /** Stops listening; used when the device switches to another player. */
   dispose(): void {
     this.sendWaitingBuild();
     for (const off of this.unsubscribe) off();
@@ -125,7 +125,7 @@ export class ProfileClient {
   /**
    * The server's copy wins, except for a build changed here that it hasn't
    * been sent (the Wi-Fi was off, say). That's kept, and sent now: RoomClient
-   * heard this first and has rejoined, so the other player sees it too.
+   * heard this first and has rejoined, so the others see it too.
    */
   private hearProfile(profile: Profile): void {
     this.greeted = true;

@@ -1,12 +1,12 @@
 /**
  * Play together (spec §6): one player taps "New game" and gets a four-letter
- * code and a QR code; the other types the code or scans it.
+ * code and a QR code; a friend types the code or scans it.
  *
  * The screen moves on by itself when the second player arrives, on both
- * devices at once, so nobody has to tap "Go" on a lobby.
+ * devices at once, so nobody has to tap "Go" on a lobby. A third can join
+ * with the same code at any time: the garage goes on showing it.
  */
 import QRCode from 'qrcode';
-import type { ProfileId } from '../../../shared/profile.ts';
 import { ROOM_CODE_LENGTH, joinUrl, normaliseRoomCode } from '../../../shared/roomCode.ts';
 import type { App, Screen } from '../app.ts';
 import type { RoomGoneReason, RoomUpdate } from '../net/roomClient.ts';
@@ -53,7 +53,7 @@ export class TogetherScreen implements Screen {
         <section class="panel together__card together__new" aria-labelledby="together-new-title">
           <h2 id="together-new-title">Start a new game</h2>
           <div class="together__new-start">
-            <p class="together__line">You get a code to show the other player.</p>
+            <p class="together__line">You get a code to show your friends.</p>
             <button type="button" class="big-button together__make">New game</button>
           </div>
           <div class="together__waiting" hidden>
@@ -151,9 +151,8 @@ export class TogetherScreen implements Screen {
     box.dataset.code = code;
     box.setAttribute('aria-label', `Game code ${[...code].join(' ')}`);
     box.innerHTML = [...code].map((letter, i) => `<span style="--i:${i}">${letter}</span>`).join('');
-    const other = this.otherPlayerName();
-    this.root.querySelector('.together__how')!.textContent = `On the other screen, tap Play together and type this code. Or point its camera at the square.`;
-    this.root.querySelector('.together__status-text')!.textContent = `Waiting for ${other}…`;
+    this.root.querySelector('.together__how')!.textContent = 'On another screen, tap Play together and type this code. Or point its camera at the square.';
+    this.root.querySelector('.together__status-text')!.textContent = 'Waiting for a friend…';
     void this.drawQr(code);
   }
 
@@ -174,11 +173,6 @@ export class TogetherScreen implements Screen {
       console.warn('[together] could not draw the QR code:', error);
       box.innerHTML = '<p class="together__qr-note">Type the code instead.</p>';
     }
-  }
-
-  private otherPlayerName(): string {
-    const me: ProfileId = this.app.requirePlayer().id;
-    return me === 'p1' ? 'Player 2' : 'Player 1';
   }
 
   private renderBoxes(): void {
@@ -212,9 +206,9 @@ function goneMessage(reason: RoomGoneReason, code: string): string {
     case 'notFound':
       return code ? `No game called ${code}. Check the letters and try again.` : 'That game has ended.';
     case 'full':
-      return 'That game already has two players.';
+      return 'That game already has three players.';
     case 'sameProfile':
-      return "You're already in that game on another screen. Go back and pick the other player.";
+      return "You're already in that game on another screen. Go back and pick another player.";
     case 'left':
       return '';
   }
