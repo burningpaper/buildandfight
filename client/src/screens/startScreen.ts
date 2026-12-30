@@ -1,12 +1,15 @@
 /**
  * Start: the game's name, two big player buttons (names can be changed),
  * then "Play alone" or "Play together" (spec §6). Opened from a scanned QR
- * link, the second button joins that game straight away.
+ * link, the second button joins that game straight away. A small button in the
+ * corner starts the whole game again.
  */
 import { GAME_NAME } from '../../../shared/names.ts';
 import { MAX_NAME_LENGTH, PROFILE_IDS, defaultProfile, type ProfileId } from '../../../shared/profile.ts';
 import type { App, Screen } from '../app.ts';
 import { lastChosenProfile } from '../net/profileClient.ts';
+import { StartOverDialog } from '../ui/startOverDialog.ts';
+import { soundButton } from '../ui/soundButton.ts';
 import { vehicleSvg } from '../ui/vehiclePreview.ts';
 import { escapeHtml } from '../ui/html.ts';
 
@@ -15,11 +18,14 @@ export interface StartActions {
   playTogether?(id: ProfileId): void;
   /** The code from a scanned QR link, if this page was opened from one. */
   joinCode?: string;
+  /** Why we're back here, if nobody asked to be. */
+  notice?: string;
 }
 
 export class StartScreen implements Screen {
   private readonly root = document.createElement('section');
   private chosen: ProfileId;
+  private dialog: StartOverDialog | null = null;
   private readonly unsubscribe: (() => void)[] = [];
 
   constructor(
@@ -30,6 +36,7 @@ export class StartScreen implements Screen {
     this.root.className = 'start screen-enter';
     this.root.innerHTML = `
       <h1 class="start__title">${GAME_NAME}</h1>
+      ${actions.notice ? `<p class="start__notice" role="status">${escapeHtml(actions.notice)}</p>` : ''}
       <p class="start__ask">Who's playing?</p>
       <div class="start__players" role="radiogroup" aria-label="Choose your player">
         ${PROFILE_IDS.map((id) => this.playerCard(id)).join('')}
@@ -37,11 +44,14 @@ export class StartScreen implements Screen {
       <div class="start__play">
         <button type="button" class="big-button" data-action="alone">Play alone</button>
         ${actions.playTogether ? `<button type="button" class="big-button big-button--blue" data-action="together">${actions.joinCode ? `Join game ${actions.joinCode}` : 'Play together'}</button>` : ''}
-      </div>`;
+      </div>
+      <button type="button" class="soft-button start__over">Start the whole game again</button>`;
+    this.root.append(soundButton(app.sounds));
     app.ui.appendChild(this.root);
     for (const id of PROFILE_IDS) this.wireCard(id);
     this.root.querySelector('[data-action="alone"]')!.addEventListener('click', () => actions.playAlone(this.chosen));
     this.root.querySelector('[data-action="together"]')?.addEventListener('click', () => actions.playTogether?.(this.chosen));
+    this.root.querySelector('.start__over')!.addEventListener('click', () => this.askStartOver());
     this.select(this.chosen);
     // Show each player's saved name once the server sends it.
     this.unsubscribe.push(
@@ -82,6 +92,21 @@ export class StartScreen implements Screen {
     }
   }
 
+  private askStartOver(): void {
+    if (this.dialog) return;
+    const players = PROFILE_IDS.map((id) => ({
+      id,
+      name: this.root.querySelector(`[data-player="${id}"] .player-card__name`)?.textContent ?? defaultProfile(id).name,
+      colour: defaultProfile(id).colour,
+    }));
+    this.dialog = new StartOverDialog(this.app.connection, players, () => {
+      this.dialog = null;
+      this.root.querySelector<HTMLElement>('.start__over')!.focus();
+    });
+    this.root.append(this.dialog.element);
+    this.dialog.focus();
+  }
+
   private setName(id: ProfileId, name: string): void {
     const card = this.root.querySelector<HTMLElement>(`[data-player="${id}"]`);
     const label = card?.querySelector('.player-card__name');
@@ -117,6 +142,7 @@ export class StartScreen implements Screen {
 
   destroy(): void {
     for (const off of this.unsubscribe) off();
+    this.dialog?.close();
     this.root.remove();
   }
 }

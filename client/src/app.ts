@@ -20,6 +20,8 @@ export class App {
   readonly room = new RoomClient(this.connection);
   readonly sounds = new SoundPlayer();
   player: ProfileClient | null = null;
+  /** Told when this device's player has started the whole game again, here or on another device. */
+  onStartedOver: (id: ProfileId) => void = () => {};
   private screen: Screen | null = null;
   /** Counts the screens asked for, so one that loads slowly can tell it's been overtaken. */
   private asked = 0;
@@ -39,7 +41,7 @@ export class App {
   choosePlayer(id: ProfileId): ProfileClient {
     if (this.player?.id !== id) {
       this.player?.dispose();
-      this.player = new ProfileClient(this.connection, id);
+      this.player = new ProfileClient(this.connection, id, () => this.onStartedOver(id));
     }
     return this.player;
   }

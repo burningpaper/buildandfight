@@ -10,7 +10,6 @@ import { CHESTS } from '../shared/level/chests.ts';
 import { PROFILE_IDS, cleanName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type ServerMessage } from '../shared/protocol.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
-import type { LevelId } from '../shared/level/levels.ts';
 import { openChest, ownedParts, type Collection } from '../shared/rules/collection.ts';
 import { finishLevel, openLevels } from '../shared/rules/levels.ts';
 import type { ProfileStore } from './profileStore.ts';
@@ -126,6 +125,10 @@ export class GameServer {
       this.rooms.onProfileChanged(profile);
       return;
     }
+    if (message.t === 'startOver') {
+      await this.startOver(session, message.players);
+      return;
+    }
     const id = session.profile;
     if (!id) {
       send(session, { t: 'error', message: 'Say hello first.' });
@@ -133,18 +136,18 @@ export class GameServer {
     }
     switch (message.t) {
       case 'build': {
-        const saved = await this.profiles.update(id, (p) => ({
-          ...p,
-          build: sanitiseBuild(message.build, ownedParts(p)),
-        }));
+        const [saved, taken] = await this.profiles.transact(id, (p) =>
+          isThisGame(p, message) ? [{ ...p, build: sanitiseBuild(message.build, ownedParts(p)) }, true] : [p, false],
+        );
+        if (!taken) return;
         await this.rooms.onMessage(session, { t: 'build', build: saved.build });
         return;
       }
       case 'openChest':
-        await this.openChest(session, id, message.chestId);
+        await this.openChest(session, id, message);
         return;
       case 'finishLevel':
-        await this.finishLevel(session, id, message.level);
+        await this.finishLevel(session, id, message);
         return;
       case 'fightRecord':
         await this.fights?.write(await this.profiles.load(id), message.record);
@@ -157,16 +160,19 @@ export class GameServer {
   }
 
   /** Chest rules 2–4: save straight away, tell only the opener what, tell others only who. */
-  private async openChest(session: Session, id: ProfileId, chestId: string): Promise<void> {
+  private async openChest(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'openChest' }>): Promise<void> {
+    const { chestId } = message;
     if (!CHESTS.some((c) => c.id === chestId)) {
       console.warn(`[server] ${id} tried to open unknown chest ${chestId}. The page is newer than this server: stop it and run npm run play again.`);
       send(session, { t: 'unknownChest', chestId });
       return;
     }
     const [profile, result] = await this.profiles.transact(id, (p) => {
+      if (!isThisGame(p, message)) return [p, null];
       const opened = openChest(p, chestId);
       return [{ ...p, ...opened.collection }, opened];
     });
+    if (!result) return;
     const part = result.kind === 'found' ? result.part : null;
     this.sendToProfile(id, {
       t: 'collection',
@@ -186,16 +192,37 @@ export class GameServer {
    * player, or for someone in their room (a level is open if either player
    * has opened it).
    */
-  private async finishLevel(session: Session, id: ProfileId, level: LevelId): Promise<void> {
+  private async finishLevel(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'finishLevel' }>): Promise<void> {
+    const { level } = message;
     const players = await Promise.all([id, ...this.rooms.roomMates(session)].map((p) => this.profiles.load(p)));
     if (!openLevels(players.map((p) => p.finishedLevels)).has(level)) {
       console.warn(`[server] ${id} tried to finish ${level}, which isn't open for them`);
       return;
     }
-    const profile = await this.profiles.update(id, (p) => ({ ...p, finishedLevels: finishLevel(p.finishedLevels, level) }));
+    const profile = await this.profiles.update(id, (p) =>
+      isThisGame(p, message) ? { ...p, finishedLevels: finishLevel(p.finishedLevels, level) } : p,
+    );
     this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null });
     // The other player's map opens the next level too.
     this.rooms.onProfileChanged(profile);
+  }
+
+  /** Everyone's old save is kept before anyone's is cleared: if one can't be, nothing is lost. */
+  private async startOver(session: Session, players: ProfileId[]): Promise<void> {
+    const now = Date.now();
+    try {
+      await Promise.all(players.map((id) => this.profiles.keep(id, now)));
+      for (const id of players) {
+        const profile = await this.profiles.startOver(id, now);
+        this.sendToProfile(id, { t: 'profile', profile });
+        this.rooms.onProfileChanged(profile);
+      }
+    } catch (error) {
+      console.error('[server] could not start the whole game again:', error);
+      send(session, { t: 'startOverDone', ok: false });
+      return;
+    }
+    send(session, { t: 'startOverDone', ok: true });
   }
 
   private async playersMessage(): Promise<ServerMessage> {
@@ -207,6 +234,11 @@ export class GameServer {
   sendToProfile(id: ProfileId, message: ServerMessage): void {
     for (const session of this.sessions) if (session.profile === id) send(session, message);
   }
+}
+
+/** False for something from before this player started the whole game again. A page too old to say is believed. */
+function isThisGame(profile: Profile, { startedAt }: { startedAt?: number }): boolean {
+  return startedAt === undefined || startedAt === profile.startedAt;
 }
 
 function collectionOf(profile: Profile): Collection {

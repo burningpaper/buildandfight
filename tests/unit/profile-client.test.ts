@@ -98,3 +98,57 @@ describe('a build', () => {
     expect(buildsSent()).toEqual([]);
   });
 });
+
+describe('starting the whole game again', () => {
+  const NEW_GAME = 1000;
+  let told: ReturnType<typeof vi.fn<() => void>>;
+  const chest = () => FakeSocket.newest.sent.filter((m) => m.t === 'openChest');
+
+  beforeEach(() => {
+    player.dispose();
+    told = vi.fn<() => void>();
+    player = new ProfileClient(connection, 'p1', told);
+    FakeSocket.newest.says({ t: 'profile', profile: saved });
+  });
+
+  it('on another device is news here, and a build from the old game is forgotten', () => {
+    player.saveBuild(mine);
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, startedAt: NEW_GAME } });
+    vi.advanceTimersByTime(1000);
+    expect(told).toHaveBeenCalledOnce();
+    expect(player.profile.build).toEqual(saved.build);
+    expect(buildsSent()).toEqual([]);
+  });
+
+  it('while this device was offline is found out when it comes back', () => {
+    FakeSocket.newest.drop();
+    player.saveBuild(mine);
+    player.openChest('hilltop');
+    vi.advanceTimersByTime(500);
+    FakeSocket.newest.open();
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, startedAt: NEW_GAME } });
+    vi.advanceTimersByTime(1000);
+    expect(told).toHaveBeenCalledOnce();
+    expect(player.profile.build).toEqual(saved.build);
+    expect(buildsSent()).toEqual([]);
+    // The chest was opened in the old game, and says so.
+    expect(chest()).toEqual([{ t: 'openChest', chestId: 'hilltop', startedAt: 0 }]);
+  });
+
+  it('is told once, and everything after belongs to the new game', () => {
+    for (let i = 0; i < 2; i++) FakeSocket.newest.says({ t: 'profile', profile: { ...saved, startedAt: NEW_GAME } });
+    player.openChest('hilltop');
+    player.saveBuild(theirs);
+    vi.advanceTimersByTime(300);
+    expect(told).toHaveBeenCalledOnce();
+    expect(chest()[0]).toMatchObject({ startedAt: NEW_GAME });
+    expect(FakeSocket.newest.sent.at(-1)).toEqual({ t: 'build', build: theirs, startedAt: NEW_GAME });
+  });
+
+  it('is no news to a device that has never seen this player', () => {
+    const stranger = vi.fn<() => void>();
+    new ProfileClient(connection, 'p2', stranger);
+    FakeSocket.newest.says({ t: 'profile', profile: { ...defaultProfile('p2'), startedAt: NEW_GAME } });
+    expect(stranger).not.toHaveBeenCalled();
+  });
+});

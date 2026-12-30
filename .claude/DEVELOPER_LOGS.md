@@ -4,6 +4,18 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-30 — Stages 96 and 97: Quiet, please, and start again
+
+The speaker button used to live only in the levels, which is no help to a grown-up on a phone call while three garages clank. Now it's on every screen. The only place it didn't fit was the garage on a phone, where it squeezed the back button to half its width. The test now checks for that too.
+
+Then the big red button. "Start the whole game again" is one line of code if nobody else is playing: write an empty save. The trouble is everybody else. An iPad that was asleep wakes up with a chest it opened an hour ago and a car with a drill on it, tells the server so, and half the old game crawls back.
+
+So each game now has a birthday. The save remembers when it began (`startedAt`), and every build, chest and finished level says which game it belongs to. News from an older game is ignored. A device that finds its game's birthday has changed drops what it was holding, forgets its flags and lost lives, and goes back to the start screen, where it says why. That works the same for the iPad in the middle of a level and the one that was asleep.
+
+It's hard to do by accident: pick who, read what goes, hold the button for three seconds. And it can be undone. Every old save is copied before any is cleared, with the time in its name, and if one copy fails nobody loses anything.
+
+---
+
 ## 2026-12-30 — Stages 94 and 95: Same game, fewer copies
 
 Tidying is dangerous in a way that building isn't. When you add a thing you can see whether it's there. When you tidy, the best you can hope for is that nothing happens, and "nothing" is hard to check by eye.

@@ -105,6 +105,7 @@
 }
 
 .back-button {
+  flex: none;
   width: 52px;
   min-height: 52px;
   padding: 0;
@@ -222,5 +223,27 @@
   .shake,
   .toast {
     animation: none;
+  }
+}
+
+/* The sound button on the screens outside a level, no bigger than the buttons beside it. */
+.screen-enter .sound-button,
+.map .sound-button {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  background: var(--navy-500);
+}
+
+.screen-enter .sound-button:hover,
+.map .sound-button:hover {
+  background: #5263ad;
+}
+
+@media (max-height: 500px) {
+  .screen-enter .sound-button,
+  .map .sound-button {
+    width: 48px;
+    height: 48px;
   }
 }

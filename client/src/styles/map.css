@@ -23,6 +23,12 @@
   animation: map-drop 420ms var(--ease-out) both;
 }
 
+.map__buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .map__title {
   margin: 0;
   font-size: clamp(30px, 6vh, 44px);

@@ -45,12 +45,14 @@ let restartAsked: ReturnType<typeof vi.fn>;
 let up: Screen | null = null;
 let serverSays: (restart: Restart) => void;
 let pick: (level: LevelId) => void;
+let startedOver: (id: 'p1') => void;
+let roomAnswers: () => void;
 const drive = () => shown.options as DriveScreenOptions;
 const friend = (level: LevelId, livesGone = false) => serverSays({ level, by: 'p2', name: 'Sam', livesGone });
 const mine = (level: LevelId, livesGone = false) => serverSays({ level, by: 'p1', name: 'Alex', livesGone });
 
 /** Player 1, just reloaded: in this place, at the third flag with two lives left. */
-function begin({ place = 'level', level = HILLS, together = true }: { place?: Place; level?: LevelId; together?: boolean } = {}): void {
+function begin({ place = 'level', level = HILLS, together = true, answered = true }: { place?: Place; level?: LevelId; together?: boolean; answered?: boolean } = {}): void {
   up = null;
   me = { profile: 'p1', place: 'garage', level: null };
   restartAsked = vi.fn(() => together);
@@ -77,8 +79,9 @@ function begin({ place = 'level', level = HILLS, together = true }: { place?: Pl
     setReady: (_ready: boolean, where: Place, which: LevelId | null = null) => (me = { profile: 'p1', place: where, level: which }),
     restartLevel: restartAsked,
   };
-  const player = { id: 'p1', profile: { finishedLevels: [], openedChests: [] }, onChange: () => () => {}, finishLevel: () => {} };
+  const player = { id: 'p1', profile: { name: 'Alex', finishedLevels: [], openedChests: [] }, onChange: () => () => {}, finishLevel: () => {} };
   const app = {
+    onStartedOver: (_id: 'p1') => {},
     room,
     ui: { appendChild: () => {} },
     choosePlayer: () => player,
@@ -88,7 +91,10 @@ function begin({ place = 'level', level = HILLS, together = true }: { place?: Pl
       up = make(() => true);
     },
   };
+  if (!answered) room.join = () => {};
+  roomAnswers = roomChanged;
   new Journey(app as unknown as App).rejoin({ profile: 'p1', code: 'KQXF', place, level, checkpoint: 3, lives: 2 });
+  startedOver = (id) => app.onStartedOver(id);
 }
 
 beforeEach(() => {
@@ -229,5 +235,42 @@ describe('leaving a drive', () => {
     drive().onGarage();
     mine(HILLS, true);
     expect(shown.name).toBe('garage');
+  });
+});
+
+describe('starting the whole game again', () => {
+  const notice = () => (shown.options as { notice?: string }).notice;
+
+  it('takes me out of a level to the start screen, and says why', () => {
+    begin();
+    startedOver('p1');
+    expect(shown.name).toBe('start');
+    expect(notice()).toBe("Alex's game was started again.");
+  });
+
+  it('carries over no flags, and no lost lives', () => {
+    begin();
+    startedOver('p1');
+    (shown.options as { playAlone(id: 'p1'): void }).playAlone('p1');
+    shown.bothReady();
+    pick(HILLS);
+    expect(drive()).toMatchObject({ startCheckpoint: 0, lives: { left: LIVES } });
+  });
+
+  it('from the start screen itself leaves it as it is', () => {
+    begin();
+    startedOver('p1');
+    shown.name = 'the same start screen';
+    startedOver('p1');
+    expect(shown.name).toBe('the same start screen');
+  });
+
+  it('while getting back into a game after a reload stays at the start', () => {
+    begin({ answered: false });
+    startedOver('p1');
+    roomAnswers();
+    vi.advanceTimersByTime(20_000);
+    expect(shown.name).toBe('start');
+    expect(notice()).toBeDefined();
   });
 });

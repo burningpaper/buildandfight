@@ -21,9 +21,11 @@ import { tuning } from '../../../shared/tuning.ts';
 import type { Profile } from '../../../shared/profile.ts';
 import { paintColours, repaint, type Coat, type PaintColours, type PaintId } from '../../../shared/paint.ts';
 import type { Screen } from '../app.ts';
+import type { SoundPlayer } from '../audio/soundPlayer.ts';
 import type { ProfileClient } from '../net/profileClient.ts';
 import { escapeHtml } from '../ui/html.ts';
 import { PaintTray, paintSplash } from '../ui/paintTray.ts';
+import { soundButton } from '../ui/soundButton.ts';
 import { paintedIconUrl } from '../ui/partIcons.ts';
 import { previewPercent, vehicleSvg } from '../ui/vehiclePreview.ts';
 
@@ -37,6 +39,7 @@ export interface GarageOptions {
   onGo(build: Build): void;
   onBack(): void;
   /** Just found in a chest ("Fit it now"): a part is picked and marked New; the walking robot is switched to. */
+  sounds: SoundPlayer;
   newPart?: PrizeId;
   /** Two-player: the strip under the vehicle shows the other player's build. */
   partnerStrip?: HTMLElement;
@@ -80,6 +83,7 @@ export class GarageScreen implements Screen {
     this.root.className = 'garage screen-enter';
     this.root.style.setProperty('--player', player.profile.colour);
     this.root.innerHTML = this.skeleton(player.profile);
+    this.root.querySelector('.garage__header')!.append(soundButton(options.sounds));
     options.ui.appendChild(this.root);
     if (options.partnerStrip) {
       this.root.querySelector('.garage__partner')!.replaceWith(options.partnerStrip);

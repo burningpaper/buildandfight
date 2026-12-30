@@ -63,15 +63,20 @@ export class ProfileClient {
   private buildWaiting = false;
   /** The server has answered hello on this connection. A build sent sooner would miss the room. */
   private greeted = false;
+  /** Which game we know about (Profile.startedAt). Null on a device that has never seen this player. */
+  private game: number | null;
   private readonly unsubscribe: (() => void)[] = [];
 
   constructor(
     private readonly connection: Connection,
     readonly id: ProfileId,
+    /** This player started the whole game again, perhaps on another device. */
+    private readonly onStartedOver: () => void = () => {},
   ) {
     writeStorage(LAST_PROFILE_KEY, id);
     const cached = readStorage(profileKey(id));
     this.profile = cached ? safeParse(cached, id) : defaultProfile(id);
+    this.game = cached ? this.profile.startedAt : null;
     // Closing Safari (or reloading) straight after a tap in the garage would
     // otherwise lose that last change, still waiting in the batch.
     const sendNow = () => this.sendWaitingBuild();
@@ -110,6 +115,15 @@ export class ProfileClient {
    */
   private hearProfile(profile: Profile): void {
     this.greeted = true;
+    const startedOver = this.game !== null && this.game !== profile.startedAt;
+    this.game = profile.startedAt;
+    if (startedOver) {
+      // What was built here belonged to the old game.
+      this.forgetWaitingBuild();
+      this.replace(profile);
+      this.onStartedOver();
+      return;
+    }
     if (!this.buildWaiting) return this.replace(profile);
     this.replace({ ...profile, build: this.profile.build });
     this.sendWaitingBuild();
@@ -146,13 +160,19 @@ export class ProfileClient {
   /** Sends the build now, if one is waiting. If we aren't connected it goes on waiting, until the server next says hello back. */
   private sendWaitingBuild(): void {
     if (!this.buildWaiting || !this.greeted) return;
+    this.forgetWaitingBuild();
+    const { build, startedAt } = this.profile;
+    this.buildWaiting = !this.connection.send({ t: 'build', build, startedAt });
+  }
+
+  private forgetWaitingBuild(): void {
     if (this.buildTimer) clearTimeout(this.buildTimer);
     this.buildTimer = null;
-    this.buildWaiting = !this.connection.send({ t: 'build', build: this.profile.build });
+    this.buildWaiting = false;
   }
 
   openChest(chestId: string): void {
-    this.connection.send({ t: 'openChest', chestId });
+    this.connection.send({ t: 'openChest', chestId, startedAt: this.profile.startedAt });
   }
 
   /** How a fight went, for the server to write down. */
@@ -162,7 +182,7 @@ export class ProfileClient {
 
   /** Tells the server a level was finished; the saved profile comes back with it added. */
   finishLevel(level: LevelId): void {
-    this.connection.send({ t: 'finishLevel', level });
+    this.connection.send({ t: 'finishLevel', level, startedAt: this.profile.startedAt });
   }
 }
 

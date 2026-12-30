@@ -48,6 +48,11 @@ export class Journey {
   /** Why the next drive starts from the first flag, for someone who wasn't there to see. */
   private sentBack: { level: LevelId; why: string } | null = null;
 
+  /** The start screen is showing. */
+  private atStart = false;
+  /** Stops waiting to get back into a game after a reload. */
+  private stopRejoining = () => {};
+
   constructor(
     private readonly app: App,
     /** A game code from a scanned QR link (?join=KQXF), used once. */
@@ -58,22 +63,31 @@ export class Journey {
       if (gone) clearResume();
     });
     app.room.onRestart((restart) => this.levelRestarted(restart));
+    app.onStartedOver = (id) => this.startedOver(id);
   }
 
   // ---------------------------------------------------------------- the screens
 
-  showStart(): void {
+  private show(make: Parameters<App['show']>[0]): void {
+    this.atStart = false;
+    void this.app.show(make);
+  }
+
+  showStart(notice?: string): void {
     const { app } = this;
+    this.stopRejoining();
     app.room.leave();
     clearResume();
-    void app.show(
+    this.show(
       () =>
         new StartScreen(app, {
           playAlone: (id) => this.showGarage(id),
           playTogether: (id) => this.showTogether(id),
           joinCode: this.linkCode,
+          notice,
         }),
     );
+    this.atStart = true;
   }
 
   /** After a reload: back into the game together, where we were. */
@@ -83,7 +97,7 @@ export class Journey {
     this.currentLevel = resume.level;
     // Reloading on the last wreck doesn't win a life back.
     if (resume.lives > 0) this.progress.change(resume.profile, resume.level, { checkpoint: resume.checkpoint, lives: resume.lives });
-    void app.show(() => {
+    this.show(() => {
       const root = document.createElement('section');
       root.className = 'boot';
       root.innerHTML = `<h1 class="boot__title">Welcome back!</h1><p class="boot__line" role="status">Getting back into your game…</p>`;
@@ -91,18 +105,20 @@ export class Journey {
       return { destroy: () => root.remove() };
     });
     const giveUp = setTimeout(() => {
-      stop();
       console.warn('[resume] no answer from the server; starting afresh');
       this.showStart();
     }, 10_000);
-    const stop = app.room.onChange(({ room }) => {
-      stop();
-      clearTimeout(giveUp);
+    const stopListening = app.room.onChange(({ room }) => {
+      this.stopRejoining();
       if (!room) this.showStart();
       else if (resume.place === 'level') this.showDrive();
       else if (resume.place === 'map') this.showMap(resume.profile);
       else this.showGarage(resume.profile);
     });
+    this.stopRejoining = () => {
+      stopListening();
+      clearTimeout(giveUp);
+    };
     app.room.join(resume.code);
   }
 
@@ -115,7 +131,7 @@ export class Journey {
       this.linkCode = undefined;
       history.replaceState(null, '', location.pathname);
     }
-    void app.show(
+    this.show(
       () =>
         new TogetherScreen(app, {
           joinCode,
@@ -129,10 +145,11 @@ export class Journey {
     const { app } = this;
     const player = app.choosePlayer(id);
     if (!app.room.room) {
-      void app.show(
+      this.show(
         () =>
           new GarageScreen({
             ui: app.ui,
+            sounds: app.sounds,
             player,
             newPart,
             onGo: () => this.showMap(id),
@@ -143,11 +160,12 @@ export class Journey {
     }
     // Two players: the other one's vehicle in a strip, and Go readies up.
     this.remember(id, 'garage');
-    void app.show(() => {
+    this.show(() => {
       const strip = new PartnerStrip(app.room, () => player.owned());
       let ready: GarageReady | null = null;
       const garage = new GarageScreen({
         ui: app.ui,
+        sounds: app.sounds,
         player,
         newPart,
         partnerStrip: strip.element,
@@ -177,10 +195,11 @@ export class Journey {
       this.showDrive();
     };
     if (!room.room) {
-      void app.show(
+      this.show(
         () =>
           new MapScreen({
             ui: app.ui,
+            sounds: app.sounds,
             view: mapView(player.profile.finishedLevels, null),
             onPick: go,
             onGarage: () => this.showGarage(id),
@@ -191,11 +210,12 @@ export class Journey {
     // Together: a tap asks the room, and the room's answer takes everyone on the map.
     room.setReady(false, 'map');
     this.remember(id, 'map');
-    void app.show(() => {
+    this.show(() => {
       const seen = room.room?.pick?.n ?? 0;
       let leaving: ReturnType<typeof setTimeout> | null = null;
       const map = new MapScreen({
         ui: app.ui,
+        sounds: app.sounds,
         view: mapView(player.profile.finishedLevels, room.partner()),
         // The room may have closed while we looked at the map: then there's nobody to ask.
         onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
@@ -232,7 +252,7 @@ export class Journey {
     const options = this.driveOptions(player, level, notice ?? why);
     app.room.setReady(false, 'level', level);
     this.remember(player.id, 'level');
-    void app.show((wanted) => DriveScreen.create(options, wanted));
+    this.show((wanted) => DriveScreen.create(options, wanted));
   }
 
   /** Everything a drive needs to know, and what happens when it's left, lost or won. */
@@ -297,7 +317,16 @@ export class Journey {
     };
   }
 
-  // ---------------------------------------------------------------- starting the level again
+  // ---------------------------------------------------------------- starting again
+
+  /** This device's player has a new save: no flags, no lives lost, and whatever is on screen is from the old game. */
+  private startedOver(id: ProfileId): void {
+    this.progress.forget(id);
+    this.sentBack = null;
+    this.currentLevel = FIRST_LEVEL;
+    clearResume();
+    if (!this.atStart) this.showStart(`${this.app.requirePlayer().profile.name}'s game was started again.`);
+  }
 
   /** The server says a level starts again, for whoever is in it. */
   private levelRestarted({ level, by, name, livesGone }: Restart): void {

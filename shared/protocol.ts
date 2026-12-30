@@ -80,9 +80,12 @@ export type ClientMessage =
   | { t: 'hello'; profile: ProfileId; device: string }
   | { t: 'listPlayers' }
   | { t: 'rename'; profile: ProfileId; name: string }
-  | { t: 'build'; build: Build }
-  | { t: 'openChest'; chestId: string }
-  | { t: 'finishLevel'; level: LevelId }
+  /** Everything found goes, for these players. The names stay. */
+  | { t: 'startOver'; players: ProfileId[] }
+  /** `startedAt`: which game this belongs to (Profile.startedAt), so one that arrives late can't put anything back. */
+  | { t: 'build'; build: Build; startedAt?: number }
+  | { t: 'openChest'; chestId: string; startedAt?: number }
+  | { t: 'finishLevel'; level: LevelId; startedAt?: number }
   | { t: 'fightRecord'; record: FightRecord }
   | { t: 'pickLevel'; level: LevelId }
   | { t: 'createRoom' }
@@ -100,6 +103,8 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: 'profile'; profile: Profile }
   | { t: 'players'; players: { id: ProfileId; name: string; colour: string }[] }
+  /** To the one who asked. If it failed, somebody still has their old game. */
+  | { t: 'startOverDone'; ok: boolean }
   | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null }
   /** The page knows a chest this server doesn't: the server needs starting again. */
   | { t: 'unknownChest'; chestId: string }
@@ -128,6 +133,11 @@ const isShortString = (v: unknown, max = 64): v is string => typeof v === 'strin
 const isPlace = (v: unknown): v is Place => v === 'garage' || v === 'map' || v === 'level';
 
 const isBox = (v: unknown): v is Box => isObject(v) && ['minX', 'minY', 'maxX', 'maxY'].every((k) => isFiniteNumber(v[k]));
+
+const isGame = (v: unknown): v is number | undefined => v === undefined || Number.isSafeInteger(v);
+
+/** Which game a message belongs to, left out if it didn't say. */
+const ofGame = (startedAt: number | undefined) => (startedAt === undefined ? {} : { startedAt });
 
 const isMaybe = (v: unknown) => v === undefined || typeof v === 'boolean';
 
@@ -177,14 +187,18 @@ export function parseClient(text: string): ClientMessage | null {
       return { t: 'listPlayers' };
     case 'rename':
       return isProfileId(m.profile) && isShortString(m.name, 64) ? { t: 'rename', profile: m.profile, name: m.name } : null;
+    case 'startOver': {
+      const players: unknown = m.players;
+      return Array.isArray(players) && players.length > 0 && players.every(isProfileId) ? { t: 'startOver', players: [...new Set(players)] } : null;
+    }
     case 'build':
-      return isBuildShape(m.build) ? { t: 'build', build: m.build } : null;
+      return isBuildShape(m.build) && isGame(m.startedAt) ? { t: 'build', build: m.build, ...ofGame(m.startedAt) } : null;
     case 'openChest':
-      return isShortString(m.chestId, 32) ? { t: 'openChest', chestId: m.chestId } : null;
+      return isShortString(m.chestId, 32) && isGame(m.startedAt) ? { t: 'openChest', chestId: m.chestId, ...ofGame(m.startedAt) } : null;
     case 'pickLevel':
       return isLevelId(m.level) ? { t: 'pickLevel', level: m.level } : null;
     case 'finishLevel':
-      return isLevelId(m.level) ? { t: 'finishLevel', level: m.level } : null;
+      return isLevelId(m.level) && isGame(m.startedAt) ? { t: 'finishLevel', level: m.level, ...ofGame(m.startedAt) } : null;
     case 'fightRecord': {
       const record = parseFightRecord(m.record);
       return record && { t: 'fightRecord', record };

@@ -10,6 +10,7 @@ import type { ProfileId } from '../../../shared/profile.ts';
 import { ROOM_CODE_LENGTH, joinUrl, normaliseRoomCode } from '../../../shared/roomCode.ts';
 import type { App, Screen } from '../app.ts';
 import type { RoomGoneReason, RoomUpdate } from '../net/roomClient.ts';
+import { soundButton } from '../ui/soundButton.ts';
 
 export interface TogetherOptions {
   /** A code from a scanned QR link: join it straight away. */
@@ -32,6 +33,7 @@ export class TogetherScreen implements Screen {
     this.root.className = 'together screen-enter';
     this.root.style.setProperty('--player', app.requirePlayer().profile.colour);
     this.root.innerHTML = this.skeleton();
+    this.root.querySelector('.together__header')!.append(soundButton(app.sounds));
     app.ui.appendChild(this.root);
     this.wire();
     this.stopListening = app.room.onChange((update) => this.onRoom(update));

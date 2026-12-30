@@ -127,12 +127,12 @@ Status: Complete
 ## Stage 96: A sound button on every screen
 Goal: The on/off button that's in a level today is also on the start, together, garage and map screens. One setting for the device, remembered as now.
 Success Criteria: Browser test: off in the garage is still off in a level and after a reload. It covers no other button at the six screen sizes.
-Status: Not Started
+Status: Complete
 
 ## Stage 97: Start the whole game again
 Goal: "Start the whole game again" on the start screen. It puts a player back to a new save: starter parts, every chest shut, only Green Hills open, no flags or lives carried over. Names stay. Not possible by accident: it says what will be lost, and has to be held down for three seconds. The server first keeps a dated copy of the save, so a grown-up can undo it.
 Success Criteria: Server tests on a scratch data folder: everything found is gone, the copy is there, and a failed copy means no reset. A device that was offline can't put the old build or parts back. Works while the others are in a level.
-Status: Not Started
+Status: Complete
 
 # Milestone 23: Three players (agreed 2026-12-30)
 

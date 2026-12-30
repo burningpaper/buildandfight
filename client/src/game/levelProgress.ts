@@ -25,6 +25,11 @@ export class LevelProgress {
     this.saved.set(`${player}:${level}`, { ...this.of(player, level), ...change });
   }
 
+  /** Every level, for a player who has started the whole game again. */
+  forget(player: ProfileId): void {
+    for (const key of this.saved.keys()) if (key.startsWith(`${player}:`)) this.saved.delete(key);
+  }
+
   /** Back to the first flag, with every life. */
   startAfresh(player: ProfileId, level: LevelId): void {
     this.change(player, level, FRESH);

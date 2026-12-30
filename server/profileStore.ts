@@ -7,11 +7,12 @@
  * player are queued so two quick changes can't interleave.
  *
  * Each start also copies every good save to `p1.json.bak`. To go back to it,
- * stop the game and rename it to `p1.json`.
+ * stop the game and rename it to `p1.json`. Starting the whole game again
+ * keeps a copy of its own, with the time in its name, and nothing replaces that.
  */
 import { mkdir, open, readFile, rename as renameFile } from 'node:fs/promises';
 import path from 'node:path';
-import { PROFILE_IDS, defaultProfile, sanitiseProfile, type Profile, type ProfileId } from '../shared/profile.ts';
+import { PROFILE_IDS, defaultProfile, sanitiseProfile, startedOver, type Profile, type ProfileId } from '../shared/profile.ts';
 
 export interface ProfileStoreOptions {
   /** Swappable for tests that simulate a crash between write and rename. */
@@ -101,17 +102,41 @@ export class ProfileStore {
    * held), worked out against the very profile that gets saved.
    */
   transact<T>(id: ProfileId, change: (current: Profile) => [Profile, T]): Promise<[Profile, T]> {
-    const previous = this.queues.get(id) ?? Promise.resolve();
-    const next = previous
-      .catch(() => {})
-      .then(async (): Promise<[Profile, T]> => {
-        const [updated, result] = change(await this.load(id));
-        await this.write(updated);
-        this.cache.set(id, updated);
-        return [updated, result];
-      });
+    return this.inLine(id, async () => {
+      const [updated, result] = change(await this.load(id));
+      await this.write(updated);
+      this.cache.set(id, updated);
+      return [updated, result];
+    });
+  }
+
+  /** Runs a job once everything asked for this player before it is done. */
+  private inLine<T>(id: ProfileId, job: () => Promise<T>): Promise<T> {
+    const next = (this.queues.get(id) ?? Promise.resolve()).catch(() => {}).then(job);
     this.queues.set(id, next);
     return next;
+  }
+
+  /** Copies a save before it's started over. Throws if it can't, so that nothing is lost. */
+  async keep(id: ProfileId, now: number): Promise<void> {
+    await this.inLine(id, async () => {
+      await this.load(id); // a damaged save is moved aside first
+      let text: string;
+      try {
+        text = await readFile(this.file(id), 'utf8');
+      } catch (error) {
+        if (isMissing(error)) return; // never played: nothing to keep
+        throw error;
+      }
+      const kept = path.join(this.dir, `${id}.before-starting-over-${new Date(now).toISOString().replace(/[:.]/g, '-')}.json`);
+      await this.replace(kept, text);
+      console.log(`[profiles] ${id} is starting the whole game again. The old save is kept as ${kept}`);
+    });
+  }
+
+  /** The whole game from the beginning, name kept. Call `keep` first. */
+  startOver(id: ProfileId, now: number): Promise<Profile> {
+    return this.update(id, (p) => startedOver(p, now));
   }
 
   private async write(profile: Profile): Promise<void> {

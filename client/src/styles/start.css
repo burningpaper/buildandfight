@@ -144,3 +144,118 @@
     animation: none;
   }
 }
+
+.start .sound-button {
+  position: absolute;
+  top: calc(16px + var(--safe-top));
+  right: calc(16px + var(--safe-right));
+}
+
+/* In the corner, small and quiet: it's not something to tap by chance. */
+.start__over {
+  position: absolute;
+  top: calc(16px + var(--safe-top));
+  left: calc(16px + var(--safe-left));
+  max-width: 156px;
+  min-height: 52px;
+  padding: 6px 14px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--text-soft);
+}
+
+.start__notice {
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: var(--radius-s);
+  background: var(--navy-900);
+  font-weight: 800;
+}
+
+.confirm.start-over {
+  max-width: 600px;
+}
+
+.start-over__who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.start-over__player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 3px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--navy-500);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 800;
+  transition:
+    border-color 150ms,
+    transform 110ms var(--ease-out);
+}
+
+.start-over__player:active {
+  transform: scale(0.96);
+}
+
+.start-over__player[aria-pressed='true'] {
+  border-color: var(--yellow);
+}
+
+.hold-button {
+  position: relative;
+  overflow: hidden;
+  min-height: 64px;
+  font-size: 24px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.hold-button:disabled {
+  opacity: 0.45;
+}
+
+.hold-button__label {
+  position: relative;
+}
+
+/* Fills while it's held; empties quickly when it's let go. */
+.hold-button__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--coral);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 200ms var(--ease-out);
+}
+
+.hold-button.is-held .hold-button__fill {
+  transform: scaleX(1);
+  transition: transform var(--hold) linear;
+}
+
+@media (max-height: 500px) {
+  .start__over {
+    max-width: 124px;
+    min-height: 48px;
+    padding: 4px 10px;
+    font-size: 12.5px;
+  }
+  .start-over__who {
+    margin-top: 8px;
+  }
+  .start-over__player {
+    min-height: 44px;
+  }
+  .hold-button {
+    min-height: 48px;
+    font-size: 19px;
+  }
+}

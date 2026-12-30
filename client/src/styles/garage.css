@@ -412,9 +412,22 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* Between two buttons there's only room for the words, and not many. */
   .garage__owner {
-    font-size: 15px;
-    line-height: 1.2;
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  .garage__owner .dot {
+    display: none;
+  }
+  .garage__owner-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .garage__go {
     margin: 0 0 6px;

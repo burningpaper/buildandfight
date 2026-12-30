@@ -13,8 +13,10 @@
  */
 import { LEVELS, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
 import { openedBy } from '../../../shared/rules/levels.ts';
+import type { SoundPlayer } from '../audio/soundPlayer.ts';
 import { escapeHtml, sentence } from '../ui/html.ts';
 import { prizeUrl } from '../ui/prizeArt.ts';
+import { soundButton } from '../ui/soundButton.ts';
 
 /** Each stop's colour, from the design. */
 const STOP_COLOURS: Record<LevelId, string> = {
@@ -63,6 +65,7 @@ function viewKey(view: MapView): string {
 export interface MapScreenOptions {
   ui: HTMLElement;
   view: MapView;
+  sounds: SoundPlayer;
   onPick(level: LevelId): void;
   onGarage(): void;
 }
@@ -88,7 +91,7 @@ export class MapScreen {
           <h1 class="map__title" id="map-title">Pick a level</h1>
           <p class="map__sub">Finish a level to open the next one</p>
         </div>
-        <button type="button" class="soft-button map__garage">Garage</button>
+        <div class="map__buttons"><button type="button" class="soft-button map__garage">Garage</button></div>
       </header>
       <div class="map__board">
         <svg class="map__road" aria-hidden="true"><path class="map__road-bed"/><path class="map__road-dots"/></svg>
@@ -99,6 +102,7 @@ export class MapScreen {
     this.road = this.element.querySelector('.map__road')!;
     this.status = this.element.querySelector('.map__status')!;
     this.element.querySelector('.map__garage')!.addEventListener('click', () => options.onGarage());
+    this.element.querySelector('.map__buttons')!.append(soundButton(options.sounds));
     this.renderStops();
     options.ui.appendChild(this.element);
     this.resize.observe(this.board);

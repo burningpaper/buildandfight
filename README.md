@@ -21,6 +21,8 @@ After changing anything, or downloading a newer version, stop it (Ctrl+C), run `
 
 Everything the players have won is in `data/`: `p1.json` and `p2.json`. They aren't in git, so **copy that folder somewhere safe now and then**. The server also keeps a spare copy of each beside it, made each time it starts (`p1.json.bak`). To go back to one, stop the game, rename `p1.json.bak` to `p1.json`, and start again. Do it before the next restart, because every start replaces the spare copy.
 
+"Start the whole game again", on the start screen, clears one player or everybody. It keeps the old game first, as `p1.before-starting-over-<date and time>.json`, and nothing ever replaces that one. To bring it back, stop the game, rename it to `p1.json`, and start again.
+
 `data/fights.jsonl` has a line for every fight at a fence: how long it took and how much it hurt. That's how we find out which ones are too easy.
 
 ## Handy addresses
