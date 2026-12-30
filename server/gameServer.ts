@@ -220,12 +220,12 @@ export class GameServer {
     if (built === null) return;
     if (!built) console.warn(`[server] ${id} can't build a ${weapon}: pieces are missing, or it's built already`);
     this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: built ? weapon : null, chestId: null });
-    if (built) this.tellOthersOfAFind(session, profile);
+    if (built) this.tellOthersOfAFind(session, profile, { built: true });
   }
 
-  /** Only who: what they found is theirs to tell. */
-  private tellOthersOfAFind(session: Session, { id, name }: Profile): void {
-    for (const other of this.rooms.othersInRoom(session)) send(other, { t: 'foundSomething', by: id, name });
+  /** Only who, and whether they found or built it: what it is, is theirs to tell. */
+  private tellOthersOfAFind(session: Session, { id, name }: Profile, how: { built?: true } = {}): void {
+    for (const other of this.rooms.othersInRoom(session)) send(other, { t: 'foundSomething', by: id, name, ...how });
   }
 
   /**

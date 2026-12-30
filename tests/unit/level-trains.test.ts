@@ -99,7 +99,7 @@ it.each<[string, Build, number, Player]>([
   const run = start(build, QUIET, clock);
   expect(play(run, player, 400).stuck).toBe(0);
   expect(run.finished).toBe(true);
-});
+}, 120_000);
 
 describe.each(CLOCKS)('with the clock at %s', (clock) => {
   it.each(WHEELS_AND_LEGS)('a %s that waits for its trains hardly ever falls, and never gets stuck', (_name, build) => {

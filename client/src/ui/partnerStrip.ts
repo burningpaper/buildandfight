@@ -6,6 +6,7 @@
 import { isWalker, type Build } from '../../../shared/build.ts';
 import { PRIZES, type PrizeId } from '../../../shared/parts.ts';
 import { PROFILE_IDS, type ProfileId } from '../../../shared/profile.ts';
+import { isWeaponId } from '../../../shared/pieces.ts';
 import type { RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { vehicleSvg } from './vehiclePreview.ts';
@@ -24,7 +25,7 @@ export function partnerLines(partner: RoomMember, mine: ReadonlySet<PrizeId>): P
   const theirs = partsIn(partner.build).find((part) => !mine.has(part));
   return {
     title: `${name} is building too`,
-    line: theirs ? `They found the ${PRIZES[theirs].name.toLowerCase()}. You haven't yet.` : 'Their vehicle changes as they build.',
+    line: theirs ? `They ${isWeaponId(theirs) ? 'built' : 'found'} the ${PRIZES[theirs].name.toLowerCase()}. You haven't yet.` : 'Their vehicle changes as they build.',
   };
 }
 

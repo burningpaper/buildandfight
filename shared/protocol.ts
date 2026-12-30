@@ -120,7 +120,7 @@ export type ServerMessage =
   /** `now` is the server's clock, ms: what everyone's trains and lifts keep to. */
   | { t: 'room'; room: RoomState; you: ProfileId; now: number }
   | { t: 'roomGone'; reason: 'left' | 'notFound' | 'full' | 'sameProfile' }
-  | { t: 'foundSomething'; by: ProfileId; name: string }
+  | { t: 'foundSomething'; by: ProfileId; name: string; built?: true }
   | { t: 'move'; from: ProfileId; state: MoveState }
   | { t: 'build'; from: ProfileId; build: Build }
   | { t: 'rockSmashed'; rockId: string }

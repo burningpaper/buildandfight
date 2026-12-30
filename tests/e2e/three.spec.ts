@@ -72,6 +72,16 @@ test('a third player joins with the code in the garage, and Go waits for everyon
   for (const page of [one, two, three]) await driving(page);
 });
 
+/** As if this friend had driven to the first flag. Robots may wreck them, but they come back there, still far ahead. */
+async function toTheFirstFlag(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const resume = JSON.parse(sessionStorage.getItem('bnf.resume')!) as object;
+    sessionStorage.setItem('bnf.resume', JSON.stringify({ ...resume, checkpoint: 1 }));
+  });
+  await page.reload();
+  await driving(page);
+}
+
 test('three in one level: panels, arrows and names for both friends, and one drops out and comes back', async ({ browser }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
@@ -106,12 +116,11 @@ test('three in one level: panels, arrows and names for both friends, and one dro
   await expect(one.locator('.dropout')).toHaveCount(0);
 
   // Now both are ahead: two arrows, and neither hides the other.
-  await two.keyboard.down('ArrowRight');
-  await expect(arrow(one, 'Player 2')).toBeVisible({ timeout: 15_000 });
-  await two.keyboard.up('ArrowRight');
+  await Promise.all([two, three].map(toTheFirstFlag));
   for (const [width, height] of SCREENS) {
     await one.setViewportSize({ width, height });
     await one.waitForTimeout(200);
+    for (const friend of ['Player 2', 'Player 3']) await expect(arrow(one, friend)).toBeVisible();
     const names = await Promise.all((await one.locator('.partner-arrow__name').all()).map((name) => name.boundingBox()));
     const [a, b] = names as [NonNullable<(typeof names)[0]>, NonNullable<(typeof names)[0]>];
     expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${width} by ${height}`).toBe(true);

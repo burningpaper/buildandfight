@@ -72,7 +72,7 @@ export class StartOverDialog {
       button.setAttribute('aria-pressed', String(button.dataset.who === who));
     }
     const whose = who === 'all' ? 'Everybody loses' : `${this.chosen[0]!.name} loses`;
-    this.say(`${whose} every part they've found. Every chest is shut again, and only Green Hills is open. Names stay.`);
+    this.say(`${whose} every part and weapon they've got. Every chest and purple box is shut again, and only Green Hills is open. Names stay.`);
     this.hold.disabled = false;
   }
 

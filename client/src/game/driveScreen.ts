@@ -329,7 +329,7 @@ export class DriveScreen {
         this.hearFriend(from, state);
       }),
       room.onRockSmashed((id) => this.removeRock(id, true)),
-      room.onFoundSomething((name) => this.notices.say(`${name} found something!`, 2.4)),
+      room.onFoundSomething((name, built) => this.notices.say(built ? `${name} built a weapon!` : `${name} found something!`, 2.4)),
     );
   }
 

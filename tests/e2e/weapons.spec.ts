@@ -1,16 +1,30 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { demoBuild } from '../../shared/build.ts';
 import { CACHES } from '../../shared/level/caches.ts';
-import { WEAPONS } from '../../shared/pieces.ts';
+import { WEAPONS, type PieceId } from '../../shared/pieces.ts';
 import { closeDevices, openAs } from './devices.ts';
 import { pickLevel } from './map.ts';
 import { PretendPlayer, startingBuild } from './pretendPlayer.ts';
 
 test.afterEach(closeDevices);
 
-test('a cache on a ledge: turn round, drive up, and there is a piece of the laser cannon in it', async ({ browser, baseURL }) => {
-  await startingBuild(baseURL!);
-  const friend = await PretendPlayer.connect(baseURL!, 'p2');
+const LENS = CACHES.find((cache) => cache.level === 'dusty-dunes')!.piece;
+
+/** A new game for Player 1 with these pieces found, up on Dusty Dunes' ledge at the cache with the lens in it. */
+async function findTheLens(browser: Browser, baseURL: string, already: readonly PieceId[]): Promise<{ page: Page; card: Locator }> {
+  const player = await PretendPlayer.connect(baseURL, 'p1');
+  player.say({ t: 'startOver', players: ['p1'] });
+  await player.hears((m) => m.t === 'startOverDone' && m.ok);
+  player.leave();
+  await startingBuild(baseURL);
+  const finder = await PretendPlayer.connect(baseURL, 'p1');
+  for (const piece of already) {
+    finder.say({ t: 'openCache', cacheId: CACHES.find((cache) => cache.piece === piece)!.id });
+    await finder.hears((m) => m.t === 'collection' && m.collection.foundPieces.includes(piece));
+  }
+  finder.leave();
+
+  const friend = await PretendPlayer.connect(baseURL, 'p2');
   friend.say({ t: 'createRoom' });
   const made = await friend.hears((m) => m.t === 'room');
   if (made.t !== 'room') throw new Error('no room');
@@ -27,11 +41,24 @@ test('a cache on a ledge: turn round, drive up, and there is a piece of the lase
   const card = page.getByRole('dialog', { name: 'The lens!' });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await page.keyboard.up('ArrowLeft');
+  friend.leave();
+  return { page, card };
+}
+
+test('a cache on a ledge: turn round, drive up, and there is a piece of the laser cannon in it', async ({ browser, baseURL }) => {
+  const { card } = await findTheLens(browser, baseURL!, []);
   await expect(card).toContainText('for the laser cannon');
   await expect(card.getByRole('button')).toHaveCount(1);
   await card.getByRole('button', { name: 'Keep driving' }).click();
   await expect(card).toBeHidden();
-  friend.leave();
+});
+
+test('the last piece: straight from the level to the workbench, and the weapon is built', async ({ browser, baseURL }) => {
+  const { page, card } = await findTheLens(browser, baseURL!, WEAPONS.laser.filter((piece) => piece !== LENS));
+  await card.getByRole('button', { name: 'Build it now' }).click();
+  const laser = page.getByRole('dialog', { name: 'Workbench' }).getByRole('region', { name: 'Laser cannon' });
+  await laser.getByRole('button', { name: 'Build it!' }).click();
+  await expect(laser).toContainText('built', { ignoreCase: true });
 });
 
 test("a laser cannon and a rocket launcher fire, and a friend's screen is told where", async ({ browser, baseURL }) => {
