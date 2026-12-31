@@ -12,6 +12,9 @@
  * The screen only shows things and reports taps. What is open, and what
  * happens on a tap (alone or together), is decided by whoever made it.
  */
+import { DIFFICULTY_WORDS, type Difficulty } from '../../../shared/difficulty.ts';
+import { DifficultyDialog } from '../ui/difficultyDialog.ts';
+import { difficultyBars } from '../ui/difficultyPicker.ts';
 import { LEVELS, ROAD, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
 import type { PieceId } from '../../../shared/pieces.ts';
 import { openersOf } from '../../../shared/rules/levels.ts';
@@ -70,6 +73,10 @@ export interface MapView {
   finished: ReadonlySet<LevelId>;
   /** Playing together: each friend, and the level they're driving in, if any. */
   friends: { name: string; colour: string; level: LevelId | null }[];
+  /** This player's own. */
+  difficulty: Difficulty;
+  /** Playing together: how hard the next level is, and because of whom. */
+  playedAt: string | null;
 }
 
 /** Everything the stops show, as one string, to tell whether a redraw would change anything. */
@@ -84,6 +91,7 @@ export interface MapScreenOptions {
   foundPieces: readonly PieceId[];
   sounds: SoundPlayer;
   onPick(level: LevelId): void;
+  onDifficulty(difficulty: Difficulty): void;
   onGarage(): void;
 }
 
@@ -97,6 +105,7 @@ export class MapScreen {
   private readonly resize = new ResizeObserver(() => this.drawRoad());
   private view: MapView;
   private picked = false;
+  private howHard: DifficultyDialog | null = null;
 
   constructor(private readonly options: MapScreenOptions) {
     this.view = options.view;
@@ -104,11 +113,11 @@ export class MapScreen {
     this.element.setAttribute('aria-labelledby', 'map-title');
     this.element.innerHTML = `
       <header class="map__top">
-        <div>
+        <div class="map__words">
           <h1 class="map__title" id="map-title">Pick a level</h1>
-          <p class="map__sub">Finish a level to open the next one</p>
+          <p class="map__sub" aria-live="polite"></p>
         </div>
-        <div class="map__buttons"><button type="button" class="soft-button map__garage">Garage</button></div>
+        <div class="map__buttons"><button type="button" class="soft-button map__difficulty"></button><button type="button" class="soft-button map__garage">Garage</button></div>
       </header>
       <div class="map__board">
         <svg class="map__road" aria-hidden="true"><path class="map__road-bed"/><path class="map__road-dots"/></svg>
@@ -119,8 +128,10 @@ export class MapScreen {
     this.road = this.element.querySelector('.map__road')!;
     this.status = this.element.querySelector('.map__status')!;
     this.element.querySelector('.map__garage')!.addEventListener('click', () => options.onGarage());
+    this.element.querySelector('.map__difficulty')!.addEventListener('click', () => this.askHowHard());
     this.element.querySelector('.map__buttons')!.append(soundButton(options.sounds));
     this.renderStops();
+    this.renderDifficulty();
     options.ui.appendChild(this.element);
     this.resize.observe(this.board);
     this.focusNewest();
@@ -134,8 +145,10 @@ export class MapScreen {
   update(view: MapView): void {
     // A pick the room didn't take up shouldn't leave the map stuck, even if nothing else changed.
     this.picked = false;
-    if (viewKey(view) === viewKey(this.view)) return;
+    const stopsChanged = viewKey(view) !== viewKey(this.view);
     this.view = view;
+    this.renderDifficulty();
+    if (!stopsChanged) return;
     this.renderStops();
     this.drawRoad();
   }
@@ -148,6 +161,29 @@ export class MapScreen {
   destroy(): void {
     this.resize.disconnect();
     this.element.remove();
+  }
+
+  private renderDifficulty(): void {
+    const { difficulty, playedAt } = this.view;
+    const { name } = DIFFICULTY_WORDS[difficulty];
+    const button = this.element.querySelector('.map__difficulty')!;
+    button.innerHTML = `${difficultyBars(difficulty)}${name}`;
+    button.setAttribute('aria-label', `${name}. Change how hard it is`);
+    const line = this.element.querySelector('.map__sub')!;
+    const text = playedAt ?? 'Finish a level to open the next one';
+    if (line.textContent !== text) line.textContent = text;
+    this.element.classList.toggle('is-together', playedAt !== null);
+    this.howHard?.say(playedAt);
+  }
+
+  private askHowHard(): void {
+    if (this.howHard) return;
+    this.howHard = new DifficultyDialog(this.view.difficulty, this.view.playedAt, this.options.onDifficulty, () => {
+      this.howHard = null;
+      this.element.querySelector<HTMLElement>('.map__difficulty')!.focus();
+    });
+    this.element.append(this.howHard.element);
+    this.howHard.focus();
   }
 
   private stateOf(id: LevelId): StopState {

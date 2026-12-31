@@ -27,6 +27,8 @@ export const BIG_GRUDGE: BossSpec = {
   // A drill or a saw bites either tyre.
   leg: { ahead: 2.7, behind: 2.7, height: 2 },
   health: 720,
+  // More than Clankosaurus has: friends can all bite the same tyre at once.
+  togetherHealth: [1, 3.7, 6.6],
   shieldHealth: 130,
   nearM: 7.5,
   roars: false,

@@ -4,6 +4,22 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-31 — Stages 122 to 125: Easy, Medium, Hard
+
+The family asked for three difficulties, and then gave us the exact order: nine steps, from Hard with three players down to Easy alone. More players should be *harder*. We measured the game as it stood, and it was the wrong way round. Robots take turns to attack, so three friends shared out the hits one child would have taken, and brought three times the guns.
+
+So one table now holds all nine steps (`shared/sim/strength.ts`): how hard robots hit, how long they wait between turns, how much health they have, and how hard a boss hits. Hard alone is all ones, which is the game as it was, step for step. On top of that, some robots stay at home on Medium and half of them do on Easy (`shared/level/thinned.ts`). They're picked by a rule and never by chance, so every iPad agrees who's missing.
+
+**What to measure** was the real question. We began with damage, and tuned until it rose with every player. Then the test cars in teams were being wrecked twice as often as alone: the damage came in bursts. Five wrecks send everybody back to the start, so wrecks are what a child feels. By that count, for each player and level, the steps are 6.9, 5.3, 4.4 on Hard, 3.7, 2.0, 0.9 on Medium, and 0.8, 0.2, 0.1 on Easy. `difficulty-ladder.test.ts` plays two levels nine times over to keep them in order.
+
+Bosses got the same treatment by hitting harder, never by resting less: the design says at least 2.5 seconds. Big Grudge needed more health for a team than Clankosaurus.
+
+**Together**, a level is as hard as the easiest player's setting, and the map says whose. The server fixes it when the level opens and again when it restarts, never in between. A device that guessed wrong starts its level again from the same flag.
+
+The price: the team tests used to allow 6 wrecks each, from when friends made it easier. They now allow 24, for starter vehicles on Hard. That's a rough evening for three new players, and the reason new players start on Medium.
+
+---
+
 ## 2026-12-31 — Stage 126: The parts that walked off
 
 Two reports came in, minutes apart. Fit a drill to the car, and the helicopter grows one. And: "leaving the garage doesn't fully save the state of the vehicle. Parts seem to disappear when you return."

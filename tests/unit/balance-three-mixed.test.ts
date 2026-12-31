@@ -5,9 +5,9 @@ import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import { dodger, stander } from '../support/bossPilots.ts';
 import { playParty, takingTurns } from '../support/pairGame.ts';
 import { starterFull } from '../support/physicsHarness.ts';
-import { LOW_M, brawler, flyingBrawler, heli, walker } from '../support/pilots.ts';
+import { LOW_M, brawler, flyingBrawler, heli, walker, walkerTeamWrecks } from '../support/pilots.ts';
 
-describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('a car, a helicopter and a walker on %s', (_id, level) => {
+describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('a car, a helicopter and a walker on %s', (id, level) => {
   it('all get to the gate, with the same robots left on every screen', () => {
     const { finished, wrecks, left } = playParty(
       level,
@@ -18,7 +18,7 @@ describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('a car, a 
       ]),
     );
     expect(finished).toEqual([true, true, true]);
-    for (const count of wrecks) expect(count).toBeLessThanOrEqual(6);
+    for (const count of wrecks) expect(count).toBeLessThanOrEqual(walkerTeamWrecks(id));
     for (const each of left) expect(each).toEqual(left[0]);
   }, 120_000);
 });
@@ -34,6 +34,6 @@ describe('three against Clankosaurus', () => {
     const { finished, seconds, wrecks } = playParty(CLANKOSAURUS_ARENA, pilots, 1200);
     expect(finished).toEqual([true, true, true]);
     expect(seconds).toBeGreaterThan(400);
-    expect(Math.max(...wrecks)).toBeLessThan(25);
+    expect(Math.max(...wrecks)).toBeLessThan(35);
   }, 120_000);
 });

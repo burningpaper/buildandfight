@@ -9,14 +9,14 @@ import { parseFightRecord, type FightRecord } from '../../shared/fightRecord.ts'
 import { defaultProfile } from '../../shared/profile.ts';
 import { parseClient } from '../../shared/protocol.ts';
 
-const GOOD: FightRecord = { level: 'green-hills', fence: 'meadow-fence', won: true, seconds: 21.5, wrecks: 1, damage: 130, together: false };
+const GOOD: FightRecord = { level: 'green-hills', fence: 'meadow-fence', won: true, seconds: 21.5, wrecks: 1, damage: 130, together: false, difficulty: 'medium' };
 
 describe('a fight record', () => {
   it('comes through as a message, without anything extra', () => {
     expect(parseClient(JSON.stringify({ t: 'fightRecord', record: { ...GOOD, extra: 'x' } }))).toEqual({ t: 'fightRecord', record: GOOD });
   });
 
-  it.each([{ level: 'nowhere' }, { fence: '../../etc' }, { fence: 'x'.repeat(40) }, { seconds: -1 }, { wrecks: 'lots' }, { damage: Infinity }, { won: 1 }])('is refused with %j', (wrong) => {
+  it.each([{ level: 'nowhere' }, { fence: '../../etc' }, { fence: 'x'.repeat(40) }, { seconds: -1 }, { wrecks: 'lots' }, { damage: Infinity }, { won: 1 }, { difficulty: 'impossible' }, { difficulty: undefined }])('is refused with %j', (wrong) => {
     expect(parseFightRecord({ ...GOOD, ...wrong })).toBeNull();
   });
 });
@@ -24,7 +24,7 @@ describe('a fight record', () => {
 describe('FightNotes', () => {
   it('counts one fight from waking the pack to the fence opening', () => {
     const told: FightRecord[] = [];
-    const notes = new FightNotes('green-hills', () => true, (r) => told.push(r));
+    const notes = new FightNotes('green-hills', 'easy', () => true, (r) => told.push(r));
     notes.note({ type: 'hurt', amount: 50, health: 50 });
     notes.note({ type: 'fightStarted', id: 'a' });
     notes.note({ type: 'hurt', amount: 20, health: 30 });
@@ -32,12 +32,12 @@ describe('FightNotes', () => {
     for (let i = 0; i < 20; i++) notes.step(0.1);
     notes.note({ type: 'fenceOpened', id: 'a', x: 0, y: 0 });
     notes.stop();
-    expect(told).toEqual([{ level: 'green-hills', fence: 'a', won: true, seconds: 2, wrecks: 1, damage: 20, together: true }]);
+    expect(told).toEqual([{ level: 'green-hills', fence: 'a', won: true, seconds: 2, wrecks: 1, damage: 20, together: true, difficulty: 'easy' }]);
   });
 
   it('a fight left half way was not won', () => {
     const told: FightRecord[] = [];
-    const notes = new FightNotes('green-hills', () => false, (r) => told.push(r));
+    const notes = new FightNotes('green-hills', 'easy', () => false, (r) => told.push(r));
     notes.note({ type: 'fightStarted', id: 'a' });
     notes.stop();
     expect(told[0]).toMatchObject({ fence: 'a', won: false });

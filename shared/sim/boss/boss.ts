@@ -25,7 +25,9 @@
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { LevelBoss } from '../../level/types.ts';
+import type { Difficulty } from '../../difficulty.ts';
 import { forPlayers } from '../howMany.ts';
+import { BOSS_STRENGTH, strengthOf } from '../strength.ts';
 import type { Target } from '../turrets.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { carBox, overlaps } from '../robots/boxes.ts';
@@ -83,6 +85,12 @@ export type BossEvent =
   | { type: 'shieldClosed' }
   | { type: 'bossDefeated'; x: number }
   | LumpLanding;
+
+/** The same boss, with less of it and longer rests, for Easy and Medium. */
+export function specFor(spec: BossSpec, difficulty: Difficulty): BossSpec {
+  const { health, rest } = BOSS_STRENGTH[difficulty];
+  return { ...spec, health: spec.health * health, shieldHealth: spec.shieldHealth * health, rest: spec.rest * rest, angryRest: spec.angryRest * rest };
+}
 
 /** The shield at its strongest: tougher against more players, like its health, which says how many it was last fighting. */
 export const fullShield = (state: BossState, spec: BossSpec = CLANKOSAURUS): number => {
@@ -143,8 +151,9 @@ export class Boss {
     private readonly callRobots: () => void,
     /** The share of its health it starts with: what an earlier go at it left. */
     healthLeft = 1,
+    private readonly difficulty: Difficulty = 'hard',
   ) {
-    this.spec = BOSS_SPECS[place.kind];
+    this.spec = specFor(BOSS_SPECS[place.kind], difficulty);
     const health = this.spec.health * healthLeft;
     this.state = {
       phase: 'resting', attack: null, timer: this.spec.firstRest, x: place.x, y: 0, facing: -1, speed: 0,
@@ -205,7 +214,9 @@ export class Boss {
   }
 
   /** One step. `preys` holds every player in the arena, wrecked or not. */
-  step(dt: number, preys: readonly Prey[]): BossEvent[] {
+  step(dt: number, cars: readonly Prey[]): BossEvent[] {
+    const times = strengthOf(this.difficulty, cars.length).bossDamage;
+    const preys = times === 1 ? cars : cars.map((car): Prey => ({ ...car, hurt: (attack) => car.hurt({ ...attack, amount: attack.amount * times }) }));
     this.events = [];
     this.events.push(...moveLumps(this.lumps, dt, this.world, preys, this.spec.spit.damage));
     if (this.defeated) return this.events;

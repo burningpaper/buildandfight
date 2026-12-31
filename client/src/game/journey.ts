@@ -3,6 +3,7 @@
  * or together. It knows which level is being played, how far each player has
  * got, and what to do when the level starts again for everyone.
  */
+import { DIFFICULTY_WORDS, easiest, type Difficulty } from '../../../shared/difficulty.ts';
 import { FIRST_LEVEL, levelInfo, type LevelId } from '../../../shared/level/levels.ts';
 import { levelData } from '../../../shared/level/registry.ts';
 import { BOSS_WORDS } from '../../../shared/names.ts';
@@ -42,6 +43,9 @@ const OWN_LIVES_GONE = `${LIVES} explosions! Back to the start.`;
 /** How long "Sam picked Dusty Dunes!" shows before the drive starts. */
 const PICK_NOTICE_MS = 1100;
 
+/** When a level is started again, the room's new difficulty comes just before the word to start. Leave time for that. */
+const DIFFICULTY_WAIT_MS = 300;
+
 export class Journey {
   /** The level being played, or last played: Go in the garage heads back to it. */
   private currentLevel: LevelId = FIRST_LEVEL;
@@ -51,6 +55,9 @@ export class Journey {
   private here: Place = 'garage';
   /** The level on screen has been won, and its card is up. */
   private won = false;
+  /** What the drive on screen was started with. */
+  private driving: { difficulty: Difficulty; bossLeft?: number } | null = null;
+  private difficultyTimer: ReturnType<typeof setTimeout> | null = null;
   /** Why the next drive starts from the first flag, for someone who wasn't there to see. */
   private sentBack: { level: LevelId; why: string } | null = null;
 
@@ -70,6 +77,7 @@ export class Journey {
     // Once a game together is over, a reload should start afresh.
     app.room.onChange(({ gone }) => {
       if (gone) clearResume();
+      this.checkDifficulty();
     });
     app.room.onRestart((restart) => this.levelRestarted(restart));
     app.onStartedOver = (id) => this.startedOver(id);
@@ -215,17 +223,25 @@ export class Journey {
       this.showDrive();
     };
     if (!room.room) {
-      this.show(
-        () =>
-          new MapScreen({
-            ui: app.ui,
-            sounds: app.sounds,
-            view: mapView(player.profile.finishedLevels, []),
-            foundPieces: player.profile.foundPieces,
-            onPick: go,
-            onGarage: () => this.showGarage(id),
-          }),
-      );
+      this.show(() => {
+        const view = () => mapView(player.profile.finishedLevels, [], player.profile.difficulty);
+        const map = new MapScreen({
+          ui: app.ui,
+          sounds: app.sounds,
+          view: view(),
+          foundPieces: player.profile.foundPieces,
+          onPick: go,
+          onDifficulty: (difficulty) => player.setDifficulty(difficulty),
+          onGarage: () => this.showGarage(id),
+        });
+        const stopProfile = player.onChange(() => map.update(view()));
+        return {
+          destroy() {
+            stopProfile();
+            map.destroy();
+          },
+        };
+      });
       return;
     }
     // Together: a tap asks the room, and the room's answer takes everyone on the map.
@@ -233,17 +249,19 @@ export class Journey {
     this.remember(id, 'map');
     this.show(() => {
       const seen = room.room?.pick?.n ?? 0;
+      const view = () => mapView(player.profile.finishedLevels, room.partners(), player.profile.difficulty);
       let leaving: ReturnType<typeof setTimeout> | null = null;
       const map = new MapScreen({
         ui: app.ui,
         sounds: app.sounds,
-        view: mapView(player.profile.finishedLevels, room.partners()),
+        view: view(),
         foundPieces: player.profile.foundPieces,
         // The room may have closed while we looked at the map: then there's nobody to ask.
         onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
+        onDifficulty: (difficulty) => player.setDifficulty(difficulty),
         onGarage: () => this.showGarage(id),
       });
-      const refresh = () => map.update(mapView(player.profile.finishedLevels, room.partners()));
+      const refresh = () => map.update(view());
       const stopRoom = room.onChange(({ room: state }) => {
         refresh();
         const pick = newPick(state?.pick ?? null, seen);
@@ -271,14 +289,42 @@ export class Journey {
     this.won = false;
     const why = this.sentBack?.level === level ? this.sentBack.why : undefined;
     this.sentBack = null;
-    const options = { ...this.driveOptions(player, level, notice ?? why), bossLeft };
+    const difficulty = this.difficultyOf(level);
+    this.driving = { difficulty, bossLeft };
+    const options = { ...this.driveOptions(player, level, notice ?? why), bossLeft, difficulty };
     app.room.setReady(false, 'level', level);
     this.remember(player.id, 'level');
     this.show((wanted) => DriveScreen.create(options, wanted));
   }
 
+  // ---------------------------------------------------------------- how hard it is
+
+  /** Alone, the player's own. Together, what the level is already being played at, or else the easiest player's. */
+  private difficultyOf(level: LevelId): Difficulty {
+    const mine = this.app.requirePlayer().profile.difficulty;
+    const { room } = this.app;
+    return room.room?.difficulties[level] ?? easiest([mine, ...room.partners().map((friend) => friend.difficulty)]);
+  }
+
+  /** The room says this level is played at something other than what's on screen: two of us set off at once, or the connection dropped. */
+  private get atWrongDifficulty(): boolean {
+    if (this.here !== 'level' || this.won || !this.driving) return false;
+    const played = this.app.room.room?.difficulties[this.currentLevel];
+    return played !== undefined && played !== this.driving.difficulty;
+  }
+
+  /** Puts a wrong difficulty right, from the last flag, unless the level is just about to start again anyway. */
+  private checkDifficulty(): void {
+    if (this.difficultyTimer || !this.atWrongDifficulty) return;
+    this.difficultyTimer = setTimeout(() => {
+      this.difficultyTimer = null;
+      if (!this.atWrongDifficulty) return;
+      this.showDrive(`Playing on ${DIFFICULTY_WORDS[this.difficultyOf(this.currentLevel)].name} now`, this.driving?.bossLeft);
+    }, DIFFICULTY_WAIT_MS);
+  }
+
   /** Everything a drive needs to know, and what happens when it's left, lost or won. */
-  private driveOptions(player: ProfileClient, level: LevelId, notice?: string): DriveScreenOptions {
+  private driveOptions(player: ProfileClient, level: LevelId, notice?: string): Omit<DriveScreenOptions, 'difficulty'> {
     const { app, progress } = this;
     const { checkpoint, lives } = progress.of(player.id, level);
     const next = nextLevel(level);

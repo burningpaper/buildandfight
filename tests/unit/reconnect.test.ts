@@ -11,10 +11,10 @@ const me = defaultProfile('p1');
 const ROOM: RoomState = {
   code: 'KQXF',
   host: 'p1',
-  members: [{ profile: 'p1', name: me.name, colour: me.colour, build: me.build, connected: true, ready: false, place: 'garage', level: null, finishedLevels: [] }],
+  members: [{ profile: 'p1', name: me.name, colour: me.colour, build: me.build, connected: true, difficulty: 'hard', ready: false, place: 'garage', level: null, finishedLevels: [] }],
   smashedRocks: [],
   pick: null,
-  runners: {},
+  runners: {}, difficulties: {},
 };
 const newest = () => FakeSocket.newest;
 const sent = () => newest().sent.map((m) => m.t);

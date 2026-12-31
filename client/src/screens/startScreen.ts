@@ -8,12 +8,14 @@
  * Choosing a name only looks. A player is taken when "Play" is tapped, and
  * the server may say no: they could be on another device.
  */
+import { DIFFICULTY_WORDS } from '../../../shared/difficulty.ts';
 import { FAVOURITE_COLOURS, GAME_NAME } from '../../../shared/names.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { PlayerCard } from '../../../shared/protocol.ts';
 import type { App, Screen } from '../app.ts';
 import { cantPlayLine } from '../net/cantPlay.ts';
 import { deviceId, lastPlayer } from '../net/profileClient.ts';
+import { difficultyBars } from '../ui/difficultyPicker.ts';
 import { PlayerDialog } from '../ui/playerDialog.ts';
 import { StartOverDialog } from '../ui/startOverDialog.ts';
 import { soundButton } from '../ui/soundButton.ts';
@@ -55,10 +57,11 @@ export class StartScreen implements Screen {
       <h1 class="start__title">${GAME_NAME}</h1>
       <p class="start__notice" role="status"></p>
       <div class="start__who">
+        <span class="start__level" id="who-level"></span>
         <div class="start__car"></div>
         <label class="start__ask" for="who">Who's playing?</label>
         <div class="start__pick">
-          <select id="who" class="start__list"></select>
+          <select id="who" class="start__list" aria-describedby="who-level"></select>
           <button type="button" class="start__change">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>
           </button>
@@ -114,6 +117,7 @@ export class StartScreen implements Screen {
     list.value = player?.id ?? '';
     this.root.style.setProperty('--player', player?.colour ?? FAVOURITE_COLOURS[0].hex);
     this.renderCar(player);
+    this.renderLevel(player);
     const change = this.root.querySelector<HTMLButtonElement>('.start__change')!;
     change.hidden = !player;
     change.setAttribute('aria-label', `Change ${player?.name ?? 'player'}`);
@@ -129,6 +133,12 @@ export class StartScreen implements Screen {
     if (box.dataset.look === look) return;
     box.dataset.look = look;
     box.innerHTML = player ? vehicleSvg(player.build, player.colour, 'start__svg') : '';
+  }
+
+  private renderLevel(player: PlayerCard | null): void {
+    const tag = this.root.querySelector<HTMLElement>('.start__level')!;
+    tag.hidden = !player;
+    if (player) tag.innerHTML = `${difficultyBars(player.difficulty)}${DIFFICULTY_WORDS[player.difficulty].name}`;
   }
 
   private notice(text: string, kind = ''): void {

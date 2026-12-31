@@ -4,6 +4,7 @@
  * A player is a person with a name (Stage 115), and there can be up to twenty.
  * The id never changes when the name does. A game holds any three of them.
  */
+import { NEW_PLAYERS_DIFFICULTY, OLD_SAVES_DIFFICULTY, isDifficulty, type Difficulty } from './difficulty.ts';
 import { DEFAULT_PLAYER_NAMES, FAVOURITE_COLOURS, PLAYER_COLOURS } from './names.ts';
 import { newGarage, sanitiseGarage, type Garage } from './rules/builds.ts';
 import { emptyCollection, ownedParts, sanitiseCollection, type Collection } from './rules/collection.ts';
@@ -28,6 +29,8 @@ export interface Profile extends Collection, Garage {
   name: string;
   /** Their favourite. In a game with somebody who has it already, they get a spare one. */
   colour: string;
+  /** How hard they like it. It can change at any time, and nothing found is lost. */
+  difficulty: Difficulty;
   /** When this player last started the whole game again, ms; 0 if never. Anything a device says about an earlier game is ignored. */
   startedAt: number;
 }
@@ -54,16 +57,17 @@ export function defaultProfile(id: ProfileId): Profile {
     id,
     name: defaultName(id),
     colour: defaultColour(id),
+    difficulty: NEW_PLAYERS_DIFFICULTY,
     ...newGarage(),
     ...emptyCollection(),
     startedAt: 0,
   };
 }
 
-/** The whole game from the beginning. Only the name and favourite colour stay. */
+/** The whole game from the beginning. Only the name, favourite colour and difficulty stay. */
 export function startedOver(profile: Profile, now: number): Profile {
   // Always later than the last time, even if the computer's clock went back.
-  return { ...defaultProfile(profile.id), name: profile.name, colour: profile.colour, startedAt: Math.max(now, profile.startedAt + 1) };
+  return { ...defaultProfile(profile.id), name: profile.name, colour: profile.colour, difficulty: profile.difficulty, startedAt: Math.max(now, profile.startedAt + 1) };
 }
 
 /** Trims a name to something short and printable; falls back to the default. */
@@ -83,6 +87,7 @@ export function sanitiseProfile(input: unknown, id: ProfileId): Profile {
     id,
     name: cleanName(raw.name, id),
     colour: isFavourite(raw.colour) ? raw.colour : defaultColour(id),
+    difficulty: isDifficulty(raw.difficulty) ? raw.difficulty : OLD_SAVES_DIFFICULTY,
     ...collection,
     ...sanitiseGarage(raw, ownedParts(collection)),
     startedAt: typeof raw.startedAt === 'number' && Number.isSafeInteger(raw.startedAt) && raw.startedAt > 0 ? raw.startedAt : 0,

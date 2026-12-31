@@ -6,6 +6,7 @@
  * two poses so the screen can draw between physics steps.
  */
 import type { Build } from '../../../shared/build.ts';
+import type { Difficulty } from '../../../shared/difficulty.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import { ExploreRun, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
 import { blendPose } from '../../../shared/sim/poseBlend.ts';
@@ -17,8 +18,8 @@ export class DriveSession {
   private previous: VehiclePose;
   private current: VehiclePose;
 
-  constructor(build: Build, level: LevelData, tuning: Tuning, owner: string, startCheckpoint = 0, openedChests: readonly string[] = [], openedCaches: readonly string[] = [], bossLeft = 1) {
-    this.run = new ExploreRun(build, level, tuning, owner, startCheckpoint, openedChests, openedCaches, bossLeft);
+  constructor(build: Build, level: LevelData, tuning: Tuning, owner: string, startCheckpoint = 0, openedChests: readonly string[] = [], openedCaches: readonly string[] = [], bossLeft = 1, difficulty: Difficulty) {
+    this.run = new ExploreRun(build, level, tuning, owner, startCheckpoint, openedChests, openedCaches, bossLeft, difficulty);
     this.current = this.run.car.pose();
     this.previous = this.current;
   }

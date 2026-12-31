@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App, Screen } from '../../client/src/app.ts';
 import type { DriveScreenOptions } from '../../client/src/game/driveScreen.ts';
 import { Journey, type Restart } from '../../client/src/game/journey.ts';
+import type { Difficulty } from '../../shared/difficulty.ts';
 import type { LevelId } from '../../shared/level/levels.ts';
 import type { PrizeId } from '../../shared/parts.ts';
 import type { LevelPick, Place, RoomMember } from '../../shared/protocol.ts';
@@ -51,6 +52,10 @@ let serverSays: (restart: Restart) => void;
 let pick: (level: LevelId) => void;
 let startedOver: (id: 'p1') => void;
 let roomAnswers: () => void;
+/** The player's own, the friends', and what the room says each level is played at. */
+let myDifficulty: Difficulty;
+let friendsDifficulties: Difficulty[];
+let roomSays: (difficulties: Partial<Record<LevelId, Difficulty>>) => void;
 const drive = () => shown.options as DriveScreenOptions;
 const friend = (level: LevelId, livesGone = false) => serverSays({ level, by: 'p2', name: 'Sam', livesGone });
 const mine = (level: LevelId, livesGone = false) => serverSays({ level, by: 'p1', name: 'Alex', livesGone });
@@ -61,12 +66,16 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
   me = { profile: 'p1', place: 'garage', level: null };
   restartAsked = vi.fn(() => together);
   const listeners = new Set<(update: object) => void>();
-  const state = { pick: null as LevelPick | null };
+  const state = { pick: null as LevelPick | null, difficulties: {} as Partial<Record<LevelId, Difficulty>> };
   const roomChanged = () => listeners.forEach((listener) => listener({ room: state }));
   pick = (chosen) => {
     state.pick = { level: chosen, by: 'p2', n: (state.pick?.n ?? 0) + 1 };
     roomChanged();
     vi.advanceTimersByTime(2000);
+  };
+  roomSays = (difficulties) => {
+    state.difficulties = difficulties;
+    roomChanged();
   };
   const room = {
     room: together ? state : null,
@@ -79,11 +88,11 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
     join: roomChanged,
     leave: () => {},
     me: () => me,
-    partners: () => [],
+    partners: () => friendsDifficulties.map((difficulty) => ({ difficulty, finishedLevels: [] })),
     setReady: (_ready: boolean, where: Place, which: LevelId | null = null) => (me = { profile: 'p1', place: where, level: which }),
     restartLevel: restartAsked,
   };
-  const player = { id: 'p1', profile: { name: 'Alex', finishedLevels: [], openedChests: [], foundPieces: [] }, onChange: () => () => {}, finishLevel: () => {}, takeUntoldPrize: () => untold.splice(0)[0] ?? null };
+  const player = { id: 'p1', profile: { name: 'Alex', get difficulty() { return myDifficulty; }, finishedLevels: [], openedChests: [], foundPieces: [] }, onChange: () => () => {}, finishLevel: () => {}, takeUntoldPrize: () => untold.splice(0)[0] ?? null };
   const app = {
     onStartedOver: (_id: 'p1') => {},
     room,
@@ -103,6 +112,8 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
 }
 
 beforeEach(() => {
+  myDifficulty = 'medium';
+  friendsDifficulties = [];
   vi.useFakeTimers();
   vi.stubGlobal('document', { createElement: () => ({ remove() {} }) });
   vi.stubGlobal('sessionStorage', { setItem() {}, removeItem() {} });
@@ -326,5 +337,88 @@ describe('starting the whole game again', () => {
     vi.advanceTimersByTime(20_000);
     expect(shown.name).toBe('start');
     expect(notice()).toBeDefined();
+  });
+});
+
+describe('how hard a level is', () => {
+  /** Long enough to put a wrong difficulty right. */
+  const wait = () => vi.advanceTimersByTime(400);
+
+  it("alone is the player's own", () => {
+    begin({ together: false });
+    expect(drive().difficulty).toBe('medium');
+  });
+
+  it('together is the easiest of us, or what the level is already played at', () => {
+    friendsDifficulties = ['hard', 'easy'];
+    begin();
+    expect(drive().difficulty).toBe('easy');
+    drive().onMap!();
+    roomSays({ [OTHER]: 'hard' });
+    pick(OTHER);
+    expect(drive().difficulty).toBe('hard');
+  });
+
+  it('never changes in the middle of a drive, but a restart picks up the new one', () => {
+    begin({ together: false });
+    const before = shown.options;
+    myDifficulty = 'easy';
+    wait();
+    expect(shown.options).toBe(before);
+    expect(drive().difficulty).toBe('medium');
+    drive().onRestart!();
+    expect(drive().difficulty).toBe('easy');
+  });
+
+  it("a friend's change leaves the drive alone while the level is played as it was", () => {
+    begin();
+    roomSays({ [HILLS]: 'medium' });
+    const before = shown.options;
+    friendsDifficulties = ['easy'];
+    roomSays({ [HILLS]: 'medium', [OTHER]: 'easy' });
+    wait();
+    expect(shown.options).toBe(before);
+  });
+
+  it('is put right from the same flag, with the same lives, if the room says otherwise', () => {
+    begin();
+    drive().onCheckpoint!(4);
+    roomSays({ [HILLS]: 'easy' });
+    expect(drive().difficulty).toBe('medium');
+    wait();
+    expect(drive()).toMatchObject({ difficulty: 'easy', startCheckpoint: 4, lives: { left: 2 }, notice: 'Playing on Easy now' });
+  });
+
+  it('put right keeps the boss as hurt as this go at it began', () => {
+    begin({ level: BOSS });
+    serverSays({ level: BOSS, by: 'p2', name: 'Sam', livesGone: true, bossLeft: 0.4 });
+    roomSays({ [BOSS]: 'easy' });
+    wait();
+    expect(drive()).toMatchObject({ difficulty: 'easy', bossLeft: 0.4 });
+  });
+
+  it('new for a level that starts again starts it only once', () => {
+    begin();
+    roomSays({ [HILLS]: 'easy' });
+    friend(HILLS);
+    const restarted = shown.options;
+    expect(drive()).toMatchObject({ difficulty: 'easy', startCheckpoint: 0 });
+    wait();
+    expect(shown.options).toBe(restarted);
+  });
+
+  it('is left alone once the level is won, or has been left', () => {
+    begin();
+    drive().finish!.onFinished();
+    const won = shown.options;
+    roomSays({ [HILLS]: 'easy' });
+    wait();
+    expect(shown.options).toBe(won);
+
+    begin();
+    roomSays({ [HILLS]: 'easy' });
+    drive().onGarage();
+    wait();
+    expect(shown.name).toBe('garage');
   });
 });

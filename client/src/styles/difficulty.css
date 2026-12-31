@@ -1,0 +1,310 @@
+/* Easy, Medium, Hard: in the player's box, on the map, and as a tag on the start screen. */
+.difficulty-bars {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--teal);
+}
+
+.difficulty-bars[data-difficulty='medium'] {
+  color: var(--yellow);
+}
+
+.difficulty-bars[data-difficulty='hard'] {
+  color: var(--coral);
+}
+
+.difficulty {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.difficulty legend {
+  padding: 0 0 6px;
+  font-weight: 800;
+}
+
+.difficulty__choices {
+  display: flex;
+  gap: 10px;
+}
+
+.difficulty__choice {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  border: 3px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--navy-500);
+  font-size: 18px;
+  font-weight: 800;
+  transition:
+    border-color 150ms,
+    background-color 150ms,
+    transform 110ms var(--ease-out);
+}
+
+.difficulty__choice:hover {
+  background: #5263ad;
+}
+
+.difficulty__choice:active {
+  transform: scale(0.96);
+}
+
+.difficulty__choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.difficulty__choice:has(:checked) {
+  border-color: var(--yellow);
+}
+
+.difficulty__choice:has(:focus-visible) {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+.difficulty__about {
+  margin: 8px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+/* ---- the player's box ---- */
+
+.player-form .confirm__line {
+  margin: 8px 0 12px;
+}
+
+/* ---- the map ---- */
+
+.confirm.how-hard {
+  width: min(480px, 94vw);
+}
+
+/* The title already asks. */
+.how-hard .difficulty legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.how-hard .confirm__line {
+  text-wrap: balance;
+}
+
+.how-hard__done {
+  min-width: 160px;
+}
+
+.map__difficulty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- the start screen: a tag on the edge of the player's card ---- */
+
+.start__who {
+  position: relative;
+}
+
+.start__level {
+  position: absolute;
+  top: -17px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--navy-900);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.start__level[hidden] {
+  display: none;
+}
+
+.start__level .difficulty-bars {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---- phones held sideways ---- */
+
+@media (max-height: 500px) {
+  .confirm.player-form {
+    max-width: 560px;
+  }
+  /* Each question beside its answers. */
+  .player-form__name {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: center;
+    font-size: 15px;
+  }
+  .player-form__name input {
+    margin-top: 0;
+  }
+  .player-form__colours,
+  .player-form .difficulty {
+    position: relative;
+    margin-top: 6px;
+    padding-left: 96px;
+  }
+  .player-form__colours legend,
+  .player-form .difficulty legend {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    width: 88px;
+    height: 46px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1.15;
+    text-align: left;
+  }
+  .difficulty__choice {
+    min-height: 46px;
+  }
+  .difficulty__about {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .player-form .confirm__line {
+    margin: 4px 0 8px;
+  }
+  .player-form .confirm__line:empty {
+    margin: 0 0 8px;
+  }
+  .start__level {
+    top: -13px;
+    height: 24px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .start__level .difficulty-bars {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* A small phone under a browser's bars: the two questions side by side, and what's said beside the buttons. */
+@media (max-height: 300px) {
+  .confirm-backdrop:has(.player-form, .how-hard) {
+    padding: 4px;
+  }
+  .confirm.player-form {
+    width: min(620px, 98vw);
+    max-width: none;
+  }
+  .player-form:has(.player-form__name) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .player-form > :is(.confirm__title, .player-form__name) {
+    grid-column: 1 / -1;
+  }
+  .player-form__name {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+  .player-form__colours,
+  .player-form .difficulty {
+    margin-top: 4px;
+    padding-left: 0;
+  }
+  .player-form__colours,
+  .player-form .difficulty__choices {
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .player-form__colours legend,
+  .player-form .difficulty legend {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .player-form__colour,
+  .player-form .difficulty__choice {
+    gap: 5px;
+    font-size: 14px;
+  }
+  .player-form .dot,
+  .player-form .difficulty-bars {
+    width: 15px;
+    height: 15px;
+  }
+  .difficulty__choice {
+    min-height: 44px;
+  }
+  .difficulty__about {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+  .player-form .confirm__line,
+  .player-form .confirm__line:empty {
+    align-self: center;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .player-form .confirm__buttons {
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .player-form .confirm__buttons button {
+    padding-inline: 14px;
+  }
+  .confirm.how-hard {
+    padding: 6px 14px 10px;
+  }
+  .how-hard .confirm__title {
+    font-size: 19px;
+  }
+  .how-hard .difficulty {
+    margin-top: 4px;
+  }
+  .how-hard .confirm__line {
+    margin: 2px 0 6px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .how-hard__done {
+    min-height: 44px;
+  }
+  .start__level {
+    top: -18px;
+    height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .difficulty__choice {
+    transition: none;
+  }
+  .difficulty__choice:active {
+    transform: none;
+  }
+}

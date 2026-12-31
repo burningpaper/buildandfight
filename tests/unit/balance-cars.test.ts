@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import { starterFull } from '../support/physicsHarness.ts';
 import { playTogether } from '../support/pairGame.ts';
-import { driver, brawler } from '../support/pilots.ts';
+import { TEAM_WRECKS, driver, brawler } from '../support/pilots.ts';
 
 describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('two cars on %s', (_id, level) => {
   it('get to the gate by fighting, with the same robots left on both screens', () => {
     const car = { build: starterFull, play: brawler };
     const { finished, wrecks, left, usualBytes, mostBytes } = playTogether(level, car, car);
     expect(finished).toEqual([true, true]);
-    for (const count of wrecks) expect(count).toBeLessThanOrEqual(6);
+    for (const count of wrecks) expect(count).toBeLessThanOrEqual(TEAM_WRECKS);
     expect(left[1]).toEqual(left[0]);
     // Ten a second: about 20 KB/s at most, with one bigger message on arrival.
     expect(usualBytes).toBeLessThan(2000);

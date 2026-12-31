@@ -26,7 +26,7 @@ export const BOSS = {
 
   health: 900,
   /** Times the health against one, two and three: more than the robots get, or the fight is over in under two minutes. */
-  togetherHealth: [1, 2.6, 4.2] as ForPlayers,
+  togetherHealth: [1, 3, 5.4] as ForPlayers,
   /** And the shield: everyone's shells land on it at once. */
   togetherShield: [1, 2, 3] as ForPlayers,
   shieldHealth: 160,

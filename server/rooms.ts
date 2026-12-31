@@ -18,6 +18,7 @@ import type { ClientMessage, LevelPick, RoomMember, RoomState, ServerMessage } f
 import { openLevels } from '../shared/rules/levels.ts';
 import { newRoomCode, normaliseRoomCode } from '../shared/roomCode.ts';
 import type { Build } from '../shared/build.ts';
+import { easiest, type Difficulty } from '../shared/difficulty.ts';
 import type { LevelId } from '../shared/level/levels.ts';
 import { LEVEL_DATA } from '../shared/level/registry.ts';
 import { send, type RoomHooks, type Session } from './gameServer.ts';
@@ -30,6 +31,7 @@ const isRock = (id: string): boolean => [...LEVEL_DATA.values()].some((level) =>
 interface Member extends LedgerPlayer {
   name: string;
   colour: string;
+  difficulty: Difficulty;
   build: Build;
   ready: boolean;
   finishedLevels: LevelId[];
@@ -123,6 +125,7 @@ export class Rooms implements RoomHooks {
       const member = room.members.get(profile.id);
       if (!member) continue;
       member.name = profile.name;
+      member.difficulty = profile.difficulty;
       member.finishedLevels = profile.finishedLevels;
       this.broadcast(room);
     }
@@ -308,7 +311,7 @@ export class Rooms implements RoomHooks {
 
   private newRoom(code: string, host: ProfileId): Room {
     const members = new Map<ProfileId, Member>();
-    const robots = new RobotLedger(code, members, this.clock, () => this.broadcast(room));
+    const robots = new RobotLedger(code, members, this.clock, () => this.broadcast(room), () => easiest([...members.values()].map((m) => m.difficulty)));
     const room: Room = { code, host, members, smashedRocks: new Set(), pick: null, robots };
     return room;
   }
@@ -346,6 +349,7 @@ function newMember(profile: Profile, session: Session, others: Member[]): Member
     profile: profile.id,
     name: profile.name,
     colour: spareColour(profile.colour, others),
+    difficulty: profile.difficulty,
     build: profile.build,
     ready: false,
     place: 'garage',
@@ -358,10 +362,11 @@ function newMember(profile: Profile, session: Session, others: Member[]): Member
 }
 
 function roomState(room: Room): RoomState {
-  const members: RoomMember[] = [...room.members.values()].map(({ profile, name, colour, ready, session, place, level, finishedLevels, build }) => ({
+  const members: RoomMember[] = [...room.members.values()].map(({ profile, name, colour, difficulty, ready, session, place, level, finishedLevels, build }) => ({
     profile,
     name,
     colour,
+    difficulty,
     ready,
     connected: session !== null,
     place,
@@ -369,5 +374,5 @@ function roomState(room: Room): RoomState {
     finishedLevels,
     build,
   }));
-  return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks], runners: room.robots.runners(), pick: room.pick };
+  return { code: room.code, host: room.host, members, smashedRocks: [...room.smashedRocks], runners: room.robots.runners(), difficulties: room.robots.difficulties(), pick: room.pick };
 }

@@ -5,6 +5,7 @@ import type { LevelData } from '../../shared/level/types.ts';
 import { BOSS, CORE_ID, SHIELD_ID, STOMP, fullShield } from '../../shared/sim/boss/index.ts';
 import { forPlayers } from '../../shared/sim/howMany.ts';
 import { ROBOTS, TOGETHER_HEALTH, type RobotKind } from '../../shared/sim/robots/index.ts';
+import { STRENGTH } from '../../shared/sim/strength.ts';
 import { Party, type Device } from '../support/pair.ts';
 import { bare, starterFull } from '../support/physicsHarness.ts';
 
@@ -186,7 +187,7 @@ describe('Clankosaurus against three', () => {
     const { party, one, two, last } = inArena([0, 0, 1], bare);
     Object.assign(one.run.boss!.state, { phase: 'warning', attack: 'stomp', timer: 0, facing: -1, attacks: one.run.boss!.state.attacks + 1 });
     party.play(3);
-    expect(last.saw('hurt')).toMatchObject([{ amount: STOMP.damage }]);
+    expect(last.saw('hurt')).toMatchObject([{ amount: STOMP.damage * STRENGTH.hard[2].bossDamage }]);
     for (const device of [one, two]) expect(device.saw('hurt')).toHaveLength(0);
   });
 

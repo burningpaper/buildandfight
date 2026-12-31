@@ -9,6 +9,8 @@ import type { CarPiece } from './vehicleView.ts';
 
 /** The parts of the boss the view draws (a Boss fits). */
 export interface BossScene {
+  /** As it is on this difficulty: how strong its shield is when whole. */
+  readonly spec: BossSpec;
   readonly state: BossState;
   readonly lumps: readonly Lump[];
   readonly angry: boolean;

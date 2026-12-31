@@ -9,6 +9,7 @@
  * freeze every robot for the others. So while players share a level, a runner
  * that goes quiet loses the job to one who is still driving.
  */
+import type { Difficulty } from '../shared/difficulty.ts';
 import type { LevelId } from '../shared/level/levels.ts';
 import { LEVEL_DATA } from '../shared/level/registry.ts';
 import type { ProfileId } from '../shared/profile.ts';
@@ -48,6 +49,8 @@ interface StoredRobots {
 
 interface LevelRobots {
   runner: ProfileId | null;
+  /** How hard it's being played, until it starts again. */
+  difficulty: Difficulty;
   stored: StoredRobots | null;
   /** Who is up to date, by connection: a new connection starts from nothing and needs the full copy. */
   upToDate: Map<ProfileId, Session>;
@@ -67,12 +70,18 @@ export class RobotLedger {
     private readonly clock: Clock,
     /** A quiet runner was replaced: the room needs telling. */
     private readonly onTakeOver: () => void,
+    /** How hard a level that starts now is played. */
+    private readonly difficultyNow: () => Difficulty,
   ) {}
 
   runners(): Partial<Record<LevelId, ProfileId>> {
     const runners: Partial<Record<LevelId, ProfileId>> = {};
     for (const [id, level] of this.levels) if (level.runner) runners[id] = level.runner;
     return runners;
+  }
+
+  difficulties(): Partial<Record<LevelId, Difficulty>> {
+    return Object.fromEntries([...this.levels].map(([id, level]) => [id, level.difficulty]));
   }
 
   /**
@@ -114,10 +123,12 @@ export class RobotLedger {
     send(target.session, { t: 'hitRobot', from, hit });
   }
 
-  /** The level starts again: as far as the server knows, no robot was ever touched. */
+  /** The level starts again: as far as the server knows, no robot was ever touched. It's played as hard as the room now likes. */
   forgetRobots(id: LevelId): void {
     const level = this.levels.get(id);
-    if (level) level.stored = null;
+    if (!level) return;
+    level.stored = null;
+    level.difficulty = this.difficultyNow();
   }
 
   connectedIn(id: LevelId): ConnectedPlayer[] {
@@ -156,7 +167,7 @@ export class RobotLedger {
   }
 
   private openLevel(id: LevelId): LevelRobots {
-    const level: LevelRobots = { runner: null, stored: null, upToDate: new Map(), heardAt: this.clock.now(), stopWatching: null };
+    const level: LevelRobots = { runner: null, difficulty: this.difficultyNow(), stored: null, upToDate: new Map(), heardAt: this.clock.now(), stopWatching: null };
     this.levels.set(id, level);
     return level;
   }

@@ -1,12 +1,14 @@
 /**
- * "New player", and changing one: a name and a favourite colour. Changing also
- * has "Delete", which asks again and has to be held down. The server has the
+ * "New player", and changing one: a name, a favourite colour and how hard to
+ * play. Changing also has "Delete", which asks again and has to be held down. The server has the
  * last word on names (no two the same), so the box stays open until it says.
  */
+import { NEW_PLAYERS_DIFFICULTY, type Difficulty } from '../../../shared/difficulty.ts';
 import { FAVOURITE_COLOURS } from '../../../shared/names.ts';
 import { MAX_NAME_LENGTH, MAX_PLAYERS, type ProfileId } from '../../../shared/profile.ts';
 import type { ClientMessage, PlayerCard, PlayerRefusal } from '../../../shared/protocol.ts';
 import type { Connection } from '../net/connection.ts';
+import { difficultyPicker } from './difficultyPicker.ts';
 import { holdButton } from './holdButton.ts';
 import { escapeHtml } from './html.ts';
 import { trapTab } from './trapTab.ts';
@@ -32,6 +34,7 @@ export class PlayerDialog {
   private readonly unsubscribe: (() => void)[];
   private waiting: ReturnType<typeof setTimeout> | null = null;
   private colour: string;
+  private difficulty: Difficulty;
 
   constructor(
     private readonly connection: Connection,
@@ -41,6 +44,7 @@ export class PlayerDialog {
     private readonly onClose: (end: PlayerDialogEnd) => void,
   ) {
     this.colour = player?.colour ?? suggestedColour;
+    this.difficulty = player?.difficulty ?? NEW_PLAYERS_DIFFICULTY;
     this.element.className = 'confirm-backdrop';
     this.element.innerHTML = `
       <form class="confirm player-form" role="dialog" aria-modal="true" aria-labelledby="player-form-title" novalidate>
@@ -58,6 +62,7 @@ export class PlayerDialog {
           <button type="submit" class="big-button player-form__save">${player ? 'Save' : 'Make player'}</button>
         </div>
       </form>`;
+    this.element.querySelector('.player-form__colours')!.after(difficultyPicker(this.difficulty, (difficulty) => (this.difficulty = difficulty)));
     this.form.addEventListener('submit', (event) => {
       event.preventDefault();
       this.save();
@@ -109,15 +114,15 @@ export class PlayerDialog {
       this.nameBox.focus();
       return;
     }
-    const { colour } = this;
-    this.ask(this.player ? { t: 'rename', profile: this.player.id, name, colour } : { t: 'newPlayer', name, colour }, 'Saving…');
+    const { colour, difficulty } = this;
+    this.ask(this.player ? { t: 'rename', profile: this.player.id, name, colour, difficulty } : { t: 'newPlayer', name, colour, difficulty }, 'Saving…');
   }
 
   private askDelete(): void {
     const { id, name } = this.player!;
     this.stopWaiting();
     this.element.querySelector('.confirm__title')!.textContent = `Delete ${name}?`;
-    for (const part of this.element.querySelectorAll('.player-form__name, .player-form__colours, .player-form__delete, .player-form__save')) part.remove();
+    for (const part of this.element.querySelectorAll('.player-form__name, .player-form__colours, .difficulty, .player-form__delete, .player-form__save')) part.remove();
     this.say(`${name} goes off the list, with every part they've found.`);
     const keep = this.element.querySelector<HTMLButtonElement>('.confirm__keep')!;
     keep.textContent = `Keep ${name}`;

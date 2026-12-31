@@ -12,11 +12,11 @@ import { Container, type Application, type Ticker } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import { hasEveryPiece, weaponOf, type PieceId, type WeaponId } from '../../../shared/pieces.ts';
+import type { Difficulty } from '../../../shared/difficulty.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import { LIVES, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
-import { BOSS_SPECS } from '../../../shared/sim/boss/index.ts';
 import { ifQuick } from '../../../shared/sim/turrets.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
@@ -108,6 +108,8 @@ export interface DriveScreenOptions {
   name: string;
   colour: string;
   level: LevelData;
+  /** Fixed for the whole drive. */
+  difficulty: Difficulty;
   startCheckpoint?: number;
   onGarage(): void;
   /** Back to the level map. Without it, no map button. */
@@ -236,7 +238,7 @@ export class DriveScreen {
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
-    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened, options.caches?.opened, options.bossLeft);
+    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened, options.caches?.opened, options.bossLeft, options.difficulty);
     if (options.lives) this.session.run.lives = options.lives.left;
     const theme = themeFor(level.id);
     this.backdrop = new LivingBackdrop(level.id, prefersReducedMotion());
@@ -249,7 +251,7 @@ export class DriveScreen {
     const dressing = this.placeView?.dressing;
     if (dressing) this.levelView.dress(dressing.under, dressing.over);
     this.fenceView = level.fights ? new FenceView(prefersReducedMotion(), level.tower) : null;
-    this.fightNotes = new FightNotes(level.id, () => this.friendsHere().length > 0, (record) => options.onFight?.(record));
+    this.fightNotes = new FightNotes(level.id, this.session.run.difficulty, () => this.friendsHere().length > 0, (record) => options.onFight?.(record));
     this.dust = new DustView(theme.dust, prefersReducedMotion(), theme.dustDrifts);
     this.robotView = new RobotView(robotArt, prefersReducedMotion());
     if (this.placeView?.behind) this.world.addChild(this.placeView.behind);
@@ -291,7 +293,7 @@ export class DriveScreen {
     ui.appendChild(this.healthPanel.element);
     const prizeFound = level.chests.length > 0 && level.chests.every((chest) => opened.includes(chest.id));
     // In the arena, the boss's own panel says all the cards would.
-    this.bossBar = level.boss ? new BossBar(BOSS_SPECS[level.boss.kind]) : null;
+    this.bossBar = this.session.run.boss ? new BossBar(this.session.run.boss.spec) : null;
     // Starting again, why matters more than the level's name.
     this.levelCards = level.boss || options.notice ? null : new LevelCards(levelInfo(level.id), prizeFound);
     const panel = this.bossBar ?? this.levelCards;

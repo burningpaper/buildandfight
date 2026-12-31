@@ -96,7 +96,7 @@ test('fits on every screen with twenty players and the longest names', async ({ 
   await page.getByRole('button', { name: /^Change/ }).click();
   for (const [width, height] of SCREENS) {
     await page.setViewportSize({ width, height });
-    for (const control of await page.locator('.player-form button, .player-form__name input, .player-form__colour').all()) await expect(control, `box, ${width} by ${height}`).toBeInViewport({ ratio: 1 });
+    for (const control of await page.locator('.player-form button, .player-form__name input, .player-form__colour, .difficulty__choice').all()) await expect(control, `box, ${width} by ${height}`).toBeInViewport({ ratio: 1 });
   }
   helper.leave();
 });

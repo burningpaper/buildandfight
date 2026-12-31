@@ -2,7 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import { choosePlayer } from './devices.ts';
 import { pickLevel } from './map.ts';
 import { BOSS_WORDS } from '../../shared/names.ts';
-import { BOSS_SPECS, type BossKind } from '../../shared/sim/boss/index.ts';
+import { NEW_PLAYERS_DIFFICULTY } from '../../shared/difficulty.ts';
+import { BOSS_SPECS, specFor, type BossKind } from '../../shared/sim/boss/index.ts';
 import { PretendPlayer, openTheArena, openTheStadium } from './pretendPlayer.ts';
 
 /**
@@ -26,11 +27,13 @@ export async function nearlyBeaten(page: Page, baseURL: string, boss: BossKind =
   await pickLevel(page, name);
   const health = page.getByRole('meter', { name: `${name}'s health` });
   await expect(health).toBeVisible();
+  // Whole to begin with, on this difficulty's own scale.
+  await expect(page.locator('.boss-bar__shield')).toHaveAttribute('aria-valuenow', '100');
 
   friend.say({ t: 'ready', ready: false, place: 'level', level: boss });
   await friend.hears((m) => m.t === 'robots');
   const hit = (id: string, damage: number) => friend.say({ t: 'hitRobot', hit: { level: boss, id, damage, shell: null } });
-  const { shieldHealth, health: full, mostPerOpening } = BOSS_SPECS[boss];
+  const { shieldHealth, health: full, mostPerOpening } = specFor(BOSS_SPECS[boss], NEW_PLAYERS_DIFFICULTY);
   const openIt = () => Array.from({ length: Math.ceil(shieldHealth / 100) }).forEach(() => hit('boss-shield', 100));
   // The engine or core closes again after an eighth of its health, so it takes a few goes.
   const hitsPerOpening = Math.ceil((full * mostPerOpening) / 100);

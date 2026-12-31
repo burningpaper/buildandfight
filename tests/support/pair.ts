@@ -5,6 +5,7 @@
  */
 import { expect } from 'vitest';
 import { SharedRobots, type RobotLink } from '../../client/src/game/sharedRobots.ts';
+import type { Difficulty } from '../../shared/difficulty.ts';
 import type { Build } from '../../shared/build.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { FIRST_PLAYERS, type ProfileId } from '../../shared/profile.ts';
@@ -34,7 +35,7 @@ export class Device {
     hit: new Set<(hit: RobotHit) => void>(),
   };
 
-  constructor(private readonly party: Party, readonly id: ProfileId, private readonly data: LevelData, private readonly build: Build, flag = 0) {
+  constructor(private readonly party: Party, readonly id: ProfileId, private readonly data: LevelData, private readonly build: Build, flag = 0, private readonly difficulty: Difficulty = 'hard') {
     [this.run, this.shared] = this.start(flag);
   }
 
@@ -47,7 +48,7 @@ export class Device {
   }
 
   private start(flag: number): [ExploreRun, SharedRobots] {
-    const run = new ExploreRun(this.build, this.data, defaultTuning(), this.id, flag);
+    const run = new ExploreRun(this.build, this.data, defaultTuning(), this.id, flag, [], [], 1, this.difficulty);
     return [run, new SharedRobots(this.link(), run, this.data.id, this.id, (events) => this.seen.push(...events))];
   }
 
@@ -101,8 +102,8 @@ export class Device {
     return this.run.robots.robots.find((r) => r.id === id)!;
   }
 
-  saw(type: ExploreEvent['type']) {
-    return this.seen.filter((e) => e.type === type);
+  saw<T extends ExploreEvent['type']>(type: T): Extract<ExploreEvent, { type: T }>[] {
+    return this.seen.filter((e): e is Extract<ExploreEvent, { type: T }> => e.type === type);
   }
 }
 
@@ -118,8 +119,8 @@ export class Party {
   sizes: number[] = [];
   readonly devices: readonly Device[];
 
-  constructor(data: LevelData, builds: readonly Build[], flags: readonly number[] = []) {
-    this.devices = builds.map((build, i) => new Device(this, FIRST_PLAYERS[i]!, data, build, flags[i]));
+  constructor(data: LevelData, builds: readonly Build[], flags: readonly number[] = [], difficulty: Difficulty = 'hard') {
+    this.devices = builds.map((build, i) => new Device(this, FIRST_PLAYERS[i]!, data, build, flags[i], difficulty));
   }
 
   others(device: Device): Device[] {

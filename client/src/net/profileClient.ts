@@ -12,6 +12,7 @@
  */
 import type { FightRecord } from '../../../shared/fightRecord.ts';
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
+import type { Difficulty } from '../../../shared/difficulty.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { PieceId, WeaponId } from '../../../shared/pieces.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
@@ -92,6 +93,8 @@ export class ProfileClient {
   private readonly chestListeners = new Set<(c: ChestOpened) => void>();
   private readonly cacheListeners = new Set<(c: CacheOpened) => void>();
   private buildTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The difficulty picked here, until the server says it has it. */
+  private difficultyWaiting: Difficulty | null = null;
   private readonly unsaved = new Map<Body, Unsaved>();
   /** The unsaved ones from before this page was opened, or this player last chosen. Somebody may have built elsewhere since. */
   private readonly fromBefore = new Set<Body>();
@@ -158,29 +161,34 @@ export class ProfileClient {
   }
 
   /**
-   * The server's copy wins, except for vehicles changed here that it hasn't
-   * saved. Those are kept, and sent now: RoomClient heard this first and has
-   * rejoined, so the others see them too.
+   * The server's copy wins, except for vehicles or a difficulty changed here
+   * that it hasn't saved. Those are kept, and sent now: RoomClient heard this
+   * first and has rejoined, so the others see them too.
    */
   private hearProfile(profile: Profile): void {
+    const answersHello = !this.greeted;
     this.greeted = true;
+    if (profile.difficulty === this.difficultyWaiting) this.difficultyWaiting = null;
     const startedOver = this.game !== null && this.game !== profile.startedAt;
     this.game = profile.startedAt;
     this.serverHas = { ...profile.builds };
     if (startedOver) {
       // What was built here belonged to the old game.
       this.forgetUnsaved();
+      this.difficultyWaiting = null;
       this.untoldPrize = null;
       this.replace(profile);
       this.onStartedOver();
       return;
     }
     this.forgetOutOfDate();
-    if (this.unsaved.size === 0) return this.replace(profile);
+    const heard = { ...profile, difficulty: this.difficultyWaiting ?? profile.difficulty };
+    if (answersHello) this.sendWaitingDifficulty();
+    if (this.unsaved.size === 0) return this.replace(heard);
     const inUse = bodyOf(this.profile.build);
     const builds = { ...profile.builds };
     for (const body of this.unsaved.keys()) builds[body] = this.profile.builds[body];
-    this.replace(withBuild({ ...profile, builds }, builds[inUse] ?? profile.build));
+    this.replace(withBuild({ ...heard, builds }, builds[inUse] ?? profile.build));
     this.sendBuilds();
   }
 
@@ -311,6 +319,19 @@ export class ProfileClient {
       if (was) this.serverHas[body] = was;
       else delete this.serverHas[body];
     }
+  }
+
+  /** How hard to play from the next level on. */
+  setDifficulty(difficulty: Difficulty): void {
+    if (difficulty === this.profile.difficulty) return;
+    this.difficultyWaiting = difficulty;
+    this.replace({ ...this.profile, difficulty });
+    this.sendWaitingDifficulty();
+  }
+
+  /** It goes on waiting until the server says it back. If this never arrives, it's sent again after the next hello. */
+  private sendWaitingDifficulty(): void {
+    if (this.difficultyWaiting && this.greeted) this.connection.send({ t: 'setDifficulty', difficulty: this.difficultyWaiting });
   }
 
   openChest(chestId: string): void {

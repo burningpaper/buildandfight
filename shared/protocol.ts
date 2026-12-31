@@ -5,6 +5,7 @@
  */
 import { parseFightRecord, type FightRecord } from './fightRecord.ts';
 import type { Build } from './build.ts';
+import { isDifficulty, type Difficulty } from './difficulty.ts';
 import { isLevelId, type LevelId } from './level/levels.ts';
 import type { PrizeId } from './parts.ts';
 import { isWeaponId, type PieceId, type WeaponId } from './pieces.ts';
@@ -63,6 +64,8 @@ export interface RoomMember {
   place: Place;
   /** The level they're in, when out driving. */
   level: LevelId | null;
+  /** Their own. The room is played at the easiest among them. */
+  difficulty: Difficulty;
   /** Levels they've finished: with mine, they decide which levels are open. */
   finishedLevels: LevelId[];
   build: Build;
@@ -82,6 +85,8 @@ export interface RoomState {
   smashedRocks: string[];
   /** Whose device runs the robots, in each level someone is in. */
   runners: Partial<Record<LevelId, ProfileId>>;
+  /** How hard each level someone is in is being played: settled when it starts, or starts again, and not in between. */
+  difficulties: Partial<Record<LevelId, Difficulty>>;
   /** The latest level picked on the map; everyone on the map goes there. */
   pick: LevelPick | null;
 }
@@ -91,6 +96,7 @@ export interface PlayerCard {
   id: ProfileId;
   name: string;
   colour: string;
+  difficulty: Difficulty;
   build: Build;
   /** On another device, now. */
   playing: boolean;
@@ -104,8 +110,10 @@ export type ClientMessage =
   /** This device's player has gone back to the start: somebody else may play them. */
   | { t: 'goodbye' }
   | { t: 'listPlayers'; device?: string }
-  | { t: 'newPlayer'; name: string; colour: string }
-  | { t: 'rename'; profile: ProfileId; name: string; colour?: string }
+  | { t: 'newPlayer'; name: string; colour: string; difficulty?: Difficulty }
+  | { t: 'rename'; profile: ProfileId; name: string; colour?: string; difficulty?: Difficulty }
+  /** For whoever is playing on this device. */
+  | { t: 'setDifficulty'; difficulty: Difficulty }
   /** Their save is kept as a copy on the computer. */
   | { t: 'deletePlayer'; profile: ProfileId }
   /** Everything found goes, for these players. The names stay. */
@@ -179,6 +187,8 @@ const isGame = (v: unknown): v is number | undefined => v === undefined || Numbe
 /** Which game a message belongs to, left out if it didn't say. */
 const ofGame = (startedAt: number | undefined) => (startedAt === undefined ? {} : { startedAt });
 
+const isMaybeDifficulty = (v: unknown): v is Difficulty | undefined => v === undefined || isDifficulty(v);
+
 const isMaybe = (v: unknown) => v === undefined || typeof v === 'boolean';
 
 const isMaybePower = (v: unknown) => v === undefined || (isFiniteNumber(v) && v > 0 && v <= 1);
@@ -245,11 +255,14 @@ export function parseClient(text: string): ClientMessage | null {
     case 'listPlayers':
       return m.device === undefined ? { t: 'listPlayers' } : isShortString(m.device, 64) ? { t: 'listPlayers', device: m.device } : null;
     case 'newPlayer':
-      return isShortString(m.name, 64) && m.name.trim() !== '' && isFavourite(m.colour) ? { t: 'newPlayer', name: m.name, colour: m.colour } : null;
+      if (!isShortString(m.name, 64) || m.name.trim() === '' || !isFavourite(m.colour) || !isMaybeDifficulty(m.difficulty)) return null;
+      return { t: 'newPlayer', name: m.name, colour: m.colour, ...(m.difficulty && { difficulty: m.difficulty }) };
     case 'rename':
-      if (!isProfileId(m.profile) || !isShortString(m.name, 64)) return null;
-      if (m.colour === undefined) return { t: 'rename', profile: m.profile, name: m.name };
-      return isFavourite(m.colour) ? { t: 'rename', profile: m.profile, name: m.name, colour: m.colour } : null;
+      if (!isProfileId(m.profile) || !isShortString(m.name, 64) || !isMaybeDifficulty(m.difficulty)) return null;
+      if (m.colour !== undefined && !isFavourite(m.colour)) return null;
+      return { t: 'rename', profile: m.profile, name: m.name, ...(m.colour && { colour: m.colour }), ...(m.difficulty && { difficulty: m.difficulty }) };
+    case 'setDifficulty':
+      return isDifficulty(m.difficulty) ? { t: 'setDifficulty', difficulty: m.difficulty } : null;
     case 'deletePlayer':
       return isProfileId(m.profile) ? { t: 'deletePlayer', profile: m.profile } : null;
     case 'startOver': {

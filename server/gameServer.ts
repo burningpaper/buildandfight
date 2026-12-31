@@ -158,6 +158,12 @@ export class GameServer {
         await this.rooms.onMessage(session, { t: 'build', build: saved.build });
         return;
       }
+      case 'setDifficulty': {
+        const profile = await this.profiles.update(id, (p) => ({ ...p, difficulty: message.difficulty }));
+        this.sendToProfile(id, { t: 'profile', profile });
+        this.rooms.onProfileChanged(profile);
+        return;
+      }
       case 'openChest':
         await this.openChest(session, id, message);
         return;
@@ -207,7 +213,7 @@ export class GameServer {
       const name = cleanName(message.name, '');
       if (players.length >= MAX_PLAYERS) return refuse('full');
       if (players.some((p) => sameName(p.name, name))) return refuse('taken');
-      const { id } = await this.profiles.create(name, message.colour);
+      const { id } = await this.profiles.create(name, message.colour, message.difficulty);
       send(session, { t: 'playerSaved', profile: id });
     } else {
       const { profile: id } = message;
@@ -219,7 +225,7 @@ export class GameServer {
       } else {
         const name = cleanName(message.name, id);
         if (players.some((p) => p.id !== id && sameName(p.name, name))) return refuse('taken');
-        const profile = await this.profiles.update(id, (p) => ({ ...p, name, colour: message.colour ?? p.colour }));
+        const profile = await this.profiles.update(id, (p) => ({ ...p, name, colour: message.colour ?? p.colour, difficulty: message.difficulty ?? p.difficulty }));
         this.sendToProfile(id, { t: 'profile', profile });
         this.rooms.onProfileChanged(profile);
         send(session, { t: 'playerSaved', profile: id });
@@ -340,7 +346,7 @@ export class GameServer {
 
   private async playersMessage({ device }: Session): Promise<ServerMessage> {
     const players = await this.profiles.list();
-    return { t: 'players', players: players.map(({ id, name, colour, build }) => ({ id, name, colour, build, playing: this.isPlayedElsewhere(id, device) })) };
+    return { t: 'players', players: players.map(({ id, name, colour, difficulty, build }) => ({ id, name, colour, difficulty, build, playing: this.isPlayedElsewhere(id, device) })) };
   }
 
   /** The same profile can be open on more than one screen; keep them all in step. */

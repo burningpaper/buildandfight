@@ -24,6 +24,7 @@
 }
 
 .map__buttons {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -396,9 +397,25 @@
     padding-top: calc(var(--safe-top) + 6px);
     padding-bottom: calc(var(--safe-bottom) + 2px);
   }
-  .map__sub,
+  .map:not(.is-together) .map__sub,
   .stop__note {
     display: none;
+  }
+  /* Together, who makes it easier goes beside the title: there's no room under it. */
+  .map__words {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  .map__title {
+    flex: none;
+  }
+  .map__sub {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
   }
   .stop {
     margin-bottom: 18px;

@@ -17,6 +17,7 @@
 import { randomBytes } from 'node:crypto';
 import { access, copyFile, mkdir, open, readFile, readdir, rename as renameFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { NEW_PLAYERS_DIFFICULTY, type Difficulty } from '../shared/difficulty.ts';
 import { FIRST_PLAYERS, defaultProfile, isProfileId, sanitiseProfile, startedOver, type Profile, type ProfileId } from '../shared/profile.ts';
 
 const BEFORE_NAMES = 'before-named-players';
@@ -84,9 +85,9 @@ export class ProfileStore {
   }
 
   /** Someone new, with an id nobody has had. */
-  async create(name: string, colour: string): Promise<Profile> {
+  async create(name: string, colour: string, difficulty: Difficulty = NEW_PLAYERS_DIFFICULTY): Promise<Profile> {
     const id = `p${randomBytes(5).toString('hex')}`;
-    return this.update(id, (p) => ({ ...p, name, colour }));
+    return this.update(id, (p) => ({ ...p, name, colour, difficulty }));
   }
 
   /** Off the list. The save is renamed, never thrown away. */

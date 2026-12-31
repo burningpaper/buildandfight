@@ -11,6 +11,7 @@ import './styles/found.css';
 import './styles/boss-win.css';
 import './styles/together.css';
 import './styles/map.css';
+import './styles/difficulty.css';
 import { normaliseRoomCode } from '../../shared/roomCode.ts';
 import type { BossKind } from '../../shared/sim/boss/index.ts';
 import { App } from './app.ts';

@@ -21,6 +21,8 @@ After changing anything, or downloading a newer version, stop it (Ctrl+C), run `
 
 Everybody who plays has a name. Pick yours from the list on the start screen, or choose "New player" at the bottom of it. The pencil beside the list changes a name or a favourite colour, or deletes a player. There can be twenty players, and any three of them can be in a game together. One player can only play on one device at a time.
 
+Every player also picks how hard the robots are: Easy, Medium or Hard. The button on the map changes it, and the next level you start uses it. Nothing you've found is lost, and the prizes are the same on all three. In a game together, everybody plays at the easiest setting among them. Friends make it harder, not easier: the robots are tougher and hit harder for each player who joins. All the numbers are in `shared/sim/strength.ts`.
+
 Everything the players have won is in `data/`, one small file each. The first three are `p1.json`, `p2.json` and `p3.json`; everyone since has a longer, random name, and the player's own name is inside. They aren't in git, so **copy that folder somewhere safe now and then**. The server also keeps a spare copy of each beside it, made each time it starts (`p1.json.bak`). To go back to one, stop the game, rename `p1.json.bak` to `p1.json`, and start again. Do it before the next restart, because every start replaces the spare copy.
 
 Three more kinds of copy are never replaced:

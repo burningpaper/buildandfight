@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { LevelData } from '../../shared/level/types.ts';
+import { STRENGTH } from '../../shared/sim/strength.ts';
 import { ExploreRun, WRECK_SECONDS } from '../../shared/sim/exploreRun.ts';
 import {
   BOINGO,
@@ -112,11 +113,12 @@ describe('who a robot goes for', () => {
   });
 
   it('a Boingo that lands on both of us hurts both', () => {
+    const landing = BOINGO.damage * STRENGTH.hard[1].damage;
     const friend = friendAt(0.5);
     const run = together(level([{ kind: 'boingo', x: 5 }]), friend);
     const hurt = wait(run, 3).filter((e) => e.type === 'hurt');
-    expect(hurt.some((e) => e.amount === BOINGO.damage)).toBe(true);
-    expect(friend.hurts).toContain(BOINGO.damage);
+    expect(hurt.some((e) => e.amount === landing)).toBe(true);
+    expect(friend.hurts).toContain(landing);
   });
 
   it('bullets and rockets hit whoever is in the way', () => {

@@ -14,6 +14,7 @@
  * and they attack more often.
  */
 import type { ForPlayers } from '../howMany.ts';
+import { STRENGTH } from '../strength.ts';
 
 export type RobotKind = 'zipbug' | 'buzzbolt' | 'boingo' | 'rumbleball' | 'blockhead' | 'snapjaw';
 
@@ -101,8 +102,8 @@ export const LEAP = {
 export const GIVE_UP_DISTANCE = 40;
 /** A helicopter's skids higher than this count as flying: a hop off the ground doesn't. */
 export const FLYING_ABOVE_M = 0.5;
-/** Robots have this many times the health, for one, two and three players in the level: more guns, a fight as hard. */
-export const TOGETHER_HEALTH: ForPlayers = [1, 1.6, 2.6];
+/** Robots have this many times the health on Hard, for one, two and three players in the level: more guns, a harder fight still. */
+export const TOGETHER_HEALTH: ForPlayers = [STRENGTH.hard[0].health, STRENGTH.hard[1].health, STRENGTH.hard[2].health];
 /** A robot turns to another player only when they're this much closer, so it doesn't dither, metres. */
 export const SWITCH_TARGET_M = 4;
 /** Extra room, beyond its danger range, between a robot and any checkpoint. */

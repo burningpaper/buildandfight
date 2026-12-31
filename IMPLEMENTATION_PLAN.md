@@ -285,6 +285,40 @@ Status: Complete
 
 ---
 
+# Milestone 29: Easy, Medium, Hard (approved 2026-12-31)
+
+Hard is the game as it is in Version 113. Medium is one step easier and Easy is two. Prizes, chests and levels are the same on all three.
+
+More players always means a harder game, for each of them. The nine steps, hardest first (the family's order):
+
+1. Hard: three players, two, alone
+2. Medium: three players, two, alone
+3. Easy: three players, two, alone
+
+So even Medium with three is easier than Hard alone. "Hard alone" is Version 113.
+
+## Stage 122: Three strengths
+Goal: One table holds every difference: how many robots, how hard they hit, how often they attack, how much health they have, and the same for both bosses. Starting numbers: Medium has about a quarter fewer robots, hitting about a quarter less hard. Easy has about half as many, hitting about half as hard, with longer between attacks. Every fence keeps at least two robots, and Snapjaw stays at the gate.
+Success Criteria: Hard plays exactly as before, step for step. Fewer robots means the same ones are missing on every device. Every fence still opens, and no robot belongs to a fence it isn't at.
+Status: Complete
+
+## Stage 123: Choosing it
+Goal: Each player picks theirs, and it's saved with their name. It shows at the start and on the map, and can be changed between levels at any time without losing anything. Today's players stay on Hard; new ones start on Medium.
+Success Criteria: Works by touch, keyboard and screen reader on every screen size. Old saves load. A change counts from the next level started, never in the middle of a fight.
+Status: Complete
+
+## Stage 124: Together
+Goal: A shared game is played at the easiest level among its players, and says so. Someone joining or leaving changes it from the next level started.
+Success Criteria: The nine steps come out in that order when measured, in wrecks for each player (five of them send everyone back to the start, so that is what a player feels). Every device in a level has the same robots, including after a reconnect or when another device takes over running them.
+Status: Complete
+
+## Stage 125: All together
+Goal: Tune Medium and Easy with test drivers in the starter car and the kids' own vehicles. Fight notes record the difficulty.
+Success Criteria: Wrecks and damage drop clearly from Hard to Medium to Easy, in every level and for both bosses. Even on Easy, nobody finishes a level by rushing past the fences. All unit and browser tests pass. A release note says what's new.
+Status: Complete
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Three household profiles, Player 1 (orange), Player 2 (blue) and, since Stage 98, Player 3 (green), pickable from any device. A room refuses the same profile twice.
@@ -316,4 +350,5 @@ Status: Complete
 27. **Every tap fires (2026-12-30).** Taps never wait for the gun. Full-strength taps would have let 8 to 10 levels of 11 be rushed and the rocket launcher beat Clankosaurus in 12 seconds, so a shot is as strong as its gun has recharged. The new guns gain the most from tapping (1.2 times holding).
 28. **Big Grudge (2026-12-30).** A side stop without a number, opened by Deep Sea or Giant's Playroom. A little easier than Clankosaurus, and he stays hurt when lives run out. Everyone in the fight wins monster wheels, once. A car stood on its nose now turns back over by itself, in every level.
 29. **Named players (2026-12-30).** Progress belongs to a named person, picked from a list, and three can play together. A player already playing on another device can't be picked. Each has a favourite colour; a clash gives the second to join a spare one for that game. No passwords. Saves stay as files on the Mac: a database only if the game goes on the internet. What is already mixed together in the old saves stays together.
-30. **One vehicle, one set of parts (2026-12-31).** The car, helicopter and walker don't share parts or paint any more: a change to one never touches the others. This replaces "paint follows the player to every body" in 17. A walker found after this starts with the parts everybody has.
+30. **Easy, Medium, Hard (2026-12-31).** Nine steps, hardest first: Hard with three, two, alone; then Medium the same; then Easy. So more players is harder for each of them, which it wasn't before. Hard alone is Version 113. Saves from before are Hard, new players Medium. Together, a level is played at the easiest of their settings.
+31. **One vehicle, one set of parts (2026-12-31).** The car, helicopter and walker don't share parts or paint any more: a change to one never touches the others. This replaces "paint follows the player to every body" in 17. A walker found after this starts with the parts everybody has.

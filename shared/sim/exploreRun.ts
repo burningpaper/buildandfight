@@ -7,6 +7,7 @@
  * effects and messages for the other players.
  */
 import { Vec2, type World } from 'planck';
+import type { Difficulty } from '../difficulty.ts';
 import type { Build } from '../build.ts';
 import { VINE, Vines, type VineEvent } from './vines.ts';
 import { sameStorey } from '../level/tower.ts';
@@ -40,6 +41,7 @@ import { Health, MAX_HEALTH } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
 import { ANTI_AIR, FLYING_ABOVE_M, RobotSquad, type Attack, type Box, type Prey, type RobotEvent } from './robots/index.ts';
 import { createPhysicsWorld, footingBelow, groundBelow, stepWorld } from './physicsWorld.ts';
+import { thinned } from '../level/thinned.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
 
 /** How firmly a robot's claws hold the car in place (1/s). */
@@ -210,12 +212,14 @@ export class ExploreRun {
   /** A magnet has hold of the wagon it's riding. */
   private gripsTrain = false;
   private respawns = 0;
+  /** The level, with only the robots that turn up on this difficulty. */
+  readonly data: LevelData;
   /** Extra things to shoot at, for tests. */
   practiceTargets: Target[] = [];
 
   constructor(
     build: Build,
-    readonly data: LevelData,
+    level: LevelData,
     usual: Tuning,
     private readonly owner: string,
     startCheckpoint = 0,
@@ -223,7 +227,11 @@ export class ExploreRun {
     openedCaches: readonly string[] = [],
     /** The share of the boss's health an earlier go at it left. */
     bossLeft = 1,
+    /** How strong the robots and the boss are, and how many robots there are. */
+    readonly difficulty: Difficulty = 'hard',
   ) {
+    const data = thinned(level, difficulty);
+    this.data = data;
     this.openedChests = new Set(openedChests);
     this.openedCaches = new Set(openedCaches);
     const tuning = tuningFor(usual, data);
@@ -241,9 +249,9 @@ export class ExploreRun {
     this.sea = new Sea(data.sea);
     this.wreckingBalls = new WreckingBalls(data.wreckingBalls);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
-    this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower, data.lava);
+    this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower, data.lava, difficulty);
     this.fences = new Fences(this.world, this.robots.robots, data.fights, data.tower);
-    this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn(), bossLeft) : null;
+    this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn(), bossLeft, difficulty) : null;
     this.hazards = new Hazards(this.world, data.hazards);
     this.marbles = new Marbles(this.world, data.marbleRuns);
     this.gusts = new Gusts(data.gusts);

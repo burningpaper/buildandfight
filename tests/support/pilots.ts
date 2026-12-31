@@ -138,3 +138,11 @@ export const flyingBrawler = (height: number) => (run: ExploreRun): RunControls 
  * wrecks, and this long.
  */
 export const FENCED = { wrecks: 16, seconds: 900 };
+/**
+ * The most each of a team may be wrecked, in starter vehicles on Hard. That is
+ * the weakest vehicle on the hardest steps there are, and it's harder with
+ * friends on purpose (Stage 122), but it can always be done.
+ */
+export const TEAM_WRECKS = 24;
+/** A team with a walker in it: on the skyscraper's ledges it can't get out of the way, and comes to 26. */
+export const walkerTeamWrecks = (level: string): number => (level === 'skyscraper-site' ? 28 : TEAM_WRECKS);

@@ -8,7 +8,7 @@
  * so circles stay round (see space.ts).
  */
 import { Container, Graphics } from 'pixi.js';
-import { fullShield, type BossState } from '../../../shared/sim/boss/index.ts';
+import { fullShield, type BossSpec, type BossState } from '../../../shared/sim/boss/index.ts';
 import { drawStars, drawWave } from './bossGlows.ts';
 import type { BossLook, BossScene, Pen } from './bossLook.ts';
 import { drawMarks } from './bossMarks.ts';
@@ -58,10 +58,10 @@ export class BossView {
 
   update(boss: BossScene, dt: number): void {
     this.clock += dt;
-    const { state } = boss;
+    const { spec, state } = boss;
     this.look.puppet.root.visible = !this.broken;
     this.marks.clear();
-    if (!this.broken && state.phase !== 'defeated') this.updateBoss(state, dt);
+    if (!this.broken && state.phase !== 'defeated') this.updateBoss(spec, state, dt);
     const pen = this.pen(this.effects.clear());
     if (state.phase !== 'defeated') this.look.drawOver(pen, boss);
     if (state.wave) drawWave(pen, state.wave, this.look.spec);
@@ -70,9 +70,9 @@ export class BossView {
     this.puffs.draw(this.effects, dt);
   }
 
-  private updateBoss(state: BossState, dt: number): void {
+  private updateBoss(spec: BossSpec, state: BossState, dt: number): void {
     const { look } = this;
-    look.puppet.update(state, fullShield(state, look.spec), dt, this.clock, this.calm);
+    look.puppet.update(state, fullShield(state, spec), dt, this.clock, this.calm);
     const pen = this.pen(this.marks);
     look.drawBehind?.(pen, state);
     drawMarks(pen, state, look.spec);

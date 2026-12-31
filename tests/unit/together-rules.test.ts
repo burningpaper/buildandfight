@@ -10,7 +10,7 @@ import { parseResume } from '../../client/src/net/resume.ts';
 
 function partner(changes: Partial<RoomMember> = {}): RoomMember {
   const p = defaultProfile('p2');
-  return { profile: 'p2', name: 'Sam', colour: p.colour, ready: false, connected: true, place: 'garage', level: null, finishedLevels: [], build: p.build, ...changes };
+  return { profile: 'p2', name: 'Sam', colour: p.colour, difficulty: 'hard', ready: false, connected: true, place: 'garage', level: null, finishedLevels: [], build: p.build, ...changes };
 }
 
 const mine = ownedParts(defaultProfile('p1'));

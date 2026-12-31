@@ -11,7 +11,8 @@
  * Everything here is deterministic, drops included, so tests can rely on it.
  */
 import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
-import { forPlayers } from '../howMany.ts';
+import type { Difficulty } from '../../difficulty.ts';
+import { strengthOf, type Strength } from '../strength.ts';
 import type { Target } from '../turrets.ts';
 import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
 import { sameStorey, type LevelTower } from '../../level/tower.ts';
@@ -34,7 +35,6 @@ import {
   SNAPJAW,
   CHECKPOINT_MARGIN,
   GIVE_UP_DISTANCE,
-  TOGETHER_HEALTH,
   timerOnWaking,
   type RobotKind,
 } from './kinds.ts';
@@ -116,6 +116,8 @@ export class RobotSquad {
   private readonly hiding = new Hiding();
   /** Hunting: seconds until another robot may attack, or bite. */
   private readonly quietFor = { attack: 0, bite: 0 };
+  /** For as many players as are in the level now. */
+  private strength: Strength = strengthOf('hard', 1);
   /** Rockets' ids start with this: different on each device, so no two share an id. */
   rocketName = 'rocket';
   /** False when another device runs the robots, and this squad only shows what it says (Stage 18). */
@@ -136,6 +138,7 @@ export class RobotSquad {
     private readonly tower?: LevelTower,
     /** No robot chases anybody through this. */
     lava?: readonly LevelLava[],
+    private readonly difficulty: Difficulty = 'hard',
   ) {
     this.robots = placements.map((p) => this.place(p));
     this.packs = new Packs(fights, this.robots, world, tower, lava);
@@ -219,9 +222,11 @@ export class RobotSquad {
     this.events = this.calledIn;
     this.calledIn = [];
     if (cars.length === 0) return this.events;
-    const preys = this.hunting ? cars.map(hitHarder) : cars;
+    this.strength = strengthOf(this.difficulty, cars.length);
+    const times = this.strength.damage * (this.hunting ? FIGHTING.damageTimes : 1);
+    const preys = times === 1 ? cars : cars.map((car) => hitHarder(car, times));
     if (!this.leading) return this.followStep(dt, preys);
-    this.toughenFor(preys.length);
+    this.toughen();
     this.packs.wakeTogether(preys, (robot) => this.wake(robot));
     this.quietFor.attack -= dt;
     this.quietFor.bite -= dt;
@@ -260,8 +265,8 @@ export class RobotSquad {
       prey: preys[0]!,
       fences: { left: -Infinity, right: Infinity },
       hunting: this.hunting,
-      mayAttack: () => this.takeTurn('attack', FIGHTING.secondsBetweenAttacks),
-      mayBite: () => this.takeTurn('bite', FIGHTING.secondsBetweenBites),
+      mayAttack: () => this.takeTurn('attack', FIGHTING.secondsBetweenAttacks * this.strength.pause),
+      mayBite: () => this.mayBite(),
       world: this.world,
       preys,
       hangTime: 1 / Math.sqrt(this.gravityShare),
@@ -325,14 +330,18 @@ export class RobotSquad {
     return true;
   }
 
+  private mayBite(): boolean {
+    return this.takeTurn('bite', FIGHTING.secondsBetweenBites * this.strength.pause);
+  }
+
   private usualHealth(kind: RobotKind): number {
     return ROBOTS[kind].health * (kind === 'blockhead' && this.hunting ? FIGHTING.blockheadHealthTimes : 1);
   }
 
   /** Robots are tougher the more players are in the level. Joining or leaving keeps each one's share of health. */
-  private toughenFor(players: number): void {
+  private toughen(): void {
     for (const robot of this.living()) {
-      const full = this.usualHealth(robot.kind) * forPlayers(TOGETHER_HEALTH, players);
+      const full = this.usualHealth(robot.kind) * this.strength.health;
       if (Math.abs(robot.maxHealth - full) < 0.01) continue;
       const share = robot.health / robot.maxHealth;
       robot.maxHealth = full;
@@ -511,7 +520,7 @@ export class RobotSquad {
       // Hunters would lean on a car held up at a fence, so a dizzy one is harmless, and they take turns.
       if (this.hunting && robot.state === 'stunned') continue;
       const prey = preys.find((p) => p.alive() && overlaps(carBox(p), this.shape(robot)));
-      if (!prey || !this.takeTurn('bite', FIGHTING.secondsBetweenBites)) continue;
+      if (!prey || !this.mayBite()) continue;
       robot.touchRearm = RAM.rearm;
       const from = { x: robot.x, y: robot.y + robot.lift + ROBOTS[robot.kind].centreHeight };
       prey.hurt({ amount: RAM.damage, from, shieldBlocks: false });
@@ -630,8 +639,8 @@ export class RobotSquad {
 }
 
 /** The same car, but everything the robots do to it hurts more. */
-function hitHarder(prey: Prey): Prey {
-  return { ...prey, hurt: (attack) => prey.hurt({ ...attack, amount: attack.amount * FIGHTING.damageTimes }) };
+function hitHarder(prey: Prey, times: number): Prey {
+  return { ...prey, hurt: (attack) => prey.hurt({ ...attack, amount: attack.amount * times }) };
 }
 
 /** Keeps a robot from chasing, or leaping, through a shut fence. */

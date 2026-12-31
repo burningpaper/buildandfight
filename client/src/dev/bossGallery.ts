@@ -88,7 +88,7 @@ export async function showBossGallery(app: Application, ui: HTMLElement, kind: B
     world.addChild(holder);
     const full = posed(spec, state);
     const corePoint = { x: full.facing * spec.core.ahead, y: full.y + spec.core.up - (full.openFor > 0 ? spec.slump : 0) };
-    return () => view.update({ state: full, lumps, angry: full.health <= full.maxHealth / 2, corePoint }, app.ticker.deltaMS / 1000);
+    return () => view.update({ spec, state: full, lumps, angry: full.health <= full.maxHealth / 2, corePoint }, app.ticker.deltaMS / 1000);
   });
   const title = document.createElement('h1');
   title.textContent = poses.map((p) => p.name).join(' · ');

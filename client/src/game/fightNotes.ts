@@ -1,4 +1,5 @@
 /** Keeps count of each fight at a fence, and hands over a record when it ends (shared/fightRecord.ts). */
+import type { Difficulty } from '../../../shared/difficulty.ts';
 import type { FightRecord } from '../../../shared/fightRecord.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
@@ -15,6 +16,7 @@ export class FightNotes {
 
   constructor(
     private readonly level: LevelId,
+    private readonly difficulty: Difficulty,
     private readonly together: () => boolean,
     private readonly tell: (record: FightRecord) => void,
   ) {}
@@ -40,6 +42,6 @@ export class FightNotes {
     if (!tally) return;
     this.going.delete(fence);
     const { seconds, wrecks, damage } = tally;
-    this.tell({ level: this.level, fence, won, seconds: Math.round(seconds * 10) / 10, wrecks, damage: Math.round(damage), together: this.together() });
+    this.tell({ level: this.level, fence, won, seconds: Math.round(seconds * 10) / 10, wrecks, damage: Math.round(damage), together: this.together(), difficulty: this.difficulty });
   }
 }

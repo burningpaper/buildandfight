@@ -5,20 +5,36 @@
  * level open for any player is open for all, and whoever taps a stop
  * first takes everyone on the map there.
  */
+import { DIFFICULTY_WORDS, easiest, type Difficulty } from '../../../shared/difficulty.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import { levelData } from '../../../shared/level/registry.ts';
 import type { LevelPick, RoomMember } from '../../../shared/protocol.ts';
 import { openLevels } from '../../../shared/rules/levels.ts';
 import type { MapView } from '../screens/mapScreen.ts';
+import { listNames } from './friends.ts';
 
-export function mapView(mine: readonly LevelId[], friends: readonly RoomMember[]): MapView {
+export function mapView(mine: readonly LevelId[], friends: readonly RoomMember[], difficulty: Difficulty): MapView {
   return {
     open: openLevels([mine, ...friends.map((friend) => friend.finishedLevels)]),
     finished: new Set(mine),
     friends: friends
       .filter((friend) => friend.connected)
       .map(({ name, colour, place, level }) => ({ name, colour, level: place === 'level' ? level : null })),
+    difficulty,
+    playedAt: playedAt(difficulty, friends),
   };
+}
+
+/** Together: how hard the next level is, and because of whom. Null alone, where it's simply your own. */
+export function playedAt(mine: Difficulty, friends: readonly RoomMember[]): string | null {
+  if (friends.length === 0) return null;
+  const everyone = [{ name: 'you', difficulty: mine }, ...friends];
+  const difficulty = easiest(everyone.map((player) => player.difficulty));
+  const { name } = DIFFICULTY_WORDS[difficulty];
+  const because = everyone.filter((player) => player.difficulty === difficulty);
+  if (because.length === everyone.length) return `You're ${everyone.length === 2 ? 'both' : 'all'} playing on ${name}`;
+  const are = because.length > 1 || mine === difficulty;
+  return `Playing on ${name}, because ${listNames(because.map((player) => player.name))} ${are ? 'are' : 'is'}`;
 }
 
 /**

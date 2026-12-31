@@ -5,6 +5,7 @@ import { CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import type { LevelData } from '../../shared/level/types.ts';
 import { isRobotNews, isRobotsUpdate } from '../../shared/robotMessages.ts';
 import { BOSS, CORE_ID, POUNCE, SHIELD_ID, SPIT, STOMP, SWEEP, WARNING, type BossAttack } from '../../shared/sim/boss/index.ts';
+import { STRENGTH } from '../../shared/sim/strength.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
 import { dodger, stander } from '../support/bossPilots.ts';
 import { Pair, type Device } from '../support/pair.ts';
@@ -81,7 +82,7 @@ describe('one Clankosaurus on two devices', () => {
     pair.play(3);
     const hurts = pair.two.saw('hurt');
     expect(hurts).toHaveLength(1);
-    expect(hurts[0]).toMatchObject({ amount: damage });
+    expect(hurts[0]).toMatchObject({ amount: damage * STRENGTH.hard[1].bossDamage });
     expect(pair.one.saw('hurt')).toHaveLength(0);
   });
 

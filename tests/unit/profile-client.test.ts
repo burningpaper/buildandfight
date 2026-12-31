@@ -4,6 +4,7 @@ import { Connection } from '../../client/src/net/connection.ts';
 import { ProfileClient } from '../../client/src/net/profileClient.ts';
 import { RoomClient } from '../../client/src/net/roomClient.ts';
 import type { Build } from '../../shared/build.ts';
+import type { Difficulty } from '../../shared/difficulty.ts';
 import { defaultProfile } from '../../shared/profile.ts';
 import { buildFor, firstBuild, withBuild } from '../../shared/rules/builds.ts';
 import { fit } from '../../shared/rules/build.ts';
@@ -94,8 +95,8 @@ describe('a build', () => {
   });
 
   it('goes after rejoining the room, or the other player would not hear of it', () => {
-    const me = { profile: 'p1', name: 'A', colour: '#fff', build: saved.build, connected: true, ready: false, place: 'garage', level: null, finishedLevels: [] } as const;
-    FakeSocket.newest.says({ t: 'room', you: 'p1', now: 0, room: { code: 'KQXF', host: 'p1', members: [{ ...me, finishedLevels: [] }], smashedRocks: [], pick: null, runners: {} } });
+    const me = { profile: 'p1', name: 'A', colour: '#fff', build: saved.build, connected: true, difficulty: 'hard', ready: false, place: 'garage', level: null, finishedLevels: [] } as const;
+    FakeSocket.newest.says({ t: 'room', you: 'p1', now: 0, room: { code: 'KQXF', host: 'p1', members: [{ ...me, finishedLevels: [] }], smashedRocks: [], pick: null, runners: {}, difficulties: {} } });
     expect(room.code).toBe('KQXF');
     FakeSocket.newest.drop();
     player.saveBuild(mine);
@@ -132,6 +133,63 @@ describe('a build', () => {
     vi.advanceTimersByTime(500);
     FakeSocket.newest.open();
     expect(buildsSent()).toEqual([]);
+  });
+});
+
+describe('a difficulty', () => {
+  const sent = () => FakeSocket.newest.sent.filter((m) => m.t === 'setDifficulty').map((m) => m.difficulty);
+  const serverHas = (difficulty: Difficulty, extra: object = {}) => FakeSocket.newest.says({ t: 'profile', profile: { ...saved, difficulty, ...extra } });
+
+  it('changes here at once, and is sent', () => {
+    const heard = vi.fn();
+    player.onChange(heard);
+    player.setDifficulty('easy');
+    expect(player.profile.difficulty).toBe('easy');
+    expect(heard).toHaveBeenCalledOnce();
+    expect(sent()).toEqual(['easy']);
+  });
+
+  it('that is the same as before says nothing', () => {
+    player.setDifficulty(saved.difficulty);
+    expect(sent()).toEqual([]);
+  });
+
+  it("doesn't jump back while the answers to quick changes come in", () => {
+    player.setDifficulty('easy');
+    player.setDifficulty('hard');
+    serverHas('easy');
+    expect(player.profile.difficulty).toBe('hard');
+    serverHas('hard');
+    // Settled: later news from the server wins again.
+    serverHas('medium');
+    expect(player.profile.difficulty).toBe('medium');
+    expect(sent()).toEqual(['easy', 'hard']);
+  });
+
+  it('changed while the connection is down is kept, and sent once when it comes back', () => {
+    FakeSocket.newest.drop();
+    player.setDifficulty('easy');
+    reconnect();
+    expect(player.profile.difficulty).toBe('easy');
+    expect(sent()).toEqual(['easy']);
+  });
+
+  it('that never arrived is sent again after the next hello', () => {
+    player.setDifficulty('easy');
+    FakeSocket.newest.drop();
+    reconnect();
+    expect(player.profile.difficulty).toBe('easy');
+    expect(sent()).toEqual(['easy']);
+  });
+
+  it('waiting to be sent is forgotten if the whole game was started again', () => {
+    FakeSocket.newest.drop();
+    player.setDifficulty('easy');
+    vi.advanceTimersByTime(500);
+    FakeSocket.newest.open();
+    serverHas('hard', { startedAt: 5000 });
+    expect(player.profile.difficulty).toBe('hard');
+    expect(sent()).toEqual([]);
   });
 });
 
