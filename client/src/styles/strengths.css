@@ -1,0 +1,259 @@
+/*
+ * Which robots a weapon is good against, on its tile in the garage, and which
+ * robots a level has, in the box the map opens.
+ */
+.group-picture {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.strength__arrow {
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+}
+
+.strength--strong {
+  color: #7ff0dc;
+}
+
+.strength--weak {
+  color: #ffb3b9;
+}
+
+.strength--same {
+  color: var(--text-soft);
+}
+
+/* ---- "Who's waiting?" ---- */
+
+.confirm.line-up {
+  width: min(620px, 94vw);
+  max-width: none;
+  max-height: 100%;
+}
+
+.line-up__level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.line-up__step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+}
+
+.line-up__step svg {
+  width: 28px;
+  height: 28px;
+}
+
+.line-up__where {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.line-up__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--navy-900);
+  font-size: 21px;
+}
+
+/* As tall for a level with few robots as for one with many, so the arrows stay under the finger. */
+.line-up__who {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-height: 252px;
+}
+
+.line-up__groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line-up__group {
+  flex: 0 0 calc(50% - 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-s);
+  background: var(--navy-800);
+}
+
+.line-up__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.line-up__name b {
+  margin-left: auto;
+  font-family: var(--font-title);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.line-up__robots {
+  display: flex;
+  justify-content: space-around;
+  gap: 6px;
+}
+
+.line-up__robot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-soft);
+}
+
+.line-up__robot img {
+  width: 62px;
+  height: 50px;
+  object-fit: contain;
+}
+
+.line-up__boss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  text-align: left;
+  text-wrap: balance;
+}
+
+.line-up__boss img {
+  flex: none;
+  width: 104px;
+  height: 84px;
+  object-fit: contain;
+}
+
+.line-up__aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.line-up .confirm__buttons {
+  margin-top: 18px;
+}
+
+.line-up__done {
+  min-width: 160px;
+}
+
+/* A phone on its side: the title gives up its row to the level, and the groups stand side by side. */
+@media (max-height: 500px) {
+  .confirm.line-up {
+    width: min(780px, 96vw);
+    padding: 12px 16px;
+  }
+  .line-up .confirm__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .line-up__level {
+    margin: 0 0 10px;
+  }
+  .line-up__step {
+    width: 48px;
+    height: 48px;
+  }
+  .line-up__where {
+    font-size: 22px;
+  }
+  .line-up__number {
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+  }
+  .line-up__who {
+    gap: 8px;
+    min-height: 116px;
+  }
+  .line-up__groups {
+    gap: 8px;
+  }
+  .line-up__group {
+    flex-basis: calc(25% - 6px);
+    padding: 8px 10px;
+  }
+  .line-up__name {
+    gap: 5px;
+    font-size: 15px;
+  }
+  .line-up__name b {
+    font-size: 19px;
+  }
+  .line-up__robots {
+    gap: 2px;
+  }
+  .line-up__robot {
+    font-size: 13px;
+  }
+  .line-up__robot img {
+    width: 46px;
+    height: 40px;
+  }
+  .line-up__boss {
+    font-size: 16px;
+  }
+  .line-up__boss img {
+    width: 70px;
+    height: 54px;
+  }
+  .line-up .confirm__buttons {
+    margin-top: 10px;
+  }
+}

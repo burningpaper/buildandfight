@@ -191,10 +191,10 @@ export class LevelBuilder {
   }
 
   /** A cache on a ledge beside the road. The ledge's foot is on the road at `footX`, and you drive back up it. */
-  cacheOnLedge(id: string, piece: LevelCache['piece'], footX: number): this {
+  cacheOnLedge(id: string, footX: number): this {
     const { ledge, cache } = ledgeAt(`${id}-ledge`, [footX, this.heightAt(footX)]);
     this.ledgeList.push(ledge);
-    return this.cache({ id, piece, x: cache[0], y: cache[1] });
+    return this.cache({ id, x: cache[0], y: cache[1] });
   }
 
   /** A flag at `x`, on the road unless given a height (a flag on an arch, say). */

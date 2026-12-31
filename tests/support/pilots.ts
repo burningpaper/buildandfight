@@ -86,7 +86,13 @@ const stepsPlayed = new WeakMap<ExploreRun, number>();
  * while it shoots, and goes on when they're beaten. If the fence is still
  * shut and nobody has come, it goes back and looks for whoever is left.
  */
-export function fighter(run: ExploreRun): RunControls {
+export const fighter = (run: ExploreRun): RunControls => fightFrom(run, FIGHT_FROM_M, 5);
+
+/** The same, with something that only reaches `reachM`: it stays that close. */
+export const closeFighter = (reachM: number) => (run: ExploreRun): RunControls => fightFrom(run, reachM - 2, 1);
+
+/** It backs off nearer than `from`, and comes closer `slack` further out than that. */
+function fightFrom(run: ExploreRun, from: number, slack: number): RunControls {
   const { x, y } = run.car.pose();
   const here = (thing: { y: number }) => sameStorey(run.data.tower, y, thing.y);
   // Nobody stands off for ever: now and then it just drives on.
@@ -105,8 +111,8 @@ export function fighter(run: ExploreRun): RunControls {
     const towards = closest.x > x ? { right: true } : { left: true };
     // Backed up against the fence is no place to be: get out past them.
     if (cornered(run)) return { ...base, left: true };
-    if (apart < FIGHT_FROM_M - 1) return { ...base, ...away };
-    return apart > FIGHT_FROM_M + 5 ? { ...base, ...towards } : base;
+    if (apart < from - 1) return { ...base, ...away };
+    return apart > from + slack ? { ...base, ...towards } : base;
   }
   const fence = run.fences.fences.find((f) => !f.open && here(f.fight));
   if (fence && fence.started && fence.fight.x > x) {
@@ -117,7 +123,9 @@ export function fighter(run: ExploreRun): RunControls {
 }
 
 /** The same, in a helicopter: it fights from just off the ground. */
-export const flyingFighter = (run: ExploreRun): RunControls => ({ ...fighter(run), ...fly(climbs(run, LOW_M)) });
+export const flyingFighter = (run: ExploreRun): RunControls => flying(fighter)(run);
+/** Any of these fighters, in a helicopter. */
+export const flying = (fights: (run: ExploreRun) => RunControls) => (run: ExploreRun): RunControls => ({ ...fights(run), ...fly(climbs(run, LOW_M)) });
 
 /** The players' own vehicles after they won the saw, as saved on 2026-12-29. */
 export const P1_SAW_CAR: Build = {

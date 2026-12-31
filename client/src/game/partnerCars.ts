@@ -7,8 +7,10 @@ import { Container } from 'pixi.js';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import { LIVES } from '../../../shared/sim/exploreRun.ts';
+import type { SillyId } from '../../../shared/sim/silly/index.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import type { Camera } from '../render/camera.ts';
+import type { Tether } from '../render/sillyGun.ts';
 import type { FriendHealth } from '../ui/healthPanel.ts';
 import { arrowPoints, nameTags } from '../ui/partnerArrow.ts';
 import { PartnerCar } from './partnerCar.ts';
@@ -67,6 +69,17 @@ export class PartnerCars {
       const at = place && top && tag ? { x: place.x, y: -(place.y + TAG_ABOVE_M) + (tag.y - top.y) * metresPerPixel } : null;
       car.tag.show(at, metresPerPixel);
     });
+  }
+
+  /** One of them fired a silly weapon from here: the nearest one of its kind moves. */
+  fired(kind: SillyId, from: { x: number; y: number }): void {
+    const near = [...this.cars.values()].map((car) => car.gunNear(kind, from)).filter((gun) => gun !== null);
+    near.sort((a, b) => a.away - b.away)[0]?.gun.fire();
+  }
+
+  /** Where their plungers' ropes and gloves' springs are fixed. */
+  tethers(): Tether[] {
+    return [...this.cars.values()].flatMap((car) => car.tethers());
   }
 
   /** Every friend's health and lives, as their devices last told us. */

@@ -64,6 +64,8 @@ function buildWhisperingWoods() {
   // ------------------------------------------------ the long bridge to the treehouse
   const third = meadow(b, { length: 38, humps: 1, humpWidth: 16, humpHeight: 0.5 });
   b.flag('to-the-treehouse', third.start + 12);
+  // Where the log ends up, once it has.
+  b.cacheOnLedge('foot-of-the-log-hill', third.start + 9);
   b.robot('buzzbolt', third.start + 26);
   bridges.push(bridge(b, { id: 'treehouse-bridge', width: 24, rise: 0.5 }));
   const grove = meadow(b, { length: 84, humps: 1, humpWidth: 34, humpHeight: 0.4 });
@@ -102,7 +104,7 @@ function buildWhisperingWoods() {
   const glade = meadow(b, { length: 42, humps: 2, humpWidth: 18, humpHeight: 0.7 });
   b.flag('glade', glade.start + 12);
   b.vine(glade.start + 24);
-  b.cacheOnLedge('over-the-glade', 'laser-2', glade.start + 21);
+  b.cacheOnLedge('over-the-glade', glade.start + 21);
   mushrooms(b, [glade.start + 18, 1.4], [glade.start + 30, 0.8], [glade.start + 38, 1]);
   const bumps = bumpy(b);
   b.robot('buzzbolt', bumps.start + 6).robot('boingo', bumps.start + 14, 0.5);
@@ -156,6 +158,7 @@ function buildWhisperingWoods() {
 
   // ------------------------------------------------ Snapjaw and the gate
   const last = gateRun(b, { length: 60, flag: 'before-the-boss' });
+  b.cacheOnLedge('last-clearing', last.start + 17.6);
   b.robot('snapjaw', last.start + 48.5, 0, 'snapjaw-gate');
   mushrooms(b, [last.start + 25, 1.2]);
 

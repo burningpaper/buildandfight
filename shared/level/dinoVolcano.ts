@@ -65,6 +65,7 @@ function buildDinoVolcano() {
   b.fight('stone-fence', second.start + 7, second.start + 54);
   b.lavaBomb(second.start + 28);
   b.flag('crumbling-stones', second.start + 63);
+  b.cacheOnLedge('over-the-first-lava', second.start + 72.5);
   cross({
     id: 'crumbling',
     stones: [
@@ -127,6 +128,7 @@ function buildDinoVolcano() {
   b.fight('valley-fence', landing.start + 9, landing.start + 54);
   b.lavaBomb(landing.start + 28).lavaBomb(landing.start + 46);
   b.flag('six-in-a-row', landing.start + 63);
+  b.cacheOnLedge('valley-shelf', landing.start + 72.8);
 
   // ------------------------------------------------ six in a row, every one of them crumbling
   const falling = (step: number) => ({ gap: 2.5, width: 9, step, crumbles: true });
@@ -180,6 +182,7 @@ function buildDinoVolcano() {
 
   // ------------------------------------------------ Snapjaw and the gate
   const last = gateRun(b, { length: 60, flag: 'before-the-boss' });
+  b.cacheOnLedge('last-plateau-shelf', last.start + 20.7);
   b.robot('snapjaw', last.start + 48.5, 0, 'snapjaw-gate');
 
   return { level: b.build(), places: { crossings, great, tallest, hollows: [firstHollow, deepHollow] } };

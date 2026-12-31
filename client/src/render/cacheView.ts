@@ -1,5 +1,5 @@
 /**
- * The hidden caches and the ledges some of them stand on. Purple, with a pale
+ * The purple chests (caches) and the ledges some of them stand on. Purple, with a pale
  * blue light, so nobody takes one for a chest; a ledge is made of the same
  * stuff, so from the road it says "something's up there".
  */

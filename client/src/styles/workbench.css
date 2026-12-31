@@ -1,6 +1,6 @@
 /*
- * The workbench: both weapons side by side on an iPad, each with its pieces
- * above and below it. On a phone each weapon is a row, and the rows scroll.
+ * The workbench: every weapon in a list on the left, and the chosen one large
+ * on the right with its pieces. The list scrolls when it doesn't fit.
  */
 .bench-backdrop {
   position: absolute;
@@ -68,155 +68,310 @@
   padding: 0;
 }
 
-.bench__weapons {
+.bench__body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 18px;
 }
 
-/* ---------------------------------------------------------- one weapon */
+/* ---------------------------------------------------------- the list */
+
+.bench__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(118px, 1fr);
+  gap: 10px;
+  min-height: 0;
+  /* Room for the chosen card's ring, and the star on its corner. */
+  padding: 6px;
+  margin: -6px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
 
 .bench-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 6px;
+  min-width: 0;
   min-height: 0;
-  padding: 18px 18px 22px;
-  border: 4px solid transparent;
-  border-radius: 24px;
+  padding: 10px 12px;
+  border: 3px solid transparent;
+  border-radius: 18px;
   background: #1a2348;
-  transition: border-color 250ms;
+  cursor: pointer;
+  transition:
+    background 160ms,
+    border-color 160ms,
+    transform 160ms var(--ease-out);
 }
 
-.bench-card.is-ready {
-  border-color: var(--yellow);
+.bench-card:hover {
+  background: #222d5a;
 }
 
-.bench-card__head {
+.bench-card:active {
+  transform: scale(0.97);
+}
+
+.bench-card input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bench-card:has(input:checked) {
+  border-color: var(--text);
+  background: #2c3970;
+}
+
+.bench-card:has(input:focus-visible) {
+  outline: 4px solid var(--text);
+  outline-offset: 1px;
+}
+
+.bench-card__picture {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.bench-card__words {
+  flex: none;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .bench-card__name {
-  margin: 0;
-  font-family: var(--font-title);
-  font-weight: 400;
-  font-size: 26px;
-  line-height: 1.05;
+  font-size: 17px;
+  line-height: 1.1;
 }
 
 .bench-card__count {
-  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--text-soft);
-  font-size: 17px;
+  font-size: 15px;
+  line-height: 1.15;
+}
+
+.bench-card__count svg {
+  width: 15px;
+  height: 15px;
 }
 
 .bench-card.is-built .bench-card__count {
   color: var(--teal);
 }
 
-.bench-card__stage {
+.bench-card.is-ready .bench-card__count {
+  align-self: flex-start;
+  padding: 1px 9px;
+  border-radius: 10px;
+  background: var(--yellow);
+  color: var(--navy-900);
+}
+
+.bench-card__new {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: #6d3bc4;
+  color: #fff;
+  font-size: 13px;
+}
+
+/* The one being worked towards has a star on its corner. */
+.bench-card__star {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--navy-900);
+  pointer-events: none;
+}
+
+.bench-card__star svg {
+  display: block;
+}
+
+.bench-card.is-next .bench-card__star {
+  display: block;
+  animation: piece-in 420ms var(--ease-spring) both;
+}
+
+/* ---------------------------------------------------------- a weapon, filling with colour */
+
+/* As large as fits, and no larger: the colour has to start and stop at the picture's own edges. */
+.bench-weapon {
   position: relative;
-  flex: 1;
-  min-height: 0;
-  display: grid;
+  display: block;
+  width: min(100cqw, 100cqh * var(--shape));
+  aspect-ratio: var(--shape);
 }
 
-.bench-card__weapon,
-.bench-card__pieces {
-  grid-area: 1 / 1;
-  min-width: 0;
-  min-height: 0;
-}
-
-.bench-card__weapon {
-  position: relative;
-  place-self: center;
-  width: min(78%, 330px);
-  aspect-ratio: 196 / 82;
-}
-
-.bench-card__shape,
-.bench-card__colour {
+.bench-weapon img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
 }
 
 /* The weapon to come: a dark shape with a pale edge... */
-.bench-card__shape {
+.bench-weapon__dark {
   filter: brightness(0) invert(0.07) sepia(1) hue-rotate(195deg) saturate(3) drop-shadow(1.5px 0 0 #7383c9) drop-shadow(-1.5px 0 0 #7383c9) drop-shadow(0 1.5px 0 #7383c9) drop-shadow(0 -1.5px 0 #7383c9);
 }
 
 /* ...which the real one fills, from the back to the muzzle, a share for each piece. */
-.bench-card__colour {
+.bench-weapon__colour {
   clip-path: inset(-10% calc(100% - var(--filled)) -10% 0);
   transition: clip-path 700ms var(--ease-out);
 }
 
-.bench-card.is-built .bench-card__shape {
+.is-built .bench-weapon__dark {
   opacity: 0;
 }
 
-.bench-card__pieces {
+/* ---------------------------------------------------------- the one shown large */
+
+.bench-show {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 20px 24px;
+  border-radius: 24px;
+  background: #1a2348;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+.bench-show__head {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.bench-show__name {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.05;
+}
+
+.bench-show__count {
+  color: var(--text-soft);
+  font-size: 17px;
+}
+
+.bench-show.is-built .bench-show__count {
+  color: var(--teal);
+}
+
+.bench-show__does {
+  grid-column: span 2;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.bench-show__picture {
+  position: relative;
+  flex: 1 0 110px;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.bench-show__pieces {
+  flex: none;
+  display: flex;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: 1fr minmax(120px, 0.95fr) 1fr;
 }
 
 .bench-piece {
-  grid-row: 1;
-  grid-column: span 3;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 0;
+  gap: 6px;
   text-align: center;
 }
 
-.bench-piece:nth-child(n + 3) {
-  grid-row: 3;
+.bench-piece__picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 88px;
+  aspect-ratio: 1;
+  border: 3px solid #6d3bc4;
+  border-radius: 16px;
+  background: #2c2560;
 }
 
-/* Five: three above, two below. */
-.bench-piece:first-child:nth-last-child(5),
-.bench-piece:first-child:nth-last-child(5) ~ :nth-child(-n + 3) {
-  grid-row: 1;
-  grid-column: span 2;
-}
-
-.bench-piece img {
-  flex: 0 1 auto;
-  min-height: 0;
-  width: 76px;
-  height: 76px;
+.bench-piece__picture img {
+  width: 82%;
+  height: 82%;
   object-fit: contain;
 }
 
-.bench-piece__words {
-  flex: none;
-  font-size: 17px;
-  line-height: 1.12;
+.bench-piece__mark {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
 }
 
 .bench-piece__name {
-  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.12;
 }
 
 .bench-piece.is-missing {
   color: var(--text-soft);
+}
+
+.bench-piece.is-missing .bench-piece__picture {
+  border: 3px dashed #56649f;
+  background: transparent;
+}
+
+.bench-piece.is-missing .bench-piece__mark {
+  background: #56649f;
 }
 
 .bench-piece.is-missing img {
@@ -224,41 +379,45 @@
   opacity: 0.8;
 }
 
-.bench-piece__look {
-  display: block;
-  font-size: 15px;
-}
-
-.bench-piece.is-new img {
+.bench-piece.is-new .bench-piece__picture {
   animation: piece-in 620ms 240ms var(--ease-spring) both;
 }
 
-.bench-card__button {
-  align-self: center;
-  min-width: 260px;
-  min-height: 62px;
-  font-size: 26px;
+.bench-show__button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 60px;
+  font-size: 24px;
 }
 
-.bench-card.is-collecting .bench-card__button,
-.bench-card.is-building .bench-card__button {
+.bench-show__button svg {
+  width: 26px;
+  height: 26px;
+  color: var(--yellow);
+}
+
+.bench-show__button[aria-disabled='true'] {
   background: var(--navy-track);
-  color: var(--text-soft);
+  color: var(--text);
   box-shadow: 0 6px 0 rgba(5, 8, 22, 0.4);
   cursor: default;
 }
 
-.bench-card.is-ready:not(.is-building) .bench-card__button {
+.bench-show.is-ready:not(.is-building) .bench-show__button {
   animation: bench-glow 1.8s ease-in-out infinite;
 }
 
 /* ---------------------------------------------------------- it's built */
 
-.bench-card__rays {
+.bench-show__rays {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 120%;
+  width: 100%;
   aspect-ratio: 1;
   pointer-events: none;
   transform: translate(-50%, -50%);
@@ -267,15 +426,15 @@
   opacity: 0;
 }
 
-.bench-card.is-celebrating .bench-card__rays {
+.bench-show.is-celebrating .bench-show__rays {
   animation: bench-flash 1500ms ease-out both;
 }
 
-.bench-card.is-celebrating .bench-card__colour {
+.bench-show.is-celebrating .bench-weapon {
   animation: bench-built 900ms 180ms var(--ease-spring) both;
 }
 
-.bench-card.is-celebrating .bench-piece img {
+.bench-show.is-celebrating .bench-piece__picture {
   animation: bench-lend 700ms var(--ease-out);
 }
 
@@ -408,10 +567,6 @@
     padding-top: calc(14px + var(--safe-top));
     padding-bottom: calc(14px + var(--safe-bottom));
   }
-  .bench-piece img {
-    width: 66px;
-    height: 66px;
-  }
 }
 
 @media (max-height: 500px) {
@@ -422,7 +577,7 @@
     max-width: none;
     max-height: none;
     gap: 6px;
-    padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(12px + var(--safe-left));
     border-radius: 0;
   }
   .bench__head {
@@ -443,77 +598,75 @@
     height: 44px;
     min-height: 44px;
   }
-  .bench__weapons {
-    display: flex;
-    flex-direction: column;
+  .bench__body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 10px;
+  }
+  /* Two and a half rows show, so it's plain there are more. */
+  .bench__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 112px;
     gap: 8px;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    touch-action: pan-y;
   }
   .bench-card {
-    flex: 1 0 134px;
-    display: grid;
-    grid-template-columns: 148px minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 7px 12px;
-    padding: 8px 10px 12px;
-    border-width: 3px;
-    border-radius: 16px;
-  }
-  .bench-card__head {
-    grid-area: 1 / 1;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
+    gap: 4px;
+    padding: 7px 9px;
+    border-radius: 14px;
   }
   .bench-card__name {
-    font-size: 17px;
+    font-size: 15px;
   }
   .bench-card__count {
     font-size: 13px;
   }
-  /* The weapon and its pieces go their own ways: one under the name, the others in a row beside it. */
-  .bench-card__stage {
-    display: contents;
+  .bench-card__star {
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
   }
-  .bench-card__weapon {
-    grid-area: 2 / 1;
-    width: auto;
-    height: 100%;
-    max-width: 100%;
-    max-height: 90px;
+  .bench-show {
+    gap: 8px;
+    padding: 8px 12px 12px;
+    border-radius: 16px;
   }
-  .bench-card__pieces {
-    grid-area: 1 / 2 / 4 / 2;
-    display: flex;
-    gap: 6px;
+  .bench-show__name {
+    font-size: 20px;
   }
-  .bench-piece {
-    flex: 1 1 0;
-    min-width: 0;
-    justify-content: center;
-  }
-  .bench-piece img {
-    width: 52px;
-    height: 52px;
-  }
-  .bench-piece__words {
-    min-height: 2.3em;
+  .bench-show__count,
+  .bench-show__does {
     font-size: 14px;
   }
-  .bench-piece__look {
+  .bench-show__picture {
+    flex-basis: 62px;
+  }
+  .bench-piece {
+    gap: 3px;
+  }
+  .bench-piece__picture {
+    max-width: 52px;
+    border-width: 2px;
+    border-radius: 11px;
+  }
+  .bench-piece.is-missing .bench-piece__picture {
+    border-width: 2px;
+  }
+  .bench-piece__mark {
+    width: 19px;
+    height: 19px;
+    padding: 3px;
+    font-size: 12px;
+  }
+  .bench-piece__name {
     font-size: 13px;
   }
-  .bench-card__button {
-    grid-area: 3 / 1;
-    align-self: end;
-    width: 100%;
-    min-width: 0;
+  .bench-show__button {
     min-height: 44px;
-    padding: 0 8px;
-    font-size: 17px;
+    font-size: 19px;
     box-shadow: 0 4px 0 var(--yellow-shadow);
+  }
+  .bench-show__button[aria-disabled='true'] {
+    box-shadow: 0 4px 0 rgba(5, 8, 22, 0.4);
   }
   /* Just the hammer, with its news on the corner: any wider and it would reach across the vehicle. */
   .garage__bench {
@@ -537,16 +690,6 @@
   }
 }
 
-/* A zoomed-in phone shows one weapon at a time. The pieces are there to count. */
-@media (max-height: 280px) {
-  .bench-card {
-    flex-basis: 146px;
-  }
-  .bench-card__count {
-    display: none;
-  }
-}
-
 /* The smallest phones: the roller and the hammer side by side, under "Start again". */
 @media (max-height: 500px) and (max-width: 760px) {
   .garage__tools {
@@ -564,15 +707,17 @@
 @media (prefers-reduced-motion: reduce) {
   .bench-backdrop,
   .bench,
-  .bench-piece.is-new img,
+  .bench-card.is-next .bench-card__star,
+  .bench-piece.is-new .bench-piece__picture,
   .garage__bench.has-news .garage__bench-news,
-  .bench-card.is-ready:not(.is-building) .bench-card__button,
-  .bench-card.is-celebrating .bench-card__rays,
-  .bench-card.is-celebrating .bench-card__colour,
-  .bench-card.is-celebrating .bench-piece img {
+  .bench-show.is-ready:not(.is-building) .bench-show__button,
+  .bench-show.is-celebrating .bench-show__rays,
+  .bench-show.is-celebrating .bench-weapon,
+  .bench-show.is-celebrating .bench-piece__picture {
     animation: none;
   }
-  .bench-card__colour {
+  .bench-card,
+  .bench-weapon__colour {
     transition: none;
   }
 }

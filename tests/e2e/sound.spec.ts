@@ -2,6 +2,7 @@ import { pickLevel } from './map.ts';
 import { startingBuild } from './pretendPlayer.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { choosePlayer } from './devices.ts';
+import { SOUND_NAMES } from '../../client/src/audio/recipes.ts';
 
 /** Counts the sounds that really start, in the browser's own audio. */
 async function countSounds(page: Page): Promise<() => Promise<number>> {
@@ -54,11 +55,11 @@ test('the listening page plays every sound, from the very first tap', async ({ p
   const started = await countSounds(page);
   await page.goto('/?gallery=sounds');
   const cards = page.locator('[data-sound]');
-  await expect(cards).toHaveCount(21);
+  await expect(cards).toHaveCount(SOUND_NAMES.length);
   await cards.first().click();
   await expect.poll(started).toBe(1);
-  for (let i = 1; i < 21; i++) await cards.nth(i).click();
-  await expect.poll(started).toBe(21);
+  for (let i = 1; i < SOUND_NAMES.length; i++) await cards.nth(i).click();
+  await expect.poll(started).toBe(SOUND_NAMES.length);
   await page.getByRole('button', { name: 'Play a fight' }).click();
   await expect.poll(started, { timeout: 12_000 }).toBeGreaterThan(40);
 });

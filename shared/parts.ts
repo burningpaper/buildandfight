@@ -6,6 +6,7 @@
 
 export const PART_IDS = [
   'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball', 'magnet', 'propeller', 'grab', 'laser', 'launcher', 'monster',
+  'banana', 'pie', 'snowman', 'plunger', 'bubble', 'punch', 'slime', 'boombox', 'quack', 'popcorn',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -48,6 +49,16 @@ export const PARTS: Record<PartId, PartDef> = {
   laser: { id: 'laser', name: 'Laser cannon', massKg: 15, source: 'built', does: 'A beam that never misses, and goes through every robot in line' },
   launcher: { id: 'launcher', name: 'Rocket launcher', massKg: 22, source: 'built', does: 'Slow rockets with a big blast. Keep your distance' },
   monster: { id: 'monster', name: 'Monster wheel', massKg: 24, source: 'boss', does: 'Huge and heavy. It squashes Zipbugs and logs flat' },
+  banana: { id: 'banana', name: 'Banana Boomerang', massKg: 12, source: 'built', does: 'Hits on the way out, then again on the way back' },
+  pie: { id: 'pie', name: 'Pie Thrower', massKg: 16, source: 'built', does: "Splat! A robot with cream in its eyes can't aim" },
+  snowman: { id: 'snowman', name: 'Snowman Maker', massKg: 18, source: 'built', does: 'Turns robots into snowmen until they melt' },
+  plunger: { id: 'plunger', name: 'Plunger Launcher', massKg: 16, source: 'built', does: 'Thwop! Sticks to robots and drags them to you' },
+  bubble: { id: 'bubble', name: 'Bubble Blaster', massKg: 14, source: 'built', does: 'Traps small robots in bubbles, and slows big ones' },
+  punch: { id: 'punch', name: 'Big Punch', massKg: 22, source: 'built', does: 'Boing! Knocks robots flying' },
+  slime: { id: 'slime', name: 'Slime Squirter', massKg: 18, source: 'built', does: 'Covers robots in goo, so they go slow and sticky' },
+  boombox: { id: 'boombox', name: 'Boom Box', massKg: 20, source: 'built', does: "Plays so loud that robots near you can't stop dancing" },
+  quack: { id: 'quack', name: 'Quack Mines', massKg: 14, source: 'built', does: 'Drops rubber ducks. Quack... quack... BOOM!' },
+  popcorn: { id: 'popcorn', name: 'Popcorn Popper', massKg: 16, source: 'built', does: 'Sprays hot popcorn everywhere. Best close up' },
 };
 
 /**
@@ -74,24 +85,28 @@ export const ROTOR_MASS_KG = 20;
 /** The walking robot's two legs, which come with its body. */
 export const LEGS_MASS_KG = 30;
 
-/** What fires when you hold Fire. Each goes wherever a cannon does. */
-export const GUNS = ['cannon', 'laser', 'launcher'] as const satisfies readonly PartId[];
+/** The guns that go on top, wherever a cannon does. */
+const TOP_GUNS = ['cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn'] as const satisfies readonly PartId[];
+export const NOSE_GUNS = ['punch', 'slime'] as const satisfies readonly PartId[];
+export const BACK_GUNS = ['quack'] as const satisfies readonly PartId[];
+/** What fires when you hold Fire: the weapons. A vehicle takes two kinds at most (rules/build.ts). */
+export const GUNS = [...TOP_GUNS, ...NOSE_GUNS, ...BACK_GUNS] as const;
 export type GunId = (typeof GUNS)[number];
 
 export function isGun(part: PartId | undefined): part is GunId {
   return part !== undefined && (GUNS as readonly PartId[]).includes(part);
 }
 
-const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', ...GUNS, 'wing', 'propeller'];
+const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', ...TOP_GUNS, 'wing', 'propeller'];
 
 /** Which parts each mount accepts. Springs ride on axles in their own slot. */
 export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   rearDeck: TOP_PARTS,
   middle: TOP_PARTS,
   bonnet: TOP_PARTS,
-  cabinRoof: ['engine', ...GUNS, 'wing', 'propeller'],
-  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab'],
-  back: ['booster'],
+  cabinRoof: ['engine', ...TOP_GUNS, 'wing', 'propeller'],
+  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab', ...NOSE_GUNS],
+  back: ['booster', ...BACK_GUNS],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
   // The top of a helicopter's mast. A car has none (see `canFit`).

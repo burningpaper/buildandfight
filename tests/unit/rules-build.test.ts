@@ -5,11 +5,13 @@ import {
   BuildRuleError,
   canLeaveGarage,
   fit,
+  isThirdKind,
   mountsFor,
   remove,
   sanitiseBuild,
   switchBody,
   tapMount,
+  weaponKinds,
 } from '../../shared/rules/build.ts';
 import { damageAfterParts } from '../../shared/rules/damage.ts';
 import { buildStats, totalMassKg } from '../../shared/rules/stats.ts';
@@ -20,14 +22,14 @@ const buggy = (): Build => ({
   springs: {},
 });
 
-/** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels and Milestone 24's two weapons, written out independently of shared/parts.ts. */
+/** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels Milestone 24's two weapons and Milestone 31's ten, written out independently of shared/parts.ts. */
 const SPEC_TABLE: Record<MountId, PartId[]> = {
-  rearDeck: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
-  middle: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
-  bonnet: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
-  cabinRoof: ['engine', 'cannon', 'laser', 'launcher', 'wing', 'propeller'],
-  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab'],
-  back: ['booster'],
+  rearDeck: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
+  middle: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
+  bonnet: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
+  cabinRoof: ['engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
+  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab', 'punch', 'slime'],
+  back: ['booster', 'quack'],
   rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
   frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
   // Only a helicopter has a mast, and these tests build a car.
@@ -122,6 +124,66 @@ describe('tapping mounts', () => {
   });
 });
 
+describe('two kinds of weapon at most', () => {
+  /** A cannon on the roof and a laser cannon on the bonnet, with an engine behind the cabin. */
+  const armed = (): Build => ({
+    parts: { rearDeck: 'engine', middle: 'cabin', bonnet: 'laser', cabinRoof: 'cannon', rearAxle: 'wheel', frontAxle: 'wheel' },
+    springs: {},
+  });
+
+  it('lets a third kind only take the place of one that is on', () => {
+    expect(isThirdKind('pie', armed())).toBe(true);
+    // The middle has the cabin on it, and covering that takes the cannon off the roof.
+    expect(mountsFor('pie', armed())).toEqual(['middle', 'bonnet', 'cabinRoof']);
+    expect(() => fit(armed(), 'pie', 'rearDeck')).toThrow(BuildRuleError);
+    expect(weaponKinds(fit(armed(), 'pie', 'middle'))).toEqual(['pie', 'laser']);
+    expect(weaponKinds(fit(armed(), 'pie', 'bonnet'))).toEqual(['pie', 'cannon']);
+  });
+
+  it("doesn't let one of a pair be swapped: the other one is still on", () => {
+    const pair: Build = { ...armed(), parts: { ...armed().parts, rearDeck: 'laser' } };
+    expect(mountsFor('pie', pair)).toEqual(['middle', 'cabinRoof']);
+    const roofTwin: Build = { ...armed(), parts: { ...armed().parts, rearDeck: 'cannon' } };
+    // Covering the cabin loses one cannon, but not the other.
+    expect(mountsFor('pie', roofTwin)).toEqual(['bonnet']);
+  });
+
+  it('counts the nose and the back too, where nothing may be free to swap', () => {
+    expect(mountsFor('punch', armed())).toEqual([]);
+    expect(mountsFor('quack', armed())).toEqual([]);
+    expect(mountsFor('slime', fit(remove(armed(), 'bonnet'), 'punch', 'nose'))).toEqual(['nose']);
+  });
+
+  it('takes any number of the two kinds that are on', () => {
+    expect(isThirdKind('laser', armed())).toBe(false);
+    expect(fit(armed(), 'laser', 'rearDeck').parts.rearDeck).toBe('laser');
+    expect(tapMount(armed(), 'laser', 'bonnet').parts.bonnet).toBeUndefined();
+  });
+
+  it.each(['drill', 'saw', 'grab'] as const)("doesn't count a %s", (part) => {
+    expect(isThirdKind(part, armed())).toBe(false);
+    expect(mountsFor(part, armed())).toEqual(['nose']);
+    expect(isThirdKind('pie', fit(remove(armed(), 'bonnet'), part, 'nose'))).toBe(false);
+  });
+
+  it.each(['helicopter', 'walker', 'car'] as const)('still holds as a %s', (body) => {
+    const next = switchBody(armed(), body);
+    expect(weaponKinds(next)).toEqual(['laser', 'cannon']);
+    expect(mountsFor('pie', next)).toEqual(['middle', 'bonnet', 'cabinRoof']);
+  });
+
+  it('never ends up with three, however parts are tapped on', () => {
+    const parts = ['cannon', 'cabin', 'laser', 'pie', 'punch', 'quack', 'engine', 'slime'] as const;
+    let build = buggy();
+    for (let i = 0; i < 400; i++) {
+      const part = parts[(i * 5 + (i >> 3)) % parts.length]!;
+      const mounts = mountsFor(part, build);
+      if (mounts.length > 0) build = tapMount(build, part, mounts[(i * 7) % mounts.length]!);
+      expect(weaponKinds(build).length).toBeLessThanOrEqual(2);
+    }
+  });
+});
+
 describe('leaving the garage', () => {
   it('is allowed with a cabin and two wheels', () => {
     expect(canLeaveGarage(buggy())).toEqual({ ok: true });
@@ -141,6 +203,34 @@ describe('leaving the garage', () => {
   it('points at the mounts that need filling', () => {
     const check = canLeaveGarage(remove(buggy(), 'rearAxle'));
     expect(check.ok === false && check.missing).toEqual([{ part: 'wheel', mounts: ['rearAxle'] }]);
+  });
+});
+
+describe('a saved vehicle with three kinds of weapon', () => {
+  const owned = new Set<PartId>([...STARTER_PARTS, 'laser', 'launcher', 'punch']);
+  const saved = { middle: 'cabin', cabinRoof: 'launcher', nose: 'punch', bonnet: 'cannon', rearDeck: 'laser', rearAxle: 'wheel' } as const;
+
+  it('keeps the two on the first mounts, whatever order they were saved in', () => {
+    const kept = { middle: 'cabin', bonnet: 'cannon', rearDeck: 'laser', rearAxle: 'wheel' };
+    expect(sanitiseBuild({ parts: saved }, owned).parts).toEqual(kept);
+    const backwards = Object.fromEntries(Object.entries(saved).reverse());
+    expect(sanitiseBuild({ parts: backwards }, owned).parts).toEqual(kept);
+  });
+
+  it('keeps every one of the kinds that stay, and settles after one go', () => {
+    const once = sanitiseBuild({ parts: { ...saved, nose: 'drill', bonnet: 'launcher', cabinRoof: 'laser', middle: 'cabin' } }, new Set([...owned, 'drill' as const]));
+    expect(once.parts).toMatchObject({ rearDeck: 'laser', bonnet: 'launcher', cabinRoof: 'laser', nose: 'drill' });
+    const messy = sanitiseBuild({ parts: saved }, owned);
+    expect(sanitiseBuild(messy, owned)).toEqual(messy);
+  });
+
+  it("doesn't count a weapon the player hasn't got", () => {
+    const without = new Set([...owned].filter((part) => part !== 'laser'));
+    expect(weaponKinds(sanitiseBuild({ parts: saved }, without))).toEqual(['cannon', 'launcher']);
+  });
+
+  it.each(['car', 'helicopter'] as const)('loses only the weapon, as a %s', (body) => {
+    expect(weaponKinds(sanitiseBuild({ body, parts: saved }, owned))).toEqual(['laser', 'cannon']);
   });
 });
 

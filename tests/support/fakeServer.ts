@@ -18,11 +18,12 @@ export async function tempDir(): Promise<string> {
   return mkdtemp(path.join(os.tmpdir(), 'build-and-fight-'));
 }
 
-export async function makeServer(dir?: string): Promise<{ server: GameServer; dir: string; device(): FakeDevice }> {
+/** `random` decides what's in the caches: always 0 is the first piece still missing of the weapon worked towards. */
+export async function makeServer(dir?: string, random: () => number = () => 0): Promise<{ server: GameServer; dir: string; device(): FakeDevice }> {
   const dataDir = dir ?? (await tempDir());
   const store = new ProfileStore(dataDir);
   await store.prepare();
-  const server = new GameServer(store);
+  const server = new GameServer(store, null, random);
   return {
     server,
     dir: dataDir,

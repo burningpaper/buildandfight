@@ -102,7 +102,7 @@ function buildDeepSea() {
   const chestX = hull.left + 13;
   b.chest({ id: 'sunken-ship', x: chestX, y: hull.y, part: 'propeller' });
   // On a shelf outside the ship's door, looking back the way you came.
-  b.cacheOnLedge('by-the-wreck', 'launcher-2', wreck.start + 16);
+  b.cacheOnLedge('by-the-wreck', wreck.start + 16);
   jelly(b, sea, wreck.start + 44, { low: 1.6, high: 7, colour: 'pale', start: 1 });
 
   // ------------------------------------------------ a current pushing back
@@ -133,6 +133,8 @@ function buildDeepSea() {
   ledgeUp(b, sea, 3, { blow: 3.5, rest: 2 });
   const step1 = seabed(b, 17);
   jelly(b, sea, step1.start + 7, { low: 1.5, high: 6, colour: 'purple', start: 3 });
+  // On the first step up. The bubbles carry you by it, so come back down for it.
+  b.cacheOnLedge('on-the-reef', step1.end - 0.4);
   ledgeUp(b, sea, 3.4, { blow: 3.5, rest: 2, start: 2.5 });
   const step2 = seabed(b, 17);
   jelly(b, sea, step2.start + 7, { low: 1.5, high: 6, colour: 'pink', start: 0.5 });
@@ -164,6 +166,8 @@ function buildDeepSea() {
   rock(b, sea, { width: 8, height: 3 });
   const gate = seabed(b, 48);
   b.flag('before-the-boss', gate.start + 6);
+  // Everyone floats off the rock and lands past it: it's tucked in behind them.
+  b.cache({ id: 'behind-the-last-rock', x: gate.start + 1.6, y: b.heightAt(gate.start + 1.6) });
   b.robot('snapjaw', gate.start + 36.5, 0, 'snapjaw-gate');
   b.finish(6);
 

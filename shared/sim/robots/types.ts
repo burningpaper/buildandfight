@@ -4,7 +4,10 @@
 import type { World } from 'planck';
 import type { Bullet } from './bullets.ts';
 import type { RobotKind } from './kinds.ts';
+import type { GunId } from '../../parts.ts';
+import type { Match } from '../../weaponStrengths.ts';
 import type { Rocket } from './rockets.ts';
+import type { TrickId } from './tricks.ts';
 
 /** Half the buggy's length, centre to bumper. */
 export const CAR_HALF_LENGTH = 1.55;
@@ -131,6 +134,12 @@ export interface Robot {
   heldDamage: number;
   /** Seconds a magnet still has hold of it (magnet.ts): it does nothing by itself. */
   gripped: number;
+  /** What a silly weapon has done to it (tricks.ts), for how many more seconds, and which way it's being moved. */
+  trick: TrickId | null;
+  trickTime: number;
+  trickWay: 1 | -1;
+  /** Seconds until another trick works on it. */
+  trickRest: number;
 }
 
 export interface Pickup {
@@ -145,7 +154,9 @@ export type RobotEvent =
   | { type: 'robotWoke'; id: string }
   | { type: 'robotWarning'; id: string; attack: RobotAttack }
   | { type: 'robotAttacked'; id: string; attack: RobotAttack; x: number; y: number; /** Who was grabbed. */ player?: string }
-  | { type: 'robotHurt'; id: string; health: number }
+  | { type: 'robotHurt'; id: string; health: number; /** The weapon was strong or weak against it. */ match?: Exclude<Match, null> }
+  /** A silly weapon's trick took. */
+  | { type: 'robotTricked'; id: string; trick: TrickId }
   | { type: 'robotBlocked'; id: string; x: number; y: number }
   | { type: 'robotStunned'; id: string }
   | { type: 'robotLetGo'; id: string }
@@ -185,8 +196,14 @@ export interface BrainContext {
 
 export type Brain = (robot: Robot, ctx: BrainContext) => void;
 
+/** Which weapon a hit came from, and whether it was strong enough to play its trick. */
+export interface HitBy {
+  weapon: GunId;
+  trick?: boolean;
+}
+
 /** A hit this device's car made, for the device that runs the robots. */
-export interface Claim {
+export interface Claim extends Partial<HitBy> {
   id: string;
   damage: number;
   shell: { vx: number; vy: number; x: number; y: number } | null;

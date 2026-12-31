@@ -3,26 +3,30 @@
  * Every player has their own collection; opening a chest only ever touches
  * the opener's collection, and opening it again gives nothing more.
  */
-import { cacheById, CACHES } from '../level/caches.ts';
+import { cacheById, cachesIn } from '../level/caches.ts';
 import { CHESTS, chestById } from '../level/chests.ts';
 import type { LevelId } from '../level/levels.ts';
 import { levelData } from '../level/registry.ts';
 import { BOSS_PRIZES, CHEST_PRIZES, STARTER_PARTS, type PrizeId } from '../parts.ts';
-import { hasEveryPiece, isPieceId, isWeaponId, type PieceId, type WeaponId } from '../pieces.ts';
+import { hasEveryPiece, isPieceId, isWeaponId, WEAPON_IDS, WEAPONS, type PieceId, type WeaponId } from '../pieces.ts';
 import { sanitiseFinished } from './levels.ts';
 
 export interface Collection {
   /** What this player has found in chests, won from a boss, or built: parts, and the walking robot's body. Starter parts are always owned. */
   foundParts: PrizeId[];
   openedChests: string[];
-  /** Weapon pieces found in caches. They stay here once the weapon is built: they say which caches are open. */
+  /** Weapon pieces found in caches. They stay here once the weapon is built, so no cache gives one again. */
   foundPieces: PieceId[];
+  /** Caches this player has opened since they last finished that level. Finishing it fills them again. */
+  openedCaches: string[];
+  /** The weapon picked at the workbench to work towards. Null until they pick (see `goalOf`). */
+  goal: WeaponId | null;
   /** Levels this player has finished: they decide which levels are open (rules/levels.ts). */
   finishedLevels: LevelId[];
 }
 
 export function emptyCollection(): Collection {
-  return { foundParts: [], openedChests: [], foundPieces: [], finishedLevels: [] };
+  return { foundParts: [], openedChests: [], foundPieces: [], openedCaches: [], goal: null, finishedLevels: [] };
 }
 
 export function ownedParts(collection: Collection): Set<PrizeId> {
@@ -60,22 +64,56 @@ export function winPrize(collection: Collection, level: LevelId): { won: PrizeId
   return { won: prize, collection: { ...collection, foundParts: [...collection.foundParts, prize] } };
 }
 
+/** How often a cache holds a piece of the weapon being worked towards, when it could hold another. */
+const GOAL_SHARE = 0.5;
+
+const missingPieces = ({ foundPieces }: Collection, weapon: WeaponId): PieceId[] => WEAPONS[weapon].filter((piece) => !foundPieces.includes(piece));
+
+const shareFound = (collection: Collection, weapon: WeaponId): number => 1 - missingPieces(collection, weapon).length / WEAPONS[weapon].length;
+
+/**
+ * The weapon this player is working towards: the one they picked, or the
+ * unfinished one they're closest to if they haven't, or have all of it. Null
+ * once there's nothing left to find.
+ */
+export function goalOf(collection: Collection): WeaponId | null {
+  const unfinished = WEAPON_IDS.filter((weapon) => !hasEveryPiece(collection.foundPieces, weapon));
+  if (collection.goal && unfinished.includes(collection.goal)) return collection.goal;
+  // A later one has to be further along to win, so a tie goes to the first.
+  return unfinished.reduce<WeaponId | null>((best, weapon) => (best && shareFound(collection, best) >= shareFound(collection, weapon) ? best : weapon), null);
+}
+
+/** What a cache holds for this player: a piece they don't have, or null once they have them all. `random` gives 0 up to 1. */
+export function pieceToFind(collection: Collection, random: () => number): PieceId | null {
+  const goal = goalOf(collection);
+  if (!goal) return null;
+  const forGoal = missingPieces(collection, goal);
+  const forOthers = WEAPON_IDS.filter((weapon) => weapon !== goal).flatMap((weapon) => missingPieces(collection, weapon));
+  const pieces = forOthers.length === 0 || random() < GOAL_SHARE ? forGoal : forOthers;
+  return pieces[Math.floor(random() * pieces.length)]!;
+}
+
 export type OpenCacheResult =
   | { kind: 'found'; piece: PieceId; collection: Collection }
+  /** They have every piece there is, so it mends their vehicle instead. */
+  | { kind: 'repaired'; collection: Collection }
   | { kind: 'alreadyOpen'; collection: Collection }
   | { kind: 'noSuchCache'; collection: Collection };
 
-/** Opens a cache for one player. A piece counts once. */
-export function openCache(collection: Collection, cacheId: string): OpenCacheResult {
-  const cache = cacheById(cacheId);
-  if (!cache) return { kind: 'noSuchCache', collection };
-  if (collection.foundPieces.includes(cache.piece)) return { kind: 'alreadyOpen', collection };
-  return { kind: 'found', piece: cache.piece, collection: { ...collection, foundPieces: [...collection.foundPieces, cache.piece] } };
+/** Opens a cache for one player. Until it fills again, it gives nothing more. */
+export function openCache(collection: Collection, cacheId: string, random: () => number): OpenCacheResult {
+  if (!cacheById(cacheId)) return { kind: 'noSuchCache', collection };
+  if (collection.openedCaches.includes(cacheId)) return { kind: 'alreadyOpen', collection };
+  const opened = { ...collection, openedCaches: [...collection.openedCaches, cacheId] };
+  const piece = pieceToFind(collection, random);
+  if (!piece) return { kind: 'repaired', collection: opened };
+  return { kind: 'found', piece, collection: { ...opened, foundPieces: [...collection.foundPieces, piece] } };
 }
 
-/** The caches this player has opened, for the level they're about to drive. */
-export function openedCaches(collection: Collection): string[] {
-  return CACHES.filter((cache) => collection.foundPieces.includes(cache.piece)).map((cache) => cache.id);
+/** Fills a level's caches again, for a player who has just finished it. Nothing else does. */
+export function refillCaches(collection: Collection, level: LevelId): Collection {
+  const here = cachesIn(level).map((cache) => cache.id);
+  return { ...collection, openedCaches: collection.openedCaches.filter((id) => !here.includes(id)) };
 }
 
 export function canBuild(collection: Collection, weapon: WeaponId): boolean {
@@ -88,10 +126,10 @@ export function buildWeapon(collection: Collection, weapon: WeaponId): { built: 
   return { built: true, collection: { ...collection, foundParts: [...collection.foundParts, weapon] } };
 }
 
-/** Cleans a collection read from disk or the network. Saves from before the caches have no pieces. */
+/** Cleans a collection read from disk or the network. Saves from before the caches have no pieces, and those from before they filled again have no goal and none open. */
 export function sanitiseCollection(input: unknown): Collection {
   if (!input || typeof input !== 'object') return emptyCollection();
-  const raw = input as { foundParts?: unknown; openedChests?: unknown; foundPieces?: unknown; finishedLevels?: unknown };
+  const raw = input as { foundParts?: unknown; openedChests?: unknown; foundPieces?: unknown; openedCaches?: unknown; goal?: unknown; finishedLevels?: unknown };
   const foundPieces = Array.isArray(raw.foundPieces) ? [...new Set(raw.foundPieces.filter(isPieceId))] : [];
   // A weapon counts only with every piece of it found.
   const canHave = (part: unknown): part is PrizeId => (isWeaponId(part) ? hasEveryPiece(foundPieces, part) : [...CHEST_PRIZES, ...BOSS_PRIZES].includes(part as PrizeId));
@@ -101,5 +139,7 @@ export function sanitiseCollection(input: unknown): Collection {
   const openedChests = Array.isArray(raw.openedChests)
     ? [...new Set(raw.openedChests.filter((c): c is string => typeof c === 'string' && CHESTS.some((k) => k.id === c)))]
     : [];
-  return { foundParts, openedChests, foundPieces, finishedLevels: sanitiseFinished(raw.finishedLevels) };
+  const openedCaches = Array.isArray(raw.openedCaches) ? [...new Set(raw.openedCaches.filter((id): id is string => typeof id === 'string' && cacheById(id) !== undefined))] : [];
+  const goal = isWeaponId(raw.goal) ? raw.goal : null;
+  return { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels: sanitiseFinished(raw.finishedLevels) };
 }

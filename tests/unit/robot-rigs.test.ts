@@ -27,7 +27,7 @@ function robot(kind: RobotKind, changes: Partial<Robot> = {}): Robot {
   return {
     id: kind, kind, x: 10, y: 2, lift: 0, health: 10, maxHealth: 10, target: null, state: 'awake', facing: -1, homeX: 10, homeY: 2,
     timer: 0, cooldown: 0, recoil: 0, open: 0, touchRearm: 0, fromX: 10, toX: 10, shots: 0, leapHeight: 0, leapHit: false,
-    leaping: false, hopping: false, holding: false, wiggles: 0, lastSteer: 0, heldDamage: 0, gripped: 0, ...changes,
+    leaping: false, hopping: false, holding: false, wiggles: 0, lastSteer: 0, heldDamage: 0, gripped: 0, trick: null, trickTime: 0, trickWay: 1, trickRest: 0, ...changes,
   };
 }
 

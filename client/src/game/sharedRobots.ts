@@ -52,7 +52,7 @@ export interface RobotLink {
 }
 
 const NEWS_EVENTS: ReadonlySet<string> = new Set<(RobotEvent | BossEvent)['type']>([
-  'robotWoke', 'robotWarning', 'robotAttacked', 'robotHurt', 'robotBlocked',
+  'robotWoke', 'robotWarning', 'robotAttacked', 'robotHurt', 'robotTricked', 'robotBlocked',
   'robotStunned', 'robotLetGo', 'robotDestroyed', 'pickupTaken', 'rocketExploded',
   'bossWarning', 'bossLanded', 'bossStomped', 'bossSpat', 'bossSwept', 'bossSnapped', 'bossFlamed', 'bossCrashed',
   'bossRoared', 'bossHurt', 'shieldBroke', 'shieldClosed', 'bossDefeated',
@@ -262,7 +262,7 @@ export class SharedRobots {
 
   private hearHit(hit: RobotHit): void {
     if (hit.level !== this.level || !this.running) return;
-    const events = this.run.takeHit(hit.id, hit.damage, hit.shell ?? undefined);
+    const events = this.run.takeHit(hit.id, hit.damage, hit.shell ?? undefined, hit.weapon && { weapon: hit.weapon, ...(hit.trick ? { trick: true } : {}) });
     this.news.events.push(...events.filter(isNews));
     this.show(events);
   }

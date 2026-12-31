@@ -60,6 +60,7 @@ function buildDustyDunes() {
   // ------------------------------------------------ soft dunes
   const soft = sand(b, { flat: 10, count: 3, width: 18, height: 1.5 });
   b.flag('soft-dunes', soft.start + 4);
+  b.cacheOnLedge('dune-lookout', soft.start + 14);
   b.robot('buzzbolt', soft.dunesStart + 26);
   b.swarm(soft.dunesStart + 31);
   b.robot('buzzbolt', soft.dunesStart + 40);
@@ -104,7 +105,7 @@ function buildDustyDunes() {
   b.fight('rolling-dunes-fence', rolling.start, rolling.dunesStart + 48);
   const restRock = rock(b, 16);
   b.flag('rolling-dunes', restRock.start + 8);
-  b.cacheOnLedge('desert-shelf', 'laser-3', restRock.start + 15);
+  b.cacheOnLedge('desert-shelf', restRock.start + 15);
 
   // ------------------------------------------------ rock shelves with pits between
   sand(b, { flat: 12 });
@@ -144,6 +145,7 @@ function buildDustyDunes() {
   sandSlope(b, { rise: -3, length: 28 });
   const belowMesa = sand(b, { flat: 16, count: 2, width: 16, height: 1.6 });
   b.flag('below-the-mesa', belowMesa.start + 8);
+  b.cacheOnLedge('below-the-mesa', belowMesa.start + 11);
   b.robot('buzzbolt', mesaUp.start + 14);
 
   // ------------------------------------------------ the Rumbleball ridges

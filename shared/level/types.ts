@@ -1,7 +1,6 @@
 /** The shape of a level, as data: every level is built from these. Metres, x right, y up. */
 import type { BossKind } from '../sim/boss/spec.ts';
 import type { PrizeId } from '../parts.ts';
-import type { PieceId } from '../pieces.ts';
 import type { Surface } from '../sim/physicsWorld.ts';
 import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
@@ -44,10 +43,8 @@ export interface LevelChest extends LevelMarker {
   sky?: boolean;
 }
 
-/** A hidden cache and the weapon piece inside it. Its id, too, is unique across every level. */
-export interface LevelCache extends LevelMarker {
-  piece: PieceId;
-}
+/** A purple chest. Its id, too, is unique across every level. The server decides what's in it when it's opened. */
+export type LevelCache = LevelMarker;
 
 /**
  * A ledge beside the road, for a cache to stand on. It runs from its far end
@@ -367,7 +364,7 @@ export interface LevelData {
   caves: GroundPoint[][];
   rocks: LevelRock[];
   chests: LevelChest[];
-  /** Where weapon pieces are hidden. */
+  /** The purple chests with weapon pieces in: where, but not which, as the server decides. */
   caches: LevelCache[];
   /** Ledges beside the road, up to some of the caches. */
   ledges?: LevelLedge[];

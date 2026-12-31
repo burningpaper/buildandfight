@@ -9,6 +9,8 @@ import type { LevelData } from '../../../shared/level/types.ts';
 import type { BossAttack, BossKind } from '../../../shared/sim/boss/index.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
 import type { RobotAttack } from '../../../shared/sim/robots/index.ts';
+import { type RobotGroup, GROUP_OF, matchAgainst } from '../../../shared/weaponStrengths.ts';
+import { GROUP_WORDS } from '../ui/robotGroups.ts';
 import { VINE } from '../../../shared/sim/vines.ts';
 
 /** What to do about each of the boss's attacks, said the first time it warns of one. */
@@ -48,11 +50,14 @@ const SINK_WARNING_DEPTH = 0.25;
 /** How far before the first platform's edge, in metres, it's time to say "Wait for a train". */
 const TRAIN_NOTICE_M = 16;
 
-/** How near a hidden cache is worth a word, metres. */
+/** How near a cache is worth a word, metres. */
 const CACHE_NOTICE_M = 9;
 const SAME_LEVEL_M = 1.5;
 
 const CLOSE_WEAPONS = ['drill', 'saw', 'grab'];
+
+/** The name of the level is on the screen this long (levelCards.ts), and a little over. */
+const TITLE_CARD_SECONDS = 4.5;
 
 export class DriveTips {
   /** What's been said, and won't be again. */
@@ -63,6 +68,8 @@ export class DriveTips {
   /** Logs come from ahead: only the front wheel meets them. */
   private readonly monsterInFront: boolean;
   private time = 0;
+  /** The first robots a weapon of this car's turned out to be weak against. */
+  private weakAgainst: RobotGroup | null = null;
   private sinkWarnedAt = -Infinity;
   /** Set when the sand or the clouds swallow the car, so "Go!" doesn't talk over it. */
   private justSwallowed = false;
@@ -84,6 +91,7 @@ export class DriveTips {
   /** Call every frame with how far along the car is drawn, for advice about places. */
   update(x: number): void {
     this.askForWeapon();
+    this.sayWeak();
     this.pointOutCache();
     // Coming to the first platform's edge: nobody has to drive over the gap.
     const line = this.level.railways?.[0];
@@ -102,6 +110,19 @@ export class DriveTips {
     if (!tip || !robot || Math.abs(robot.x - this.run.car.pose().x) > ROBOT_NOTICE_M) return;
     if (attack === 'zap' && this.told.has('robot zap')) this.once('blow', this.cloudAdvice(), 2.4);
     this.once(`robot ${attack}`, tip[this.flies ? 'helicopter' : 'car'], 2.2);
+  }
+
+  /** Friends' hits are told here too: it's only for me if a weapon of mine is weak against that robot. */
+  private weakTip(id: string): void {
+    const kind = this.run.robots.robots.find((r) => r.id === id)?.kind;
+    if (!kind || !this.fitted.some((part) => isGun(part) && matchAgainst(part, kind) === 'weak')) return;
+    this.weakAgainst ??= GROUP_OF[kind];
+  }
+
+  /** Said once the level's title card is out of the way, however early the hit was. */
+  private sayWeak(): void {
+    if (!this.weakAgainst || this.time < TITLE_CARD_SECONDS) return;
+    this.once('weak', `That weapon is weak against ${GROUP_WORDS[this.weakAgainst]}. Try another in the garage!`, 3);
   }
 
   private cloudAdvice(): string {
@@ -136,6 +157,9 @@ export class DriveTips {
         break;
       case 'robotDestroyed':
         if (event.kind === 'snapjaw') this.say('The road is open!', 1.6);
+        break;
+      case 'robotHurt':
+        if (event.match === 'weak') this.weakTip(event.id);
         break;
       case 'robotWarning':
         this.robotTip(event.id, event.attack);
@@ -227,7 +251,7 @@ export class DriveTips {
   private askForWeapon(): void {
     if (this.told.has('weapon') || this.fitted.some((part) => isGun(part) || CLOSE_WEAPONS.includes(part))) return;
     const { x, y } = this.run.car.pose();
-    if (this.run.fences.holdingUp(x, y)) this.once('weapon', 'You need a cannon! Fit one in the garage.', 4);
+    if (this.run.fences.holdingUp(x, y)) this.once('weapon', 'You need a weapon! Fit one in the garage.', 4);
   }
 
   /** They're off the road on purpose. Seeing one is half the fun, but turning round for it takes telling. */
@@ -238,7 +262,7 @@ export class DriveTips {
       const up = y - me.y;
       // Level with it, they've found their own way.
       if (Math.abs(me.x - x) > CACHE_NOTICE_M || Math.abs(up) > CACHE_NOTICE_M || Math.abs(up) < SAME_LEVEL_M) continue;
-      this.once(`cache ${id}`, up > 0 ? 'A secret box! Drive past, then turn round!' : 'A secret box! Look under the road!', 3);
+      this.once(`cache ${id}`, up > 0 ? 'A secret box! Drive past, then turn round!' : 'A secret box! Look down below!', 3);
     }
   }
 

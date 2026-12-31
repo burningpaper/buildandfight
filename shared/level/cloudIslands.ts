@@ -88,7 +88,7 @@ function buildCloudIslands() {
   b.flag('puffing-wind', b.x - 2);
   const small = meadow(b, { length: 26, humps: 1, humpWidth: 16, humpHeight: 0.5 });
   tree(b, small.start + 6, 0.8);
-  b.cacheOnLedge('quiet-island', 'launcher-5', small.start + 17);
+  b.cacheOnLedge('quiet-island', small.start + 17);
   cross({ id: 'first-puff', width: 16, puffs: { blow: 3.5, rest: 2 } });
 
   // ------------------------------------------------ 5: the long meadow
@@ -115,6 +115,7 @@ function buildCloudIslands() {
   const high = meadow(b, { length: 60, humps: 3, humpWidth: 16, humpHeight: 0.6 });
   windmill(b, high.start + 4, 1.1);
   b.flag('high-island', high.start + 6);
+  b.cacheOnLedge('high-island-lookout', high.start + 7.6);
   b.robot('buzzbolt', high.start + 26);
   b.swarm(high.start + 29);
   b.robot('boingo', high.start + 35, 0.5).robot('stormpuff', high.start + 38).robot('rumbleball', high.start + 42);
@@ -162,6 +163,7 @@ function buildCloudIslands() {
 
   // ------------------------------------------------ 10: Snapjaw's island, and the gate
   const last = gateRun(b, { length: 60, flag: 'before-the-boss', wallHeight: END_WALL_M });
+  b.cacheOnLedge('last-island-lookout', last.start + 17.1);
   windmill(b, last.start + 6, 1.2);
   b.robot('snapjaw', last.start + 48.5, 0, 'snapjaw-gate');
 

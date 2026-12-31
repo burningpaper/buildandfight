@@ -1,4 +1,4 @@
-/** The purple boxes weapon pieces hide in, as image URLs: the same pictures the levels use. */
+/** The purple chests weapon pieces are in, as image URLs: the same pictures the levels use. */
 import closed from '../../../art/world/cache-closed.svg?raw';
 import open from '../../../art/world/cache-open.svg?raw';
 

@@ -357,6 +357,65 @@ Status: Complete
 
 ---
 
+# Milestone 31: Silly weapons (approved 2026-12-31)
+
+Ten new weapons from the design canvas (Weapons page), all built from parts. With the cannon, laser cannon and rocket launcher that makes thirteen. A vehicle carries two kinds at most, and each kind is strong against some robots and weak against others, so what you bring matters. Released all together: refilling chests need the new parts to give.
+
+Robot groups: flyers (Buzzbolt, Stormpuff, Saucerer), armoured (Blockhead, Snapjaw, Rivetron), chargers (Zipbug, Rumbleball, Chatterbox), jumpers and diggers (Boingo, Moltworm). Strong is about 1.5 times the damage, weak about half, never nothing.
+
+| Weapon | Fits | Does | Strong | Weak | Its four parts |
+|---|---|---|---|---|---|
+| Cannon | top | as now | - | - | (starter) |
+| Laser cannon | top | as now | flyers | armoured | as now |
+| Rocket launcher | top | as now | armoured | chargers | as now, five |
+| Banana Boomerang | top | hits going out and coming back | flyers | armoured | Fork, Elastic, Banana bunch, Base |
+| Pie Thrower | top | cream in the eyes: shots go wide | armoured | jumpers | Spring arm, Pie tin, Cream, Cherry |
+| Snowman Maker | top | frozen as a snowman until it melts | jumpers | chargers | Snow tank, Fan, Top hat, Carrot |
+| Plunger Launcher | top | sticks, and drags the robot to you | armoured | jumpers | Rubber cup, Tube, Rope, Wheel |
+| Bubble Blaster | top | floats small robots away; slows big ones | chargers | jumpers | Soap tank, Horn, Bubble wand, Pump |
+| Big Punch | nose | knocks robots flying | jumpers | flyers | Glove, Big spring, Punch box, Trigger |
+| Slime Squirter | nose | slow and sticky | chargers | flyers | Flask, Goo, Nozzle, Cork |
+| Boom Box | top | everything near dances instead of fighting | jumpers | chargers | Left speaker, Right speaker, Handle, Mixtape |
+| Quack Mines | back | drops ducks that go bang behind you | chargers | flyers | Rubber duck, Fuse, Duck pond, Ramp |
+| Popcorn Popper | top | a wide spray, best close up | flyers | armoured | Corn, Popping pot, Striped tub, Chute |
+
+## Stage 133: Chests that refill
+Goal: Three purple chests in each of the 11 long levels. They refill for a player who reaches the gate, and only then. A chest gives a missing part: about half the time for the weapon the player picked at the workbench, otherwise for any other unfinished one. With every part found they repair the vehicle.
+Success Criteria: Every chest reached and opened in a test. Never a part already owned. Restarting, running out of lives or leaving doesn't refill. The real saves keep every piece and weapon (tested on copies). Each player in a shared level gets their own.
+Status: Complete
+
+## Stage 134: Two kinds, strong and weak
+Goal: A vehicle takes two kinds of weapon at most, with a friendly message for a third. The three weapons we have follow the table. The garage shows what each is good against, the map shows each level's robots, and strong and weak hits look different.
+Success Criteria: The server refuses a third kind too. A saved vehicle that breaks the rule loses nothing from the collection. No robot is immune to anything. Not told by colour alone.
+Status: Complete
+
+## Stage 135: Room for ten more
+Goal: Shared shapes for the new weapons: parts, pieces, art from the canvas, the workbench with twelve weapons, and robots that can be blinded, frozen, dragged, bubbled, slowed, thrown or set dancing. An effect wears off, and the robot then shrugs it off for a while, so nothing is held for ever. Bosses take the damage but not the effects.
+Success Criteria: Effects work the same for one, two and three players. A robot never ends up in a wall, off the level, or behind its own fence where it can't be beaten.
+Status: Complete
+
+## Stage 136: Banana, pie and popcorn
+Goal: Banana Boomerang, Pie Thrower, Popcorn Popper, with sounds.
+Success Criteria: Each works on all three bodies and beats every kind of robot in a test, slowly if weak.
+Status: Complete
+
+## Stage 137: Snowman, plunger and bubble
+Goal: Snowman Maker, Plunger Launcher, Bubble Blaster, with sounds.
+Success Criteria: As 136.
+Status: Complete
+
+## Stage 138: Punch, slime, music and ducks
+Goal: Big Punch and Slime Squirter on the nose, Quack Mines on the back, Boom Box on top, with sounds. Ducks hop up at flyers and the punch reaches up, so neither can leave a player stuck at a fence.
+Success Criteria: As 136, with each the only weapon on the vehicle.
+Status: Complete
+
+## Stage 139: All together
+Goal: Balance all thirteen on the nine difficulty steps, all tests, every screen size, a release note.
+Success Criteria: The difficulty steps stay in order and about where they are. No weapon is best everywhere. The right pair clears a level clearly better than the wrong pair, and the wrong pair can still finish. All unit and browser tests pass.
+Status: Complete
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Three household profiles, Player 1 (orange), Player 2 (blue) and, since Stage 98, Player 3 (green), pickable from any device. A room refuses the same profile twice.
@@ -391,3 +450,4 @@ Status: Complete
 30. **Easy, Medium, Hard (2026-12-31).** Nine steps, hardest first: Hard with three, two, alone; then Medium the same; then Easy. So more players is harder for each of them, which it wasn't before. Hard alone is Version 113. Saves from before are Hard, new players Medium. Together, a level is played at the easiest of their settings.
 31. **One vehicle, one set of parts (2026-12-31).** The car, helicopter and walker don't share parts or paint any more: a change to one never touches the others. This replaces "paint follows the player to every body" in 17. A walker found after this starts with the parts everybody has.
 32. **Five new robots (2026-12-31).** The canvas gives the names and looks; how they fight is ours, because the cards were written without knowing the game. Moltworm digs through any ground rather than swimming in lava, and Rivetron walks. One robot for each of levels 7 to 11, in place of some already there.
+33. **Silly weapons (2026-12-31).** Two kinds of weapon to a vehicle; more than one of the same kind is fine. Drills, saws and grabbers don't count. Purple chests refill, and what's in them is partly the player's pick and partly luck. This replaces "found in level N" on the canvas, and one fixed piece to a chest in 23. The rocket launcher keeps its five parts.

@@ -1,5 +1,5 @@
 /**
- * Ledges beside the road, where some of the hidden caches are. The road runs
+ * Ledges beside the road, where most of the caches are. The road runs
  * past in front of one and never touches it; its foot comes down to the road
  * at the far end. So whoever drives on sees something up there, and whoever
  * turns round can drive up to it.

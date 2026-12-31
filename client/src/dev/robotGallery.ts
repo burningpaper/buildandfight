@@ -20,7 +20,7 @@ import { LATER_POSES } from './laterPoses.ts';
 export const GALLERY_STATES = ['Asleep', 'Awake', 'Warning', 'Weak spot', 'Stunned', 'Attacking', 'Leaping', 'Hit', 'Destroyed'] as const;
 type GalleryState = (typeof GALLERY_STATES)[number];
 
-interface LineUp {
+export interface LineUp {
   name: string;
   /** Where each robot stands, in metres, with room for the widest. */
   robots: [RobotKind, number][];
@@ -54,10 +54,11 @@ const LATER_FIVE: LineUp = {
     ['moltworm', 20.6],
   ],
 };
+export const LINE_UPS: readonly LineUp[] = [FIRST_SIX, LATER_FIVE];
 /** The ground reaches past the edges of any screen. */
 const GROUND_M = 80;
 
-function standing(kind: RobotKind, x: number): Robot {
+export function standing(kind: RobotKind, x: number): Robot {
   return {
     id: `gallery-${kind}`,
     kind,
@@ -85,7 +86,7 @@ function standing(kind: RobotKind, x: number): Robot {
     wiggles: 0,
     lastSteer: 0,
     heldDamage: 0,
-    gripped: 0,
+    gripped: 0, trick: null, trickTime: 0, trickWay: 1, trickRest: 0,
     leapHeight: 0,
     leapHit: false,
   };
@@ -136,7 +137,7 @@ export class RobotGallery {
       bar.appendChild(button);
     };
     for (const state of GALLERY_STATES) add(state, () => this.show(state));
-    for (const lineUp of [FIRST_SIX, LATER_FIVE]) add(lineUp.name, () => this.lineThemUp(lineUp));
+    for (const lineUp of LINE_UPS) add(lineUp.name, () => this.lineThemUp(lineUp));
     add('Turn round', () => (this.facing = this.facing > 0 ? -1 : 1));
     return bar;
   }

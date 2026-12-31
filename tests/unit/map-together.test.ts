@@ -94,11 +94,11 @@ describe('how hard it is', () => {
   const robin = partner({ profile: 'p3', name: 'Robin', difficulty: 'medium' });
 
   it('needs no explaining alone', () => {
-    expect(mapView([], [], 'easy')).toMatchObject({ difficulty: 'easy', playedAt: null });
+    expect(mapView([], [], 'easy')).toMatchObject({ difficulty: 'easy', playedAt: null, robotsAt: 'easy' });
   });
 
   it('together names whoever makes it easier', () => {
-    expect(mapView([], [sam], 'hard')).toMatchObject({ difficulty: 'hard', playedAt: 'Playing on Easy, because Sam is' });
+    expect(mapView([], [sam], 'hard')).toMatchObject({ difficulty: 'hard', playedAt: 'Playing on Easy, because Sam is', robotsAt: 'easy' });
     expect(playedAt('medium', [partner()])).toBe('Playing on Medium, because you are');
     expect(playedAt('hard', [sam, partner({ name: 'Alex', difficulty: 'easy' })])).toBe('Playing on Easy, because Sam and Alex are');
     expect(playedAt('easy', [sam, robin])).toBe('Playing on Easy, because you and Sam are');

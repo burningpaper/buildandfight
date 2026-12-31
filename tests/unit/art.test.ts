@@ -3,6 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MOUNTS, cabinRoofPoint, placePart } from '../../shared/mounts.ts';
 import { MOUNT_IDS, PART_IDS } from '../../shared/parts.ts';
+import { PIECE_IDS } from '../../shared/pieces.ts';
+import { SILLY_IDS } from '../../shared/sim/silly/index.ts';
+import { gunArt } from '../../shared/sim/turrets.ts';
 import { LEVELS } from '../../shared/level/levels.ts';
 import { defaultTuning } from '../../shared/tuning.ts';
 
@@ -56,6 +59,59 @@ describe('art files', () => {
     const svg = readFileSync(art('world', `${name}.svg`), 'utf8');
     expect(svg).not.toMatch(/href=|url\((?!#)|<script|\son\w+=|style=/);
     for (const [, id] of svg.matchAll(/url\(#([a-z]+)\)/g)) expect(svg).toContain(`id="${id}"`);
+  });
+});
+
+/** What every picture copied from the design must be: complete in itself, and nothing that runs. */
+function expectSelfContained(svg: string): void {
+  expect(svg).not.toMatch(/href=|url\((?!#)|<script|\son\w+=|style=|https?:(?!\/\/www\.w3\.org\/2000\/svg")/);
+  for (const [, id] of svg.matchAll(/url\(#([^)]+)\)/g)) expect(svg).toContain(`id="${id}"`);
+}
+
+const viewBoxOf = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number) as [number, number, number, number];
+
+describe('the silly weapons', () => {
+  /** A weapon's picture, and the pieces of it that move (render/sillyGun.ts). */
+  const filesOf = (id: string) => readdirSync(art('parts')).filter((f) => f === `${id}.svg` || f.startsWith(`${id}-`));
+
+  it.each(SILLY_IDS)('%s is drawn at its size in mounts.json, and so are the pieces of it that move', (id) => {
+    const { w, h } = MOUNTS.parts[id]!;
+    expect(viewBoxOf(readFileSync(art('parts', `${id}.svg`), 'utf8'))).toEqual([0, 0, w, h]);
+    for (const file of filesOf(id)) expectSelfContained(readFileSync(art('parts', file), 'utf8'));
+  });
+
+  it.each(SILLY_IDS)('%s fits under a low arch on a roof, or on the nose or back', (id) => {
+    const { w, h } = MOUNTS.parts[id]!;
+    expect(h).toBeLessThanOrEqual(112);
+    expect(w).toBeLessThanOrEqual(196);
+  });
+
+  it.each(SILLY_IDS)('%s shoots straight ahead of where it turns, and from the end of what is drawn', (id) => {
+    const { pivot, muzzle } = gunArt(id);
+    for (const share of [pivot.x, pivot.y, muzzle.x, muzzle.y]) {
+      expect(share).toBeGreaterThan(0);
+      // The pie thrower's arm swings over to a little past its base.
+      expect(share).toBeLessThanOrEqual(id === 'pie' ? 1.15 : 1);
+    }
+    expect(muzzle.y).toBe(pivot.y);
+  });
+
+  it('what they fire, and what it leaves on a robot, needs nothing from anywhere else', () => {
+    const files = readdirSync(art('shots')).filter((f) => f.endsWith('.svg'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expectSelfContained(readFileSync(art('shots', file), 'utf8'));
+  });
+});
+
+describe('the pieces weapons are built from', () => {
+  it.each(PIECE_IDS)('%s has a square picture that needs nothing from anywhere else', (piece) => {
+    const svg = readFileSync(art('pieces', `${piece}.svg`), 'utf8');
+    expect(viewBoxOf(svg)).toEqual([0, 0, 100, 100]);
+    expectSelfContained(svg);
+  });
+
+  it('no two look the same', () => {
+    expect(new Set(PIECE_IDS.map((piece) => readFileSync(art('pieces', `${piece}.svg`), 'utf8'))).size).toBe(PIECE_IDS.length);
   });
 });
 

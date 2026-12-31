@@ -121,7 +121,8 @@ describe('falling', () => {
   it('off the first girder lands on the street past the first fence, near the lift, and hurts nobody', () => {
     for (const build of [bare, starterFull, heavyOneEngine, walker]) {
       const { run, events } = fallInto(build, TOWER.swings[0]!, 1, 'first-floor');
-      expect(events).toEqual([]);
+      // All that can happen on the way down is a purple chest.
+      expect(events.filter((e) => !(e.type === 'cacheTouched' && e.id === 'site-office'))).toEqual([]);
       expect(floorOf(run)).toBe(0);
       expect(run.car.pose().x).toBeGreaterThan(LEVEL.fights!.find((fight) => fight.id === 'first-fence')!.x);
       play(run, driver, 30, () => floorOf(run) === 1);

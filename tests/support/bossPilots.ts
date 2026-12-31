@@ -52,7 +52,12 @@ function clearPatch(run: ExploreRun): number {
 }
 
 /** Shoots, and does what each warning says. */
-export function dodger(run: ExploreRun): RunControls {
+export const dodger = (run: ExploreRun): RunControls => dodge(run);
+
+/** The same, with something that only reaches `reachM`: whenever nothing is coming, it drives up close enough. */
+export const closeDodger = (reachM: number) => (run: ExploreRun): RunControls => dodge(run, reachM);
+
+function dodge(run: ExploreRun, reachM = Infinity): RunControls {
   const boss = run.boss!;
   const { x } = run.car.pose();
   const { phase, attack } = boss.state;
@@ -68,7 +73,9 @@ export function dodger(run: ExploreRun): RunControls {
   const tracking = attack === 'spit' && boss.spec.warning.spit! - boss.state.timer > SPIT.lockSeconds;
   if (tracking && boss.lumps.length === 0) return { ...base, ...flyAt(run, 2) };
   if (attack === 'spit' || boss.lumps.length > 0) return { ...base, ...goTo(run, clearPatch(run), 0.3), ...flyAt(run, 2) };
-  return { ...base, ...goTo(run, middle), ...flyAt(run, 2) };
+  const off = x - boss.state.x;
+  if (Math.abs(off) > reachM) return { ...base, ...goTo(run, boss.state.x + Math.sign(off) * (reachM - 1)), ...flyAt(run, 2) };
+  return { ...base, ...(Number.isFinite(reachM) ? {} : goTo(run, middle)), ...flyAt(run, 2) };
 }
 
 export interface FightResult {

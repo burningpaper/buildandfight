@@ -27,6 +27,13 @@ const ROBOT_SVGS = import.meta.glob('../../../art/robots/*.svg', {
   eager: true,
 }) as Record<string, string>;
 
+/** What the silly weapons fire, and what it leaves on a robot. Loaded with the robots, as both are drawn from the start of a level. */
+const SHOT_SVGS = import.meta.glob('../../../art/shots/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
 export const TEXTURE_SCALE = 3;
 /** Robot art has 100-170 units to the metre already, so 2x is plenty sharp. */
 export const ROBOT_TEXTURE_SCALE = 2;
@@ -120,10 +127,11 @@ export function worldTextures(): Promise<TextureSet> {
   return pending;
 }
 
+/** The robots, and the silly weapons' shots (art/shots). */
 export function robotTextures(): Promise<TextureSet> {
   let pending = cache.get('robots');
   if (!pending) {
-    pending = loadSet(ROBOT_SVGS, (svg) => svg, ROBOT_TEXTURE_SCALE);
+    pending = loadSet({ ...ROBOT_SVGS, ...SHOT_SVGS }, (svg) => svg, ROBOT_TEXTURE_SCALE);
     cache.set('robots', pending);
   }
   return pending;
@@ -137,15 +145,20 @@ export interface ArtBox {
   h: number;
 }
 
-export function robotArtBox(name: string): ArtBox {
-  const entry = Object.entries(ROBOT_SVGS).find(([path]) => fileName(path) === name);
-  if (!entry) throw new Error(`missing robot art ${name}`);
+export const robotArtBox = (name: string): ArtBox => artBox(ROBOT_SVGS, name);
+export const shotArtBox = (name: string): ArtBox => artBox(SHOT_SVGS, name);
+/** For a piece of a part that moves: where it sits in the whole part's picture. */
+export const partArtBox = (name: string): ArtBox => artBox(PART_SVGS, name);
+
+function artBox(files: Record<string, string>, name: string): ArtBox {
+  const entry = Object.entries(files).find(([path]) => fileName(path) === name);
+  if (!entry) throw new Error(`missing art ${name}`);
   return readViewBox(entry[1], name);
 }
 
 export function readViewBox(svg: string, name: string): ArtBox {
   const numbers = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(/\s+/).map(Number);
-  if (!numbers || numbers.length !== 4 || numbers.some((n) => !Number.isFinite(n))) throw new Error(`robot art ${name} has no viewBox`);
+  if (!numbers || numbers.length !== 4 || numbers.some((n) => !Number.isFinite(n))) throw new Error(`art ${name} has no viewBox`);
   const [x = 0, y = 0, w = 0, h = 0] = numbers;
   return { x, y, w, h };
 }

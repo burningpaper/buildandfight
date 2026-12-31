@@ -1,21 +1,38 @@
 /** What the workbench, its button in the garage and the map say about weapon pieces (Stages 101 and 104). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { benchNews, benchWeapon, newPieces, pieceCount, pieceHiddenIn } from '../../client/src/ui/workbenchView.ts';
+import { benchNews, benchWeapon, chestsLeftIn, newPieces, pieceCount, piecesLeft, weaponToShow } from '../../client/src/ui/workbenchView.ts';
 import { markPiecesSeen, seenPieces } from '../../client/src/ui/seenPieces.ts';
-import { CACHES } from '../../shared/level/caches.ts';
 import { LEVELS } from '../../shared/level/levels.ts';
-import { WEAPONS, type PieceId } from '../../shared/pieces.ts';
+import { LONG_LEVELS } from '../../shared/level/registry.ts';
+import { WEAPONS, WEAPON_IDS, type PieceId } from '../../shared/pieces.ts';
 import { buildWeapon, emptyCollection, type Collection } from '../../shared/rules/collection.ts';
 
+const isLong = (id: string) => LONG_LEVELS.some((level) => level.id === id);
 const having = (...foundPieces: PieceId[]): Collection => ({ ...emptyCollection(), foundPieces });
 
 describe('a weapon on the workbench', () => {
-  it('names the pieces found, and the level each of the others hides in', () => {
+  it('names its pieces, found or not', () => {
     const laser = benchWeapon(having('laser-2', 'launcher-1'), 'laser');
     expect(laser).toMatchObject({ name: 'Laser cannon', state: 'collecting', found: 1 });
     expect(laser.pieces.map(({ name, found }) => [name, found])).toEqual([['Battery', false], ['Mirror', true], ['Lens', false], ['Barrel', false]]);
-    expect(laser.pieces[0]!.level).toBe('Green Hills');
     expect(pieceCount(laser)).toBe('1 of 4');
+    expect(piecesLeft(laser)).toBe('3 more pieces to find');
+    expect(piecesLeft(benchWeapon(having('laser-1', 'laser-2', 'laser-3'), 'laser'))).toBe('1 more piece to find');
+  });
+
+  it('is next when it was picked, and only one ever is', () => {
+    const next = (collection: Collection) => WEAPON_IDS.filter((id) => benchWeapon(collection, id).isNext);
+    expect(next({ ...having('laser-1'), goal: 'launcher' })).toEqual(['launcher']);
+    expect(next(having('launcher-1'))).toEqual(['launcher']);
+  });
+
+  it('is shown first if it can be built, then if a piece is new, then if it is next', () => {
+    const goal = 'launcher' as const;
+    expect(weaponToShow({ ...having(...WEAPONS.laser), goal }, [])).toBe('laser');
+    expect(weaponToShow({ ...having('laser-1'), goal }, ['laser-1'])).toBe('laser');
+    expect(weaponToShow({ ...having('laser-1'), goal }, [])).toBe('launcher');
+    const everything = { ...having(...WEAPON_IDS.flatMap((id) => WEAPONS[id])), foundParts: [...WEAPON_IDS] };
+    expect(weaponToShow(everything, [])).toBe(WEAPON_IDS[0]);
   });
 
   it('is ready with a full set, and then built', () => {
@@ -45,12 +62,10 @@ describe('the Workbench button', () => {
 });
 
 describe('the map', () => {
-  it('marks the levels that hide a piece, and no others', () => {
-    const marked = LEVELS.filter((level) => pieceHiddenIn(level.id, []) !== null).map((level) => level.id);
-    expect(marked.sort()).toEqual(CACHES.map((cache) => cache.level).sort());
-    expect(pieceHiddenIn('green-hills', [])).toBe('hidden');
-    expect(pieceHiddenIn('green-hills', ['laser-1'])).toBe('found');
-    expect(pieceHiddenIn('clankosaurus', [])).toBeNull();
+  it('counts the purple chests still shut in every long level, and says nothing of the others', () => {
+    for (const { id } of LEVELS) expect(chestsLeftIn(id, []), id).toEqual(isLong(id) ? { left: 3, all: 3 } : null);
+    expect(chestsLeftIn('green-hills', ['under-the-road', 'dune-lookout'])).toEqual({ left: 2, all: 3 });
+    expect(chestsLeftIn('green-hills', ['under-the-road', 'meadow-lookout', 'valley-lookout'])).toEqual({ left: 0, all: 3 });
   });
 });
 

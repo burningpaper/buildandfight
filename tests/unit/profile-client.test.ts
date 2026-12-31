@@ -9,6 +9,7 @@ import { defaultProfile } from '../../shared/profile.ts';
 import { buildFor, firstBuild, withBuild } from '../../shared/rules/builds.ts';
 import { fit } from '../../shared/rules/build.ts';
 import type { ServerMessage } from '../../shared/protocol.ts';
+import type { PieceId } from '../../shared/pieces.ts';
 import { FakeSocket } from '../support/fakeSocket.ts';
 
 const saved = defaultProfile('p1');
@@ -228,6 +229,115 @@ describe('two vehicles changed in a hurry', () => {
     FakeSocket.newest.says({ t: 'profile', profile: withBuild(saved, heli) });
     expect(buildsSent()).toEqual([mine, heli]);
     expect(player.profile.build).toEqual(heli);
+  });
+});
+
+/** What's in a save once these caches have given these pieces. */
+const having = (openedCaches: string[], foundPieces: PieceId[]) => ({ foundParts: [], openedChests: [], foundPieces, openedCaches, goal: null, finishedLevels: [] });
+
+describe('the weapon to work towards', () => {
+  const sent = () => FakeSocket.newest.sent.filter((m) => m.t === 'setGoal').map((m) => m.goal);
+
+  it('shows at once, and older news on its way does not undo it', () => {
+    player.setGoal('launcher');
+    expect(player.profile.goal).toBe('launcher');
+    expect(sent()).toEqual(['launcher']);
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, name: 'Sam' } });
+    FakeSocket.newest.says({ t: 'collection', collection: having([], []), found: null, chestId: null });
+    expect(player.profile).toMatchObject({ name: 'Sam', goal: 'launcher' });
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, goal: 'launcher' } });
+    // The server has it, so what it says from here on counts.
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, goal: 'laser' } });
+    expect(player.profile.goal).toBe('laser');
+  });
+
+  it('picked with the Wi-Fi off is sent, once, when it is back', () => {
+    FakeSocket.newest.drop();
+    player.setGoal('laser');
+    player.setGoal('launcher');
+    reconnect();
+    expect(player.profile.goal).toBe('launcher');
+    expect(sent()).toEqual(['launcher']);
+  });
+
+  it('goes with the old game', () => {
+    FakeSocket.newest.drop();
+    player.setGoal('laser');
+    vi.advanceTimersByTime(500);
+    FakeSocket.newest.open();
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, startedAt: 1_700_000_000_000 } });
+    expect(player.profile.goal).toBeNull();
+    expect(sent()).toEqual([]);
+  });
+});
+
+describe('a purple chest', () => {
+  const asked = () => FakeSocket.newest.sent.filter((m) => m.t === 'openCache').map((m) => m.cacheId);
+  let heard: object[];
+
+  beforeEach(() => {
+    heard = [];
+    player.onCacheOpened((opened) => heard.push(opened));
+  });
+
+  /** The Wi-Fi is back, and this is what the server has. */
+  function backTo(collection: object): void {
+    vi.advanceTimersByTime(500);
+    FakeSocket.newest.open();
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, ...collection } });
+  }
+
+  it('holds what the server says', () => {
+    player.openCache('under-the-road');
+    FakeSocket.newest.says({ t: 'collection', collection: having(['under-the-road'], ['laser-1']), found: null, chestId: null, foundPiece: 'laser-1', cacheId: 'under-the-road' });
+    player.openCache('desert-shelf');
+    FakeSocket.newest.says({ t: 'collection', collection: having(['under-the-road', 'desert-shelf'], ['laser-1']), found: null, chestId: null, foundPiece: null, cacheId: 'desert-shelf', repaired: true });
+    expect(heard).toEqual([{ cacheId: 'under-the-road', piece: 'laser-1' }, { cacheId: 'desert-shelf', piece: null, repaired: true }]);
+    FakeSocket.newest.drop();
+    backTo(having(['under-the-road', 'desert-shelf'], ['laser-1']));
+    expect(asked()).toEqual([]);
+    expect(heard).toHaveLength(2);
+  });
+
+  it('opened with the Wi-Fi off is asked about once, when it is back', () => {
+    FakeSocket.newest.drop();
+    player.openCache('under-the-road');
+    backTo({});
+    expect(asked()).toEqual(['under-the-road']);
+  });
+
+  it('is asked about again if the asking was lost', () => {
+    player.openCache('under-the-road');
+    FakeSocket.newest.drop();
+    backTo({});
+    expect(asked()).toEqual(['under-the-road']);
+    expect(heard).toEqual([]);
+  });
+
+  it('still says what it held if only the answer was lost, and is not opened twice', () => {
+    player.openCache('under-the-road');
+    player.openCache('desert-shelf');
+    player.openCache('ruler-shelf');
+    FakeSocket.newest.drop();
+    backTo(having(['under-the-road', 'desert-shelf'], ['laser-1', 'launcher-2']));
+    expect(heard).toEqual([{ cacheId: 'under-the-road', piece: 'laser-1' }, { cacheId: 'desert-shelf', piece: 'launcher-2' }]);
+    expect(asked()).toEqual(['ruler-shelf']);
+  });
+
+  it('opened with the Wi-Fi off has nothing to do with a piece found meanwhile on another device', () => {
+    FakeSocket.newest.drop();
+    player.openCache('under-the-road');
+    backTo(having(['desert-shelf'], ['laser-1']));
+    expect(heard).toEqual([]);
+    expect(player.profile.foundPieces).toEqual(['laser-1']);
+  });
+
+  it('is forgotten with the old game', () => {
+    player.openCache('under-the-road');
+    FakeSocket.newest.drop();
+    backTo({ startedAt: 1_700_000_000_000 });
+    expect(asked()).toEqual([]);
+    expect(heard).toEqual([]);
   });
 });
 

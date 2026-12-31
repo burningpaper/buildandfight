@@ -13,12 +13,14 @@ import type { Build } from '../../../shared/build.ts';
 import { paintColours } from '../../../shared/paint.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
+import type { SillyId } from '../../../shared/sim/silly/index.ts';
 import type { MoveState, RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
 import { partTextures } from '../render/textures.ts';
 import { NameTag } from '../render/nameTag.ts';
 import { VehicleView } from '../render/vehicleView.ts';
+import type { Tether } from '../render/sillyGun.ts';
 import { PartnerArrow } from '../ui/partnerArrow.ts';
 import { friendsIn } from './friends.ts';
 import { RemoteTrack } from './remoteTrack.ts';
@@ -61,6 +63,15 @@ export class PartnerCar {
       this.view.aimTurrets(state.aims);
     }
     return state;
+  }
+
+  /** Their silly weapon of this kind nearest to `from`, if they're here and have one. */
+  gunNear(kind: SillyId, from: { x: number; y: number }): ReturnType<VehicleView['gunNear']> {
+    return this.root.visible ? (this.view?.gunNear(kind, from) ?? null) : null;
+  }
+
+  tethers(): Tether[] {
+    return this.root.visible ? (this.view?.tethers() ?? []) : [];
   }
 
   /** What their device last told us, or null before the first update. */

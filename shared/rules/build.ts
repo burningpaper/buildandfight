@@ -8,10 +8,12 @@ import { sanitisePaint } from '../paint.ts';
 import {
   MOUNT_ACCEPTS,
   MOUNT_IDS,
+  isGun,
   isMountId,
   isPartId,
   isRolling,
   type AxleMountId,
+  type GunId,
   type MountId,
   type PartId,
   type PrizeId,
@@ -19,6 +21,9 @@ import {
 
 export const AXLES: readonly AxleMountId[] = ['rearAxle', 'frontAxle'];
 const CABIN_MOUNTS: readonly MountId[] = ['rearDeck', 'middle', 'bonnet'];
+
+/** How many kinds of weapon a vehicle carries. As many of each as there's room for. */
+export const MOST_WEAPON_KINDS = 2;
 
 export class BuildRuleError extends Error {}
 
@@ -31,12 +36,30 @@ export function cabinMount(build: Build): MountId | null {
   return (MOUNT_IDS.find((m) => build.parts[m] === 'cabin') ?? null) as MountId | null;
 }
 
+/** The kinds of weapon on a vehicle, in the order of the mounts. A drill, a saw or a grabber isn't one. */
+export function weaponKinds(build: Build): GunId[] {
+  return [...new Set(MOUNT_IDS.map((mount) => build.parts[mount]).filter(isGun))];
+}
+
+/** A weapon of a third kind: it can only go where it takes the place of one of the two that are on. */
+export function isThirdKind(part: PartId, build: Build): boolean {
+  const kinds = weaponKinds(build);
+  return isGun(part) && !kinds.includes(part) && kinds.length >= MOST_WEAPON_KINDS;
+}
+
 /** Every mount the part could go on right now, and nowhere else (spec §M2). */
 export function mountsFor(part: PartId, build: Build): MountId[] {
   return MOUNT_IDS.filter((mount) => canFit(part, mount, build));
 }
 
 export function canFit(part: PartId, mount: MountId, build: Build): boolean {
+  if (!hasPlaceFor(part, mount, build)) return false;
+  // What counts is what's on afterwards: covering the cabin takes its roof weapon off too.
+  return !isThirdKind(part, build) || weaponKinds(place(build, part, mount)).length <= MOST_WEAPON_KINDS;
+}
+
+/** Whether the part goes on that mount of this vehicle, whatever weapons are on it. */
+function hasPlaceFor(part: PartId, mount: MountId, build: Build): boolean {
   if (!MOUNT_ACCEPTS[mount].includes(part)) return false;
   // A helicopter has skids where the axles would be, and a walking robot has legs: nothing fits there.
   if (isAxle(mount) && (isHelicopter(build) || isWalker(build))) return false;
@@ -64,6 +87,11 @@ export function occupant(build: Build, part: PartId, mount: MountId): PartId | n
  */
 export function fit(build: Build, part: PartId, mount: MountId): Build {
   if (!canFit(part, mount, build)) throw new BuildRuleError(`${part} cannot go on ${mount}`);
+  return place(build, part, mount);
+}
+
+/** The fitting itself. Whoever calls this has checked that the part may go there. */
+function place(build: Build, part: PartId, mount: MountId): Build {
   const next = cloneBuild(build);
   if (part === 'spring' && isAxle(mount)) {
     next.springs[mount] = true;
@@ -164,10 +192,22 @@ function needsEngine(build: Build, message: string): LeaveCheck {
   return { ok: false, missing: [{ part: 'engine', mounts }], message };
 }
 
+/** Every weapon of this kind comes off. */
+export function takeOffKind(build: Build, kind: GunId): Build {
+  return MOUNT_IDS.filter((mount) => build.parts[mount] === kind).reduce((next, mount) => remove(next, mount), build);
+}
+
+/** Saved before there was a rule: the kinds on the first mounts stay, and the rest come off. */
+function dropExtraWeapons(build: Build): Build {
+  return weaponKinds(build).slice(MOST_WEAPON_KINDS).reduce(takeOffKind, build);
+}
+
 /**
  * Makes a build safe to use from untrusted input (a saved file, a message):
  * keeps only known parts on mounts that accept them, and only parts the
- * player owns, the walking robot's body included, and only paint from the palette. Applies the fitting rules, so the result is always legal.
+ * player owns, the walking robot's body included, and only paint from the palette.
+ * Applies the fitting rules, so the result is always legal: with three kinds of
+ * weapon, only two stay on (the player still owns them all).
  */
 export function sanitiseBuild(input: unknown, owned: ReadonlySet<PrizeId>): Build {
   let build = emptyBuild();
@@ -184,8 +224,9 @@ export function sanitiseBuild(input: unknown, owned: ReadonlySet<PrizeId>): Buil
   );
   entries.sort(([, a], [, b]) => Number(b === 'cabin') - Number(a === 'cabin'));
   for (const [mount, part] of entries) {
-    if (part !== 'spring' && canFit(part, mount, build)) build = fit(build, part, mount);
+    if (part !== 'spring' && hasPlaceFor(part, mount, build)) build = place(build, part, mount);
   }
+  build = dropExtraWeapons(build);
   const springs = raw.springs && typeof raw.springs === 'object' ? (raw.springs as Record<string, unknown>) : {};
   for (const axle of AXLES) {
     if (springs[axle] === true && owned.has('spring') && canFit('spring', axle, build)) build = fit(build, 'spring', axle);

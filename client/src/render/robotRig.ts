@@ -15,13 +15,13 @@
  * Boingo's spring squashes, Snapjaw's claw rises and reaches.
  */
 import { Container, Graphics, type Sprite } from 'pixi.js';
-import { ROBOTS, type Robot, type RobotKind } from '../../../shared/sim/robots/index.ts';
+import { ROBOTS, TRICKS, TRICK_SECONDS, type Robot, type RobotKind } from '../../../shared/sim/robots/index.ts';
 import { chatterbox } from './laterRobots/chatterboxRig.ts';
 import { moltworm } from './laterRobots/moltwormRig.ts';
 import { rivetron } from './laterRobots/rivetronRig.ts';
 import { saucerer } from './laterRobots/saucererRig.ts';
 import { stormpuff } from './laterRobots/stormpuffRig.ts';
-import { WARN, crouchPose, ease, piece, type Moving, type RigFrame, type RigSpec } from './rigParts.ts';
+import { WARN, crouchPose, ease, piece, type Moving, type RigFrame, type RigSpec, type Spot } from './rigParts.ts';
 import { ROBOT_TEXTURE_SCALE, type TextureSet } from './textures.ts';
 
 const SPECS: Record<RobotKind, RigSpec> = {
@@ -242,6 +242,9 @@ const BUILDERS: Record<RobotKind, (root: Container, textures: TextureSet) => Mov
   moltworm: moltworm.build,
 };
 
+/** Come down from being punched. */
+const isDizzy = (robot: Robot): boolean => robot.trick === 'flung' && TRICK_SECONDS.flung - robot.trickTime >= TRICKS.flingSeconds;
+
 export class RobotRig {
   /** In metres, placed in the world. */
   readonly root = new Container();
@@ -274,6 +277,22 @@ export class RobotRig {
     return (this.spec.originY - this.spec.top) / this.spec.unitsPerMetre + this.spec.originHeight;
   }
 
+  /** Where its eyes are in the world, y down, and how big, metres. */
+  eyesOf(robot: Robot): Spot[] {
+    const { eyes, originX, originY, originHeight, unitsPerMetre } = this.spec;
+    const flip = robot.facing > 0 ? -1 : 1;
+    const middle = -(robot.y + robot.lift + originHeight);
+    return eyes.map((eye) => ({ x: robot.x + ((eye.x - originX) * flip) / unitsPerMetre, y: middle + (eye.y - originY) / unitsPerMetre, r: eye.r / unitsPerMetre }));
+  }
+
+  /** Tips the whole robot over by `angle`, clockwise, after `update` has drawn it. It turns about a point `up` metres above its ground. */
+  lean(robot: Robot, angle: number, up: number): void {
+    const arm = up - this.spec.originHeight;
+    const middle = -(robot.y + robot.lift + this.spec.originHeight);
+    this.root.rotation = angle;
+    this.root.position.set(robot.x - arm * Math.sin(angle), middle - arm * (1 - Math.cos(angle)));
+  }
+
   /** A flash and a jolt when it's hurt. */
   hit(): void {
     this.hitTime = HIT_SECONDS;
@@ -293,6 +312,7 @@ export class RobotRig {
     const jolt = frame.calm ? 1 : 1 + 0.08 * (this.hitTime / HIT_SECONDS);
     const scale = jolt / spec.unitsPerMetre;
     this.art.scale.set(scale * flip, scale);
+    this.root.rotation = 0;
     this.root.position.set(robot.x, -(robot.y + robot.lift + spec.originHeight));
     this.art.tint = this.hitTime > 0 ? HIT_TINT : robot.state === 'asleep' ? ASLEEP_TINT : 0xffffff;
     this.drawGlow(robot, frame);
@@ -327,7 +347,7 @@ export class RobotRig {
         g.circle(spot.x, spot.y, spot.r * 1.5).stroke({ color: 0xffe0e0, width: spot.r * 0.25 });
       }
     }
-    if (robot.state === 'stunned' || robot.gripped > 0) this.drawStars(g, robot, frame);
+    if (robot.state === 'stunned' || robot.gripped > 0 || isDizzy(robot)) this.drawStars(g, robot, frame);
   }
 
   /** Little stars circling its head while it's dizzy. */

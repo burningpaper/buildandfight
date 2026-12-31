@@ -13,7 +13,7 @@ import { openLevels } from '../../../shared/rules/levels.ts';
 import type { MapView } from '../screens/mapScreen.ts';
 import { listNames } from './friends.ts';
 
-export function mapView(mine: readonly LevelId[], friends: readonly RoomMember[], difficulty: Difficulty): MapView {
+export function mapView(mine: readonly LevelId[], friends: readonly RoomMember[], difficulty: Difficulty, openedCaches: readonly string[] = []): MapView {
   return {
     open: openLevels([mine, ...friends.map((friend) => friend.finishedLevels)]),
     finished: new Set(mine),
@@ -22,6 +22,8 @@ export function mapView(mine: readonly LevelId[], friends: readonly RoomMember[]
       .map(({ name, colour, place, level }) => ({ name, colour, level: place === 'level' ? level : null })),
     difficulty,
     playedAt: playedAt(difficulty, friends),
+    openedCaches,
+    robotsAt: easiest([difficulty, ...friends.map((friend) => friend.difficulty)]),
   };
 }
 

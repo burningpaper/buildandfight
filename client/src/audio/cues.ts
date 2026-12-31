@@ -4,6 +4,7 @@
  */
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
 import type { RobotAttack, RobotKind } from '../../../shared/sim/robots/index.ts';
+import type { SillyId } from '../../../shared/sim/silly/index.ts';
 import type { BossKind } from '../../../shared/sim/boss/index.ts';
 import { bossCues } from './bossCues.ts';
 import type { SoundName } from './recipes.ts';
@@ -60,11 +61,25 @@ const BANGS: Record<RobotKind, Pick<Cue, 'sound' | 'pitch'>> = {
   moltworm: { sound: 'robotBoom', pitch: 0.9 },
 };
 
+/** What each silly weapon sounds like as it fires, hits a robot, and ends, where that's worth a sound. */
+const SILLY_SOUNDS: Record<SillyId, { fires: SoundName; hits?: SoundName; ends?: SoundName }> = {
+  banana: { fires: 'banana', hits: 'bonk' },
+  pie: { fires: 'catapult', ends: 'splat' },
+  snowman: { fires: 'snow', ends: 'thud' },
+  plunger: { fires: 'thwop', hits: 'thwop' },
+  bubble: { fires: 'bubbles', ends: 'pop' },
+  punch: { fires: 'boing', hits: 'bonk' },
+  slime: { fires: 'squirt', ends: 'splat' },
+  boombox: { fires: 'boombox' },
+  quack: { fires: 'quack', ends: 'blast' },
+  popcorn: { fires: 'popcorn', hits: 'pop' },
+};
+
 /** The sounds for one step's events. `robotAt` finds a robot by id; `boss` is whose arena this is. */
 export function cuesFor(events: readonly ExploreEvent[], robotAt: (id: string) => Point | undefined, boss?: BossKind): Cue[] {
   // A shot off a shield is a hit as well: just the ting, or the clang drowns it.
   const blocked = events.some((event) => event.type === 'robotBlocked');
-  return events.flatMap((event) => (blocked && event.type === 'shellHit' ? [] : [...gunCues(event, blocked), cueFor(event, robotAt) ?? [], bossCues(event, boss)].flat()));
+  return events.flatMap((event) => (blocked && event.type === 'shellHit' ? [] : [...gunCues(event, blocked), ...sillyCues(event), cueFor(event, robotAt) ?? [], bossCues(event, boss)].flat()));
 }
 
 /** The laser cannon and the rocket launcher, mine or another player's. */
@@ -78,6 +93,26 @@ function gunCues(event: ExploreEvent, blocked: boolean): Cue[] {
       return [{ sound: 'launch', at: event, ...shotSound(event.power, event.friend && FRIEND_GAIN) }];
     case 'rocketBurst':
       return [{ sound: event.armed ? 'blast' : 'thud', at: event, ...shotSound(event.power, event.friend && FRIEND_GAIN) }];
+    default:
+      return [];
+  }
+}
+
+function sillyCues(event: ExploreEvent): Cue[] {
+  switch (event.type) {
+    case 'sillyFired': {
+      const { shot, friend } = event;
+      // A spray is one sound, however many it's made of.
+      return shot.n === 0 ? [{ sound: SILLY_SOUNDS[shot.kind].fires, at: { x: shot.x, y: shot.y }, ...shotSound(shot.power, friend && FRIEND_GAIN) }] : [];
+    }
+    case 'sillyHit': {
+      const sound = SILLY_SOUNDS[event.kind].hits;
+      return sound ? [{ sound, at: event, ...shotSound(event.power) }] : [];
+    }
+    case 'sillyEnded': {
+      const sound = SILLY_SOUNDS[event.kind].ends;
+      return sound ? [{ sound, at: event, ...shotSound(event.power, event.friend && FRIEND_GAIN) }] : [];
+    }
     default:
       return [];
   }
@@ -99,6 +134,8 @@ function cueFor(event: ExploreEvent, robotAt: (id: string) => Point | undefined)
       return { sound: 'thud', at: event };
     case 'robotBlocked':
       return { sound: 'ting', at: event };
+    case 'robotTricked':
+      return event.trick === 'frozen' ? { sound: 'freeze', at: robotAt(event.id) } : null;
     case 'robotWarning':
       return { sound: 'warning', at: robotAt(event.id) };
     case 'robotAttacked': {

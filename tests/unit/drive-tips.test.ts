@@ -4,10 +4,11 @@ import { DriveTips } from '../../client/src/game/driveTips.ts';
 import { BIG_GRUDGE_STADIUM } from '../../shared/level/bigGrudge.ts';
 import { CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import type { Build } from '../../shared/build.ts';
+import type { RobotKind } from '../../shared/sim/robots/index.ts';
 import type { ExploreEvent, ExploreRun } from '../../shared/sim/exploreRun.ts';
 
 let said: string[];
-let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null }; isCacheOpen(): boolean; robots: { robots: { id: string; x: number }[] } };
+let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null }; isCacheOpen(): boolean; robots: { robots: { id: string; x: number; kind?: RobotKind }[] } };
 
 function tips(parts: Build['parts'] = {}, springs: Build['springs'] = {}, level: ConstructorParameters<typeof DriveTips>[1] = { caches: [] }): DriveTips {
   return new DriveTips({ parts, springs }, level, run as unknown as ExploreRun, (text) => said.push(text), (player) => player === 'p1');
@@ -59,7 +60,7 @@ describe('advice', () => {
     unarmed.update(0);
     unarmed.update(0);
     tips({ nose: 'drill' }).update(0);
-    expect(said).toEqual(['You need a cannon! Fit one in the garage.']);
+    expect(said).toEqual(['You need a weapon! Fit one in the garage.']);
   });
 
   it('about a new robot comes with the first warning nearby, not one far away', () => {
@@ -76,6 +77,34 @@ describe('advice', () => {
     const tip = tips(parts);
     for (let i = 0; i < 3; i++) tip.note(event({ type: 'robotWarning', id: 'near', attack: 'zap' }));
     expect(said).toEqual(['Lightning! Get off the glowing ground!', words]);
+  });
+
+  it('about a weak weapon comes once, with who it is weak against', () => {
+    run.robots.robots = [{ id: 'fly', x: 5, kind: 'buzzbolt' }, { id: 'zip', x: 5, kind: 'zipbug' }, { id: 'tank', x: 5, kind: 'blockhead' }];
+    const tip = tips({ nose: 'punch', middle: 'snowman' });
+    tip.note(event({ type: 'robotHurt', id: 'fly', health: 9, match: 'strong' }));
+    tip.note(event({ type: 'robotHurt', id: 'fly', health: 9 }));
+    expect(said).toEqual([]);
+    for (const id of ['fly', 'fly', 'zip']) tip.note(event({ type: 'robotHurt', id, health: 9, match: 'weak' }));
+    tip.update(0);
+    expect(said, 'over the title card').toEqual([]);
+    tip.sinking(0, 5);
+    for (let i = 0; i < 2; i++) tip.update(0);
+    expect(said).toEqual(['That weapon is weak against flyers. Try another in the garage!']);
+    const lasers = tips({ middle: 'laser' });
+    lasers.sinking(0, 5);
+    lasers.note(event({ type: 'robotHurt', id: 'tank', health: 9, match: 'weak' }));
+    lasers.update(0);
+    expect(said[1]).toBe('That weapon is weak against armoured robots. Try another in the garage!');
+  });
+
+  it("about a weak weapon isn't for someone whose friend fired it", () => {
+    run.robots.robots = [{ id: 'fly', x: 5, kind: 'buzzbolt' }];
+    const lasers = tips({ middle: 'laser' });
+    lasers.sinking(0, 5);
+    lasers.note(event({ type: 'robotHurt', id: 'fly', health: 9, match: 'weak' }));
+    lasers.update(0);
+    expect(said).toEqual([]);
   });
 
   it('about a grab is only for the one who was grabbed', () => {
@@ -104,7 +133,7 @@ it('says "Go!" after a wreck, but not over the news of being swallowed', () => {
 });
 
 describe('a hidden cache', () => {
-  const at = (y: number) => ({ caches: [{ id: 'c', piece: 'laser-1' as const, x: 5, y }] });
+  const at = (y: number) => ({ caches: [{ id: 'c', x: 5, y }] });
 
   it('up on a ledge: says how to get to it, once', () => {
     const tip = tips({}, {}, at(3.4));
@@ -114,7 +143,7 @@ describe('a hidden cache', () => {
 
   it('down a hollow: says where to look', () => {
     tips({}, {}, at(-3)).update(0);
-    expect(said).toContain('A secret box! Look under the road!');
+    expect(said).toContain('A secret box! Look down below!');
   });
 
   it('far off, or open already, goes unmentioned', () => {

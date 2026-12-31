@@ -34,3 +34,17 @@ If you download sounds, choose ones marked CC0. Those are free to use.
 | `fenceDown` | The last robot falls and the road opens |
 | `health` | You pick up health |
 | `pump` | Big Grudge pumps his tyre up again |
+| `banana` | You throw a banana |
+| `bonk` | A banana or a glove hits a robot |
+| `catapult` | You throw a pie |
+| `splat` | A pie or some slime lands |
+| `snow` | You fire snowballs |
+| `freeze` | A robot turns into a snowman |
+| `thwop` | You fire a plunger, or it sticks |
+| `bubbles` | You blow bubbles |
+| `pop` | A bubble pops, or popcorn lands |
+| `boing` | You punch |
+| `squirt` | You squirt slime |
+| `boombox` | You play the Boom Box |
+| `quack` | You drop a duck |
+| `popcorn` | You fire popcorn |

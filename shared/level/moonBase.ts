@@ -72,6 +72,7 @@ function buildMoonBase() {
   // ------------------------------------------------ up to the high ground, past the first meteors
   const foot = meadow(b, { length: 30, humps: 1, humpWidth: 16, humpHeight: 0.5 });
   b.flag('foot-of-the-slope', foot.start + 6);
+  b.cacheOnLedge('foot-of-the-slope', foot.start + 27.4);
   dome(b, foot.start + 14, 0.8);
   const up = longSlope(b, { rise: 7, length: 64 });
   b.swarm(up.start + 30);
@@ -118,6 +119,7 @@ function buildMoonBase() {
   // ------------------------------------------------ a second base, on a hill
   const hill = climb(b, { height: 4, top: 26 });
   b.flag('hilltop-base', hill.topStart + 7);
+  b.cacheOnLedge('over-the-domes', hill.topStart + 15.5);
   dome(b, hill.topStart + 5, 1.2);
   dome(b, hill.topStart + 16, 0.8);
   descend(b, { drop: 4 });
@@ -160,6 +162,7 @@ function buildMoonBase() {
 
   // ------------------------------------------------ Snapjaw and the gate
   const last = gateRun(b, { length: 60, flag: 'before-the-boss' });
+  b.cacheOnLedge('last-landing', last.start + 18.5);
   dome(b, last.start + 6, 1);
   b.robot('snapjaw', last.start + 48.5, 0, 'snapjaw-gate');
 

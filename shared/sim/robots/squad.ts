@@ -38,6 +38,7 @@ import {
   timerOnWaking,
   type RobotKind,
 } from './kinds.ts';
+import { matchAgainst, timesAgainst, type Match } from '../../weaponStrengths.ts';
 import { Hiding } from './hiding.ts';
 import { Magnets } from './magnet.ts';
 import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './medium.ts';
@@ -49,9 +50,11 @@ import { rivetron } from './rivetron.ts';
 import { dropCar, liftCar, saucerer } from './saucerer.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
 import { STORMPUFF, stormpuff } from './stormpuff.ts';
+import { TRICKS, blinded, endTrick, isHelpless, playTrick, stepTrick } from './tricks.ts';
 import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
 import {
   type Claim,
+  type HitBy,
   CAR_RIDE_HEIGHT,
   type Box,
   type Brain,
@@ -99,6 +102,9 @@ function atHome(robot: Robot): Partial<Robot> {
     wiggles: 0,
     heldDamage: 0,
     gripped: 0,
+    trick: null,
+    trickTime: 0,
+    trickRest: 0,
     target: null,
   };
 }
@@ -186,28 +192,50 @@ export class RobotSquad {
   /**
    * Damage from a shell (with its direction) or the drill (without). A robot
    * that's hit wakes up. Some robots shrug some hits off: see `damageFor`.
+   * `by`: the weapon, for whether it's strong or weak here, and its trick.
    */
-  hit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }): RobotEvent[] {
+  hit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }, by?: HitBy): RobotEvent[] {
     const rocket = this.rockets.findIndex((r) => r.id === id);
-    if (!this.leading) this.claims.push({ id, damage, shell: shell ?? null });
+    if (!this.leading) this.claims.push({ id, damage, shell: shell ?? null, ...by });
     if (rocket >= 0) return this.shootDown(rocket);
     if (!this.leading) return [];
     const robot = this.robots.find((r) => r.id === id);
     if (!robot || robot.state === 'destroyed' || robot.state === 'away' || damage <= 0) return [];
     this.events = [];
     this.wake(robot);
-    if (shell && shieldStops(robot, shell)) {
+    // A plunger sticks to a shield as well as to anything.
+    if (shell && by?.weapon !== 'plunger' && this.blocksWay(robot, shell)) {
       this.events.push({ type: 'robotBlocked', id, x: shell.x, y: shell.y });
       return this.events;
     }
-    this.damage(robot, this.damageFor(robot, damage));
+    const amount = this.damageFor(robot, damage) * (by ? timesAgainst(by.weapon, robot.kind) : 1);
+    this.damage(robot, amount, by && matchAgainst(by.weapon, robot.kind));
+    if (by?.trick && amount > 0 && isLiving(robot)) this.trick(robot, by, shell?.vx ?? 0);
     return this.events;
+  }
+
+  private trick(robot: Robot, { weapon }: HitBy, vx: number): void {
+    if (!playTrick(robot, weapon, vx)) return;
+    if (robot.holding && isHelpless(robot)) this.loosen(robot, { ...NOBODY, id: robot.target ?? '' });
+    this.events.push({ type: 'robotTricked', id: robot.id, trick: robot.trick! });
+  }
+
+  /** Whoever it's holding is free. */
+  private loosen(robot: Robot, prey: Prey): void {
+    const context = { prey: { ...prey, alive: () => false }, events: this.events };
+    if (robot.kind === 'saucerer') dropCar(robot, context);
+    else letGo(robot, context);
+  }
+
+  /** A helpless Blockhead can't hold its shield up. */
+  private blocksWay(robot: Robot, way: { vx: number; vy: number }): boolean {
+    return !isHelpless(robot) && shieldStops(robot, way);
   }
 
   /** Whether this robot's shield is up against something coming this way. */
   shieldStops(id: string, way: { vx: number; vy: number }): boolean {
     const robot = this.robots.find((r) => r.id === id);
-    return robot !== undefined && shieldStops(robot, way);
+    return robot !== undefined && this.blocksWay(robot, way);
   }
 
   /** Any hit brings a rocket down. It bursts harmlessly where it was. */
@@ -244,7 +272,8 @@ export class RobotSquad {
     for (const robot of this.living()) {
       context.prey = this.watch(robot, preys);
       context.fences = this.packs.roomFor(robot, shut);
-      if (!this.magnets.hold(robot, preys, context)) this.think(robot, context);
+      stepTrick(robot, context);
+      if (!isHelpless(robot) && !this.magnets.hold(robot, preys, context)) this.think(robot, tricked(robot, context));
       stayBetween(robot, context.fences);
       boingoRecovers(robot);
     }
@@ -302,9 +331,7 @@ export class RobotSquad {
     const prey = chooseTarget(robot, this.withinReach(robot, here.length > 0 ? here : preys), this.giveUpM);
     // The player in its claws has left the level: open them.
     if (robot.holding && prey.id !== robot.target) {
-      const context = { prey: { ...prey, alive: () => false }, events: this.events };
-      if (robot.kind === 'saucerer') dropCar(robot, context);
-      else letGo(robot, context);
+      this.loosen(robot, prey);
     }
     robot.target = prey.id;
     if (robot.state === 'asleep') {
@@ -494,7 +521,7 @@ export class RobotSquad {
 
   /** How much of a hit counts, given what the robot is doing. */
   private damageFor(robot: Robot, damage: number): number {
-    if (robot.kind === 'boingo' && robot.lift > 0.05) return 0;
+    if (robot.kind === 'boingo' && robot.lift > 0.05 && !isHelpless(robot)) return 0;
     if (robot.kind === 'rumbleball' && robot.state === 'busy' && !robot.leaping) return 0;
     if (robot.kind === 'rumbleball' && robot.state === 'stunned') return damage * 2;
     if (isUnderground(robot)) return 0;
@@ -503,11 +530,11 @@ export class RobotSquad {
     return damage;
   }
 
-  private damage(robot: Robot, amount: number): void {
+  private damage(robot: Robot, amount: number, match?: Match): void {
     if (robot.state === 'destroyed' || amount <= 0) return;
     robot.health = Math.max(0, robot.health - amount);
     if (robot.holding) robot.heldDamage += amount;
-    this.events.push({ type: 'robotHurt', id: robot.id, health: robot.health });
+    this.events.push({ type: 'robotHurt', id: robot.id, health: robot.health, ...(match ? { match } : {}) });
     if (robot.health === 0) this.events.push(this.destroy(robot));
   }
 
@@ -604,6 +631,10 @@ export class RobotSquad {
       lastSteer: 0,
       heldDamage: 0,
       gripped: 0,
+      trick: null,
+      trickTime: 0,
+      trickWay: 1,
+      trickRest: 0,
     };
     robot.homeY = robot.y;
     if (ROBOTS[placement.kind].blocks) this.blocks.set(robot.id, this.addBlock(robot));
@@ -644,6 +675,7 @@ export class RobotSquad {
   private destroy(robot: Robot): RobotEvent {
     robot.state = 'destroyed';
     robot.holding = false;
+    endTrick(robot);
     this.removeBlock(robot.id);
     const drop = chanceRoll(robot.id) < ROBOTS[robot.kind].dropChance;
     if (drop) this.pickups.push({ id: `${robot.id}-pickup`, x: robot.x, y: robot.y });
@@ -654,6 +686,16 @@ export class RobotSquad {
   private living(): Robot[] {
     return this.robots.filter(isLiving);
   }
+}
+
+/** Stands in for a player who isn't there to be told. */
+const NOBODY: Prey = { id: '', x: 0, y: 0, vx: 0, steer: 0, alive: () => false, drillBox: null, hurt() {}, heal() {}, shove() {}, hold() {} };
+
+/** What the step looks like to a robot with something the matter with it. */
+function tricked(robot: Robot, context: BrainContext): BrainContext {
+  if (robot.trick === 'creamed') return { ...context, prey: blinded(robot, context.prey) };
+  if (robot.trick === 'slimed' || robot.trick === 'bubbly') return { ...context, dt: context.dt * TRICKS.slowTimes };
+  return context;
 }
 
 /** The same car, but everything the robots do to it hurts more. */

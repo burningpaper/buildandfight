@@ -13,6 +13,9 @@
  *
  * The walking robot's legs are drawn from the hull to wherever its feet are
  * (walkerLegs.ts); the physics says where that is.
+ *
+ * A cannon turns as a whole on its dome. The silly weapons move in ways of
+ * their own: see sillyGun.ts.
  */
 import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
@@ -20,8 +23,10 @@ import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE, WALKER_ART, type Rect } from '
 import { isGun, isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements, type Placement } from '../../../shared/placements.ts';
 import { PIVOT_IN_ART } from '../../../shared/sim/turrets.ts';
+import { isSilly, type SillyId } from '../../../shared/sim/silly/index.ts';
 import { CLAW_IN_ART, ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { LEG_BOXES, STANDING_FEET, legPieces, type LegPiece, type Point } from './walkerLegs.ts';
+import { SillyGun, type Tether } from './sillyGun.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 
 const ART_TO_METRES = 1 / UNITS_PER_METRE;
@@ -110,6 +115,13 @@ function worldToArt(point: Point, { x, y, angle }: VehiclePose): Point {
   };
 }
 
+/** The other way round: a point in the art units of a vehicle with this pose, in the world. */
+function artToWorld(point: Point, { x, y, angle }: VehiclePose): Point {
+  const ahead = (point.x - ORIGIN_ART.x) / UNITS_PER_METRE;
+  const up = (ORIGIN_ART.y - point.y) / UNITS_PER_METRE;
+  return { x: x + ahead * Math.cos(angle) - up * Math.sin(angle), y: y + ahead * Math.sin(angle) + up * Math.cos(angle) };
+}
+
 export class VehicleView {
   readonly root = new Container();
   private readonly body = new Container();
@@ -121,8 +133,10 @@ export class VehicleView {
   private hoverClock = 0;
   /** Axles with a bouncy wheel. The ball turns inside its holder, so the holder can squash it from above whichever way up it is. */
   private readonly ballHolders = new Map<AxleMountId, Container>();
-  /** One per cannon, in the order the sim's Cannons lists them. */
-  private readonly turrets: Sprite[] = [];
+  /** One per gun, in the order the sim lists their aims (Guns.aims). */
+  private readonly turrets: (Sprite | SillyGun)[] = [];
+  /** The silly weapons among them. */
+  private readonly sillies: SillyGun[] = [];
   private flicker = 0;
   /** Where the flame starts, in art units: at the booster, or at the front when it's pushing backwards. */
   private flameAt = { back: { x: 0, y: 0 }, front: { x: 0, y: 0 } };
@@ -203,6 +217,13 @@ export class VehicleView {
           this.addClaw(textures, p.rect);
           continue;
         }
+        if (isSilly(p.part)) {
+          const gun = new SillyGun(p.part, p.rect, textures, calm);
+          this.turrets[guns.indexOf(p)] = gun;
+          this.sillies.push(gun);
+          this.body.addChild(gun.root);
+          continue;
+        }
         const sprite = artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y);
         if (isGun(p.part)) {
           // Turns on the middle of its dome, where the sim fires from.
@@ -216,7 +237,7 @@ export class VehicleView {
 
     // A helicopter's turret points down too. In front of the cabin, you can
     // still see where it is aiming.
-    if (helicopter && this.turrets.length > 0) this.body.addChild(...this.turrets);
+    if (helicopter && this.turrets.length > 0) this.body.addChild(...this.turrets.map((turret) => (turret instanceof SillyGun ? turret.root : turret)));
 
     for (const mount of ['rearAxle', 'frontAxle'] as const) {
       const rolling = build.parts[mount];
@@ -386,9 +407,24 @@ export class VehicleView {
   aimTurrets(aims: readonly number[]): void {
     this.turrets.forEach((turret, i) => {
       const aim = aims[i] ?? 0;
+      if (turret instanceof SillyGun) {
+        turret.aim(aim);
+        return;
+      }
       turret.rotation = -aim;
       turret.scale.y = (Math.cos(aim) < 0 ? -1 : 1) / TEXTURE_SCALE;
     });
+  }
+
+  /** The silly weapon of this kind nearest to where a shot came from, and how far off it is, metres. */
+  gunNear(kind: SillyId, from: Point): { gun: SillyGun; away: number } | null {
+    const all = this.sillies.filter((gun) => gun.kind === kind).map((gun) => ({ gun, away: Math.hypot(gun.at.x - from.x, gun.at.y - from.y) }));
+    return all.reduce<(typeof all)[number] | null>((best, one) => (best && best.away <= one.away ? best : one), null);
+  }
+
+  /** Where the ropes and springs of what it fires are fixed. */
+  tethers(): Tether[] {
+    return this.root.visible ? this.sillies.flatMap((gun) => gun.tether ?? []) : [];
   }
 
   update(pose: VehiclePose, dt: number): void {
@@ -413,6 +449,7 @@ export class VehicleView {
     this.spinRotor(pose, dt);
     this.spinPropellers(pose, dt);
     this.moveClaw(dt);
+    for (const gun of this.sillies) gun.update(dt, artToWorld(gun.mouth(), pose));
     if (this.blade && !this.calm) this.blade.rotation += SAW_SPIN * dt;
     if (this.pull) this.updatePull(this.pull, dt);
     this.moveLegs(pose);
@@ -452,7 +489,12 @@ export class VehicleView {
     const layer = this.root.parent;
     if (!layer) return [];
     const sprites = [...this.body.children, ...this.wheels.values()].filter((child): child is Sprite => child instanceof Sprite);
-    return sprites.map((sprite) => {
+    const guns = this.sillies.map(({ whole, middle }): CarPiece => {
+      const at = layer.toLocal(this.body.toGlobal(middle));
+      const scale = this.body.scale.x / TEXTURE_SCALE;
+      return { texture: whole, anchor: { x: 0.5, y: 0.5 }, x: at.x, y: at.y, rotation: this.body.rotation, scaleX: scale, scaleY: scale };
+    });
+    const others = sprites.map((sprite) => {
       const parent = sprite.parent!;
       const at = layer.toLocal(parent.toGlobal(sprite.position));
       const inBody = parent === this.body;
@@ -466,6 +508,7 @@ export class VehicleView {
         scaleY: sprite.scale.y * (inBody ? this.body.scale.y : 1),
       };
     });
+    return [...others, ...guns];
   }
 
   destroy(): void {

@@ -194,36 +194,42 @@
   color: var(--text-soft);
 }
 
-.stop__piece {
+/* The purple chests still shut: "2 of 3". */
+.stop__chests {
   position: absolute;
-  left: -10%;
-  bottom: -6%;
-  display: grid;
-  place-items: center;
-  width: 36%;
-  height: 36%;
-  border-radius: 28%;
+  left: -16%;
+  bottom: -8%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 9px 0 4px;
+  border-radius: 15px;
   background: #6d3bc4;
   box-shadow: 0 3px 0 rgba(10, 14, 34, 0.35);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
-.stop__piece img {
-  width: 82%;
-  height: 82%;
+.stop__chests img {
+  width: 25px;
+  height: 25px;
   object-fit: contain;
 }
 
-/* Found: the box is open, and has a tick of its own. */
-.stop__piece.is-found svg {
-  position: absolute;
-  right: -22%;
-  top: -22%;
-  width: 56%;
-  height: 56%;
+/* All opened: a tick instead of the numbers. */
+.stop__chests.is-empty {
+  padding-right: 5px;
+}
+
+.stop__chests svg {
+  width: 20px;
+  height: 20px;
   padding: 2px;
   border-radius: 50%;
   background: var(--teal);
-  color: #fff;
 }
 
 /* Friends in this level, one above the other, growing up from the edge of the disc. */
@@ -313,6 +319,54 @@
   animation: stop-wiggle 420ms ease-in-out;
 }
 
+/* One line, for the robots in the level being looked at or for whatever was said last. */
+.map__foot {
+  display: grid;
+  align-items: center;
+}
+
+.map__foot > * {
+  grid-area: 1 / 1;
+}
+
+.map__foot:has(.map__status:not(:empty)) .map__look {
+  visibility: hidden;
+}
+
+.map__look {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 1.6vw, 20px);
+  margin: 0;
+  font-size: clamp(14px, 2.3vh, 18px);
+  line-height: 1.4;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.map__look b {
+  color: var(--yellow-light);
+}
+
+.map__group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.map__robots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map__robots img {
+  width: 34px;
+  height: 28px;
+  object-fit: contain;
+}
+
 .map__status {
   min-height: 1.4em;
   margin: 0;
@@ -390,6 +444,32 @@
   }
 }
 
+@media (max-height: 500px) {
+  .stop__chests {
+    height: 22px;
+    padding: 0 6px 0 3px;
+    font-size: 12px;
+  }
+  .stop__chests img {
+    width: 18px;
+    height: 18px;
+  }
+  .stop__chests svg {
+    width: 15px;
+    height: 15px;
+  }
+  /* On a stop this small there's only room for how many are left, beside the tick or the lock. */
+  .stop__chests-all {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .map__robots span {
+    display: none;
+  }
+}
+
 /* A zoomed-in phone: smaller stops with only their names, so both rows are on screen. A tap still says what opens a level. */
 @media (max-height: 280px) {
   .map {
@@ -400,6 +480,23 @@
   .map:not(.is-together) .map__sub,
   .stop__note {
     display: none;
+  }
+  .stop__chests {
+    gap: 2px;
+    height: 18px;
+    padding: 0 4px 0 2px;
+  }
+  .stop__chests.is-empty {
+    padding-right: 3px;
+  }
+  .stop__chests img {
+    width: 14px;
+    height: 14px;
+  }
+  .stop__chests svg {
+    width: 12px;
+    height: 12px;
+    padding: 1px;
   }
   /* Together, who makes it easier goes beside the title: there's no room under it. */
   .map__words {
@@ -424,10 +521,7 @@
     font-size: 12px;
     line-height: 1;
   }
-  .stop__piece {
-    width: 42%;
-    height: 42%;
-  }
+  .map__look,
   .map__status {
     font-size: 13px;
     line-height: 1.2;

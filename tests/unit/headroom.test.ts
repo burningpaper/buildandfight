@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Build } from '../../shared/build.ts';
 import { levelData, LONG_LEVELS } from '../../shared/level/registry.ts';
 import type { LevelData } from '../../shared/level/types.ts';
+import type { PartId } from '../../shared/parts.ts';
 import { switchBody } from '../../shared/rules/build.ts';
 import { ExploreRun } from '../../shared/sim/exploreRun.ts';
 import { NO_CONTROLS } from '../../shared/sim/vehicle.ts';
@@ -14,7 +15,7 @@ import { defaultTuning } from '../../shared/tuning.ts';
 import { fly, heli, walker } from '../support/pilots.ts';
 import { STEP } from '../support/play.ts';
 
-const tall = (wheel: 'wheel' | 'spikes' | 'monster', cabinRoof: 'engine' | 'launcher' = 'engine'): Build => ({
+const tall = (wheel: 'wheel' | 'spikes' | 'monster', cabinRoof: PartId = 'engine'): Build => ({
   parts: { middle: 'cabin', cabinRoof, rearDeck: 'engine', bonnet: 'cannon', nose: 'armour', rearAxle: wheel, frontAxle: wheel },
   springs: { rearAxle: true, frontAxle: true },
 });
@@ -23,6 +24,11 @@ const TALL: Record<string, Build> = {
   'a car with spikes': tall('spikes'),
   'a car with monster wheels': tall('monster'),
   'a car with monster wheels and a launcher': tall('monster', 'launcher'),
+  // As tall as the silly weapons get (art/mounts.json).
+  'a car with monster wheels and a banana': tall('monster', 'banana'),
+  'a car with monster wheels and popcorn': tall('monster', 'popcorn'),
+  'a walking robot with a pie': switchBody(tall('wheel', 'pie'), 'walker'),
+  'a helicopter with a boom box': switchBody(tall('wheel', 'boombox'), 'helicopter'),
   'the starter walking robot': walker,
   'a tall walking robot': switchBody(tall('wheel'), 'walker'),
   'the starter helicopter': heli,

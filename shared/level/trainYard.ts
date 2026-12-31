@@ -53,10 +53,12 @@ function buildTrainYard() {
   const first = line(b, { id: 'first', width: 34, speed: 5, train: ['engine', 'wagon', 'wagon', 'wagon', 'wagon'], gap: 5 });
 
   // ------------------------------------------------ the first fight, and the first signal
-  fightAt(b, 'platform-one', (x) => {
+  const one = fightAt(b, 'platform-one', (x) => {
     b.swarm(x + 22);
     b.robot('buzzbolt', x + 28).robot('boingo', x + 33, 0.5);
   });
+  // Just past the fence, with room to turn round before the trains.
+  b.cacheOnLedge('platform-roof', one.fence + 16);
   const signalled = line(b, { id: 'signalled', width: 60, speed: 6, train: ['engine', 'wagon', 'wagon', 'wagon', 'engine', 'wagon', 'wagon', 'wagon'], signals: [{ at: 36 }] });
 
   // ------------------------------------------------ a fight, then containers and a low bridge
@@ -76,10 +78,11 @@ function buildTrainYard() {
   const climb = line(b, { id: 'climb', width: 54, speed: 7, rise: 5, train: ['engine', 'wagon', 'wagon', 'wagon', 'wagon'] });
 
   // ------------------------------------------------ on top, the high bridge and the chest
-  fightAt(b, 'mesa', (x) => {
+  const mesa = fightAt(b, 'mesa', (x) => {
     b.swarm(x + 22);
     b.robot('buzzbolt', x + 28).robot('rumbleball', x + 33).robot('boingo', x + 37, 0.5);
   }, { edge: 34 });
+  b.cacheOnLedge('mesa-roof', mesa.fence + 19);
   const bridge = highBridge(b, {
     id: 'high-bridge', width: 44, speed: 7, train: ['engine', 'wagon', 'wagon', 'wagon', 'wagon', 'wagon'], gap: 5, chest: { id: 'goods-wagon', part: 'magnet' },
   });
@@ -95,7 +98,7 @@ function buildTrainYard() {
   const canyon = line(b, { id: 'canyon', width: 50, speed: 9, bed: 'canyon', train: ['greenEngine', 'wagon', 'wagon', 'wagon', 'wagon'], gap: 6 });
   platform(b, 24);
   b.flag('signal-box', canyon.to + 8);
-  b.cacheOnLedge('signal-box-roof', 'launcher-1', canyon.to + 20);
+  b.cacheOnLedge('signal-box-roof', canyon.to + 20);
   const express = line(b, {
     id: 'express', width: 60, speed: 9, bed: 'canyon', train: ['greenEngine', 'rampDown', 'goodsWagon', 'rampUp', 'wagon', 'wagon'], gap: 6, signals: [{ at: 38, start: 3 }],
   });

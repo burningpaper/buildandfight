@@ -11,6 +11,7 @@ import './styles/found.css';
 import './styles/boss-win.css';
 import './styles/together.css';
 import './styles/map.css';
+import './styles/strengths.css';
 import './styles/difficulty.css';
 import { normaliseRoomCode } from '../../shared/roomCode.ts';
 import type { BossKind } from '../../shared/sim/boss/index.ts';
@@ -45,6 +46,11 @@ async function boot(): Promise<void> {
     // A look at every robot's art and states; loaded only when asked for.
     const { RobotGallery } = await import('./dev/robotGallery.ts');
     await RobotGallery.create(await createPixiStage(stage), ui);
+    return;
+  }
+  if (new URLSearchParams(location.search).get('gallery') === 'weapons') {
+    const { showWeaponGallery } = await import('./dev/weaponGallery.ts');
+    await showWeaponGallery(await createPixiStage(stage), ui);
     return;
   }
   if (new URLSearchParams(location.search).get('gallery') === 'sounds') {

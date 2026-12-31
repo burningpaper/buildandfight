@@ -27,10 +27,22 @@ export function partIconUrl(part: PrizeId | BodyArt, colour: string): string {
   const key = `${part}:${colour}`;
   let url = cache.get(key);
   if (!url) {
-    const svg = SVGS[`../../../art/parts/${part}.svg`];
-    if (!svg) throw new Error(`no art for ${part}`);
+    const svg = svgOf(part);
     url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replaceAll('currentColor', colour))}`;
     cache.set(key, url);
   }
   return url;
+}
+
+/** How wide a picture is for its height, as it's drawn. */
+export function partIconShape(part: PrizeId | BodyArt): number {
+  const [, width, height] = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(svgOf(part)) ?? [];
+  if (!width || !height) throw new Error(`the art for ${part} doesn't say how big it is`);
+  return Number(width) / Number(height);
+}
+
+function svgOf(part: PrizeId | BodyArt): string {
+  const svg = SVGS[`../../../art/parts/${part}.svg`];
+  if (!svg) throw new Error(`no art for ${part}`);
+  return svg;
 }

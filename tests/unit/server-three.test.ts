@@ -66,7 +66,7 @@ const robot = (id: string, health: number): RobotCopy => ({
   wiggles: 0,
   lastSteer: 0,
   heldDamage: 0,
-  gripped: 0,
+  gripped: 0, trick: null, trickTime: 0, trickWay: 1, trickRest: 0,
 });
 const robotsNow = (...robots: RobotCopy[]): RobotsUpdate => ({ level: HILLS, robots, pickups: [], sentAt: 1 });
 const HIT: RobotHit = { level: HILLS, id: FIRST, damage: 5, shell: null };

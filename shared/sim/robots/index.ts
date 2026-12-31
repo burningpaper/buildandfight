@@ -10,3 +10,4 @@ export { RIVETRON, muzzleOf } from './rivetron.ts';
 export { SAUCERER } from './saucerer.ts';
 export { STORMPUFF } from './stormpuff.ts';
 export { RobotSquad, chanceRoll } from './squad.ts';
+export { TRICKS, TRICK_IDS, TRICK_SECONDS, isHelpless, type TrickId } from './tricks.ts';

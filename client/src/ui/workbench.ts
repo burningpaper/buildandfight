@@ -1,30 +1,37 @@
 /**
- * The workbench (Stage 101): both weapons a player can build, each a dark
- * shape that fills with colour as its pieces are found. A missing piece says
- * which level to look in. With a full set, "Build it!" asks the server; when
- * its answer comes the weapon is theirs, and "Fit it" takes it to the garage.
+ * The workbench (Stages 101 and 133): every weapon a player can build, in a
+ * list to choose from, and the chosen one beside it, a dark shape that fills
+ * with colour as its pieces are found.
+ *
+ * Any purple chest can have any piece, so a missing one can't say where to
+ * look. Instead the player says which weapon comes next, with a star, and its
+ * pieces turn up most. With a full set, "Build it!" asks the server; when its
+ * answer comes the weapon is theirs, and "Fit it" takes it to the garage.
  *
  * It opens over the garage as a dialog: Escape or the cross closes it.
  */
 import { PARTS } from '../../../shared/parts.ts';
-import { WEAPON_IDS, type PieceId, type WeaponId } from '../../../shared/pieces.ts';
+import { WEAPON_IDS, isWeaponId, type PieceId, type WeaponId } from '../../../shared/pieces.ts';
 import type { ProfileClient } from '../net/profileClient.ts';
 import { CACHE_CLOSED_URL } from './cacheArt.ts';
 import { escapeHtml } from './html.ts';
-import { partIconUrl } from './partIcons.ts';
+import { partIconShape, partIconUrl } from './partIcons.ts';
 import { pieceUrl } from './pieceArt.ts';
 import { markPiecesSeen, seenPieces } from './seenPieces.ts';
 import { trapTab } from './trapTab.ts';
-import { benchWeapon, newPieces, pieceCount, type BenchPiece, type BenchWeapon } from './workbenchView.ts';
+import { benchWeapon, newPieces, pieceCount, piecesLeft, weaponToShow, type BenchPiece, type BenchWeapon } from './workbenchView.ts';
 
 /** Longer than this without an answer, and something is wrong. */
 const ANSWER_MS = 8000;
 const NO_ANSWER = "That didn't work. Check the game is still running on the computer, then try again.";
-const HOW_IT_WORKS = 'Weapon pieces hide in purple boxes. Find them all to build a weapon!';
+const HOW_IT_WORKS = 'Any purple chest can have a piece. Your ★ weapon’s pieces turn up most. Reach the gate and the chests fill again!';
+
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.6L12 17.6l-5.8 3.1 1.1-6.6L2.6 9.5l6.5-.9z" fill="currentColor"/></svg>';
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export interface WorkbenchOptions {
   player: ProfileClient;
-  /** Shown first, where there's only room for one. */
+  /** Shown first. Without it, whichever there's most to say about. */
   first?: WeaponId;
   /** "Fit it": a weapon they have, to put on the vehicle. */
   onFit(weapon: WeaponId): void;
@@ -33,6 +40,8 @@ export interface WorkbenchOptions {
 
 export class Workbench {
   readonly element = document.createElement('div');
+  /** The weapon shown large. */
+  private shown: WeaponId;
   /** Found since they last looked. */
   private readonly fresh: PieceId[];
   private readonly stopListening: () => void;
@@ -44,6 +53,7 @@ export class Workbench {
     const { profile } = options.player;
     this.fresh = newPieces(profile.foundPieces, seenPieces(profile));
     markPiecesSeen(profile);
+    this.shown = options.first ?? weaponToShow(profile, this.fresh);
     this.element.className = 'bench-backdrop';
     this.element.innerHTML = `
       <div class="bench" role="dialog" aria-modal="true" aria-labelledby="bench-title" aria-describedby="bench-says">
@@ -54,22 +64,29 @@ export class Workbench {
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
           </button>
         </header>
-        <div class="bench__weapons" data-scroll>${WEAPON_IDS.map((id) => this.card(id)).join('')}</div>
+        <div class="bench__body">
+          <div class="bench__list" role="radiogroup" aria-label="Weapons" data-scroll>${WEAPON_IDS.map((id) => this.card(id)).join('')}</div>
+          <section class="bench-show" aria-labelledby="bench-name" data-scroll></section>
+        </div>
       </div>`;
     this.element.querySelector('.bench__close')!.addEventListener('click', () => options.onClose());
+    this.element.querySelector('.bench__list')!.addEventListener('change', (event) => {
+      const { value } = event.target as HTMLInputElement;
+      if (isWeaponId(value)) this.show(value);
+    });
     this.element.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') options.onClose();
       else trapTab(event, this.element);
     });
-    for (const id of WEAPON_IDS) this.partOf(id, '.bench-card__button').addEventListener('click', () => this.tap(id));
-    for (const id of WEAPON_IDS) this.render(id);
+    this.show(this.shown);
+    this.renderCards();
     this.stopListening = options.player.onChange(() => this.playerChanged());
   }
 
   /** Call once it's in the page. */
   focus(): void {
-    this.partOf(this.options.first ?? this.mostUseful(), '.bench-card__button').focus({ preventScroll: true });
-    this.cardOf(this.options.first ?? this.mostUseful()).scrollIntoView({ block: 'nearest' });
+    this.button.focus({ preventScroll: true });
+    this.cardOf(this.shown).scrollIntoView({ block: 'nearest' });
   }
 
   destroy(): void {
@@ -78,15 +95,27 @@ export class Workbench {
     this.element.remove();
   }
 
-  // ------------------------------------------------------------ building
+  // ------------------------------------------------------------ choosing and building
+
+  /** Another weapon goes up large. */
+  private show(id: WeaponId): void {
+    this.shown = id;
+    this.radioOf(id).checked = true;
+    this.element.querySelector('.bench-show')!.innerHTML = this.showing(id);
+    this.button.addEventListener('click', () => this.tap(id));
+    this.renderShown();
+  }
 
   private tap(id: WeaponId): void {
-    const { state, pieces, found } = benchWeapon(this.options.player.profile, id);
-    if (state === 'built') return this.options.onFit(id);
-    if (state === 'ready') return this.build(id);
-    const left = pieces.length - found;
-    this.say(`${left} more ${left === 1 ? 'piece' : 'pieces'} to find. Look in ${pieces.find((piece) => !piece.found)!.level}.`);
-    this.replay(this.partOf(id, '.bench-card__button'), 'shake');
+    const weapon = benchWeapon(this.options.player.profile, id);
+    if (weapon.state === 'built') return this.options.onFit(id);
+    if (weapon.state === 'ready') return this.build(id);
+    if (!weapon.isNext) {
+      this.options.player.setGoal(id);
+      this.say(`The ${weapon.name.toLowerCase()} is next! ${piecesLeft(weapon)}.`);
+      return;
+    }
+    this.say(`${piecesLeft(weapon)}. Look in any purple chest!`);
   }
 
   private build(id: WeaponId): void {
@@ -100,10 +129,10 @@ export class Workbench {
       timer: setTimeout(() => {
         this.stopWaiting();
         this.say(NO_ANSWER);
-        this.render(id);
+        this.renderShown();
       }, ANSWER_MS),
     };
-    this.render(id);
+    this.renderShown();
   }
 
   private playerChanged(): void {
@@ -111,15 +140,17 @@ export class Workbench {
     markPiecesSeen(player.profile);
     const built = [...this.asked].filter((id) => player.owned().has(id));
     if (this.waiting && built.includes(this.waiting.weapon)) this.stopWaiting();
-    for (const id of WEAPON_IDS) this.render(id);
+    this.renderCards();
+    this.renderShown();
     for (const id of built) this.celebrate(id);
   }
 
   private celebrate(id: WeaponId): void {
     this.asked.delete(id);
+    if (this.shown !== id) this.show(id);
     this.say(`You built the ${PARTS[id].name.toLowerCase()}!`);
-    this.replay(this.cardOf(id), 'is-celebrating');
-    this.partOf(id, '.bench-card__button').focus({ preventScroll: true });
+    this.replay(this.element.querySelector('.bench-show')!, 'is-celebrating');
+    this.button.focus({ preventScroll: true });
   }
 
   private stopWaiting(): void {
@@ -127,74 +158,94 @@ export class Workbench {
     this.waiting = null;
   }
 
-  // ------------------------------------------------------------ drawing
-
-  /** The one to look at first: ready to build, or with something new in it. */
-  private mostUseful(): WeaponId {
-    const { profile } = this.options.player;
-    const weapons = WEAPON_IDS.map((id) => benchWeapon(profile, id));
-    const useful =
-      weapons.find((weapon) => weapon.state === 'ready') ??
-      weapons.find((weapon) => weapon.pieces.some((piece) => this.fresh.includes(piece.id))) ??
-      weapons.find((weapon) => weapon.state === 'collecting');
-    return useful?.id ?? WEAPON_IDS[0]!;
-  }
+  // ------------------------------------------------------------ the list
 
   private card(id: WeaponId): string {
-    const picture = partIconUrl(id, this.options.player.colour);
     return `
-      <section class="bench-card" data-weapon="${id}" aria-labelledby="bench-${id}">
-        <div class="bench-card__head">
-          <h3 class="bench-card__name" id="bench-${id}">${escapeHtml(PARTS[id].name)}</h3>
-          <span class="bench-card__count"></span>
-        </div>
-        <div class="bench-card__stage">
-          <div class="bench-card__weapon" aria-hidden="true">
-            <div class="bench-card__rays"></div>
-            <img class="bench-card__shape" src="${picture}" alt="">
-            <img class="bench-card__colour" src="${picture}" alt="">
-          </div>
-          <ul class="bench-card__pieces"></ul>
-        </div>
-        <button type="button" class="big-button bench-card__button"></button>
-      </section>`;
+      <label class="bench-card" data-weapon="${id}">
+        <input type="radio" name="bench-weapon" value="${id}">
+        <span class="bench-card__picture">${this.picture(id)}</span>
+        <span class="bench-card__words"><span class="bench-card__name">${escapeHtml(PARTS[id].name)}</span><span class="bench-card__count"></span></span>
+        <span class="bench-card__star">${STAR}</span>
+      </label>`;
   }
 
-  private render(id: WeaponId): void {
-    const weapon = benchWeapon(this.options.player.profile, id);
-    const building = this.waiting?.weapon === id;
-    const card = this.cardOf(id);
-    for (const state of ['collecting', 'ready', 'built'] as const) card.classList.toggle(`is-${state}`, weapon.state === state);
-    card.classList.toggle('is-building', building);
-    card.style.setProperty('--filled', `${(weapon.found / weapon.pieces.length) * 100}%`);
-    this.partOf(id, '.bench-card__count').textContent = weapon.state === 'built' ? 'Built!' : `${pieceCount(weapon)} pieces`;
+  private renderCards(): void {
+    for (const id of WEAPON_IDS) {
+      const weapon = benchWeapon(this.options.player.profile, id);
+      const card = this.cardOf(id);
+      this.dress(card, weapon);
+      const isNew = weapon.state === 'collecting' && weapon.pieces.some((piece) => this.fresh.includes(piece.id));
+      card.classList.toggle('is-new', isNew);
+      card.querySelector('.bench-card__count')!.innerHTML = cardCount(weapon, isNew);
+      this.radioOf(id).setAttribute('aria-label', cardLabel(weapon, isNew));
+    }
+  }
+
+  // ------------------------------------------------------------ the one shown large
+
+  private showing(id: WeaponId): string {
+    return `
+      <div class="bench-show__head">
+        <h3 class="bench-show__name" id="bench-name">${escapeHtml(PARTS[id].name)}</h3>
+        <span class="bench-show__count"></span>
+        <p class="bench-show__does">${escapeHtml(PARTS[id].does)}</p>
+      </div>
+      <div class="bench-show__picture" aria-hidden="true"><div class="bench-show__rays"></div>${this.picture(id)}</div>
+      <ul class="bench-show__pieces"></ul>
+      <button type="button" class="big-button bench-show__button"></button>`;
+  }
+
+  private renderShown(): void {
+    const weapon = benchWeapon(this.options.player.profile, this.shown);
+    const building = this.waiting?.weapon === this.shown;
+    const show = this.element.querySelector<HTMLElement>('.bench-show')!;
+    this.dress(show, weapon);
+    show.classList.toggle('is-building', building);
+    show.querySelector('.bench-show__count')!.textContent = weapon.state === 'built' ? 'Built!' : `${pieceCount(weapon)} pieces`;
     const pieces = weapon.pieces.map((piece) => this.piece(piece)).join('');
-    const list = this.partOf(id, '.bench-card__pieces');
+    const list = show.querySelector<HTMLElement>('.bench-show__pieces')!;
+    // Only when something is different, or a new piece would drop in again and again.
     if (list.dataset.drawn !== pieces) {
       list.dataset.drawn = pieces;
       list.innerHTML = pieces;
     }
-    const button = this.partOf(id, '.bench-card__button');
-    button.textContent = building ? 'Building…' : buttonText(weapon);
-    button.setAttribute('aria-disabled', String(building || weapon.state === 'collecting'));
-    button.setAttribute('aria-label', `${weapon.name}: ${button.textContent}`);
+    this.button.innerHTML = building ? 'Building…' : buttonText(weapon);
+    this.button.setAttribute('aria-disabled', String(building || (weapon.state === 'collecting' && weapon.isNext)));
+    this.button.setAttribute('aria-label', `${weapon.name}: ${this.button.textContent}`);
   }
 
-  private piece({ id, name, level, found }: BenchPiece): string {
-    const words = found
-      ? `<span class="bench-piece__name">${escapeHtml(name)}</span>`
-      : `<span class="visually-hidden">Missing piece. </span><span class="bench-piece__look">Look in</span> <span class="bench-piece__name">${escapeHtml(level)}</span>`;
+  private piece({ id, name, found }: BenchPiece): string {
     const isNew = found && this.fresh.includes(id);
     return `<li class="bench-piece ${found ? 'is-found' : 'is-missing'}${isNew ? ' is-new' : ''}">
-      <img src="${pieceUrl(id)}" alt="" draggable="false"><span class="bench-piece__words">${words}</span></li>`;
+      <span class="bench-piece__picture"><img src="${pieceUrl(id)}" alt="" draggable="false"><span class="bench-piece__mark" aria-hidden="true">${found ? TICK : '?'}</span></span>
+      <span class="bench-piece__name">${found ? '' : '<span class="visually-hidden">Still to find: </span>'}${escapeHtml(name)}</span></li>`;
+  }
+
+  // ------------------------------------------------------------ both
+
+  /** The weapon as a dark shape, with the real one over it, uncovered a share for each piece. */
+  private picture(id: WeaponId): string {
+    const url = partIconUrl(id, this.options.player.colour);
+    return `<span class="bench-weapon" style="--shape: ${partIconShape(id)}"><img class="bench-weapon__dark" src="${url}" alt="" draggable="false"><img class="bench-weapon__colour" src="${url}" alt="" draggable="false"></span>`;
+  }
+
+  private dress(element: HTMLElement, weapon: BenchWeapon): void {
+    for (const state of ['collecting', 'ready', 'built'] as const) element.classList.toggle(`is-${state}`, weapon.state === state);
+    element.classList.toggle('is-next', weapon.isNext);
+    element.style.setProperty('--filled', `${(weapon.found / weapon.pieces.length) * 100}%`);
+  }
+
+  private get button(): HTMLButtonElement {
+    return this.element.querySelector<HTMLButtonElement>('.bench-show__button')!;
   }
 
   private cardOf(id: WeaponId): HTMLElement {
     return this.element.querySelector<HTMLElement>(`[data-weapon="${id}"]`)!;
   }
 
-  private partOf(id: WeaponId, selector: string): HTMLElement {
-    return this.cardOf(id).querySelector<HTMLElement>(selector)!;
+  private radioOf(id: WeaponId): HTMLInputElement {
+    return this.cardOf(id).querySelector('input')!;
   }
 
   private say(text: string): void {
@@ -208,7 +259,19 @@ export class Workbench {
   }
 }
 
-function buttonText({ state, pieces, found }: BenchWeapon): string {
+function buttonText({ state, isNext }: BenchWeapon): string {
   if (state === 'built') return 'Fit it';
-  return state === 'ready' ? 'Build it!' : `${pieces.length - found} more to find`;
+  if (state === 'ready') return 'Build it!';
+  return isNext ? `${STAR}Next up` : 'Work towards this';
+}
+
+function cardCount(weapon: BenchWeapon, isNew: boolean): string {
+  if (weapon.state === 'built') return `${TICK}Built!`;
+  if (weapon.state === 'ready') return 'Build it!';
+  return `${pieceCount(weapon)}${isNew ? '<span class="bench-card__new">New!</span>' : ''}`;
+}
+
+function cardLabel(weapon: BenchWeapon, isNew: boolean): string {
+  const how = { built: 'built', ready: 'ready to build', collecting: `${pieceCount(weapon)} pieces` }[weapon.state];
+  return [weapon.name, how, ...(isNew ? ['new piece'] : []), ...(weapon.isNext ? ['next up'] : [])].join(', ');
 }

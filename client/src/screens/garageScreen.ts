@@ -10,14 +10,19 @@
  * parts and paint: what you do to one never touches the others. The walker is
  * locked until its chest has been found.
  *
+ * A vehicle takes two kinds of weapon. With a third in hand, the garage says
+ * so, offers to take off either of the two, and lights up only the places
+ * where the new one would take an old one's place. Weapons have their own end
+ * of the tray, where each shows who it's strong and weak against.
+ *
  * Paint swaps the parts tray for the paint tray (ui/paintTray.ts), and back.
  * The workbench (ui/workbench.ts), where weapons are built, opens over it all.
  */
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
 import { BOSS_WORDS } from '../../../shared/names.ts';
-import { BOSS_PRIZES, PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
+import { BOSS_PRIZES, PARTS, PART_IDS, MOUNT_NAMES, isGun, isRolling, type GunId, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
 import { mountPoint } from '../../../shared/placements.ts';
-import { canLeaveGarage, mountsFor, occupant, stripParts, tapMount } from '../../../shared/rules/build.ts';
+import { canLeaveGarage, isThirdKind, mountsFor, occupant, stripParts, takeOffKind, tapMount, weaponKinds } from '../../../shared/rules/build.ts';
 import { buildFor } from '../../../shared/rules/builds.ts';
 import { buildStats } from '../../../shared/rules/stats.ts';
 import { tuning } from '../../../shared/tuning.ts';
@@ -31,6 +36,8 @@ import { escapeHtml } from '../ui/html.ts';
 import { PaintTray, paintSplash } from '../ui/paintTray.ts';
 import { seenPieces } from '../ui/seenPieces.ts';
 import { soundButton } from '../ui/soundButton.ts';
+import { STRENGTH_KEY, strengthLines, strengthWords } from '../ui/robotGroups.ts';
+import { prefersReducedMotion } from '../shell/deviceShell.ts';
 import { paintedIconUrl } from '../ui/partIcons.ts';
 import { previewPercent, vehicleSvg } from '../ui/vehiclePreview.ts';
 import { Workbench } from '../ui/workbench.ts';
@@ -58,6 +65,13 @@ export interface GarageOptions {
   onBuildChanged?(): void;
 }
 
+/** The two ends of the tray. */
+const TRAY_GROUPS = [
+  { id: 'parts', name: 'Parts', shows: PART_IDS.filter((id) => !isGun(id)) },
+  { id: 'weapons', name: 'Weapons', shows: PART_IDS.filter(isGun) },
+] as const;
+type TrayGroup = (typeof TRAY_GROUPS)[number]['id'];
+
 type MountState = 'empty' | 'swap' | 'remove' | 'missing';
 
 const BODY_LABELS: Record<Body, { name: string; art: 'chassis' | 'flyer' | 'walker' }> = {
@@ -65,6 +79,16 @@ const BODY_LABELS: Record<Body, { name: string; art: 'chassis' | 'flyer' | 'walk
   helicopter: { name: 'Helicopter', art: 'flyer' },
   walker: { name: 'Walker', art: 'walker' },
 };
+
+function tileHtml(id: PartId): string {
+  const gun = isGun(id);
+  return `
+    <button type="button" class="part-tile${gun ? ' part-tile--weapon' : ''}" data-part="${id}">
+      <img alt="" draggable="false" />
+      <span class="part-tile__name"></span>
+      ${gun ? `<span class="part-tile__match">${strengthLines(id)}</span><span class="part-tile__on">On</span>` : ''}
+    </button>`;
+}
 
 export class GarageScreen implements Screen {
   private readonly root = document.createElement('section');
@@ -104,6 +128,7 @@ export class GarageScreen implements Screen {
     const newBody = options.newPart === 'walker';
     this.selected = options.newPart && options.newPart !== 'walker' ? options.newPart : this.firstMissingPart();
     this.render();
+    this.markTrayGroup();
     if (newBody) {
       this.switchTo('walker');
     } else if (options.newPart) {
@@ -143,6 +168,7 @@ export class GarageScreen implements Screen {
               </button>
               <button type="button" class="soft-button garage__clear">Start again</button>
             </div>
+            <div class="garage__take-off" role="group" aria-label="Weapons on your vehicle" hidden></div>
           </div>
           <div class="garage__stage">
             <div class="garage__beam garage__beam--left"></div>
@@ -155,7 +181,10 @@ export class GarageScreen implements Screen {
         <div class="garage__partner"></div>
       </div>
       <section class="panel garage__parts" aria-labelledby="garage-parts-title">
-        <div class="panel__head"><h2 id="garage-parts-title">Your parts</h2><span class="garage__found"></span></div>
+        <div class="panel__head">
+          <div class="garage__parts-words"><h2 id="garage-parts-title">Your parts</h2><span class="garage__found"></span></div>
+          <div class="garage__jumps">${TRAY_GROUPS.map(({ id, name }) => `<button type="button" class="garage__jump" data-group="${id}" aria-label="Go to ${name.toLowerCase()}">${name}</button>`).join('')}</div>
+        </div>
         <div class="garage__tray" role="group" aria-label="Parts" data-scroll></div>
       </section>
       <button type="button" class="big-button garage__go">Go and explore</button>
@@ -178,13 +207,15 @@ export class GarageScreen implements Screen {
       option.addEventListener('keydown', (event) => this.onSwitchKey(event));
     }
     const tray = this.root.querySelector<HTMLElement>('.garage__tray')!;
-    tray.innerHTML = PART_IDS.map(
-      (id) => `
-      <button type="button" class="part-tile" data-part="${id}">
-        <img alt="" draggable="false" />
-        <span class="part-tile__name"></span>
-      </button>`,
-    ).join('');
+    tray.innerHTML = TRAY_GROUPS.map(({ id, name, shows }) => `
+      <div class="tray-group tray-group--${id}" data-group="${id}">
+        <h3 class="tray-group__name">${name}${id === 'weapons' ? `<span class="tray-group__key">${STRENGTH_KEY}</span>` : ''}</h3>
+        ${shows.map(tileHtml).join('')}
+      </div>`).join('');
+    tray.addEventListener('scroll', () => this.markTrayGroup(), { passive: true });
+    for (const button of this.root.querySelectorAll<HTMLElement>('.garage__jump')) {
+      button.addEventListener('click', () => this.jumpTo(button.dataset.group as TrayGroup));
+    }
     for (const tile of tray.querySelectorAll<HTMLButtonElement>('.part-tile')) {
       const part = tile.dataset.part as PartId;
       tile.addEventListener('click', () => {
@@ -257,6 +288,30 @@ export class GarageScreen implements Screen {
     this.justFitted = before === part ? null : mount;
     this.render();
     this.justFitted = null;
+  }
+
+  /** Both of a pair go at once. The weapon in hand stays there, with somewhere to go now. */
+  private takeOff(kind: GunId): void {
+    this.change(takeOffKind(this.build, kind));
+    this.render();
+    if (this.selected) this.tileOf(this.selected)?.focus({ preventScroll: true });
+  }
+
+  /** Scrolls the tray to its parts or its weapons. */
+  private jumpTo(group: TrayGroup): void {
+    const tray = this.root.querySelector<HTMLElement>('.garage__tray')!;
+    const { offsetLeft, offsetTop } = tray.querySelector<HTMLElement>(`[data-group="${group}"]`)!;
+    tray.scrollTo({ left: offsetLeft, top: offsetTop, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  /** Lights the button of whichever end of the tray is in sight. */
+  private markTrayGroup(): void {
+    const tray = this.root.querySelector<HTMLElement>('.garage__tray')!;
+    const weapons = tray.querySelector<HTMLElement>('[data-group="weapons"]')!;
+    const inSight = tray.scrollLeft + tray.clientWidth / 2 >= weapons.offsetLeft && tray.scrollTop + tray.clientHeight / 2 >= weapons.offsetTop;
+    for (const button of this.root.querySelectorAll<HTMLElement>('.garage__jump')) {
+      button.setAttribute('aria-current', String((button.dataset.group === 'weapons') === inSight));
+    }
   }
 
   private setPainting(painting: boolean): void {
@@ -455,7 +510,7 @@ export class GarageScreen implements Screen {
     this.root.querySelector<HTMLElement>('.garage__tray')!.hidden = this.painting;
     this.paintTray.element.hidden = !this.painting;
     this.root.querySelector('#garage-parts-title')!.textContent = this.painting ? 'Paint shop' : 'Your parts';
-    this.root.querySelector<HTMLElement>('.garage__found')!.hidden = this.painting;
+    for (const words of ['.garage__found', '.garage__jumps']) this.root.querySelector<HTMLElement>(words)!.hidden = this.painting;
     const button = this.root.querySelector<HTMLButtonElement>('.garage__paint')!;
     button.setAttribute('aria-pressed', String(this.painting));
   }
@@ -473,8 +528,8 @@ export class GarageScreen implements Screen {
       tile.classList.toggle('is-unbuilt', weapon.state !== 'built');
       tile.classList.toggle('is-ready', weapon.state === 'ready');
       if (weapon.state === 'built') continue;
-      tile.querySelector('.part-tile__name')!.innerHTML = `Build it<span class="part-tile__count">${pieceCount(weapon)}</span>`;
-      tile.setAttribute('aria-label', `${weapon.name}, ${pieceCount(weapon)} pieces found. Open the workbench`);
+      tile.querySelector('.part-tile__name')!.innerHTML = `${weapon.name}<span class="part-tile__count"><span class="part-tile__build">Build it</span> <span class="part-tile__pieces">${pieceCount(weapon)}</span></span>`;
+      tile.setAttribute('aria-label', `${weapon.name}, ${pieceCount(weapon)} pieces found. Open the workbench. ${strengthWords(id)}`);
       tile.removeAttribute('aria-pressed');
     }
     const { badge, label } = benchNews(profile, seenPieces(profile));
@@ -486,6 +541,7 @@ export class GarageScreen implements Screen {
 
   private render(): void {
     const owned = this.options.player.owned();
+    const kinds = weaponKinds(this.build);
     const check = canLeaveGarage(this.build);
 
     const car = this.root.querySelector<HTMLElement>('.garage__car')!;
@@ -504,8 +560,11 @@ export class GarageScreen implements Screen {
       tile.classList.toggle('is-new', isNew);
       tile.classList.toggle('is-selected', this.selected === part);
       tile.setAttribute('aria-pressed', String(this.selected === part));
+      const on = isGun(part) && kinds.includes(part);
+      tile.classList.toggle('is-on', on);
+      const about = isGun(part) ? `. ${strengthWords(part)}${on ? '. On your vehicle' : ''}` : '';
       const label = have ? `${PARTS[part].name}${isNew ? `, just ${fromBoss ? 'won' : 'found'}` : ''}: ${PARTS[part].does}` : `${PARTS[part].name}, ${fromBoss ? `not won yet. ${BEAT_BOSS}` : 'not found yet'}`;
-      tile.setAttribute('aria-label', label);
+      tile.setAttribute('aria-label', label + about);
       tile.querySelector('.part-tile__name')!.textContent = have ? PARTS[part].name : fromBoss ? BEAT_BOSS : 'Find chest';
     }
     this.renderWeapons();
@@ -522,6 +581,7 @@ export class GarageScreen implements Screen {
     }
     this.root.querySelector('.garage__found')!.textContent = `You have ${PART_IDS.filter((id) => owned.has(id)).length} of ${PART_IDS.length}`;
     this.root.querySelector('.garage__hint')!.textContent = this.hint();
+    this.renderTakeOff(kinds);
     this.renderStats();
     this.renderPaint();
 
@@ -531,6 +591,31 @@ export class GarageScreen implements Screen {
     go.classList.toggle('is-blocked', !check.ok);
     go.classList.toggle('is-waiting', waiting);
     if (this.options.partnerStrip) go.setAttribute('aria-pressed', String(waiting));
+  }
+
+  /** With a third kind of weapon in hand, the two that are on, each with its way off, where the tools usually are. */
+  private renderTakeOff(kinds: readonly GunId[]): void {
+    const full = this.holdsThirdKind();
+    this.root.querySelector<HTMLElement>('.garage__tools')!.hidden = full;
+    this.root.querySelector('.garage__vehicle')!.classList.toggle('is-full', full);
+    const box = this.root.querySelector<HTMLElement>('.garage__take-off')!;
+    box.hidden = !full;
+    box.replaceChildren(...(full ? kinds.map((kind) => this.takeOffButton(kind)) : []));
+  }
+
+  private takeOffButton(kind: GunId): HTMLButtonElement {
+    const button = document.createElement('button');
+    const { name } = PARTS[kind];
+    button.type = 'button';
+    button.className = 'soft-button take-off';
+    button.setAttribute('aria-label', `Take the ${name.toLowerCase()} off`);
+    button.innerHTML = `<img src="${paintedIconUrl(kind, this.colours())}" alt=""><span><b>${name}</b>Take off</span>`;
+    button.addEventListener('click', () => this.takeOff(kind));
+    return button;
+  }
+
+  private holdsThirdKind(): boolean {
+    return !this.painting && this.selected !== null && isThirdKind(this.selected, this.build);
   }
 
   private mountButtons(check: ReturnType<typeof canLeaveGarage>): string {
@@ -571,6 +656,10 @@ export class GarageScreen implements Screen {
     if (bodyOf(this.build) === 'walker' && (isRolling(part) || part === 'spring')) return 'Walkers have legs, not wheels';
     if (part === 'turbo' && bodyOf(this.build) !== 'helicopter') return 'Switch to the helicopter to fit this';
     if (part === 'spring' && !mountsFor('spring', this.build).length) return 'Fit a wheel first';
+    if (this.holdsThirdKind()) {
+      const canSwap = mountsFor(part, this.build).length > 0;
+      return `Two kinds of weapon at a time. ${canSwap ? 'Swap one, or take one off.' : 'Take one off first.'}`;
+    }
     if (part === 'cabin') return 'Tap a spot for the cabin';
     return `Tap a spot to fit the ${PARTS[part].name.toLowerCase()}`;
   }

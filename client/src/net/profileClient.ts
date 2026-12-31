@@ -69,8 +69,10 @@ export interface ChestOpened {
 
 export interface CacheOpened {
   cacheId: string;
-  /** Null if it was open already. */
+  /** Null if it was open already, or there are no more to find. */
   piece: PieceId | null;
+  /** They have every piece, so it mends their vehicle instead. */
+  repaired?: boolean;
   /** As for a chest. */
   unknown?: boolean;
 }
@@ -95,6 +97,10 @@ export class ProfileClient {
   private buildTimer: ReturnType<typeof setTimeout> | null = null;
   /** The difficulty picked here, until the server says it has it. */
   private difficultyWaiting: Difficulty | null = null;
+  /** The weapon picked to work towards, until the server says it has it. Undefined when nothing is waiting. */
+  private goalWaiting: WeaponId | null | undefined;
+  /** Caches opened here that the server hasn't answered about, in order. `sent`: it went, for all we know. */
+  private cachesAsked: { cacheId: string; sent: boolean }[] = [];
   private readonly unsaved = new Map<Body, Unsaved>();
   /** The unsaved ones from before this page was opened, or this player last chosen. Somebody may have built elsewhere since. */
   private readonly fromBefore = new Set<Body>();
@@ -137,16 +143,16 @@ export class ProfileClient {
         if (profile.id === id) this.hearProfile(profile);
       }),
       connection.on('buildSaved', ({ n }) => this.hearSaved(n)),
-      connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId, wonIn }) => {
+      connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId, repaired, wonIn }) => {
         if (found && wonIn) this.untoldPrize = found;
-        this.replace({ ...this.profile, ...collection });
+        this.replace({ ...this.profile, ...collection, ...this.pickedGoal() });
         if (chestId) for (const listener of this.chestListeners) listener({ chestId, found });
-        if (cacheId) for (const listener of this.cacheListeners) listener({ cacheId, piece: foundPiece ?? null });
+        if (cacheId) this.hearCache({ cacheId, piece: foundPiece ?? null, ...(repaired ? { repaired } : {}) });
       }),
       connection.on('unknownChest', ({ chestId }) => {
         for (const listener of this.chestListeners) listener({ chestId, found: null, unknown: true });
         // Caches are unheard of in the same words.
-        for (const listener of this.cacheListeners) listener({ cacheId: chestId, piece: null, unknown: true });
+        this.hearCache({ cacheId: chestId, piece: null, unknown: true });
       }),
     );
   }
@@ -169,6 +175,8 @@ export class ProfileClient {
     const answersHello = !this.greeted;
     this.greeted = true;
     if (profile.difficulty === this.difficultyWaiting) this.difficultyWaiting = null;
+    if (profile.goal === this.goalWaiting) this.goalWaiting = undefined;
+    const known = this.profile.foundPieces;
     const startedOver = this.game !== null && this.game !== profile.startedAt;
     this.game = profile.startedAt;
     this.serverHas = { ...profile.builds };
@@ -176,19 +184,28 @@ export class ProfileClient {
       // What was built here belonged to the old game.
       this.forgetUnsaved();
       this.difficultyWaiting = null;
+      this.goalWaiting = undefined;
+      this.cachesAsked = [];
       this.untoldPrize = null;
       this.replace(profile);
       this.onStartedOver();
       return;
     }
     this.forgetOutOfDate();
-    const heard = { ...profile, difficulty: this.difficultyWaiting ?? profile.difficulty };
-    if (answersHello) this.sendWaitingDifficulty();
-    if (this.unsaved.size === 0) return this.replace(heard);
+    const heard = { ...profile, difficulty: this.difficultyWaiting ?? profile.difficulty, ...this.pickedGoal() };
+    this.keepUnsavedBuilds(heard);
+    if (!answersHello) return;
+    this.sendWaitingDifficulty();
+    this.sendWaitingGoal();
+    this.settleCaches(known);
+  }
+
+  private keepUnsavedBuilds(profile: Profile): void {
+    if (this.unsaved.size === 0) return this.replace(profile);
     const inUse = bodyOf(this.profile.build);
     const builds = { ...profile.builds };
     for (const body of this.unsaved.keys()) builds[body] = this.profile.builds[body];
-    this.replace(withBuild({ ...heard, builds }, builds[inUse] ?? profile.build));
+    this.replace(withBuild({ ...profile, builds }, builds[inUse] ?? profile.build));
     this.sendBuilds();
   }
 
@@ -334,12 +351,58 @@ export class ProfileClient {
     if (this.difficultyWaiting && this.greeted) this.connection.send({ t: 'setDifficulty', difficulty: this.difficultyWaiting });
   }
 
+  /** The weapon to work towards. Null leaves it to the game. */
+  setGoal(goal: WeaponId | null): void {
+    if (goal === this.profile.goal) return;
+    this.goalWaiting = goal;
+    this.replace({ ...this.profile, goal });
+    this.sendWaitingGoal();
+  }
+
+  /** As for a difficulty. */
+  private sendWaitingGoal(): void {
+    if (this.goalWaiting !== undefined && this.greeted) this.connection.send({ t: 'setGoal', goal: this.goalWaiting, startedAt: this.profile.startedAt });
+  }
+
+  /** A goal picked here that the server hasn't said back: older news mustn't undo it. */
+  private pickedGoal(): { goal?: WeaponId | null } {
+    return this.goalWaiting === undefined ? {} : { goal: this.goalWaiting };
+  }
+
   openChest(chestId: string): void {
     this.connection.send({ t: 'openChest', chestId, startedAt: this.profile.startedAt });
   }
 
+  /** The server decides what's in it, and says so through `onCacheOpened`. */
   openCache(cacheId: string): void {
-    this.connection.send({ t: 'openCache', cacheId, startedAt: this.profile.startedAt });
+    const sent = this.sendOpenCache(cacheId);
+    this.cachesAsked = [...this.cachesAsked.filter((asked) => asked.cacheId !== cacheId), { cacheId, sent }];
+  }
+
+  private sendOpenCache(cacheId: string): boolean {
+    return this.connection.send({ t: 'openCache', cacheId, startedAt: this.profile.startedAt });
+  }
+
+  private hearCache(opened: CacheOpened): void {
+    this.cachesAsked = this.cachesAsked.filter(({ cacheId }) => cacheId !== opened.cacheId);
+    for (const listener of this.cacheListeners) listener(opened);
+  }
+
+  /**
+   * Back after losing the connection, with caches still unanswered. One the
+   * server has as open did get there, and only its answer was lost: the server
+   * takes things in order, so the pieces we hadn't heard of are what those
+   * held. The rest never arrived, and are asked for again, unless they were
+   * never sent: those are waiting in the connection's own queue already.
+   */
+  private settleCaches(known: readonly PieceId[]): void {
+    const { foundPieces, openedCaches } = this.profile;
+    const news = foundPieces.filter((piece) => !known.includes(piece));
+    const arrived = this.cachesAsked.filter(({ cacheId, sent }) => sent && openedCaches.includes(cacheId));
+    const lost = this.cachesAsked.filter((asked) => !arrived.includes(asked));
+    this.cachesAsked = lost.map(({ cacheId }) => ({ cacheId, sent: true }));
+    arrived.forEach(({ cacheId }, i) => this.hearCache({ cacheId, piece: news[i] ?? null }));
+    for (const { cacheId, sent } of lost) if (sent) this.sendOpenCache(cacheId);
   }
 
   /** Puts a weapon together. It's in `owned()` once the server says so. False if it has to wait for the connection. */

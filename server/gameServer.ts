@@ -13,7 +13,7 @@ import { parseClient, type ClientMessage, type PlayerRefusal, type ServerMessage
 import { bodyOf } from '../shared/build.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
 import { withBuild } from '../shared/rules/builds.ts';
-import { buildWeapon, openCache, openChest, ownedParts, winPrize, type Collection } from '../shared/rules/collection.ts';
+import { buildWeapon, openCache, openChest, ownedParts, refillCaches, winPrize, type Collection } from '../shared/rules/collection.ts';
 import { finishLevel, openLevels } from '../shared/rules/levels.ts';
 import type { ProfileStore } from './profileStore.ts';
 
@@ -67,6 +67,8 @@ export class GameServer {
     private readonly profiles: ProfileStore,
     /** Where fights are written down. Without it, they aren't. */
     private readonly fights: FightLog | null = null,
+    /** Decides what's in a cache: 0 up to 1. Tests pass their own. */
+    private readonly random: () => number = Math.random,
   ) {}
 
   connect(peer: Peer): Session {
@@ -162,6 +164,11 @@ export class GameServer {
         const profile = await this.profiles.update(id, (p) => ({ ...p, difficulty: message.difficulty }));
         this.sendToProfile(id, { t: 'profile', profile });
         this.rooms.onProfileChanged(profile);
+        return;
+      }
+      case 'setGoal': {
+        const profile = await this.profiles.update(id, (p) => (isThisGame(p, message) ? { ...p, goal: message.goal } : p));
+        this.sendToProfile(id, { t: 'profile', profile });
         return;
       }
       case 'openChest':
@@ -263,7 +270,7 @@ export class GameServer {
     if (part) this.tellOthersOfAFind(session, profile);
   }
 
-  /** The same for a cache: a weapon's piece for whoever opened it, and for nobody else. */
+  /** The same for a cache: a weapon's piece for whoever opened it, and for nobody else. What's in it is settled here, as it opens. */
   private async openCache(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'openCache' }>): Promise<void> {
     const { cacheId } = message;
     if (!cacheById(cacheId)) {
@@ -273,12 +280,12 @@ export class GameServer {
     }
     const [profile, result] = await this.profiles.transact(id, (p) => {
       if (!isThisGame(p, message)) return [p, null];
-      const opened = openCache(p, cacheId);
+      const opened = openCache(p, cacheId, this.random);
       return [{ ...p, ...opened.collection }, opened];
     });
     if (!result) return;
     const foundPiece = result.kind === 'found' ? result.piece : null;
-    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null, foundPiece, cacheId });
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null, foundPiece, cacheId, ...(result.kind === 'repaired' ? { repaired: true } : {}) });
     if (foundPiece) this.tellOthersOfAFind(session, profile);
   }
 
@@ -304,7 +311,7 @@ export class GameServer {
   /**
    * A level was finished. Only an open level can be finished: open for this
    * player, or for someone in their room (a level is open if anyone in
-   * it has opened it).
+   * it has opened it). It fills this player's caches there again.
    */
   private async finishLevel(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'finishLevel' }>): Promise<void> {
     const { level } = message;
@@ -316,7 +323,7 @@ export class GameServer {
     const [profile, won] = await this.profiles.transact(id, (p) => {
       if (!isThisGame(p, message)) return [p, null];
       const prize = winPrize(p, level);
-      return [{ ...p, ...prize.collection, finishedLevels: finishLevel(p.finishedLevels, level) }, prize.won];
+      return [{ ...p, ...refillCaches(prize.collection, level), finishedLevels: finishLevel(p.finishedLevels, level) }, prize.won];
     });
     this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: won, chestId: null, ...(won ? { wonIn: level } : {}) });
     // The other players' maps open the next level too.
@@ -361,5 +368,6 @@ function isThisGame(profile: Profile, { startedAt }: { startedAt?: number }): bo
 }
 
 function collectionOf(profile: Profile): Collection {
-  return { foundParts: profile.foundParts, openedChests: profile.openedChests, foundPieces: profile.foundPieces, finishedLevels: profile.finishedLevels };
+  const { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels } = profile;
+  return { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels };
 }

@@ -53,6 +53,58 @@
   text-overflow: ellipsis;
 }
 
+.garage__vehicle h2,
+.garage__found {
+  white-space: nowrap;
+}
+
+/* A third kind of weapon in hand: the two that are on, and how to take them off. */
+.garage__vehicle.is-full .garage__hint {
+  white-space: normal;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-wrap: balance;
+  color: var(--yellow-light);
+}
+
+.garage__take-off {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  animation: take-off-in 260ms var(--ease-out) both;
+}
+
+.take-off {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 8px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.15;
+  color: var(--text-soft);
+}
+
+.take-off img {
+  width: 42px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.take-off b {
+  display: block;
+  font-size: 15px;
+  color: var(--text);
+}
+
+@keyframes take-off-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
 .garage__stage {
   position: relative;
   flex: 1;
@@ -260,13 +312,107 @@
   grid-area: parts;
 }
 
+.garage__parts-words {
+  min-width: 0;
+}
+
+.garage__found {
+  font-size: 15px;
+  color: var(--text-soft);
+}
+
+.garage__jumps {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-s);
+  background: var(--navy-900);
+}
+
+.garage__jumps[hidden],
+.garage__tools[hidden],
+.garage__take-off[hidden] {
+  display: none;
+}
+
+.garage__jump {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: calc(var(--radius-s) - 4px);
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 16px;
+  font-weight: 800;
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 110ms var(--ease-out);
+}
+
+.garage__jump:hover {
+  color: var(--text);
+}
+
+.garage__jump:active {
+  transform: scale(0.95);
+}
+
+.garage__jump[aria-current='true'] {
+  background: var(--navy-500);
+  color: var(--text);
+}
+
+/* Parts, then weapons, scrolling up and down. A drag sideways still picks a part up. */
 .garage__tray {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 10px;
+  position: relative;
   flex: 1;
   min-height: 0;
+  /* Room for the edge of a tile that's picked or new. */
+  margin: 0 -8px;
+  padding: 0 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.garage__tray[hidden] {
+  display: none;
+}
+
+.tray-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 84px;
+  gap: 10px;
+  padding: 4px 0 10px;
+}
+
+.tray-group--weapons {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 36px;
+  grid-auto-rows: 92px;
+}
+
+.tray-group__name {
+  display: none;
+}
+
+.tray-group--weapons .tray-group__name {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.tray-group__key {
+  display: flex;
+  gap: 14px;
+  font-family: var(--font-body);
 }
 
 .part-tile {
@@ -283,7 +429,7 @@
   gap: 4px;
   font-size: 15px;
   font-weight: 800;
-  touch-action: none;
+  touch-action: pan-y;
   transition:
     transform 120ms var(--ease-out),
     background-color 150ms,
@@ -306,6 +452,74 @@
   flex: 0 1 auto;
   object-fit: contain;
   pointer-events: none;
+}
+
+/* A weapon: its name on top, and its picture beside what it's good against. */
+.part-tile--weapon {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name name'
+    'picture match';
+  gap: 5px 8px;
+  align-items: center;
+  padding: 7px 8px;
+}
+
+.part-tile--weapon .part-tile__name {
+  grid-area: name;
+  margin: 0;
+}
+
+.part-tile--weapon img {
+  grid-area: picture;
+  width: 100%;
+  height: 44px;
+}
+
+.part-tile__match {
+  grid-area: match;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Not built yet: how many pieces are found, under its picture. With them all, "Build it" instead. */
+.part-tile--weapon .part-tile__count {
+  position: absolute;
+  left: 6px;
+  bottom: 5px;
+  margin: 0;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--navy-900);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.part-tile--weapon:not(.is-ready) .part-tile__build,
+.part-tile--weapon.is-ready .part-tile__pieces {
+  display: none;
+}
+
+/* On the vehicle now. */
+.part-tile__on {
+  display: none;
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--teal);
+  color: var(--navy-900);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.part-tile.is-on .part-tile__on {
+  display: block;
 }
 
 /* A part just found: a "New!" badge and a soft yellow pulse. */
@@ -497,18 +711,54 @@
   .garage__parts {
     padding: 6px 8px;
   }
-  .garage__parts .panel__head {
+  .garage__parts {
+    flex-direction: row;
+  }
+  .garage__parts .garage__parts-words,
+  .garage__parts .panel__head:has(.garage__jumps[hidden]) {
     display: none;
+  }
+  /* One above the other they'd be too small to tap. */
+  .garage__jumps {
+    align-self: stretch;
+  }
+  .garage__jump {
+    padding: 0 9px;
+    font-size: 13px;
   }
   .garage__tray {
     display: flex;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: auto hidden;
     touch-action: pan-x;
     scroll-snap-type: x proximity;
   }
+  .tray-group {
+    flex: none;
+    display: flex;
+    padding: 0;
+  }
+  .tray-group--weapons .tray-group__name {
+    display: none;
+  }
+  .garage__take-off {
+    pointer-events: auto;
+    gap: 6px;
+  }
+  .take-off img {
+    width: 34px;
+    height: 28px;
+  }
+  .garage__vehicle.is-full .garage__hint {
+    font-size: 13px;
+  }
   .part-tile {
-    flex: 0 0 80px;
+    /* A width, not a flex-basis: the group they're in is measured by it. */
+    flex: none;
+    width: 80px;
     height: 64px;
     font-size: 13px;
     gap: 2px;
@@ -516,6 +766,40 @@
     border-width: 3px;
     scroll-snap-align: start;
     touch-action: pan-x;
+  }
+  .part-tile--weapon {
+    width: 192px;
+    grid-template: auto auto / 46px minmax(0, 1fr);
+    grid-template-areas:
+      'picture name'
+      'picture match';
+    align-content: center;
+    gap: 2px 7px;
+    padding: 2px 6px;
+  }
+  .part-tile--weapon .part-tile__name {
+    text-align: left;
+    white-space: nowrap;
+  }
+  .part-tile--weapon .part-tile__count {
+    left: 4px;
+    bottom: 3px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .part-tile--weapon img {
+    height: 40px;
+  }
+  .part-tile__match {
+    gap: 1px;
+  }
+  .part-tile__match .strength {
+    font-size: 12px;
+  }
+  .part-tile__on {
+    left: 3px;
+    bottom: 3px;
+    font-size: 11px;
   }
   /* A smaller dot, but the invisible target around it is still over 48 px. */
   .mount {
@@ -533,6 +817,34 @@
   }
 }
 
+/* A narrow phone: pictures without names, one above the other, clear of the vehicle. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .garage__take-off {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .take-off b {
+    display: none;
+  }
+}
+
+/* A small iPad: tighter all round, so a weapon's picture keeps its room. */
+@media (min-height: 501px) and (max-width: 1100px) {
+  .garage__jump {
+    padding: 0 9px;
+    font-size: 15px;
+  }
+  .part-tile--weapon {
+    column-gap: 4px;
+    padding: 6px 5px;
+    font-size: 13px;
+  }
+  .part-tile__match .strength {
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+
 /* Very short screens (a zoomed-in phone): the stats go, so Go always fits. */
 @media (max-height: 280px) {
   .garage__stats {
@@ -542,6 +854,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .part-tile.is-new,
+  .garage__take-off,
   .mount,
   .mount--missing,
   .garage__svg .part--new {
@@ -1203,6 +1516,8 @@
   .paint-tray {
     flex-direction: row;
     gap: 8px;
+    /* Never wider than its panel, so the colours scroll instead of running off the side. */
+    min-width: 0;
   }
   .paint-tray__coats {
     flex: none;
@@ -1221,6 +1536,7 @@
   .paint-tray__swatches {
     display: flex;
     gap: 6px;
+    min-width: 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     touch-action: pan-x;

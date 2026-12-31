@@ -140,6 +140,52 @@
       "w": 196,
       "h": 82,
       "anchorX": 56
+    },
+    "banana": {
+      "w": 119,
+      "h": 112,
+      "anchorX": 60
+    },
+    "pie": {
+      "w": 126,
+      "h": 112,
+      "anchorX": 79
+    },
+    "snowman": {
+      "w": 153,
+      "h": 112,
+      "anchorX": 57
+    },
+    "plunger": {
+      "w": 182,
+      "h": 100,
+      "anchorX": 56
+    },
+    "bubble": {
+      "w": 170,
+      "h": 110,
+      "anchorX": 53
+    },
+    "boombox": {
+      "w": 134,
+      "h": 112
+    },
+    "popcorn": {
+      "w": 124,
+      "h": 112,
+      "anchorX": 50
+    },
+    "punch": {
+      "w": 170,
+      "h": 80
+    },
+    "slime": {
+      "w": 166,
+      "h": 101
+    },
+    "quack": {
+      "w": 136,
+      "h": 80
     }
   },
   "spring": {

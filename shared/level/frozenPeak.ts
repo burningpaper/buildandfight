@@ -69,6 +69,7 @@ function buildFrozenPeak() {
   b.robot('buzzbolt', ramp1.start + 18);
   const snowfield = meadow(b, { length: 30, humps: 1, humpWidth: 16, humpHeight: 0.6 });
   b.flag('snowfield', snowfield.start + 12);
+  b.cacheOnLedge('snowfield-lookout', snowfield.start + 7.1);
   pines(b, snowfield.start + 2, 3);
   b.swarm(snowfield.end - 3);
 
@@ -110,6 +111,7 @@ function buildFrozenPeak() {
   pines(b, bottom.start + 24, 5);
   const chestX = bottom.start + 40;
   b.chest({ id: 'behind-the-pines', x: chestX, y: b.heightAt(chestX), part: 'spikes' });
+  b.cacheOnLedge('over-the-pines', chestX - 7);
   pines(b, bottom.end - 3, 2);
   b.flag('frozen-lake', bottom.end - 3);
 
@@ -145,7 +147,7 @@ function buildFrozenPeak() {
   // Any nearer, and a car rolling off the tunnel's roof landed nose first on the ledge with its tail still caught above.
   const mouth = meadow(b, { length: 23, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('out-of-the-tunnel', mouth.start + 12);
-  b.cacheOnLedge('over-the-tunnel', 'laser-4', mouth.start + 22);
+  b.cacheOnLedge('over-the-tunnel', mouth.start + 22);
 
   // ------------------------------------------------ rolling ice, and a last snowy hill
   const rollingIce = iceSheet(b, { length: 56, humps: 3, humpWidth: 16, humpHeight: 0.6 });

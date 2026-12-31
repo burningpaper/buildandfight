@@ -15,10 +15,14 @@ import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotHit, type RobotNews,
 import type { Box } from './sim/robots/index.ts';
 import type { Beam } from './sim/laser.ts';
 import type { Missile } from './sim/launcher.ts';
+import { isSilly, type SillyShot } from './sim/silly/index.ts';
 import type { VehiclePose } from './sim/vehicle.ts';
 
 /** Where in the game a player is, so others know whether to draw them. */
 export type Place = 'garage' | 'map' | 'level';
+
+/** A silly weapon's shot as it leaves the barrel. */
+export type ToldShot = Omit<SillyShot, 'age' | 'hit' | 'turned'>;
 
 export interface MoveState extends VehiclePose {
   place: Place;
@@ -50,6 +54,8 @@ export interface MoveState extends VehiclePose {
   /** The same for a laser's beams and a launcher's rockets: what the `beamFired` and `rocketLaunched` events said. Left out when there are none. */
   beams?: Beam[];
   rockets?: Omit<Missile, 'age'>[];
+  /** And what the silly weapons fired (`sillyFired`). */
+  sillies?: ToldShot[];
   /** Sender's clock, ms, for smoothing. */
   sentAt: number;
 }
@@ -114,6 +120,8 @@ export type ClientMessage =
   | { t: 'rename'; profile: ProfileId; name: string; colour?: string; difficulty?: Difficulty }
   /** For whoever is playing on this device. */
   | { t: 'setDifficulty'; difficulty: Difficulty }
+  /** The weapon to work towards, for whoever is playing on this device. Null leaves it to the game. */
+  | { t: 'setGoal'; goal: WeaponId | null; startedAt?: number }
   /** Their save is kept as a copy on the computer. */
   | { t: 'deletePlayer'; profile: ProfileId }
   /** Everything found goes, for these players. The names stay. */
@@ -150,8 +158,8 @@ export type ServerMessage =
   | { t: 'playerRefused'; reason: PlayerRefusal }
   /** To the one who asked. If it failed, somebody still has their old game. */
   | { t: 'startOverDone'; ok: boolean }
-  /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already. `wonIn`: `found` is the prize for beating that level's boss. */
-  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string; wonIn?: LevelId }
+  /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already, or had no piece left to give and `repaired` their vehicle instead. `wonIn`: `found` is the prize for beating that level's boss. */
+  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string; repaired?: true; wonIn?: LevelId }
   /** That build is on disk. Until it hears this, the page keeps the build and sends it again. */
   | { t: 'buildSaved'; n: number }
   /** The page knows a chest or a cache this server doesn't: the server needs starting again. */
@@ -199,6 +207,9 @@ const isBeam = (v: unknown) => isObject(v) && isMaybePower(v.power) && ['x', 'y'
 
 const isRocket = (v: unknown) => isObject(v) && isMaybePower(v.power) && ['x', 'y', 'vx', 'vy'].every((k) => isFiniteNumber(v[k])) && (v.target === null || isShortString(v.target));
 
+const isSillyShot = (v: unknown) =>
+  isObject(v) && isShortString(v.kind) && isSilly(v.kind) && isMaybePower(v.power) && ['x', 'y', 'vx', 'vy', 'fromX', 'fromY', 'n'].every((k) => isFiniteNumber(v[k])) && (v.target === null || isShortString(v.target));
+
 const isShortListOf = (v: unknown, check: (item: unknown) => boolean) => v === undefined || (Array.isArray(v) && v.length <= 16 && v.every(check));
 
 const isFoot = (v: unknown) => isObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
@@ -214,7 +225,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (![v.saw, v.magnet, v.monsterFront, v.monsterBack, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
-  if (!isShortListOf(v.beams, isBeam) || !isShortListOf(v.rockets, isRocket)) return false;
+  if (!isShortListOf(v.beams, isBeam) || !isShortListOf(v.rockets, isRocket) || !isShortListOf(v.sillies, isSillyShot)) return false;
   if (typeof v.firing !== 'boolean' || !Array.isArray(v.wheels) || v.wheels.length > 2) return false;
   if (v.feet !== undefined && !(Array.isArray(v.feet) && v.feet.length <= 2 && v.feet.every(isFoot))) return false;
   return v.wheels.every(
@@ -263,6 +274,8 @@ export function parseClient(text: string): ClientMessage | null {
       return { t: 'rename', profile: m.profile, name: m.name, ...(m.colour && { colour: m.colour }), ...(m.difficulty && { difficulty: m.difficulty }) };
     case 'setDifficulty':
       return isDifficulty(m.difficulty) ? { t: 'setDifficulty', difficulty: m.difficulty } : null;
+    case 'setGoal':
+      return (m.goal === null || isWeaponId(m.goal)) && isGame(m.startedAt) ? { t: 'setGoal', goal: m.goal, ...ofGame(m.startedAt) } : null;
     case 'deletePlayer':
       return isProfileId(m.profile) ? { t: 'deletePlayer', profile: m.profile } : null;
     case 'startOver': {

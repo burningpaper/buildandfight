@@ -34,6 +34,7 @@ function buildSkyscraperSite() {
   b.flag('hard-hats', 44);
   b.swarm(62).robot('rivetron', 69);
   b.fight('first-fence', 80);
+  b.cacheOnLedge('site-office', 104);
   b.cones(108).lift();
 
   // ------------------------------------------------ 2: the first girder, the first ball
@@ -67,6 +68,7 @@ function buildSkyscraperSite() {
   b.floor(1).decks().flag('fourth-floor', 13);
   b.cones(20).ball(33).cones(46);
   b.flag('halfway-up', 50);
+  b.cacheOnLedge('paint-store', 60);
   b.robot('blockhead', 73).swarm(76, 2).robot('buzzbolt', 81);
   b.fight('fourth-fence', 94).cones(102);
   b.swarm(113).robot('rivetron', 117);
@@ -92,7 +94,7 @@ function buildSkyscraperSite() {
   b.fight('fifth-fence', 57);
   b.flag('lunch-break', 64);
   // Turn round before the Blockhead, and it's up behind you.
-  b.cacheOnLedge('site-lookout', 'launcher-4', 72);
+  b.cacheOnLedge('site-lookout', 72);
   b.robot('blockhead', 87).swarm(90, 3).robot('rivetron', 96);
   b.fight('sixth-fence', 108).lift(2);
 

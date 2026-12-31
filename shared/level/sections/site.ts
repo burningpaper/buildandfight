@@ -218,10 +218,10 @@ export class SiteBuilder {
   }
 
   /** A cache on a ledge beside this floor's road. Its foot is at `footX`, and you drive back up it. */
-  cacheOnLedge(id: string, piece: LevelCache['piece'], footX: number): this {
+  cacheOnLedge(id: string, footX: number): this {
     const { ledge, cache } = ledgeAt(`${id}-ledge`, [footX, this.base], this.ways[this.ways.length - 1]);
     this.ledges.push(ledge);
-    this.caches.push({ id, piece, x: cache[0], y: cache[1] });
+    this.caches.push({ id, x: cache[0], y: cache[1] });
     return this;
   }
 

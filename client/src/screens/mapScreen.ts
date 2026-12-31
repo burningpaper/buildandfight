@@ -9,14 +9,22 @@
  * says which level opens it. Tapping it doesn't start anything, but it
  * wiggles and says why, so a child is never left wondering.
  *
+ * Along the bottom is who's waiting in the level being looked at, so players
+ * can plan their weapons. The Robots button shows every level's
+ * (ui/lineUpDialog.ts).
+ *
  * The screen only shows things and reports taps. What is open, and what
  * happens on a tap (alone or together), is decided by whoever made it.
  */
 import { DIFFICULTY_WORDS, type Difficulty } from '../../../shared/difficulty.ts';
 import { DifficultyDialog } from '../ui/difficultyDialog.ts';
 import { difficultyBars } from '../ui/difficultyPicker.ts';
-import { LEVELS, ROAD, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
-import type { PieceId } from '../../../shared/pieces.ts';
+import { bossLine, lineUp, lineUpWords } from '../ui/lineUp.ts';
+import { LineUpDialog } from '../ui/lineUpDialog.ts';
+import { robotFaceUrl } from '../ui/robotFaces.ts';
+import { groupPicture } from '../ui/robotGroups.ts';
+import { GROUP_NAMES } from '../../../shared/weaponStrengths.ts';
+import { FIRST_LEVEL, LEVELS, ROAD, levelInfo, type LevelId, type LevelInfo } from '../../../shared/level/levels.ts';
 import { openersOf } from '../../../shared/rules/levels.ts';
 import { listNames } from '../game/friends.ts';
 import type { SoundPlayer } from '../audio/soundPlayer.ts';
@@ -24,7 +32,7 @@ import { CACHE_CLOSED_URL, CACHE_OPEN_URL } from '../ui/cacheArt.ts';
 import { escapeHtml, sentence } from '../ui/html.ts';
 import { prizeUrl } from '../ui/prizeArt.ts';
 import { soundButton } from '../ui/soundButton.ts';
-import { pieceHiddenIn } from '../ui/workbenchView.ts';
+import { chestsLeftIn } from '../ui/workbenchView.ts';
 
 /** Each stop's colour, from the design. */
 const STOP_COLOURS: Record<LevelId, string> = {
@@ -77,18 +85,20 @@ export interface MapView {
   difficulty: Difficulty;
   /** Playing together: how hard the next level is, and because of whom. */
   playedAt: string | null;
+  /** Purple chests this player has opened, and not filled again yet. */
+  openedCaches: readonly string[];
+  /** How hard a level picked now would be: the easiest of everyone's. */
+  robotsAt: Difficulty;
 }
 
 /** Everything the stops show, as one string, to tell whether a redraw would change anything. */
 function viewKey(view: MapView): string {
-  return JSON.stringify([[...view.open].sort(), [...view.finished].sort(), view.friends]);
+  return JSON.stringify([[...view.open].sort(), [...view.finished].sort(), view.friends, view.openedCaches, view.robotsAt]);
 }
 
 export interface MapScreenOptions {
   ui: HTMLElement;
   view: MapView;
-  /** Weapon pieces this player has: each level that hides one says whether it's found. */
-  foundPieces: readonly PieceId[];
   sounds: SoundPlayer;
   onPick(level: LevelId): void;
   onDifficulty(difficulty: Difficulty): void;
@@ -106,6 +116,9 @@ export class MapScreen {
   private view: MapView;
   private picked = false;
   private howHard: DifficultyDialog | null = null;
+  private whoWaits: LineUpDialog | null = null;
+  /** The level whose robots are shown along the bottom. */
+  private looking: LevelId | null = null;
 
   constructor(private readonly options: MapScreenOptions) {
     this.view = options.view;
@@ -117,18 +130,22 @@ export class MapScreen {
           <h1 class="map__title" id="map-title">Pick a level</h1>
           <p class="map__sub" aria-live="polite"></p>
         </div>
-        <div class="map__buttons"><button type="button" class="soft-button map__difficulty"></button><button type="button" class="soft-button map__garage">Garage</button></div>
+        <div class="map__buttons"><button type="button" class="soft-button map__difficulty"></button><button type="button" class="soft-button map__robots" aria-haspopup="dialog" aria-label="Robots in each level"><img src="${robotFaceUrl('zipbug')}" alt=""><span>Robots</span></button><button type="button" class="soft-button map__garage">Garage</button></div>
       </header>
       <div class="map__board">
         <svg class="map__road" aria-hidden="true"><path class="map__road-bed"/><path class="map__road-dots"/></svg>
         <ol class="map__stops"></ol>
       </div>
-      <p class="map__status" role="status" aria-live="polite"></p>`;
+      <div class="map__foot">
+        <p class="map__look" aria-hidden="true"></p>
+        <p class="map__status" role="status" aria-live="polite"></p>
+      </div>`;
     this.board = this.element.querySelector('.map__board')!;
     this.road = this.element.querySelector('.map__road')!;
     this.status = this.element.querySelector('.map__status')!;
     this.element.querySelector('.map__garage')!.addEventListener('click', () => options.onGarage());
     this.element.querySelector('.map__difficulty')!.addEventListener('click', () => this.askHowHard());
+    this.element.querySelector('.map__robots')!.addEventListener('click', () => this.showRobots());
     this.element.querySelector('.map__buttons')!.append(soundButton(options.sounds));
     this.renderStops();
     this.renderDifficulty();
@@ -151,6 +168,7 @@ export class MapScreen {
     if (!stopsChanged) return;
     this.renderStops();
     this.drawRoad();
+    this.renderLook();
   }
 
   /** Say something under the map, such as who picked a level. */
@@ -184,6 +202,33 @@ export class MapScreen {
     });
     this.element.append(this.howHard.element);
     this.howHard.focus();
+  }
+
+  private showRobots(): void {
+    if (this.whoWaits) return;
+    this.whoWaits = new LineUpDialog(this.looking ?? this.newestOpen() ?? FIRST_LEVEL, this.view.robotsAt, () => {
+      this.whoWaits = null;
+      this.element.querySelector<HTMLElement>('.map__robots')!.focus();
+    });
+    this.element.append(this.whoWaits.element);
+    this.whoWaits.focus();
+  }
+
+  /** Pointing at a stop, or moving to it with the keyboard, shows its robots in place of whatever was said last. */
+  private look(level: LevelId): void {
+    if (this.looking === level) return;
+    this.looking = level;
+    this.say('');
+    this.renderLook();
+  }
+
+  /** Screen readers have it in the stop's own label. */
+  private renderLook(): void {
+    if (!this.looking) return;
+    const { looking, view } = this;
+    const groups = lineUp(looking, view.robotsAt).map(({ group, count }) => `<span class="map__group">${groupPicture(group)}${count} ${GROUP_NAMES[group].toLowerCase()}</span>`);
+    const words = bossLine(looking);
+    this.element.querySelector('.map__look')!.innerHTML = words ? escapeHtml(words) : `<b>${escapeHtml(levelInfo(looking).name)}</b>${groups.join('')}`;
   }
 
   private stateOf(id: LevelId): StopState {
@@ -225,7 +270,7 @@ export class MapScreen {
         <span class="stop__number">${level.boss ? STAR : level.number}</span>
         ${finished ? `<span class="stop__badge stop__badge--done">${TICK}</span>` : ''}
         ${state !== 'open' ? `<span class="stop__badge stop__badge--lock">${PADLOCK}</span>` : ''}
-        ${this.pieceMarker(level.id)}
+        ${this.chestMarker(level.id)}
         ${here.length ? `<span class="stop__friends">${here.map(({ name, colour }) => `<span class="stop__friend" style="--partner:${colour}">${escapeHtml(name)}</span>`).join('')}</span>` : ''}
       </span>
       <span class="stop__label">
@@ -233,16 +278,17 @@ export class MapScreen {
         ${note ? `<span class="stop__note">${note}</span>` : ''}
       </span>`;
     button.addEventListener('click', () => this.tap(level, state, button));
+    for (const looked of ['focus', 'pointerenter'] as const) button.addEventListener(looked, () => this.look(level.id));
     item.appendChild(button);
     return item;
   }
 
-  /** A purple box: shut while the weapon piece is still in it, open with a tick once it's found. */
-  private pieceMarker(level: LevelId): string {
-    const piece = pieceHiddenIn(level, this.options.foundPieces);
-    if (!piece) return '';
-    const found = piece === 'found';
-    return `<span class="stop__piece${found ? ' is-found' : ''}"><img src="${found ? CACHE_OPEN_URL : CACHE_CLOSED_URL}" alt="">${found ? TICK : ''}</span>`;
+  /** How many purple chests are still shut, "2 of 3". With none left, the box is open and has a tick. */
+  private chestMarker(level: LevelId): string {
+    const chests = chestsLeftIn(level, this.view.openedCaches);
+    if (!chests) return '';
+    const empty = chests.left === 0;
+    return `<span class="stop__chests${empty ? ' is-empty' : ''}"><img src="${empty ? CACHE_OPEN_URL : CACHE_CLOSED_URL}" alt="">${empty ? TICK : `<span>${chests.left}<span class="stop__chests-all"> of ${chests.all}</span></span>`}</span>`;
   }
 
   private label(level: LevelInfo, state: StopState, finished: boolean, friends: string, howMany: number): string {
@@ -250,9 +296,10 @@ export class MapScreen {
       `${level.boss ? 'Boss fight' : `Level ${level.number}`}, ${level.name}. ${sentence(level.change)}`,
       ...(level.prize === null ? [] : [`Prize: ${level.prize.toLowerCase()}.`]),
     ];
+    parts.push(lineUpWords(level.id, this.view.robotsAt));
     if (finished) parts.push('Finished.');
-    const piece = pieceHiddenIn(level.id, this.options.foundPieces);
-    if (piece) parts.push(piece === 'found' ? 'You found the weapon piece here.' : 'A weapon piece is hidden here.');
+    const chests = chestsLeftIn(level.id, this.view.openedCaches);
+    if (chests) parts.push(chests.left === 0 ? 'You opened every purple chest here. Finish the level to fill them again.' : `${chests.left} of ${chests.all} purple chests to open.`);
     if (state === 'locked') parts.push(`Finish ${opener(level)} to open it.`);
     if (howMany > 0) parts.push(`${friends} ${howMany === 1 ? 'is' : 'are'} here.`);
     return parts.join(' ');

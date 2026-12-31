@@ -6,6 +6,7 @@
  * them in one Graphics: the red spot under a Buzzbolt about to fire, its
  * bullets, Blockhead's launcher, rockets and their smoke, health bars once a
  * robot is hurt, health pickups, and the pops when robots and rockets burst.
+ * What a silly weapon has done to a robot goes on top of it (trickView.ts).
  * The squad owns all the state; this only looks at it (the smoke is the one
  * thing it remembers, as it lingers after a rocket has gone).
  */
@@ -14,7 +15,9 @@ import { BLOCKHEAD, isUnderground, type Bullet, type Pickup, type Robot, type Ro
 import { drawMarks, round } from './robotMarks.ts';
 import { RobotRig } from './robotRig.ts';
 import type { TextureSet } from './textures.ts';
+import type { Tether } from './sillyGun.ts';
 import { inSight, type View } from './space.ts';
+import { TrickView } from './trickView.ts';
 
 const WEAK = 0xff3b3b;
 /** Robots' bullets. */
@@ -48,6 +51,9 @@ const BODY: Record<RobotKind, number> = {
   saucerer: 0x5a3fc0,
   moltworm: 0xff8a2f,
 };
+
+/** Blockhead's launcher is drawn apart from the rest of it, standing straight up: it's put away while a trick hides it or tips it over. */
+const HIDES_LAUNCHER: ReadonlySet<Robot['trick']> = new Set(['frozen', 'flung', 'dancing', 'dragged'] as const);
 
 /** How big the pop is when each kind is destroyed. */
 export const POP_SIZE: Record<RobotKind, number> = {
@@ -88,6 +94,7 @@ export class RobotView {
   /** Marks on the ground, behind the robots: where a strike will land. */
   private readonly marks = new Graphics();
   private readonly effects = new Graphics();
+  private readonly tricks: TrickView;
   private readonly rigs = new Map<string, RobotRig>();
   private readonly pops: Pop[] = [];
   private readonly puffs: Puff[] = [];
@@ -97,7 +104,8 @@ export class RobotView {
     private readonly textures: TextureSet,
     private readonly calm: boolean,
   ) {
-    this.root.addChild(this.marks, this.rigLayer, this.effects);
+    this.tricks = new TrickView(textures);
+    this.root.addChild(this.marks, this.rigLayer, this.tricks.root, this.effects);
   }
 
   /** The burst when a robot is destroyed. */
@@ -119,13 +127,15 @@ export class RobotView {
   /**
    * `view` is the part of the level on screen; without one, everybody is drawn.
    * Drawing only those in sight halves the work of a frame: a level has about
-   * fifty robots, and each is a dozen pictures.
+   * fifty robots, and each is a dozen pictures. `tethers` are where the
+   * plungers' ropes are fixed.
    */
-  update(scene: RobotScene, dt: number, view?: View): void {
+  update(scene: RobotScene, dt: number, view?: View, tethers: readonly Tether[] = []): void {
     this.clock += dt;
     const frame = { dt, clock: this.clock, calm: this.calm };
     const g = this.effects.clear();
     const marks = this.marks.clear();
+    this.tricks.start(tethers);
     for (const pickup of scene.pickups) this.drawPickup(g, pickup.x, pickup.y);
     for (const robot of scene.robots) {
       if (robot.state === 'destroyed' || robot.state === 'away') {
@@ -136,12 +146,14 @@ export class RobotView {
       rig.root.visible = !view || inSight(view, robot.x, robot.x, robot.kind === 'moltworm' ? WORM_OUT_OF_SIGHT_M : OUT_OF_SIGHT_M);
       if (!rig.root.visible) continue;
       rig.update(robot, frame);
+      this.tricks.show(robot, rig, frame);
       if (robot.kind === 'buzzbolt' && robot.state === 'warning') this.drawSpot(g, robot.x, -robot.y);
-      if (robot.kind === 'blockhead') this.drawLauncher(g, robot);
+      if (robot.kind === 'blockhead' && !HIDES_LAUNCHER.has(robot.trick)) this.drawLauncher(g, robot);
       drawMarks(marks, robot, frame);
       // Nothing can touch it down there, and a bar would give it away.
       if (!isUnderground(robot)) this.drawHealthBar(g, robot, rig.height);
     }
+    this.tricks.finish();
     this.drawSmoke(g, scene.rockets, dt);
     for (const rocket of scene.rockets) this.drawRocket(g, rocket);
     for (const bullet of scene.bullets) this.drawTracer(g, bullet);

@@ -187,6 +187,112 @@ export const RECIPES = {
       .noise({ at: 0.44, below: 5400, settle: 3000, above: 900, gain: 0.8, attack: 0.02, decay: 0.09 })
       .tone({ at: 0.44, from: 350, to: 560, slide: 0.12, gain: 0.5, attack: 0.01, decay: 0.1, wave: 'triangle' }),
   }),
+  // The silly weapons.
+  banana: recipe({
+    label: 'Banana Boomerang', when: 'You throw a banana', volume: 0.4, most: 2, gap: 0.1, wander: 0.06,
+    make: () => new Sketch(0.7, 41)
+      .tone({ from: 240, to: 520, slide: 0.05, gain: 0.7, decay: 0.06, wave: 'triangle' })
+      .noise({ at: 0.05, below: 2600, settle: 1500, above: 700, gain: 0.7, attack: 0.03, decay: 0.05 })
+      .noise({ at: 0.19, below: 2300, settle: 1300, above: 600, gain: 0.5, attack: 0.03, decay: 0.05 })
+      .noise({ at: 0.33, below: 2000, settle: 1100, above: 500, gain: 0.35, attack: 0.03, decay: 0.05 }),
+  }),
+  bonk: recipe({
+    label: 'Bonk', when: 'A banana or a glove hits a robot', volume: 0.45, most: 3, gap: 0.06, wander: 0.1,
+    make: () => new Sketch(0.4, 42)
+      .tone({ from: 760, to: 300, slide: 0.03, gain: 0.9, decay: 0.07, wave: 'triangle' })
+      .noise({ below: 3200, settle: 700, above: 250, gain: 0.5, decay: 0.02 })
+      .crunch(1.4),
+  }),
+  catapult: recipe({
+    label: 'Pie Thrower', when: 'You throw a pie', volume: 0.42, most: 2, gap: 0.1, wander: 0.05,
+    make: () => new Sketch(0.6, 43)
+      .ring({ pitch: 190, notes: [1, 2.1, 3.3], gain: 0.8, decay: 0.09 })
+      .noise({ at: 0.04, below: 2200, settle: 900, above: 400, gain: 0.7, attack: 0.03, decay: 0.09 })
+      .crunch(1.4),
+  }),
+  splat: recipe({
+    label: 'Splat', when: 'A pie or some slime lands', volume: 0.5, most: 3, gap: 0.07, wander: 0.14,
+    make: () => new Sketch(0.6, 44)
+      .noise({ below: 3600, settle: 420, above: 150, gain: 1, decay: 0.06 })
+      .tone({ from: 420, to: 120, slide: 0.05, gain: 0.7, decay: 0.07 })
+      .noise({ at: 0.09, below: 1500, settle: 500, above: 250, gain: 0.5, attack: 0.02, decay: 0.06 })
+      .crunch(1.7),
+  }),
+  snow: recipe({
+    label: 'Snowman Maker', when: 'You fire snowballs', volume: 0.36, most: 2, gap: 0.1, wander: 0.05,
+    make: () => new Sketch(0.7, 45)
+      .noise({ below: 7000, settle: 3200, above: 1200, gain: 0.9, attack: 0.02, decay: 0.12 })
+      .tone({ from: 900, to: 420, slide: 0.12, gain: 0.3, attack: 0.02, decay: 0.12, wave: 'triangle' }),
+  }),
+  freeze: recipe({
+    label: 'Frozen', when: 'A robot turns into a snowman', volume: 0.4, most: 2, gap: 0.12, wander: 0.05,
+    make: () => new Sketch(1, 46)
+      .ring({ pitch: 1760, notes: [1, 1.5, 2.01], gain: 0.4, decay: 0.14 })
+      .ring({ at: 0.09, pitch: 2349, notes: [1, 1.5], gain: 0.35, decay: 0.16 })
+      .noise({ below: 8000, settle: 4000, above: 2200, gain: 0.4, decay: 0.05 }),
+  }),
+  thwop: recipe({
+    label: 'Plunger Launcher', when: 'You fire a plunger, or it sticks', volume: 0.46, most: 2, gap: 0.08, wander: 0.06,
+    make: () => new Sketch(0.5, 47)
+      .tone({ from: 180, to: 640, slide: 0.05, gain: 1, decay: 0.07, wave: 'triangle' })
+      .noise({ below: 1800, settle: 900, above: 300, gain: 0.6, decay: 0.03 })
+      .tone({ at: 0.09, from: 700, to: 260, slide: 0.03, gain: 0.5, decay: 0.05 })
+      .crunch(1.5),
+  }),
+  bubbles: recipe({
+    label: 'Bubble Blaster', when: 'You blow bubbles', volume: 0.38, most: 2, gap: 0.1, wander: 0.07,
+    make: () => new Sketch(0.7, 48)
+      .tone({ from: 420, to: 980, slide: 0.06, gain: 0.7, attack: 0.01, decay: 0.05 })
+      .tone({ at: 0.1, from: 520, to: 1200, slide: 0.06, gain: 0.7, attack: 0.01, decay: 0.05 })
+      .tone({ at: 0.19, from: 640, to: 1500, slide: 0.06, gain: 0.7, attack: 0.01, decay: 0.05 }),
+  }),
+  pop: recipe({
+    label: 'Pop', when: 'A bubble pops, or popcorn lands', volume: 0.32, most: 4, gap: 0.04, wander: 0.2,
+    make: () => new Sketch(0.2, 49)
+      .tone({ from: 500, to: 1500, slide: 0.015, gain: 0.8, decay: 0.02 })
+      .noise({ below: 6000, settle: 2500, above: 700, gain: 0.5, decay: 0.008 }),
+  }),
+  boing: recipe({
+    label: 'Big Punch', when: 'You punch', volume: 0.46, most: 2, gap: 0.1, wander: 0.06,
+    make: () => new Sketch(0.8, 50)
+      .tone({ from: 260, to: 620, slide: 0.03, gain: 0.8, decay: 0.07, wave: 'triangle' })
+      .tone({ at: 0.08, from: 720, to: 300, slide: 0.06, gain: 0.6, decay: 0.07, wave: 'triangle' })
+      .tone({ at: 0.17, from: 560, to: 280, slide: 0.05, gain: 0.45, decay: 0.07, wave: 'triangle' })
+      .tone({ at: 0.26, from: 460, to: 260, slide: 0.05, gain: 0.3, decay: 0.08, wave: 'triangle' }),
+  }),
+  squirt: recipe({
+    label: 'Slime Squirter', when: 'You squirt slime', volume: 0.36, most: 2, gap: 0.1, wander: 0.08,
+    make: () => new Sketch(0.6, 51)
+      .noise({ below: 1500, settle: 2800, above: 500, gain: 0.9, attack: 0.02, decay: 0.09 })
+      .tone({ from: 340, to: 210, slide: 0.12, gain: 0.5, attack: 0.02, decay: 0.09, wave: 'saw' })
+      .crunch(1.3),
+  }),
+  boombox: recipe({
+    label: 'Boom Box', when: 'You play the Boom Box', volume: 0.5, most: 2, gap: 0.15, wander: 0,
+    make: () => new Sketch(1, 52)
+      .tone({ from: 320, to: 75, slide: 0.05, gain: 1, decay: 0.11 })
+      .noise({ below: 4000, settle: 1200, above: 300, gain: 0.5, decay: 0.02 })
+      .tone({ at: 0.13, from: 392, gain: 0.35, attack: 0.004, decay: 0.07, wave: 'square' })
+      .tone({ at: 0.26, from: 523, gain: 0.35, attack: 0.004, decay: 0.07, wave: 'square' })
+      .tone({ at: 0.39, from: 659, gain: 0.35, attack: 0.004, decay: 0.1, wave: 'square' })
+      .crunch(1.4),
+  }),
+  quack: recipe({
+    label: 'Quack Mines', when: 'You drop a duck', volume: 0.44, most: 2, gap: 0.14, wander: 0.1,
+    make: () => new Sketch(0.7, 53)
+      .tone({ from: 560, to: 360, slide: 0.06, gain: 0.8, attack: 0.006, decay: 0.06, wave: 'saw' })
+      .tone({ from: 1130, to: 760, slide: 0.06, gain: 0.5, attack: 0.006, decay: 0.05, wave: 'square' })
+      .tone({ at: 0.2, from: 600, to: 340, slide: 0.07, gain: 0.8, attack: 0.006, decay: 0.08, wave: 'saw' })
+      .tone({ at: 0.2, from: 1210, to: 700, slide: 0.07, gain: 0.5, attack: 0.006, decay: 0.07, wave: 'square' })
+      .crunch(1.8),
+  }),
+  popcorn: recipe({
+    label: 'Popcorn Popper', when: 'You fire popcorn', volume: 0.4, most: 2, gap: 0.08, wander: 0.06,
+    make: () => new Sketch(0.6, 54)
+      .noise({ below: 4500, settle: 1200, above: 350, gain: 0.8, decay: 0.03 })
+      .debris({ at: 0.02, lasts: 0.3, bits: 10, pitch: 900, gain: 0.6, decay: 0.012 })
+      .crunch(1.5),
+  }),
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

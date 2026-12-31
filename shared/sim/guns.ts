@@ -10,6 +10,8 @@ import { partPlacements } from '../placements.ts';
 import { Cannons, type Shell } from './cannon.ts';
 import { Lasers } from './laser.ts';
 import { Launchers, type Missile } from './launcher.ts';
+import { SILLY_IDS, type SillyShot } from './silly/index.ts';
+import { SillyGuns } from './silly/guns.ts';
 import { gunMounts, type Muzzle, type Target } from './turrets.ts';
 
 export interface Fired {
@@ -17,20 +19,28 @@ export interface Fired {
   /** The laser cannons that fired: the beams are worked out where they land. */
   beams: Muzzle[];
   missiles: Missile[];
+  sillies: SillyShot[];
 }
+
+type Kind = Cannons | Lasers | Launchers | SillyGuns;
 
 export class Guns {
   readonly cannons: Cannons;
   readonly lasers: Lasers;
   readonly launchers: Launchers;
+  /** One for each kind of silly weapon fitted. */
+  readonly sillies: readonly SillyGuns[];
   /** Every gun fitted, in the order the parts are drawn (placements.ts). */
   private readonly order: GunId[];
+  private readonly kinds: ReadonlyMap<GunId, Kind>;
 
-  constructor(build: Build, freeAim: boolean, shellGravity: number) {
+  constructor(build: Build, freeAim: boolean, shellGravity: number, gravityShare = 1) {
     this.cannons = new Cannons(gunMounts(build, 'cannon'), freeAim, shellGravity);
     this.order = partPlacements(build).map((p) => p.part).filter(isGun);
     this.lasers = new Lasers(gunMounts(build, 'laser'), freeAim, this.order.length);
     this.launchers = new Launchers(gunMounts(build, 'launcher'), freeAim);
+    this.sillies = SILLY_IDS.filter((id) => this.order.includes(id)).map((id) => new SillyGuns(id, gunMounts(build, id), freeAim, gravityShare, this.order.length));
+    this.kinds = new Map<GunId, Kind>([['cannon', this.cannons], ['laser', this.lasers], ['launcher', this.launchers], ...this.sillies.map((guns) => [guns.kind, guns] as const)]);
   }
 
   /**
@@ -38,30 +48,32 @@ export class Guns {
    * the build that is a gun (`isGun`), in the same order. For drawing.
    */
   get aims(): number[] {
-    const next: Record<GunId, number> = { cannon: 0, laser: 0, launcher: 0 };
-    const aims: Record<GunId, readonly number[]> = { cannon: this.cannons.aims, laser: this.lasers.aims, launcher: this.launchers.aims };
-    return this.order.map((gun) => aims[gun][next[gun]++]!);
+    const next = new Map<GunId, number>();
+    return this.order.map((gun) => {
+      const i = next.get(gun) ?? 0;
+      next.set(gun, i + 1);
+      return this.kinds.get(gun)!.aims[i]!;
+    });
   }
 
   update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped = false): Fired {
     const next = tapped ? this.mostCharged() : null;
-    const tappedOf = (kind: Cannons | Lasers | Launchers) => (next?.kind === kind ? next.gun : null);
+    const tappedOf = (kind: Kind) => (next?.kind === kind ? next.gun : null);
     return {
       shells: this.cannons.update(dt, firing, chassis, targets, tappedOf(this.cannons)),
       beams: this.lasers.update(dt, firing, chassis, targets, tappedOf(this.lasers)),
       missiles: this.launchers.update(dt, firing, chassis, targets, tappedOf(this.launchers)),
+      sillies: this.sillies.flatMap((guns) => guns.update(dt, firing, chassis, targets, tappedOf(guns))),
     };
   }
 
-  private mostCharged(): { kind: Cannons | Lasers | Launchers; gun: number } | null {
-    const all = [this.cannons, this.lasers, this.launchers].flatMap((kind) => kind.aims.map((_, gun) => ({ kind, gun, charge: kind.charge(gun) })));
+  private mostCharged(): { kind: Kind; gun: number } | null {
+    const all = [...this.kinds.values()].flatMap((kind) => kind.aims.map((_, gun) => ({ kind, gun, charge: kind.charge(gun) })));
     return all.reduce<(typeof all)[number] | null>((best, one) => (best && best.charge >= one.charge ? best : one), null);
   }
 
   /** As when the vehicle is new (after a respawn). */
   reset(): void {
-    this.cannons.reset();
-    this.lasers.reset();
-    this.launchers.reset();
+    for (const kind of this.kinds.values()) kind.reset();
   }
 }

@@ -17,6 +17,8 @@
  * itself and decides whether its own car is hit.
  */
 import { isLevelId, type LevelId } from './level/levels.ts';
+import { GUNS, type GunId } from './parts.ts';
+import { TRICK_IDS } from './sim/robots/tricks.ts';
 import { isProfileId, type ProfileId } from './profile.ts';
 import type { BossAttack, BossEvent, BossPhase, BossState } from './sim/boss/index.ts';
 import type { Attack, Bullet, Pickup, Robot, RobotEvent, RobotState, Rocket } from './sim/robots/index.ts';
@@ -57,6 +59,9 @@ export interface RobotHit {
   damage: number;
   /** A shell's flight, or null for the drill: a Blockhead's shield stops shells from the front. */
   shell: { vx: number; vy: number; x: number; y: number } | null;
+  /** The weapon it came from, if that matters, and whether it was strong enough for its trick. */
+  weapon?: GunId;
+  trick?: boolean;
 }
 
 /** No level has more robots than this, and no update more shots or events. */
@@ -77,6 +82,7 @@ const EVENTS: Record<RobotEvent['type'], true> = {
   robotWarning: true,
   robotAttacked: true,
   robotHurt: true,
+  robotTricked: true,
   robotBlocked: true,
   robotStunned: true,
   robotLetGo: true,
@@ -87,14 +93,18 @@ const EVENTS: Record<RobotEvent['type'], true> = {
 
 const COPY_NUMBERS = [
   'x', 'y', 'lift', 'health', 'maxHealth', 'timer', 'cooldown', 'recoil', 'open', 'touchRearm',
-  'fromX', 'toX', 'shots', 'leapHeight', 'wiggles', 'heldDamage', 'gripped',
+  'fromX', 'toX', 'shots', 'leapHeight', 'wiggles', 'heldDamage', 'gripped', 'trickTime', 'trickRest',
 ] as const satisfies readonly (keyof RobotCopy)[];
 const COPY_BOOLEANS = ['leapHit', 'hopping', 'leaping', 'holding'] as const satisfies readonly (keyof RobotCopy)[];
+
+const isTrick = (v: unknown) => (TRICK_IDS as readonly unknown[]).includes(v);
 
 function isRobotCopy(v: unknown): boolean {
   if (!isObject(v) || !isId(v.id) || !numbers(v, COPY_NUMBERS) || !booleans(v, COPY_BOOLEANS)) return false;
   if (typeof v.state !== 'string' || !Object.hasOwn(STATES, v.state)) return false;
   if (v.target !== null && !isId(v.target)) return false;
+  if (v.trick !== null && !isTrick(v.trick)) return false;
+  if (v.trickWay !== 1 && v.trickWay !== -1) return false;
   return (v.facing === 1 || v.facing === -1) && (v.lastSteer === -1 || v.lastSteer === 0 || v.lastSteer === 1);
 }
 
@@ -109,7 +119,8 @@ function isRobotEvent(v: unknown): boolean {
   if (!isObject(v) || typeof v.type !== 'string' || !Object.hasOwn(EVENTS, v.type) || !isId(v.id)) return false;
   const needsPlace = ['robotAttacked', 'robotBlocked', 'robotDestroyed', 'pickupTaken', 'rocketExploded'].includes(v.type);
   if (needsPlace && !numbers(v, ['x', 'y'])) return false;
-  if (v.type === 'robotHurt' && !numbers(v, ['health'])) return false;
+  if (v.type === 'robotHurt' && (!numbers(v, ['health']) || ![undefined, 'strong', 'weak'].includes(v.match as undefined))) return false;
+  if (v.type === 'robotTricked' && !isTrick(v.trick)) return false;
   if (v.type === 'robotDestroyed' && !isId(v.kind)) return false;
   if (v.type === 'robotAttacked' && !isId(v.attack)) return false;
   return v.player === undefined || isId(v.player);
@@ -202,6 +213,8 @@ export function isRobotHit(v: unknown): v is RobotHit {
     isLevelId(v.level) &&
     isId(v.id) &&
     isDamage(v.damage) &&
-    (v.shell === null || (isObject(v.shell) && numbers(v.shell, ['vx', 'vy', 'x', 'y'])))
+    (v.shell === null || (isObject(v.shell) && numbers(v.shell, ['vx', 'vy', 'x', 'y']))) &&
+    (v.weapon === undefined || (GUNS as readonly unknown[]).includes(v.weapon)) &&
+    (v.trick === undefined || typeof v.trick === 'boolean')
   );
 }

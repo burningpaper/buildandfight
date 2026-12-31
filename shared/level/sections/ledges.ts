@@ -1,5 +1,5 @@
 /**
- * A ledge beside the road with a hidden cache on it (sim/ledges.ts): a gentle
+ * A ledge beside the road with a cache on it (sim/ledges.ts): a gentle
  * ramp up from its foot, against the way the road goes, to a flat top.
  */
 import type { GroundPoint } from '../features.ts';

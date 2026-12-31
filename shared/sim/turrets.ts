@@ -34,6 +34,41 @@ export const URGENT_RANGE_M = 10;
 export const PIVOT_IN_ART = { x: 56 / 196, y: 34 / 82 };
 /** Where the barrel ends in cannon.svg: the right edge, 34 down. */
 const MUZZLE_IN_ART = { x: 196 / 196, y: 34 / 82 };
+/** A point in a picture `w` by `h`, as shares of it. */
+const inArt = (w: number, h: number, x: number, y: number) => ({ x: x / w, y: y / h });
+/**
+ * The silly weapons (Milestone 31) are all shapes: where each one turns, and
+ * where its shots come out, as shares of its picture. Both are at the same
+ * height, so a shot leaves from the end of what's drawn at any angle. The ones
+ * on top turn over the middle of their base (`anchorX` in mounts.json), so
+ * facing backwards they still stand on their mount.
+ */
+const SILLY_ART: Partial<Record<GunId, { pivot: { x: number; y: number }; muzzle: { x: number; y: number } }>> = {
+  // The middle of its elastic.
+  banana: { pivot: inArt(119, 112, 60, 35), muzzle: inArt(119, 112, 99, 35) },
+  // Its arm's hinge, and as far out as the pie sits on the arm.
+  pie: { pivot: inArt(126, 112, 79, 81), muzzle: inArt(126, 112, 142, 81) },
+  // The middle of the tank, and the fan.
+  snowman: { pivot: inArt(153, 112, 57, 43), muzzle: inArt(153, 112, 153, 43) },
+  // Above the wheel, and the rubber cup.
+  plunger: { pivot: inArt(182, 100, 56, 37), muzzle: inArt(182, 100, 176, 37) },
+  // The middle of the tank, and the horn's mouth.
+  bubble: { pivot: inArt(170, 110, 53, 43), muzzle: inArt(170, 110, 166, 43) },
+  // Where the spring comes out of its box, and the glove.
+  punch: { pivot: inArt(170, 80, 77, 35), muzzle: inArt(170, 80, 123, 35) },
+  // The middle of the flask, and the nozzle.
+  slime: { pivot: inArt(166, 101, 58, 49), muzzle: inArt(166, 101, 166, 49) },
+  // Between the speakers.
+  boombox: { pivot: inArt(134, 112, 67, 64), muzzle: inArt(134, 112, 134, 64) },
+  // The foot of its ramp. The two are nearly the same place, so a duck comes out there whichever way it aims.
+  quack: { pivot: inArt(136, 80, 22, 58), muzzle: inArt(136, 80, 16, 58) },
+  // The middle of the pot, and the chute.
+  popcorn: { pivot: inArt(124, 112, 50, 50), muzzle: inArt(124, 112, 122, 50) },
+};
+
+/** Where a gun turns in its picture, and where its barrel ends. */
+export const gunArt = (gun: GunId) => SILLY_ART[gun] ?? { pivot: PIVOT_IN_ART, muzzle: MUZZLE_IN_ART };
+
 /** How fast the turret swings round, radians a second. */
 export const TURN_SPEED = 9;
 /** How far the barrel tips up and down from level (either way round). */
@@ -64,8 +99,9 @@ export function gunMounts(build: Build, gun: GunId): Mount[] {
   return partPlacements(build)
     .filter((p) => p.part === gun)
     .map(({ rect }) => {
-      const pivot = artToLocal(rect.x + rect.w * PIVOT_IN_ART.x, rect.y + rect.h * PIVOT_IN_ART.y);
-      const muzzle = artToLocal(rect.x + rect.w * MUZZLE_IN_ART.x, rect.y + rect.h * MUZZLE_IN_ART.y);
+      const art = gunArt(gun);
+      const pivot = artToLocal(rect.x + rect.w * art.pivot.x, rect.y + rect.h * art.pivot.y);
+      const muzzle = artToLocal(rect.x + rect.w * art.muzzle.x, rect.y + rect.h * art.muzzle.y);
       return { pivot, barrel: Vec2.distance(pivot, muzzle) };
     });
 }

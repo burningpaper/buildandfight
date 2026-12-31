@@ -72,7 +72,7 @@ function buildGiantsPlayroom() {
   const chestX = abc.end + 6;
   b.chest({ id: 'alphabet-blocks', x: chestX, y: b.heightAt(chestX), part: 'ball' });
   beachBall(b, beside.start + 16, 1.3);
-  b.cacheOnLedge('ruler-shelf', 'launcher-3', beside.start + 27);
+  b.cacheOnLedge('ruler-shelf', beside.start + 27);
 
   // ------------------------------------------------ a switch to play with
   const play = floor(b, 86);
@@ -120,6 +120,8 @@ function buildGiantsPlayroom() {
   // ------------------------------------------------ marbles coming down a pencil at you
   const downhill = floor(b, 34);
   b.flag('look-up', downhill.start);
+  // Turn round before the marbles come this far.
+  b.cacheOnLedge('toy-shelf', downhill.start + 7.1);
   const hill = books(b, { shelves: [{ length: 30, height: 3.2 }] });
   const hillTop = hill.tops[0]!;
   const hillRun = marbleRun(b, {
@@ -158,6 +160,7 @@ function buildGiantsPlayroom() {
 
   // ------------------------------------------------ Snapjaw and the gate
   const gate = gateFloor(b, { length: 60, flag: 'before-the-boss' });
+  b.cacheOnLedge('last-shelf-up', gate.start + 15.2);
   b.robot('snapjaw', gate.start + 48.5, 0, 'snapjaw-gate');
 
   return {

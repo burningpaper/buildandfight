@@ -4,6 +4,42 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-31 — Stages 134 to 139: Ten silly weapons, and two at a time
+
+The design canvas had bananas, custard pies and rubber ducks on it. The rule from the family was sharper: two kinds of weapon on a vehicle, and each good against some robots and poor against others, so somebody has to *think* before they drive off.
+
+So there's one small table (`shared/weaponStrengths.ts`). Robots come in four groups: flyers, armoured, chargers, jumpers. A weapon does half as much again to one group and half to another. Never nothing: a fence stays shut until its last robot falls, and a robot nobody can hurt would shut it for good. The cannon is the same against everybody, and so are bosses. The garage shows it, the map says who's waiting, and a good hit goes POW while a poor one goes tink.
+
+Seven of the ten also play a **trick** (`robots/tricks.ts`): cream in the eyes, snowman, dragged on a rope, floating in a bubble, flung, slimed, dancing. One at a time, and then the robot shrugs them off for four seconds, or a Boom Box would hold a whole pack still for ever. The device that runs the robots runs the tricks, and they travel with the robot, so everybody sees the same snowman. Each weapon is one file in `shared/sim/silly/`: how it fires, and how its shot flies.
+
+Then the balancing, which taught us three things.
+
+**The third gun.** Ducks on the back let a car race through eight levels of eleven without stopping. We made them weaker, twice, and it hardly mattered. On their own they rushed nothing. The trouble was that the nose and back had never held a gun before, so ducks and two cannons made three. The laser already had the answer: every other gun aboard slows it down. Punch, slime and ducks do the same now (`slowerEach`).
+
+**The dance.** Three seconds of dancing, four of rest: with the Boom Box nobody got hurt at all. It's 1.8 seconds now.
+
+**What the level's made of.** Our levels are an even mix, so on most of them the right pair helps a little. Over all eleven it's wrecked a third less. Where one group rules, it's plain to see: Skyscraper Site takes 310 seconds and 3 wrecks with pies and plungers, 383 seconds and 6 wrecks with lasers and bananas. `balance-pairs.test.ts` holds that.
+
+A few decisions to know about. Popcorn and the Boom Box can't beat Clankosaurus alone: they don't reach, and he mends faster than they hurt. Bring a cannon too. The tests fire each weapon from all three bodies, and send a car with nothing else on it against every robot. The ladder was measured again after the new chest ledges went in: 6.9, 5.3, 5.3 on Hard, 3.3, 1.9, 1.1 on Medium, 0.7, 0.2, 0.1 on Easy.
+
+One false alarm worth remembering. A test car with a Big Punch "got stuck" for fifteen minutes on Skyscraper Site, and it looked as if a robot had been punched somewhere nobody could reach. Played back, the car was fine. It was the test driver, circling below a robot it couldn't see.
+
+---
+
+## 2026-12-31 — Stage 133: Chests that refill
+
+Nine purple chests, nine pieces, two weapons: that added up when every chest had one piece's name on it. With twelve weapons there are 49 pieces and nowhere near 49 good hiding places. So the names came off. There are three chests in each long level now, 33 in all, and **the server decides what's inside at the moment one opens**: half the time a missing piece of the weapon you picked, otherwise a missing piece of any other. Never one you have. Find all 49 and a chest mends your vehicle instead.
+
+They fill again for you, in that level, when you reach the gate. Not on a restart, not when your lives run out, and not when your sister gets there first. The save remembers which are open (`openedCaches`) and what you're working towards (`goal`). Old saves have neither, and lose nothing.
+
+A chest with a surprise in it is harder to get right when the Wi-Fi drops. Ask twice and you mustn't get two pieces; lose the answer and you should still hear what it was. The page keeps a list of chests it has asked about. When it's back, any the server already has as open did arrive, so the pieces we hadn't heard of were theirs. The rest are asked for again.
+
+Finding 24 new places took longer than the code. A robot pilot drives past each chest, turns round and comes back, in a car, on monster wheels, in a helicopter and on legs. In Deep Sea it threw out three: the current carried the helicopter clean over one, another couldn't be reached at all, and Snapjaw wrecked the car at the third.
+
+The workbench is a list and one big picture now, instead of two cards side by side. The star marks what's next, by shape and not just colour.
+
+---
+
 ## 2026-12-31 — Stages 127 to 132: Five new robots
 
 The design canvas had a page of robots nobody had built: giant wind-up teeth, a rivet gun on legs, a thundercloud with one eye, a flying saucer in a wizard's hat and a worm made of lava rock. Each card came with rules. The family told us to ignore them, since the canvas has never seen the game, and to go with our gut.

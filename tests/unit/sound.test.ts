@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { NewShots, cuesFor } from '../../client/src/audio/cues.ts';
 import { Crowd, MOST_VOICES, carried } from '../../client/src/audio/hearing.ts';
 import { LONGEST_RECORDING_S, LOUDNESS, PEAK, level, loudness, tidyRecording } from '../../client/src/audio/loudness.ts';
+import { SILLY_IDS } from '../../shared/sim/silly/index.ts';
 import { RECIPES, SOUND_NAMES } from '../../client/src/audio/recipes.ts';
 import { matchRecordings } from '../../client/src/audio/recordings.ts';
 import { SAMPLE_RATE, Sketch } from '../../client/src/audio/sketch.ts';
@@ -116,6 +117,14 @@ describe('what is heard when', () => {
 
   it('puts a warning where the robot is', () => {
     expect(cuesFor([{ type: 'robotWarning', id: 'r7', attack: 'ram' }], (id) => (id === 'r7' ? at : undefined))).toEqual([{ sound: 'warning', at }]);
+  });
+
+  it('gives every silly weapon a sound of its own, once however many shots come out', () => {
+    const shot = { kind: 'popcorn' as const, x: 1, y: 1, vx: 1, vy: 0, fromX: 1, fromY: 1, target: null };
+    const spray = [0, 1, 2].map((n) => ({ type: 'sillyFired' as const, shot: { ...shot, n } }));
+    expect(cuesFor(spray, nowhere).map((cue) => cue.sound)).toEqual(['popcorn']);
+    const fires = SILLY_IDS.map((kind) => cuesFor([{ type: 'sillyFired', shot: { ...shot, kind, n: 0 } }], nowhere)[0]!.sound);
+    expect(new Set(fires).size).toBe(SILLY_IDS.length);
   });
 
   it('makes a bigger hit louder', () => {

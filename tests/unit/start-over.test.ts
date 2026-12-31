@@ -39,7 +39,7 @@ describe('starting the whole game again', () => {
     expect((await new ProfileStore(dir).load('p1'))).toEqual(fresh);
     const other = await new ProfileStore(dir).load('p2');
     expect(other.foundParts).toEqual(['drill']);
-    expect(other.foundPieces).toEqual([CACHES[0]!.piece]);
+    expect(other.foundPieces).toEqual(['laser-1']);
     expect(other.finishedLevels).toEqual(['green-hills']);
   });
 

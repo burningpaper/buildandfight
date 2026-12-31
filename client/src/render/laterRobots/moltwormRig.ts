@@ -132,7 +132,8 @@ function build(root: Container, t: TextureSet): Moving {
       // As it sinks it shrinks towards the ground: the ground is drawn behind it, so it can't go under.
       const size = ((SIZES[i]! * 2) / UNITS) * (1 - sunk);
       const hump = 0.3 * (1 - sunk) * Math.max(0, Math.sin((i - 1) * 0.9));
-      const y = robot.y + slope * (x - robot.x) + size + hump;
+      // It only leaves the ground when a silly weapon picks it up, and all of it goes.
+      const y = robot.y + robot.lift + slope * (x - robot.x) + size + hump;
       return { x: mix(p.x, x, down), y: mix(p.y + from + centreHeight, y, down), steep: mix(p.steep, Math.cos(i * 0.9) * -0.25, down) };
     });
     const pant = (i: number) => (calm ? 1 : 1 + 0.06 * Math.sin(clock * 8 - i * 0.7));

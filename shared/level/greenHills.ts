@@ -67,6 +67,8 @@ function buildGreenHills() {
   b.robot('boingo', calm1.start + 28, 0.5).robot('buzzbolt', calm1.start + 32).robot('buzzbolt', calm1.start + 38);
   b.fight('meadow-fence', calm1.start, calm1.start + 47);
   b.flag('meadow', calm1.end - 8);
+  // A gentle one to begin with, over calm grass: drive past, turn round, and there it is.
+  b.cacheOnLedge('meadow-lookout', calm1.end - 0.6);
   b.tree(calm1.start + 10, b.y, 0.9).tree(calm1.start + 40, b.y, 1.2);
 
   // Two rolling hills under a cloud of Buzzbolts.
@@ -107,6 +109,7 @@ function buildGreenHills() {
   b.fight('valley-fence', calm2.start, calm2.start + 42);
   b.tree(calm2.start + 30, b.y, 1.1);
   b.flag('valley', calm2.start + 55);
+  b.cacheOnLedge('valley-lookout', calm2.start + 64.5);
 
   // The big hill: a Rumbleball waits at the top, ready to roll down at you.
   const big = hill(b, { height: 6, top: 30, flat: 16 });
@@ -137,7 +140,7 @@ function buildGreenHills() {
   const hole = cave(b, { rockId: 'cave-rocks', chest: { id: 'cave-step', part: HARDEST_CHEST_PART } });
   // Everyone jumps down past it: it's behind them, in the hollow under the road.
   const [cacheX, cacheY] = hole.pastStep(0.9);
-  b.cache({ id: 'under-the-road', piece: 'laser-1', x: cacheX, y: cacheY });
+  b.cache({ id: 'under-the-road', x: cacheX, y: cacheY });
   b.robotAt({ id: 'rumbleball-pit', kind: 'rumbleball', x: hole.exitRamp + 12.4, y: hole.exitPit + 5 });
 
   // After the cave: a breather, then the last gauntlet.

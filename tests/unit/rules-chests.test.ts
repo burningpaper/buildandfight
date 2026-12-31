@@ -11,7 +11,7 @@ describe('openChest (pure rules)', () => {
   it('gives the part and remembers the chest', () => {
     const result = openChest(emptyCollection(), 'hilltop');
     expect(result.kind).toBe('found');
-    expect(result.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'], foundPieces: [], finishedLevels: [] });
+    expect(result.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'], foundPieces: [], openedCaches: [], goal: null, finishedLevels: [] });
   });
 
   it('gives one part when opened twice', () => {

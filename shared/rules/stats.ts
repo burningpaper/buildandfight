@@ -5,6 +5,7 @@
  */
 import { countPart, isHelicopter, isWalker, type Build } from '../build.ts';
 import { CHASSIS_MASS_KG, LEGS_MASS_KG, PARTS, PART_IDS, ROLLING_PARTS, ROTOR_MASS_KG } from '../parts.ts';
+import { WEAPON_IDS } from '../pieces.ts';
 import type { Tuning } from '../tuning.ts';
 import { damageMultiplier } from './damage.ts';
 
@@ -40,7 +41,7 @@ function carStats(build: Build, tuning: Tuning, wheelsOverride?: number): BuildS
   const torque = wheels * (tuning.baseTorquePerWheel + countPart(build, 'engine') * tuning.engineTorquePerWheel);
   const pull = torque / totalMassKg(build); // N·m per kg: how hard the car pulls itself along
   const speed = wheels === 0 ? 0 : 10 + pull * 12 + countPart(build, 'booster') * 15 + countPart(build, 'wing') * 4;
-  const firepower = countPart(build, 'cannon') * 34 + (countPart(build, 'laser') + countPart(build, 'launcher')) * 42 + countPart(build, 'drill') * 30 + countPart(build, 'saw') * 34 + countPart(build, 'grab') * 30;
+  const firepower = countPart(build, 'cannon') * 34 + WEAPON_IDS.reduce((sum, weapon) => sum + countPart(build, weapon) * 42, 0) + countPart(build, 'drill') * 30 + countPart(build, 'saw') * 34 + countPart(build, 'grab') * 30;
   const toughness = 20 + (1 - damageMultiplier(build)) * 120 + countPart(build, 'cabin') * 10;
   return { speed: clampPercent(speed), firepower: clampPercent(firepower), toughness: clampPercent(toughness) };
 }

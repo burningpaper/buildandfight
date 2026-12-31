@@ -1,27 +1,26 @@
 /**
- * Every hidden cache and the weapon piece in it, gathered from the levels as
- * the chests are (chests.ts). There is one cache for each piece, so the
- * pieces a player has found also say which caches they have opened.
+ * Every purple chest, gathered from the levels as the ordinary ones are
+ * (chests.ts). In code they are "caches". There are three in each long level,
+ * and what is in one isn't settled until somebody opens it
+ * (rules/collection.ts).
  */
-import type { PieceId } from '../pieces.ts';
 import type { LevelId } from './levels.ts';
 import { LEVEL_DATA } from './registry.ts';
 
 export interface CacheDef {
   id: string;
-  piece: PieceId;
   level: LevelId;
 }
 
-export const CACHES: readonly CacheDef[] = [...LEVEL_DATA.values()].flatMap((level) =>
-  level.caches.map(({ id, piece }) => ({ id, piece, level: level.id })),
-);
+export const CACHES: readonly CacheDef[] = [...LEVEL_DATA.values()].flatMap((level) => level.caches.map(({ id }) => ({ id, level: level.id })));
 
-for (const key of ['id', 'piece'] as const) {
-  const seen = CACHES.map((cache) => cache[key]);
-  if (new Set(seen).size !== seen.length) throw new Error(`every cache needs its own ${key}: ${seen.join(', ')}`);
-}
+const ids = CACHES.map((cache) => cache.id);
+if (new Set(ids).size !== ids.length) throw new Error(`every cache needs its own id: ${ids.join(', ')}`);
 
 export function cacheById(id: string): CacheDef | undefined {
   return CACHES.find((cache) => cache.id === id);
+}
+
+export function cachesIn(level: LevelId): CacheDef[] {
+  return CACHES.filter((cache) => cache.level === level);
 }

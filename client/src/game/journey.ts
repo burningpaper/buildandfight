@@ -12,7 +12,6 @@ import type { WeaponId } from '../../../shared/pieces.ts';
 import { cantPlayLine } from '../net/cantPlay.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { Place } from '../../../shared/protocol.ts';
-import { openedCaches } from '../../../shared/rules/collection.ts';
 import { nextLevel } from '../../../shared/rules/levels.ts';
 import { LIVES } from '../../../shared/sim/exploreRun.ts';
 import type { App } from '../app.ts';
@@ -224,12 +223,11 @@ export class Journey {
     };
     if (!room.room) {
       this.show(() => {
-        const view = () => mapView(player.profile.finishedLevels, [], player.profile.difficulty);
+        const view = () => mapView(player.profile.finishedLevels, [], player.profile.difficulty, player.profile.openedCaches);
         const map = new MapScreen({
           ui: app.ui,
           sounds: app.sounds,
           view: view(),
-          foundPieces: player.profile.foundPieces,
           onPick: go,
           onDifficulty: (difficulty) => player.setDifficulty(difficulty),
           onGarage: () => this.showGarage(id),
@@ -249,13 +247,12 @@ export class Journey {
     this.remember(id, 'map');
     this.show(() => {
       const seen = room.room?.pick?.n ?? 0;
-      const view = () => mapView(player.profile.finishedLevels, room.partners(), player.profile.difficulty);
+      const view = () => mapView(player.profile.finishedLevels, room.partners(), player.profile.difficulty, player.profile.openedCaches);
       let leaving: ReturnType<typeof setTimeout> | null = null;
       const map = new MapScreen({
         ui: app.ui,
         sounds: app.sounds,
         view: view(),
-        foundPieces: player.profile.foundPieces,
         // The room may have closed while we looked at the map: then there's nobody to ask.
         onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
         onDifficulty: (difficulty) => player.setDifficulty(difficulty),
@@ -363,7 +360,7 @@ export class Journey {
         onOpened: (listener) => player.onChestOpened(listener),
       },
       caches: {
-        opened: openedCaches(player.profile),
+        opened: player.profile.openedCaches,
         open: (cacheId) => player.openCache(cacheId),
         onOpened: (listener) => player.onCacheOpened(listener),
         pieces: () => player.profile.foundPieces,

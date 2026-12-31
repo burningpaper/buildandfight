@@ -14,7 +14,7 @@ export function flyTowards(robot: Robot, x: number, speed: number, ctx: BrainCon
   robot.x += Math.max(-step, Math.min(step, x - robot.x));
   const ground = groundUnder(ctx, robot);
   // Up high, when the ground steps away (a gap, a cliff), it doesn't jump with it.
-  if (ctx.prey.flying) robot.lift = Math.max(0, robot.lift + robot.y - ground);
+  if (ctx.prey.flying) robot.lift = Math.max(Math.min(0, robot.lift), robot.lift + robot.y - ground);
   robot.y = ground;
 }
 
