@@ -278,6 +278,11 @@ Goal: Set how hard it is with the kids' own vehicles, and check it with two and 
 Success Criteria: Every fence can still be won by those vehicles. All unit and browser tests pass. A release note says what's new.
 Status: Complete
 
+## Stage 126: Every vehicle keeps its own parts
+Goal: Fix two bugs the players found. Parts put on one vehicle went on all of them, and came off all of them. And parts were sometimes gone after leaving the garage.
+Success Criteria: The car, helicopter and walker each keep their own parts, springs and paint. Old saves start each one from the parts they shared, so nothing is lost. A vehicle is as it was left whichever way you leave the garage, quickly or not, and after the Wi-Fi drops. The page counts a build as saved only when the server says it's on disk.
+Status: Complete
+
 ---
 
 ## Decisions (agreed 2026-12-27)
@@ -311,3 +316,4 @@ Status: Complete
 27. **Every tap fires (2026-12-30).** Taps never wait for the gun. Full-strength taps would have let 8 to 10 levels of 11 be rushed and the rocket launcher beat Clankosaurus in 12 seconds, so a shot is as strong as its gun has recharged. The new guns gain the most from tapping (1.2 times holding).
 28. **Big Grudge (2026-12-30).** A side stop without a number, opened by Deep Sea or Giant's Playroom. A little easier than Clankosaurus, and he stays hurt when lives run out. Everyone in the fight wins monster wheels, once. A car stood on its nose now turns back over by itself, in every level.
 29. **Named players (2026-12-30).** Progress belongs to a named person, picked from a list, and three can play together. A player already playing on another device can't be picked. Each has a favourite colour; a clash gives the second to join a spare one for that game. No passwords. Saves stay as files on the Mac: a database only if the game goes on the internet. What is already mixed together in the old saves stays together.
+30. **One vehicle, one set of parts (2026-12-31).** The car, helicopter and walker don't share parts or paint any more: a change to one never touches the others. This replaces "paint follows the player to every body" in 17. A walker found after this starts with the parts everybody has.

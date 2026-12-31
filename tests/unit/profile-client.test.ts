@@ -5,23 +5,31 @@ import { ProfileClient } from '../../client/src/net/profileClient.ts';
 import { RoomClient } from '../../client/src/net/roomClient.ts';
 import type { Build } from '../../shared/build.ts';
 import { defaultProfile } from '../../shared/profile.ts';
+import { buildFor, firstBuild, withBuild } from '../../shared/rules/builds.ts';
+import { fit } from '../../shared/rules/build.ts';
 import type { ServerMessage } from '../../shared/protocol.ts';
 import { FakeSocket } from '../support/fakeSocket.ts';
 
 const saved = defaultProfile('p1');
-const mine: Build = { parts: { middle: 'cabin', rearAxle: 'wheel', frontAxle: 'wheel', nose: 'drill' }, springs: {} };
+const mine: Build = { parts: { middle: 'cabin', rearAxle: 'wheel', frontAxle: 'wheel', nose: 'armour' }, springs: {} };
 const theirs: Build = { parts: { middle: 'cabin', rearAxle: 'wheel', frontAxle: 'wheel' }, springs: {} };
+const heli = fit(firstBuild('helicopter'), 'wing', 'bonnet');
 const buildsSent = () => FakeSocket.newest.sent.filter((m) => m.t === 'build').map((m) => m.build);
 
 let connection: Connection;
 let room: RoomClient;
 let player: ProfileClient;
 
+/** The server has every build it was sent. */
+function serverSaves(): void {
+  for (const m of [...FakeSocket.newest.sent]) if (m.t === 'build') FakeSocket.newest.says({ t: 'buildSaved', n: m.n! });
+}
+
 /** Safari notices the Wi-Fi is back: a new socket, and the server answers hello with what it has saved. */
 function reconnect(build: Build = saved.build): void {
   vi.advanceTimersByTime(500);
   FakeSocket.newest.open();
-  FakeSocket.newest.says({ t: 'profile', profile: { ...saved, build } });
+  FakeSocket.newest.says({ t: 'profile', profile: withBuild(saved, build) });
 }
 
 beforeEach(() => {
@@ -100,6 +108,7 @@ describe('a build', () => {
   it('changed on another device still arrives when nothing here is waiting', () => {
     player.saveBuild(mine);
     vi.advanceTimersByTime(300);
+    serverSaves();
     FakeSocket.newest.drop();
     reconnect(theirs);
     expect(player.profile.build).toEqual(theirs);
@@ -110,7 +119,8 @@ describe('a build', () => {
     FakeSocket.newest.drop();
     player.saveBuild(mine);
     reconnect();
-    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, build: theirs } });
+    serverSaves();
+    FakeSocket.newest.says({ t: 'profile', profile: withBuild(saved, theirs) });
     expect(player.profile.build).toEqual(theirs);
   });
 
@@ -122,6 +132,120 @@ describe('a build', () => {
     vi.advanceTimersByTime(500);
     FakeSocket.newest.open();
     expect(buildsSent()).toEqual([]);
+  });
+});
+
+describe('two vehicles changed in a hurry', () => {
+  it('both reach the server, the one in use last', () => {
+    player.saveBuild(mine);
+    player.saveBuild(heli);
+    vi.advanceTimersByTime(300);
+    expect(buildsSent()).toEqual([mine, heli]);
+    expect(player.profile.build).toEqual(heli);
+    expect(buildFor(player.profile, 'car')).toEqual(mine);
+  });
+
+  it('both survive the Wi-Fi being off', () => {
+    FakeSocket.newest.drop();
+    player.saveBuild(mine);
+    vi.advanceTimersByTime(300);
+    player.saveBuild(heli);
+    reconnect();
+    expect(buildsSent()).toEqual([mine, heli]);
+    expect(player.profile.builds).toEqual({ car: mine, helicopter: heli });
+    expect(player.profile.build).toEqual(heli);
+  });
+
+  it('never leaves the server thinking the other one is in use', () => {
+    player.saveBuild(mine);
+    vi.advanceTimersByTime(300);
+    player.saveBuild(heli);
+    vi.advanceTimersByTime(300);
+    // The car's never got there, and the helicopter's did.
+    const n = FakeSocket.newest.sent.filter((m) => m.t === 'build').at(-1)!.n!;
+    FakeSocket.newest.says({ t: 'buildSaved', n });
+    FakeSocket.newest.drop();
+    vi.advanceTimersByTime(500);
+    FakeSocket.newest.open();
+    FakeSocket.newest.says({ t: 'profile', profile: withBuild(saved, heli) });
+    expect(buildsSent()).toEqual([mine, heli]);
+    expect(player.profile.build).toEqual(heli);
+  });
+});
+
+describe('a build that never arrived', () => {
+  const again = () => (player = new ProfileClient(connection, 'p1'));
+
+  it('is sent again when the connection turns out to have been dead', () => {
+    player.saveBuild(mine);
+    vi.advanceTimersByTime(300);
+    FakeSocket.newest.drop();
+    reconnect();
+    expect(player.profile.build).toEqual(mine);
+    expect(buildsSent()).toEqual([mine]);
+  });
+
+  it('is still here, and sent, after choosing another player or closing the page', () => {
+    FakeSocket.newest.drop();
+    player.saveBuild(mine);
+    player.dispose();
+    again();
+    expect(player.profile.build).toEqual(mine);
+    reconnect();
+    expect(player.profile.build).toEqual(mine);
+    expect(buildsSent()).toEqual([mine]);
+  });
+
+  it('gives way after that to one built since on another device', () => {
+    FakeSocket.newest.drop();
+    player.saveBuild(mine);
+    player.dispose();
+    again();
+    reconnect(theirs);
+    expect(player.profile.build).toEqual(theirs);
+    expect(buildsSent()).toEqual([]);
+  });
+
+  it('is the last change, even if the one before it was saved', () => {
+    player.saveBuild(theirs);
+    vi.advanceTimersByTime(300);
+    player.saveBuild(mine);
+    serverSaves();
+    FakeSocket.newest.drop();
+    player.dispose();
+    again();
+    reconnect(theirs);
+    expect(player.profile.build).toEqual(mine);
+  });
+
+  it('is not undone by older news that was already on its way', () => {
+    player.saveBuild(mine);
+    vi.advanceTimersByTime(300);
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, name: 'Sam' } });
+    expect(player.profile.name).toBe('Sam');
+    expect(player.profile.build).toEqual(mine);
+  });
+
+  it('is forgotten once it is saved', () => {
+    player.saveBuild(mine);
+    vi.advanceTimersByTime(300);
+    serverSaves();
+    player.dispose();
+    again();
+    FakeSocket.newest.says({ t: 'profile', profile: withBuild(saved, theirs) });
+    expect(player.profile.build).toEqual(theirs);
+  });
+
+  it('is nothing to worry about if the note of it is damaged', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    player.saveBuild(mine);
+    vi.advanceTimersByTime(300);
+    player.dispose();
+    localStorage.setItem('bnf.unsaved.p1', '{ junk');
+    again();
+    FakeSocket.newest.says({ t: 'profile', profile: withBuild(saved, theirs) });
+    expect(player.profile.build).toEqual(theirs);
+    warn.mockRestore();
   });
 });
 
@@ -168,7 +292,7 @@ describe('starting the whole game again', () => {
     vi.advanceTimersByTime(300);
     expect(told).toHaveBeenCalledOnce();
     expect(chest()[0]).toMatchObject({ startedAt: NEW_GAME });
-    expect(FakeSocket.newest.sent.at(-1)).toEqual({ t: 'build', build: theirs, startedAt: NEW_GAME });
+    expect(FakeSocket.newest.sent.at(-1)).toMatchObject({ t: 'build', build: theirs, startedAt: NEW_GAME });
   });
 
   it('is no news to a device that has never seen this player', () => {

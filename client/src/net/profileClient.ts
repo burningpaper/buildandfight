@@ -4,19 +4,26 @@
  * The server's copy is the real one (Safari can clear browser storage), so
  * the browser keeps only a cache for a fast start. Every change goes to the
  * server; every `profile` or `collection` message from it wins.
+ *
+ * Except for a vehicle changed here that the server hasn't said it saved: it
+ * may never have arrived. A connection can die without either end noticing,
+ * and the page can be closed before the Wi-Fi is back. So those are kept, in
+ * the browser too, and sent again.
  */
 import type { FightRecord } from '../../../shared/fightRecord.ts';
-import type { Build } from '../../../shared/build.ts';
+import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { PieceId, WeaponId } from '../../../shared/pieces.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import { defaultProfile, isProfileId, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
+import { sameBuild, withBuild, type Builds } from '../../../shared/rules/builds.ts';
 import { ownedParts } from '../../../shared/rules/collection.ts';
 import type { Connection } from './connection.ts';
 
 const DEVICE_KEY = 'bnf.device';
 const LAST_PROFILE_KEY = 'bnf.lastProfile';
 const profileKey = (id: ProfileId) => `bnf.profile.${id}`;
+const unsavedKey = (id: ProfileId) => `bnf.unsaved.${id}`;
 
 function readStorage(key: string): string | null {
   try {
@@ -67,6 +74,14 @@ export interface CacheOpened {
   unknown?: boolean;
 }
 
+/** A vehicle changed here, until the server says it's saved. */
+interface Unsaved {
+  /** The server's before that; null if it had none. */
+  was: Build | null;
+  /** The number it was sent with, if it has been sent on this connection. */
+  sent: number | null;
+}
+
 export class ProfileClient {
   profile: Profile;
   /** Their colour in the game they're in, when somebody else had their favourite. */
@@ -77,8 +92,14 @@ export class ProfileClient {
   private readonly chestListeners = new Set<(c: ChestOpened) => void>();
   private readonly cacheListeners = new Set<(c: CacheOpened) => void>();
   private buildTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The build here has changes the server hasn't been sent. */
-  private buildWaiting = false;
+  private readonly unsaved = new Map<Body, Unsaved>();
+  /** The unsaved ones from before this page was opened, or this player last chosen. Somebody may have built elsewhere since. */
+  private readonly fromBefore = new Set<Body>();
+  /** The vehicles as the server last had them. */
+  private serverHas: Builds;
+  private lastSent = 0;
+  /** Sent on this connection and not answered yet, by number. */
+  private readonly onTheWay = new Map<number, Build>();
   /** The server has answered hello on this connection. A build sent sooner would miss the room. */
   private greeted = false;
   /** Which game we know about (Profile.startedAt). Null on a device that has never seen this player. */
@@ -95,19 +116,24 @@ export class ProfileClient {
     const cached = readStorage(profileKey(id));
     this.profile = cached ? safeParse(cached, id) : defaultProfile(id);
     this.game = cached ? this.profile.startedAt : null;
+    this.serverHas = { ...this.profile.builds };
+    if (cached) this.recallUnsaved();
     // Closing Safari (or reloading) straight after a tap in the garage would
     // otherwise lose that last change, still waiting in the batch.
-    const sendNow = () => this.sendWaitingBuild();
+    const sendNow = () => this.sendBuilds();
     window.addEventListener('pagehide', sendNow);
     this.unsubscribe.push(
       () => window.removeEventListener('pagehide', sendNow),
       connection.onOpen(() => {
         this.greeted = false;
+        this.onTheWay.clear();
+        for (const change of this.unsaved.values()) change.sent = null;
         connection.send({ t: 'hello', profile: id, device: deviceId() });
       }),
       connection.on('profile', ({ profile }) => {
         if (profile.id === id) this.hearProfile(profile);
       }),
+      connection.on('buildSaved', ({ n }) => this.hearSaved(n)),
       connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId, wonIn }) => {
         if (found && wonIn) this.untoldPrize = found;
         this.replace({ ...this.profile, ...collection });
@@ -124,7 +150,7 @@ export class ProfileClient {
 
   /** Stops listening; used when the device switches to another player. */
   dispose(): void {
-    this.sendWaitingBuild();
+    this.sendBuilds();
     for (const off of this.unsubscribe) off();
     this.listeners.clear();
     this.chestListeners.clear();
@@ -132,25 +158,55 @@ export class ProfileClient {
   }
 
   /**
-   * The server's copy wins, except for a build changed here that it hasn't
-   * been sent (the Wi-Fi was off, say). That's kept, and sent now: RoomClient
-   * heard this first and has rejoined, so the others see it too.
+   * The server's copy wins, except for vehicles changed here that it hasn't
+   * saved. Those are kept, and sent now: RoomClient heard this first and has
+   * rejoined, so the others see them too.
    */
   private hearProfile(profile: Profile): void {
     this.greeted = true;
     const startedOver = this.game !== null && this.game !== profile.startedAt;
     this.game = profile.startedAt;
+    this.serverHas = { ...profile.builds };
     if (startedOver) {
       // What was built here belonged to the old game.
-      this.forgetWaitingBuild();
+      this.forgetUnsaved();
       this.untoldPrize = null;
       this.replace(profile);
       this.onStartedOver();
       return;
     }
-    if (!this.buildWaiting) return this.replace(profile);
-    this.replace({ ...profile, build: this.profile.build });
-    this.sendWaitingBuild();
+    this.forgetOutOfDate();
+    if (this.unsaved.size === 0) return this.replace(profile);
+    const inUse = bodyOf(this.profile.build);
+    const builds = { ...profile.builds };
+    for (const body of this.unsaved.keys()) builds[body] = this.profile.builds[body];
+    this.replace(withBuild({ ...profile, builds }, builds[inUse] ?? profile.build));
+    this.sendBuilds();
+  }
+
+  /** What was left unsaved another time counts only if the server's has stayed as it was. Otherwise it did arrive, or something newer has. */
+  private forgetOutOfDate(): void {
+    for (const body of this.fromBefore) {
+      const was = this.unsaved.get(body)?.was ?? null;
+      const now = this.serverHas[body] ?? null;
+      const untouched = was && now ? sameBuild(was, now) : was === now;
+      if (!untouched) this.unsaved.delete(body);
+    }
+    this.fromBefore.clear();
+    this.rememberUnsaved();
+  }
+
+  private hearSaved(n: number): void {
+    const saved = this.onTheWay.get(n);
+    if (!saved) return;
+    this.onTheWay.delete(n);
+    const body = bodyOf(saved);
+    this.serverHas[body] = saved;
+    const change = this.unsaved.get(body);
+    if (change?.sent === n) this.unsaved.delete(body);
+    // Changed again since: that's still to come.
+    else if (change) change.was = saved;
+    this.rememberUnsaved();
   }
 
   private replace(profile: Profile): void {
@@ -195,26 +251,66 @@ export class ProfileClient {
     return ownedParts(this.profile);
   }
 
-  /** Saves a build. Quick changes in the garage are batched into one save. */
+  /** Saves a build as that vehicle's, and makes it the one in use. Quick changes in the garage are batched into one save. */
   saveBuild(build: Build): void {
-    this.buildWaiting = true;
-    this.replace({ ...this.profile, build });
+    this.changed(bodyOf(build));
+    this.rememberUnsaved();
+    this.replace(withBuild(this.profile, build));
     if (this.buildTimer) clearTimeout(this.buildTimer);
-    this.buildTimer = setTimeout(() => this.sendWaitingBuild(), 250);
+    this.buildTimer = setTimeout(() => this.sendBuilds(), 250);
   }
 
-  /** Sends the build now, if one is waiting. If we aren't connected it goes on waiting, until the server next says hello back. */
-  private sendWaitingBuild(): void {
-    if (!this.buildWaiting || !this.greeted) return;
-    this.forgetWaitingBuild();
-    const { build, startedAt } = this.profile;
-    this.buildWaiting = !this.connection.send({ t: 'build', build, startedAt });
+  private changed(body: Body): void {
+    this.fromBefore.delete(body);
+    const was = this.unsaved.get(body)?.was ?? this.serverHas[body] ?? null;
+    this.unsaved.set(body, { was, sent: null });
   }
 
-  private forgetWaitingBuild(): void {
+  /**
+   * Sends every vehicle that needs it. The server takes the last one it hears
+   * as the one in use, so that goes last. If we aren't connected they go on
+   * waiting, until the server next says hello back.
+   */
+  private sendBuilds(): void {
     if (this.buildTimer) clearTimeout(this.buildTimer);
     this.buildTimer = null;
-    this.buildWaiting = false;
+    if (!this.greeted) return;
+    const waiting = [...this.unsaved].filter(([, { sent }]) => sent === null).map(([body]) => body);
+    if (waiting.length === 0) return;
+    const inUse = bodyOf(this.profile.build);
+    if (!waiting.includes(inUse)) this.changed(inUse);
+    const { builds, startedAt } = this.profile;
+    for (const body of [...waiting.filter((other) => other !== inUse), inUse]) {
+      const n = ++this.lastSent;
+      const build = builds[body]!;
+      if (!this.connection.send({ t: 'build', build, startedAt, n })) return;
+      this.onTheWay.set(n, build);
+      this.unsaved.get(body)!.sent = n;
+    }
+  }
+
+  private forgetUnsaved(): void {
+    if (this.buildTimer) clearTimeout(this.buildTimer);
+    this.buildTimer = null;
+    this.unsaved.clear();
+    this.onTheWay.clear();
+    this.fromBefore.clear();
+    this.rememberUnsaved();
+  }
+
+  /** In the browser too: this page may be gone before the Wi-Fi is back. */
+  private rememberUnsaved(): void {
+    writeStorage(unsavedKey(this.id), JSON.stringify(Object.fromEntries([...this.unsaved].map(([body, { was }]) => [body, was]))));
+  }
+
+  private recallUnsaved(): void {
+    for (const [body, was] of readUnsaved(this.id)) {
+      if (!this.profile.builds[body]) continue;
+      this.unsaved.set(body, { was, sent: null });
+      this.fromBefore.add(body);
+      if (was) this.serverHas[body] = was;
+      else delete this.serverHas[body];
+    }
   }
 
   openChest(chestId: string): void {
@@ -246,5 +342,16 @@ function safeParse(text: string, id: ProfileId): Profile {
     return sanitiseProfile(JSON.parse(text), id);
   } catch {
     return defaultProfile(id);
+  }
+}
+
+/** The vehicles this browser remembers as unsaved, and what the server had. They're only ever compared, never used. */
+function readUnsaved(id: ProfileId): [Body, Build | null][] {
+  try {
+    const raw = JSON.parse(readStorage(unsavedKey(id)) ?? '{}') as Record<string, Build | null>;
+    return BODIES.filter((body) => body in raw).map((body) => [body, raw[body] ?? null]);
+  } catch (error) {
+    console.warn('[profile] could not read what was left unsaved:', (error as Error).message);
+    return [];
   }
 }

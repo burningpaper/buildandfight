@@ -145,7 +145,7 @@ for (const [width, height] of [
   });
 }
 
-test('switching to the helicopter takes the wheels off, keeps the rest, and gives them back', async ({ page }) => {
+test('switching to the helicopter leaves the car as it was, and the other way round', async ({ page }) => {
   await openGarage(page);
   const car = page.getByRole('radio', { name: 'Car' });
   const helicopter = page.getByRole('radio', { name: 'Helicopter' });
@@ -164,12 +164,14 @@ test('switching to the helicopter takes the wheels off, keeps the rest, and give
   await page.getByRole('button', { name: 'Fit the wing to the bonnet' }).click();
   await expect(page.locator('.part--wing')).toHaveCount(1);
 
-  // Arrow keys work like any radio group, and the car comes back with its wheels.
+  // Arrow keys work like any radio group. The car has its wheels, and not the helicopter's wing.
   await helicopter.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(car).toHaveAttribute('aria-checked', 'true');
   await expect(car).toBeFocused();
   await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(2);
+  await expect(page.locator('.part--wing')).toHaveCount(0);
+  await helicopter.click();
   await expect(page.locator('.part--wing')).toHaveCount(1);
   await page.getByRole('button', { name: /^Wing:/ }).click();
   await page.getByRole('button', { name: 'Take the wing off the bonnet' }).click();
@@ -183,6 +185,7 @@ test('a helicopter needs an engine, and Start again keeps it a helicopter', asyn
   await expect(page.getByRole('radio', { name: 'Helicopter' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.garage__go')).toHaveText('Add an engine to turn the rotor');
   await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.garage__go')).toHaveText('Go and explore');
   await backToCar(page);
 });
 
@@ -209,7 +212,7 @@ test('on a phone, the helicopter fits and its spots never overlap', async ({ bro
   await context.close();
 });
 
-test('a helicopter saved last time becomes a car with plain wheels', async ({ page }) => {
+test('after a reload as a helicopter, the car still has its wheels', async ({ page }) => {
   await openGarage(page);
   await page.getByRole('radio', { name: 'Helicopter' }).click();
   await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(0);

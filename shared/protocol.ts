@@ -111,7 +111,8 @@ export type ClientMessage =
   /** Everything found goes, for these players. The names stay. */
   | { t: 'startOver'; players: ProfileId[] }
   /** `startedAt`: which game this belongs to (Profile.startedAt), so one that arrives late can't put anything back. */
-  | { t: 'build'; build: Build; startedAt?: number }
+  /** `n`: the page's own number for it, sent back in `buildSaved`. */
+  | { t: 'build'; build: Build; startedAt?: number; n?: number }
   | { t: 'openChest'; chestId: string; startedAt?: number }
   | { t: 'openCache'; cacheId: string; startedAt?: number }
   | { t: 'buildWeapon'; weapon: WeaponId; startedAt?: number }
@@ -143,6 +144,8 @@ export type ServerMessage =
   | { t: 'startOverDone'; ok: boolean }
   /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already. `wonIn`: `found` is the prize for beating that level's boss. */
   | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string; wonIn?: LevelId }
+  /** That build is on disk. Until it hears this, the page keeps the build and sends it again. */
+  | { t: 'buildSaved'; n: number }
   /** The page knows a chest or a cache this server doesn't: the server needs starting again. */
   | { t: 'unknownChest'; chestId: string }
   /** `now` is the server's clock, ms: what everyone's trains and lifts keep to. */
@@ -254,7 +257,8 @@ export function parseClient(text: string): ClientMessage | null {
       return Array.isArray(players) && players.length > 0 && players.length <= MAX_PLAYERS && players.every(isProfileId) ? { t: 'startOver', players: [...new Set(players)] } : null;
     }
     case 'build':
-      return isBuildShape(m.build) && isGame(m.startedAt) ? { t: 'build', build: m.build, ...ofGame(m.startedAt) } : null;
+      if (!isBuildShape(m.build) || !isGame(m.startedAt) || !(m.n === undefined || isFiniteNumber(m.n))) return null;
+      return { t: 'build', build: m.build, ...ofGame(m.startedAt), ...(m.n === undefined ? {} : { n: m.n }) };
     case 'openChest':
       return isShortString(m.chestId, 32) && isGame(m.startedAt) ? { t: 'openChest', chestId: m.chestId, ...ofGame(m.startedAt) } : null;
     case 'openCache':

@@ -6,9 +6,9 @@
  * Yellow plus: empty mount. Dark plus: swap. Minus: take it off.
  * Every change goes through shared/rules/build.ts and is saved straight away.
  *
- * A Car / Helicopter / Walker switch picks the body. Only the car has axles, so
- * its wheels and springs come off for the others, and come back if you switch
- * to the car again. The walker is locked until its chest has been found.
+ * A Car / Helicopter / Walker switch picks the vehicle. Each keeps its own
+ * parts and paint: what you do to one never touches the others. The walker is
+ * locked until its chest has been found.
  *
  * Paint swaps the parts tray for the paint tray (ui/paintTray.ts), and back.
  * The workbench (ui/workbench.ts), where weapons are built, opens over it all.
@@ -17,7 +17,8 @@ import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts'
 import { BOSS_WORDS } from '../../../shared/names.ts';
 import { BOSS_PRIZES, PARTS, PART_IDS, MOUNT_NAMES, isRolling, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
 import { mountPoint } from '../../../shared/placements.ts';
-import { AXLES, canFit, canLeaveGarage, fit, mountsFor, occupant, stripParts, switchBody, tapMount } from '../../../shared/rules/build.ts';
+import { canLeaveGarage, mountsFor, occupant, stripParts, tapMount } from '../../../shared/rules/build.ts';
+import { buildFor } from '../../../shared/rules/builds.ts';
 import { buildStats } from '../../../shared/rules/stats.ts';
 import { tuning } from '../../../shared/tuning.ts';
 import { isWeaponId, type WeaponId } from '../../../shared/pieces.ts';
@@ -85,10 +86,6 @@ export class GarageScreen implements Screen {
   private workbench: Workbench | null = null;
   /** The part marked New! in the tray: from a chest, or just built. */
   private newPart: PrizeId | undefined;
-  /** The helicopter's turbo rotor, kept while you try another body. */
-  private parkedRotor: PartId | null = null;
-  /** The car's wheels and springs, kept while you try another body. */
-  private parkedAxles: Pick<Build, 'parts' | 'springs'> | null = null;
 
   constructor(private readonly options: GarageOptions) {
     const { player } = options;
@@ -276,23 +273,14 @@ export class GarageScreen implements Screen {
   }
 
   private switchTo(body: Body): void {
-    const from = bodyOf(this.build);
-    if (from === body) return;
+    if (bodyOf(this.build) === body) return;
     if (!this.hasBody(body)) {
       this.shake(this.root.querySelector(`.body-switch__option[data-body="${body}"]`));
       this.root.querySelector('.garage__hint')!.textContent = 'Find the walker in a chest in Dino Volcano';
       return;
     }
-    let next = switchBody(this.build, body);
-    if (from === 'helicopter') this.parkedRotor = this.build.parts.rotor ?? null;
-    if (from === 'car') {
-      this.parkedAxles = { parts: { rearAxle: this.build.parts.rearAxle, frontAxle: this.build.parts.frontAxle }, springs: { ...this.build.springs } };
-    }
-    if (body === 'car') next = this.unparkAxles(next);
-    if (body === 'helicopter') {
-      if (this.parkedRotor && this.options.player.owned().has(this.parkedRotor)) next = fit(next, this.parkedRotor, 'rotor');
-      this.parkedRotor = null;
-    }
+    this.forgetUndo();
+    const next = buildFor(this.options.player.profile, body);
     this.change(next);
     // Someone holding a turbo rotor switched so they could fit it: keep it in hand.
     const canFitNow = this.selected !== null && this.selected === 'turbo' && body === 'helicopter' && !next.parts.rotor;
@@ -305,24 +293,6 @@ export class GarageScreen implements Screen {
   /** Cars and helicopters are there from the start; the walker has to be found. */
   private hasBody(body: Body): boolean {
     return body !== 'walker' || this.options.player.owned().has('walker');
-  }
-
-  /**
-   * Puts the car's wheels and springs back, if they still fit and are still
-   * owned. With nothing parked (the page was reloaded as a helicopter), plain
-   * wheels go on, so the car can drive straight away.
-   */
-  private unparkAxles(build: Build): Build {
-    const parked = this.parkedAxles ?? { parts: { rearAxle: 'wheel', frontAxle: 'wheel' }, springs: {} };
-    this.parkedAxles = null;
-    const owned = this.options.player.owned();
-    let next = build;
-    for (const axle of AXLES) {
-      const part = parked.parts[axle];
-      if (part && owned.has(part) && canFit(part, axle, next)) next = fit(next, part, axle);
-      if (parked.springs[axle] && owned.has('spring') && canFit('spring', axle, next)) next = fit(next, 'spring', axle);
-    }
-    return next;
   }
 
   /** Arrow keys move between the bodies, as in any radio group, past a locked one. */
@@ -371,13 +341,18 @@ export class GarageScreen implements Screen {
   }
 
   private undo(): void {
-    if (!this.undoBuild) return;
+    // Another device may have switched vehicle since: its parts aren't for this one.
+    if (!this.undoBuild || bodyOf(this.undoBuild) !== bodyOf(this.build)) return this.forgetUndo();
     // Only the parts come back: a coat of paint put on since stays.
     this.change({ ...this.undoBuild, paint: this.build.paint });
-    this.undoBuild = null;
-    this.root.querySelector<HTMLElement>('.toast')!.hidden = true;
+    this.forgetUndo();
     this.selected = null;
     this.render();
+  }
+
+  private forgetUndo(): void {
+    this.undoBuild = null;
+    this.root.querySelector<HTMLElement>('.toast')!.hidden = true;
   }
 
   private go(): void {

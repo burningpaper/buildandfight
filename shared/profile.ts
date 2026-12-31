@@ -4,9 +4,8 @@
  * A player is a person with a name (Stage 115), and there can be up to twenty.
  * The id never changes when the name does. A game holds any three of them.
  */
-import { demoBuild, type Build } from './build.ts';
 import { DEFAULT_PLAYER_NAMES, FAVOURITE_COLOURS, PLAYER_COLOURS } from './names.ts';
-import { sanitiseBuild } from './rules/build.ts';
+import { newGarage, sanitiseGarage, type Garage } from './rules/builds.ts';
 import { emptyCollection, ownedParts, sanitiseCollection, type Collection } from './rules/collection.ts';
 
 /** `p1` to `p3` for the first three, and `p` with random letters after that. */
@@ -23,12 +22,12 @@ export const MAX_PLAYERS = 20;
 
 export const MAX_NAME_LENGTH = 16;
 
-export interface Profile extends Collection {
+/** `build` is the vehicle in use, and `builds` every vehicle as it was left (rules/builds.ts). */
+export interface Profile extends Collection, Garage {
   id: ProfileId;
   name: string;
   /** Their favourite. In a game with somebody who has it already, they get a spare one. */
   colour: string;
-  build: Build;
   /** When this player last started the whole game again, ms; 0 if never. Anything a device says about an earlier game is ignored. */
   startedAt: number;
 }
@@ -55,7 +54,7 @@ export function defaultProfile(id: ProfileId): Profile {
     id,
     name: defaultName(id),
     colour: defaultColour(id),
-    build: demoBuild(),
+    ...newGarage(),
     ...emptyCollection(),
     startedAt: 0,
   };
@@ -85,7 +84,7 @@ export function sanitiseProfile(input: unknown, id: ProfileId): Profile {
     name: cleanName(raw.name, id),
     colour: isFavourite(raw.colour) ? raw.colour : defaultColour(id),
     ...collection,
-    build: raw.build === undefined ? demoBuild() : sanitiseBuild(raw.build, ownedParts(collection)),
+    ...sanitiseGarage(raw, ownedParts(collection)),
     startedAt: typeof raw.startedAt === 'number' && Number.isSafeInteger(raw.startedAt) && raw.startedAt > 0 ? raw.startedAt : 0,
   };
 }

@@ -36,7 +36,7 @@ test('is locked until its chest is opened, then says so and switches to it', asy
   await expect(page.locator('.vehicle--walker')).toHaveCount(1);
 });
 
-test('takes a cannon but not wheels, and the car gets its wheels back', async ({ browser, baseURL }) => {
+test('takes a cannon but not wheels, and the car stays as it was', async ({ browser, baseURL }) => {
   await startingBuild(baseURL!);
   const page = await openAs(browser, 'Player 1');
   await page.getByRole('button', { name: 'Play alone' }).click();
@@ -56,7 +56,7 @@ test('takes a cannon but not wheels, and the car gets its wheels back', async ({
   await page.keyboard.press('ArrowRight');
   await expect(body(page, 'Car')).toBeFocused();
   await expect(page.locator('.part[data-mount$="Axle"]')).toHaveCount(2);
-  await expect(page.locator('.part--cannon')).toHaveCount(2);
+  await expect(page.locator('.part--cannon')).toHaveCount(1);
 });
 
 test('fits on a small phone, and its spots never overlap', async ({ browser }) => {

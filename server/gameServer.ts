@@ -10,7 +10,9 @@ import { cacheById } from '../shared/level/caches.ts';
 import { CHESTS } from '../shared/level/chests.ts';
 import { MAX_PLAYERS, cleanName, sameName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type PlayerRefusal, type ServerMessage } from '../shared/protocol.ts';
+import { bodyOf } from '../shared/build.ts';
 import { sanitiseBuild } from '../shared/rules/build.ts';
+import { withBuild } from '../shared/rules/builds.ts';
 import { buildWeapon, openCache, openChest, ownedParts, winPrize, type Collection } from '../shared/rules/collection.ts';
 import { finishLevel, openLevels } from '../shared/rules/levels.ts';
 import type { ProfileStore } from './profileStore.ts';
@@ -145,10 +147,14 @@ export class GameServer {
     }
     switch (message.t) {
       case 'build': {
-        const [saved, taken] = await this.profiles.transact(id, (p) =>
-          isThisGame(p, message) ? [{ ...p, build: sanitiseBuild(message.build, ownedParts(p)) }, true] : [p, false],
-        );
+        const [saved, taken] = await this.profiles.transact(id, (p) => {
+          const build = sanitiseBuild(message.build, ownedParts(p));
+          // A walker they haven't found comes back as a car: that must not replace their real car.
+          const canHave = bodyOf(build) === bodyOf(message.build);
+          return isThisGame(p, message) && canHave ? [withBuild(p, build), true] : [p, false];
+        });
         if (!taken) return;
+        if (message.n !== undefined) send(session, { t: 'buildSaved', n: message.n });
         await this.rooms.onMessage(session, { t: 'build', build: saved.build });
         return;
       }

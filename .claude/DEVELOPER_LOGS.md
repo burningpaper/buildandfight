@@ -4,6 +4,26 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-31 — Stage 126: The parts that walked off
+
+Two reports came in, minutes apart. Fit a drill to the car, and the helicopter grows one. And: "leaving the garage doesn't fully save the state of the vehicle. Parts seem to disappear when you return."
+
+**The first was how it was built.** There was one vehicle in the save, and the Car, Helicopter and Walker buttons only changed its body. Now the save holds three (`Profile.builds`), and `Profile.build` is still the one in use, so nothing that drives, draws or shares a vehicle had to change. An old save starts all three from the parts they shared. That happens when the save is read, not at the first switch, or the car's next new part would have leaked across one last time.
+
+**The second had three causes**, and we made each happen in a browser before touching anything.
+
+The garage kept the car's wheels and springs, and the helicopter's turbo rotor, in its own pocket while you tried another body. Leave the garage and the pocket was emptied: monster wheels came back as plain ones. Separate vehicles cure that by themselves.
+
+Then the Wi-Fi. A build changed while it was off waited to be sent, but only for as long as that player stayed chosen. Go back to the start screen, or close the page, and the server's older copy won.
+
+The third was the sly one. A build counted as saved once it was *sent*. An iPad that has dozed off has a connection that looks fine and leads nowhere. The parts went into it, the iPad reconnected, and the server said "here's your car", without them.
+
+So the server now answers `buildSaved` when a build is on disk. Until then the page keeps it, in the browser too, and sends it again. One trap there: an unsent change from Monday must not flatten what was built on another device on Tuesday. So the page also notes what the server had *before* the change, and one left from an earlier visit only counts if that is still what the server has.
+
+Leaving the garage normally, quickly or slowly, by the map, a level, the start screen, a reload or closing the page, was never broken. `tests/e2e/garage-leaving.spec.ts` leaves by all of them, with all three vehicles.
+
+---
+
 ## 2026-12-31 — Stages 119 to 121: No safe places
 
 The kids had found two. Park a helicopter over a Rumbleball, and it sat there fuming while you emptied your cannons into it. Or stand just behind a flag, where no robot would come.
