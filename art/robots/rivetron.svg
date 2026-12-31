@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="92 52 172 122" width="172" height="122">
+<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#000" stop-opacity="0.06"/><stop offset="1" stop-color="#000" stop-opacity="0.48"/></linearGradient><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fc" stop-opacity="1"/><stop offset="0.4" stop-color="#aeb8ca" stop-opacity="1"/><stop offset="0.55" stop-color="#7d879c" stop-opacity="1"/><stop offset="1" stop-color="#4c556a" stop-opacity="1"/></linearGradient></defs>
+<path d="M96 88Q98 58 128 56H226Q256 60 258 92V138Q254 168 222 170H130Q98 168 96 138Z" fill="#f2b01e"/>
+<path d="M96 88Q98 58 128 56H226Q256 60 258 92V138Q254 168 222 170H130Q98 168 96 138Z" fill="url(#shade)"/>
+<path d="M122 170L144 138H162L140 170Z" fill="#1b1e2a"/>
+<path d="M162 170L184 138H202L180 170Z" fill="#1b1e2a"/>
+<path d="M202 170L224 138H242L220 170Z" fill="#1b1e2a"/>
+<path d="M112 74Q130 66 210 66" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".6"/>
+<circle cx="112" cy="96" r="4" fill="#20263a"/>
+<circle cx="111" cy="95" r="1.6" fill="#fff" fill-opacity=".7"/>
+<circle cx="112" cy="130" r="4" fill="#20263a"/>
+<circle cx="111" cy="129" r="1.6" fill="#fff" fill-opacity=".7"/>
+<circle cx="246" cy="88" r="4" fill="#20263a"/>
+<circle cx="245" cy="87" r="1.6" fill="#fff" fill-opacity=".7"/>
+<circle cx="142" cy="104" r="32.3" fill="#ff3b4b" fill-opacity=".25"/>
+<circle cx="142" cy="104" r="23.75" fill="#141a33"/>
+<circle cx="142" cy="104" r="19" fill="#ff3b4b"/>
+<circle cx="142" cy="104" r="8.55" fill="#ffe9a8"/>
+<path d="M113.5 73.6L164.8 90.7" stroke="#141a33" stroke-width="10.45" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="222" cy="112" r="28.8" fill="#ffb0a0" fill-opacity=".3"/>
+<circle cx="222" cy="112" r="23.40" fill="url(#steel)"/>
+<circle cx="222" cy="112" r="18.90" fill="#141a33"/>
+<circle cx="222" cy="112" r="14.4" fill="#ff3b4b"/>
+<circle cx="222" cy="112" r="7.2" fill="#fff2a8"/>
+</svg>

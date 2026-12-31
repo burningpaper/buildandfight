@@ -7,7 +7,7 @@ import type { Build } from '../../shared/build.ts';
 import type { ExploreEvent, ExploreRun } from '../../shared/sim/exploreRun.ts';
 
 let said: string[];
-let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null }; isCacheOpen(): boolean };
+let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null }; isCacheOpen(): boolean; robots: { robots: { id: string; x: number }[] } };
 
 function tips(parts: Build['parts'] = {}, springs: Build['springs'] = {}, level: ConstructorParameters<typeof DriveTips>[1] = { caches: [] }): DriveTips {
   return new DriveTips({ parts, springs }, level, run as unknown as ExploreRun, (text) => said.push(text), (player) => player === 'p1');
@@ -16,7 +16,7 @@ const event = (e: object) => e as ExploreEvent;
 
 beforeEach(() => {
   said = [];
-  run = { wrecked: false, car: { pose: () => ({ x: 0, y: 0 }) }, fences: { holdingUp: () => null }, isCacheOpen: () => false };
+  run = { wrecked: false, car: { pose: () => ({ x: 0, y: 0 }) }, fences: { holdingUp: () => null }, isCacheOpen: () => false, robots: { robots: [{ id: 'near', x: 8 }, { id: 'far', x: 60 }] } };
 });
 
 describe('advice', () => {
@@ -62,11 +62,27 @@ describe('advice', () => {
     expect(said).toEqual(['You need a cannon! Fit one in the garage.']);
   });
 
+  it('about a new robot comes with the first warning nearby, not one far away', () => {
+    const tip = tips();
+    for (const id of ['far', 'near', 'near']) tip.note(event({ type: 'robotWarning', id, attack: 'erupt' }));
+    tip.note(event({ type: 'robotWarning', id: 'near', attack: 'bite' }));
+    expect(said).toEqual(['The ground is bubbling! Move!']);
+  });
+
+  it.each([
+    ['a booster', { back: 'booster' }, 'Boost past it to blow its cloud away!'],
+    ['no booster', {}, 'Keep shooting! Its cloud soaks up hits!'],
+  ] as const)('about a second lightning strike suits a car with %s', (_what, parts, words) => {
+    const tip = tips(parts);
+    for (let i = 0; i < 3; i++) tip.note(event({ type: 'robotWarning', id: 'near', attack: 'zap' }));
+    expect(said).toEqual(['Lightning! Get off the glowing ground!', words]);
+  });
+
   it('about a grab is only for the one who was grabbed', () => {
     tips().note(event({ type: 'robotAttacked', attack: 'grab', player: 'p2' }));
     expect(said).toEqual([]);
-    tips().note(event({ type: 'robotAttacked', attack: 'grab', player: 'p1' }));
-    expect(said).toEqual(['Wiggle free! ◀ ▶']);
+    for (const attack of ['grab', 'beam']) tips().note(event({ type: 'robotAttacked', attack, player: 'p1' }));
+    expect(said).toEqual(['Wiggle free! ◀ ▶', 'Wiggle free! ◀ ▶']);
   });
 });
 

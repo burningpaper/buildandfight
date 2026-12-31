@@ -8,6 +8,7 @@ import { isGun, type PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { BossAttack, BossKind } from '../../../shared/sim/boss/index.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
+import type { RobotAttack } from '../../../shared/sim/robots/index.ts';
 import { VINE } from '../../../shared/sim/vines.ts';
 
 /** What to do about each of the boss's attacks, said the first time it warns of one. */
@@ -28,6 +29,17 @@ const BIG_GRUDGE_TIPS: BossTips = {
   flame: { car: 'Fire! Stay low!', helicopter: 'Fire! Get out from over him!' },
 };
 const BOSS_TIPS: Record<BossKind, BossTips> = { clankosaurus: CLANKOSAURUS_TIPS, 'big-grudge': BIG_GRUDGE_TIPS };
+
+/** What to do about each new kind of robot, said the first time one nearby warns. */
+const ROBOT_TIPS: Partial<Record<RobotAttack, { car: string; helicopter: string }>> = {
+  clatter: { car: 'Chomp! Dodge it until it runs down!', helicopter: 'Chomp! Dodge it until it runs down!' },
+  rivets: { car: 'Rivets! Dodge, then hit it as it reloads!', helicopter: 'Rivets! Dodge, then hit it as it reloads!' },
+  zap: { car: 'Lightning! Get off the glowing ground!', helicopter: 'Lightning! Get out from under the cloud!' },
+  beam: { car: 'A beam! Drive out from under it!', helicopter: 'A beam! Fly out from under it!' },
+  erupt: { car: 'The ground is bubbling! Move!', helicopter: 'The ground is bubbling! Fly on!' },
+};
+/** A warning further off than this is somebody else's to dodge, metres. */
+const ROBOT_NOTICE_M = 20;
 
 /** Seconds between "Keep driving!" reminders while sinking. */
 const SINK_WARNING_EVERY = 1.6;
@@ -58,7 +70,7 @@ export class DriveTips {
   constructor(
     build: Build,
     private readonly level: Pick<LevelData, 'lava' | 'railways' | 'caches' | 'boss'>,
-    private readonly run: Pick<ExploreRun, 'wrecked' | 'fences' | 'car' | 'isCacheOpen'>,
+    private readonly run: Pick<ExploreRun, 'wrecked' | 'fences' | 'car' | 'isCacheOpen' | 'robots'>,
     private readonly say: (text: string, seconds?: number) => void,
     /** Whether a robot that names a player means the one with this screen. */
     private readonly isMe: (player: string | undefined) => boolean,
@@ -81,6 +93,20 @@ export class DriveTips {
   private bossTip(attack: BossAttack): void {
     const tip = this.level.boss && BOSS_TIPS[this.level.boss.kind][attack];
     if (tip) this.once(`boss ${attack}`, tip[this.flies ? 'helicopter' : 'car'], 1.6);
+  }
+
+  /** The first warning of each new robot says how to dodge it. The second of a Stormpuff's, how to beat it. */
+  private robotTip(id: string, attack: RobotAttack): void {
+    const tip = ROBOT_TIPS[attack];
+    const robot = this.run.robots.robots.find((r) => r.id === id);
+    if (!tip || !robot || Math.abs(robot.x - this.run.car.pose().x) > ROBOT_NOTICE_M) return;
+    if (attack === 'zap' && this.told.has('robot zap')) this.once('blow', this.cloudAdvice(), 2.4);
+    this.once(`robot ${attack}`, tip[this.flies ? 'helicopter' : 'car'], 2.2);
+  }
+
+  private cloudAdvice(): string {
+    if (this.fitted.includes('booster')) return 'Boost past it to blow its cloud away!';
+    return this.flies ? 'Fly past it fast to blow its cloud away!' : 'Keep shooting! Its cloud soaks up hits!';
   }
 
   /** Call every frame with how deep the car is in the sand, from 0 to 1. */
@@ -111,8 +137,11 @@ export class DriveTips {
       case 'robotDestroyed':
         if (event.kind === 'snapjaw') this.say('The road is open!', 1.6);
         break;
+      case 'robotWarning':
+        this.robotTip(event.id, event.attack);
+        break;
       case 'robotAttacked':
-        if (event.attack === 'grab' && this.isMe(event.player)) this.say('Wiggle free! ◀ ▶', 1.6);
+        if ((event.attack === 'grab' || event.attack === 'beam') && this.isMe(event.player)) this.say('Wiggle free! ◀ ▶', 1.6);
         break;
       case 'snowballRumble':
         this.say('A giant snowball! Keep going!', 2);

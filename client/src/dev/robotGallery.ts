@@ -3,7 +3,8 @@
  *
  * Every robot from the Robot guide stands in a row, all in the same state,
  * and buttons switch the state: asleep, awake, warning, weak spot, stunned,
- * attacking, hit and destroyed. It exists so the art can be checked (and
+ * attacking, hit and destroyed. The five from the later levels have a row of
+ * their own, as all eleven in one would be too small to see. It exists so the art can be checked (and
  * screenshotted on iPad and iPhone sizes) without driving to each robot and
  * waiting for it to do the thing. Nothing here touches the simulation: it
  * hands the real RobotView robots it made up.
@@ -14,21 +15,47 @@ import type { Robot, RobotKind } from '../../../shared/sim/robots/index.ts';
 import { LEAP, ROBOTS } from '../../../shared/sim/robots/index.ts';
 import { RobotView } from '../render/robotView.ts';
 import { robotTextures } from '../render/textures.ts';
+import { LATER_POSES } from './laterPoses.ts';
 
 export const GALLERY_STATES = ['Asleep', 'Awake', 'Warning', 'Weak spot', 'Stunned', 'Attacking', 'Leaping', 'Hit', 'Destroyed'] as const;
 type GalleryState = (typeof GALLERY_STATES)[number];
 
-/** Where each robot stands, in metres, with room for the widest. */
-const LINE_UP: [RobotKind, number][] = [
-  ['zipbug', 1],
-  ['buzzbolt', 3.4],
-  ['boingo', 6],
-  ['rumbleball', 8.8],
-  ['blockhead', 12.4],
-  ['snapjaw', 18],
-];
-const WIDTH_M = 21.5;
-const HEIGHT_M = 6;
+interface LineUp {
+  name: string;
+  /** Where each robot stands, in metres, with room for the widest. */
+  robots: [RobotKind, number][];
+  width: number;
+  height: number;
+}
+
+const FIRST_SIX: LineUp = {
+  name: 'First six',
+  width: 21.5,
+  height: 6,
+  robots: [
+    ['zipbug', 1],
+    ['buzzbolt', 3.4],
+    ['boingo', 6],
+    ['rumbleball', 8.8],
+    ['blockhead', 12.4],
+    ['snapjaw', 18],
+  ],
+};
+/** Tall enough for a saucer's hat, and wide enough for a worm's leap. */
+const LATER_FIVE: LineUp = {
+  name: 'Later five',
+  width: 25,
+  height: 7.8,
+  robots: [
+    ['chatterbox', 2.2],
+    ['rivetron', 6],
+    ['stormpuff', 10],
+    ['saucerer', 14.4],
+    ['moltworm', 20.6],
+  ],
+};
+/** The ground reaches past the edges of any screen. */
+const GROUND_M = 80;
 
 function standing(kind: RobotKind, x: number): Robot {
   return {
@@ -64,10 +91,13 @@ function standing(kind: RobotKind, x: number): Robot {
   };
 }
 
+const robotsOf = ({ robots }: LineUp): Robot[] => robots.map(([kind, x]) => standing(kind, x));
+
 export class RobotGallery {
   private readonly world = new Container();
   private readonly ground = new Graphics();
-  private readonly robots = LINE_UP.map(([kind, x]) => standing(kind, x));
+  private lineUp = FIRST_SIX;
+  private robots = robotsOf(FIRST_SIX);
   private state: GalleryState = 'Awake';
   private facing: 1 | -1 = -1;
   private time = 0;
@@ -83,7 +113,7 @@ export class RobotGallery {
     ui: HTMLElement,
     private readonly view: RobotView,
   ) {
-    this.ground.rect(-2, 0, WIDTH_M + 4, 3).fill(0x4f8f3a).rect(-2, 0, WIDTH_M + 4, 0.15).fill(0x7fc24f);
+    this.ground.rect(-GROUND_M / 2, 0, GROUND_M * 2, 3).fill(0x4f8f3a).rect(-GROUND_M / 2, 0, GROUND_M * 2, 0.15).fill(0x7fc24f);
     this.world.addChild(this.ground, view.root);
     app.stage.addChild(this.world);
     app.canvas.hidden = false;
@@ -106,8 +136,19 @@ export class RobotGallery {
       bar.appendChild(button);
     };
     for (const state of GALLERY_STATES) add(state, () => this.show(state));
+    for (const lineUp of [FIRST_SIX, LATER_FIVE]) add(lineUp.name, () => this.lineThemUp(lineUp));
     add('Turn round', () => (this.facing = this.facing > 0 ? -1 : 1));
     return bar;
+  }
+
+  /** Swaps the row of robots for another. Marking the old ones destroyed is how the view lets go of them. */
+  private lineThemUp(lineUp: LineUp): void {
+    for (const robot of this.robots) robot.state = 'destroyed';
+    this.view.update({ robots: this.robots, rockets: [], bullets: [], pickups: [] }, 0);
+    this.lineUp = lineUp;
+    this.robots = robotsOf(lineUp);
+    this.layout();
+    this.show(this.state);
   }
 
   private show(state: GalleryState): void {
@@ -118,9 +159,9 @@ export class RobotGallery {
 
   private layout(): void {
     const { width, height } = this.app.screen;
-    const scale = Math.min(width / WIDTH_M, (height - 60) / HEIGHT_M);
+    const scale = Math.min(width / this.lineUp.width, (height - 60) / this.lineUp.height);
     this.world.scale.set(scale);
-    this.world.position.set((width - WIDTH_M * scale) / 2, height - 1.2 * scale);
+    this.world.position.set((width - this.lineUp.width * scale) / 2, height - 1.2 * scale);
   }
 
   private frame(dt: number): void {
@@ -135,6 +176,7 @@ export class RobotGallery {
     robot.facing = this.facing;
     robot.timer += dt;
     const { kind } = robot;
+    const later = LATER_POSES[kind];
     switch (this.state) {
       case 'Asleep':
         robot.state = 'asleep';
@@ -144,18 +186,26 @@ export class RobotGallery {
         robot.x = robot.homeX + Math.sin(this.time * 1.5) * 0.5;
         break;
       case 'Warning':
-        robot.state = 'warning';
+        if (later) later.warning(robot);
+        else robot.state = 'warning';
         break;
       case 'Weak spot':
-        robot.open = 1;
+        if (later) later.weak(robot);
+        else robot.open = 1;
         break;
       case 'Stunned':
+        // Only some of the later ones are ever dizzy; those look it in their weak spot pose.
+        if (later) {
+          later.weak(robot);
+          break;
+        }
         robot.state = 'stunned';
         robot.open = 1;
         if (robot.timer > 2) robot.timer = 0;
         break;
       case 'Attacking':
-        this.attack(robot);
+        if (later) later.attack(robot);
+        else this.attack(robot);
         break;
       case 'Leaping':
         this.leap(robot);
@@ -179,7 +229,7 @@ export class RobotGallery {
 
   /** Crouch, then up and down again, as at a helicopter. Only those that leap do. */
   private leap(robot: Robot): void {
-    if (robot.kind !== 'zipbug' && robot.kind !== 'rumbleball') return;
+    if (robot.kind !== 'zipbug' && robot.kind !== 'rumbleball' && robot.kind !== 'chatterbox') return;
     const loop = robot.timer % 2.4;
     robot.leaping = loop < 1.8;
     robot.state = loop < LEAP.warning ? 'warning' : robot.leaping ? 'busy' : 'awake';

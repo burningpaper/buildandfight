@@ -319,6 +319,44 @@ Status: Complete
 
 ---
 
+# Milestone 30: Five new robots (approved 2026-12-31)
+
+The names and looks come from the design canvas's "New robots" page (`NewRobots.dc.html`, robots 10 to 14). The cards' rules were written without knowing the game, so how each one fights is our own (Decision 32). One for each of levels 7 to 11.
+
+They take the place of some robots in the packs that are there now, so a level gets more interesting and not more crowded. Starter parts are always enough. Every attack warns first, and every robot has a moment when it's weak. All five work with one to three players, on Easy, Medium and Hard, and against cars, helicopters and walkers.
+
+## Stage 127: Room for new robots
+Goal: Everything that lists the robots (health, messages between devices, drawing, tips, sounds, gallery, thinning for Easy and Medium) takes a new kind in one place each. The five drawings come in from the design, moving as they do there.
+Success Criteria: All five stand in the gallery (`/?gallery=robots`) and match the design. No level has changed.
+Status: Complete
+
+## Stage 128: Chatterbox and Rivetron
+Goal: Chatterbox (Giant's Playroom) winds up, clatters after you biting, and jumps at helicopters; when it runs down it's helpless. Rivetron (Skyscraper Site) keeps its distance and fires three aimed rivets, then reloads.
+Success Criteria: Each can be dodged and beaten by a car, helicopter and walker. Nobody is safe hovering over a Chatterbox. Rivets don't go through floors.
+Status: Complete
+
+## Stage 129: Stormpuff and Saucerer
+Goal: Stormpuff (Cloud Islands) hangs over you and strikes straight down where the ground glows. Its cloud soaks up half of every hit until somebody rushes past and blows it away. Saucerer (Moon Base) lifts you in its beam and slams you down; hits from anyone, or wiggling, break the beam.
+Success Criteria: A vehicle with no booster can still beat a Stormpuff, more slowly. A friend can free someone from a beam. Nobody is lifted into a ceiling.
+Status: Complete
+
+## Stage 130: Moltworm
+Goal: Moltworm (Dino Volcano) tunnels after you as a glowing bump that nothing can hit, bursts up beneath you in an arc, then lies there out of breath.
+Success Criteria: Moving off while the ground bubbles saves you. It reaches helicopters. It never needs lava, so a fence whose pack has one can always be opened.
+Status: Complete
+
+## Stage 131: Into the levels
+Goal: Each goes into its own level: one alone first, where there's room to learn it, then in packs with the others. A tip the first time you meet each one.
+Success Criteria: Levels 7 to 11 are about as hard as before, by wrecks, and the nine steps of difficulty stay in order. Just driving still never gets there. Every device sees the same robots.
+Status: Complete
+
+## Stage 132: All together
+Goal: Sounds, all tests, a look at every screen size, and a release note.
+Success Criteria: All unit and browser tests pass.
+Status: Complete
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Three household profiles, Player 1 (orange), Player 2 (blue) and, since Stage 98, Player 3 (green), pickable from any device. A room refuses the same profile twice.
@@ -352,3 +390,4 @@ Status: Complete
 29. **Named players (2026-12-30).** Progress belongs to a named person, picked from a list, and three can play together. A player already playing on another device can't be picked. Each has a favourite colour; a clash gives the second to join a spare one for that game. No passwords. Saves stay as files on the Mac: a database only if the game goes on the internet. What is already mixed together in the old saves stays together.
 30. **Easy, Medium, Hard (2026-12-31).** Nine steps, hardest first: Hard with three, two, alone; then Medium the same; then Easy. So more players is harder for each of them, which it wasn't before. Hard alone is Version 113. Saves from before are Hard, new players Medium. Together, a level is played at the easiest of their settings.
 31. **One vehicle, one set of parts (2026-12-31).** The car, helicopter and walker don't share parts or paint any more: a change to one never touches the others. This replaces "paint follows the player to every body" in 17. A walker found after this starts with the parts everybody has.
+32. **Five new robots (2026-12-31).** The canvas gives the names and looks; how they fight is ours, because the cards were written without knowing the game. Moltworm digs through any ground rather than swimming in lava, and Rivetron walks. One robot for each of levels 7 to 11, in place of some already there.

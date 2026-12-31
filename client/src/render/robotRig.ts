@@ -5,7 +5,8 @@
  * symbol was drawn, facing left. The rig's root scales that down to metres
  * and mirrors it when the robot turns right. So a wheel at (48, 98) in the
  * guide is at (48, 98) here, and the numbers below can be checked against
- * `design/Robot guide.html` by eye.
+ * `design/Robot guide.html` by eye. The five from the later levels, drawn on
+ * their own page, each have a file in laterRobots/.
  *
  * A rig shows three things the fight depends on (spec: "every attack is
  * readable"): eyes shut while asleep, an orange glow while it warns, and a
@@ -13,38 +14,15 @@
  * wheels roll with the distance actually moved, Buzzbolt's rotor spins,
  * Boingo's spring squashes, Snapjaw's claw rises and reaches.
  */
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Graphics, type Sprite } from 'pixi.js';
 import { ROBOTS, type Robot, type RobotKind } from '../../../shared/sim/robots/index.ts';
-import { ROBOT_TEXTURE_SCALE, requireTexture, robotArtBox, type TextureSet } from './textures.ts';
-
-export interface RigFrame {
-  dt: number;
-  clock: number;
-  /** Reduce Motion: no bobbing, shaking or pulsing. Wheels still turn as the robot really moves. */
-  calm: boolean;
-}
-
-/** A circle in art units: an eye or a weak spot. */
-interface Spot {
-  x: number;
-  y: number;
-  r: number;
-}
-
-interface RigSpec {
-  /** Art units to the metre, from the guide's drawing at 42 px per metre. */
-  unitsPerMetre: number;
-  /** The art point that sits on the robot's position… */
-  originX: number;
-  originY: number;
-  /** …this many metres above the ground under it. */
-  originHeight: number;
-  eyes: Spot[];
-  /** Its red target, if it has one; otherwise its eyes glow when it's open. */
-  weakSpot: Spot | null;
-  /** The art y of the top of its head, for dizzy stars and the health bar. */
-  top: number;
-}
+import { chatterbox } from './laterRobots/chatterboxRig.ts';
+import { moltworm } from './laterRobots/moltwormRig.ts';
+import { rivetron } from './laterRobots/rivetronRig.ts';
+import { saucerer } from './laterRobots/saucererRig.ts';
+import { stormpuff } from './laterRobots/stormpuffRig.ts';
+import { WARN, crouchPose, ease, piece, type Moving, type RigFrame, type RigSpec } from './rigParts.ts';
+import { ROBOT_TEXTURE_SCALE, type TextureSet } from './textures.ts';
 
 const SPECS: Record<RobotKind, RigSpec> = {
   zipbug: { unitsPerMetre: 168.4, originX: 94, originY: 116, originHeight: 0, eyes: [{ x: 56, y: 62, r: 13 }], weakSpot: null, top: 20 },
@@ -103,40 +81,21 @@ const SPECS: Record<RobotKind, RigSpec> = {
     weakSpot: { x: 330, y: 168, r: 21 },
     top: 14,
   },
+  chatterbox: chatterbox.spec,
+  rivetron: rivetron.spec,
+  stormpuff: stormpuff.spec,
+  saucerer: saucerer.spec,
+  moltworm: moltworm.spec,
 };
 
-const WARN = 0xff9a1f;
 const WEAK = 0xff3b3b;
+/** A red light that is out. */
+const DULL = 0x5a2a35;
 const LID = 0x141a33;
 const STAR = 0xffd23f;
 const ASLEEP_TINT = 0xa9afc0;
 const HIT_TINT = 0xff8a8a;
 const HIT_SECONDS = 0.14;
-
-/** What a kind's builder hands back: what moves, and how. */
-interface Moving {
-  /** Where the glows are drawn; it moves with the face (Boingo's head rides its spring). */
-  face: Container;
-  /** `roll` is how far it moved this frame in metres, signed so that + turns a wheel clockwise in art. */
-  animate(robot: Robot, frame: RigFrame, roll: number): void;
-}
-
-/** A piece of art as a sprite in art units, turning about (pivotX, pivotY). */
-function piece(textures: TextureSet, name: string, pivotX?: number, pivotY?: number): Sprite {
-  const box = robotArtBox(name);
-  const x = pivotX ?? box.x;
-  const y = pivotY ?? box.y;
-  const sprite = new Sprite(requireTexture(textures, name));
-  sprite.scale.set(1 / ROBOT_TEXTURE_SCALE);
-  sprite.anchor.set((x - box.x) / box.w, (y - box.y) / box.h);
-  sprite.position.set(x, y);
-  return sprite;
-}
-
-/** Moves `value` towards `target`, quickly but not in one jump. */
-function ease(value: number, target: number, dt: number, rate = 12): number {
-  return value + (target - value) * Math.min(1, dt * rate);
-}
 
 function wheels(textures: TextureSet, name: string, xs: number[], pivotX: number, y: number): Sprite[] {
   return xs.map((x) => {
@@ -144,17 +103,6 @@ function wheels(textures: TextureSet, name: string, xs: number[], pivotX: number
     wheel.x = x;
     return wheel;
   });
-}
-
-/** Crouches before a leap, and stretches on the way up. `feet` is the art y that stays on the ground. */
-function crouchPose(feet: number): (root: Container, robot: Robot, frame: RigFrame) => void {
-  let tall = 1;
-  return (root, robot, { dt, clock, calm }) => {
-    const target = !robot.leaping ? 1 : robot.state === 'warning' ? 0.68 + (calm ? 0 : 0.03 * Math.sin(clock * 40)) : 1.18;
-    tall = ease(tall, target, dt, 16);
-    root.scale.y = tall;
-    root.y = (1 - tall) * feet;
-  };
 }
 
 function zipbug(root: Container, t: TextureSet): Moving {
@@ -287,6 +235,11 @@ const BUILDERS: Record<RobotKind, (root: Container, textures: TextureSet) => Mov
   rumbleball,
   blockhead,
   snapjaw,
+  chatterbox: chatterbox.build,
+  rivetron: rivetron.build,
+  stormpuff: stormpuff.build,
+  saucerer: saucerer.build,
+  moltworm: moltworm.build,
 };
 
 export class RobotRig {
@@ -349,6 +302,10 @@ export class RobotRig {
     const g = this.glow.clear();
     const { eyes, weakSpot } = this.spec;
     const pulse = frame.calm ? 1 : 1 + 0.18 * Math.sin(frame.clock * 16);
+    if (weakSpot && this.spec.lightGoesOut && robot.open <= 0) {
+      g.circle(weakSpot.x, weakSpot.y, weakSpot.r).fill(DULL);
+      g.circle(weakSpot.x - weakSpot.r * 0.3, weakSpot.y - weakSpot.r * 0.3, weakSpot.r * 0.25).fill({ color: 0xffffff, alpha: 0.35 });
+    }
     if (robot.state === 'asleep') {
       for (const eye of eyes) {
         g.circle(eye.x, eye.y, eye.r * 1.3).fill(LID);

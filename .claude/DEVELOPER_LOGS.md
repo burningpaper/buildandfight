@@ -4,6 +4,26 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-31 — Stages 127 to 132: Five new robots
+
+The design canvas had a page of robots nobody had built: giant wind-up teeth, a rivet gun on legs, a thundercloud with one eye, a flying saucer in a wizard's hat and a worm made of lava rock. Each card came with rules. The family told us to ignore them, since the canvas has never seen the game, and to go with our gut.
+
+Good thing too. The card says Moltworm swims in lava. But our lava rises, and falls, and isn't there at all for half the level, and a pack with a worm in it holds a fence shut. No pool, no worm, no way through. So **Moltworm digs**. It follows as a glowing bump that nothing can hit, bubbles, and bursts up under whoever stayed put.
+
+The others got the same question: what does the player *do* about it? **Chatterbox** can't turn on the spot, so you make it miss until its spring runs out. **Rivetron** is the first robot that wants to be far away, so you chase it while it reloads. **Stormpuff** strikes where the ground glows, and its cloud soaks up half of every hit until somebody boosts past. **Saucerer** lifts one player, which makes the others the rescue party. None of them spares a helicopter: we test each at 3 and 9 metres up.
+
+No new fields travel between devices. All five are told in the numbers robots already had, so the messages didn't change. The one new word is `Prey.rushing`, worked out on each device from whether a car is boosting.
+
+They took the place of robots already in levels 7 to 11, so the packs are no bigger. Then the ladder was measured again. Rivetron was the trouble: three rivets, times the pack's bonus, made Skyscraper Site the worst evening of the week. Its rivets went from 13 to 8. The nine steps now read 7.0, 5.2, 4.9 on Hard, 3.3, 1.9, 1.2 on Medium and 0.8, 0.2, 0.1 on Easy: within half a wreck of where they were.
+
+Three bugs caught along the way. A Rivetron leaning on a wall poked its barrel through and shot out of the far side. Two Saucerers could have fought over the same car. And the best one: a worm with no room to land beyond its fence turned round and leapt the *other* way, so leaning on the fence was perfectly safe. The test driver who never fires found that, by surviving. Now it comes down short instead.
+
+Volcano's balance turned on where the worms stand, not how strong they are: nine mixes of health and bite changed almost nothing, and giving one hill its Rumbleball back fixed it.
+
+The drawings are in `client/src/render/laterRobots/`, one file each, and stand in the gallery under "Later five".
+
+---
+
 ## 2026-12-31 — Stages 122 to 125: Easy, Medium, Hard
 
 The family asked for three difficulties, and then gave us the exact order: nine steps, from Hard with three players down to Easy alone. More players should be *harder*. We measured the game as it stood, and it was the wrong way round. Robots take turns to attack, so three friends shared out the hits one child would have taken, and brought three times the guns.

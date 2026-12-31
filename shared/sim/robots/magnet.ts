@@ -42,6 +42,7 @@ export const MAGNET = {
 /** How hard the magnet pulls on each kind. */
 const PULL: Record<RobotKind, 'small' | 'big' | 'none'> = {
   zipbug: 'small', buzzbolt: 'small', boingo: 'big', rumbleball: 'big', blockhead: 'big', snapjaw: 'none',
+  chatterbox: 'big', rivetron: 'big', stormpuff: 'none', saucerer: 'none', moltworm: 'none',
 };
 
 export interface MagnetContext {

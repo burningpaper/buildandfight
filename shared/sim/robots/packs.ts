@@ -10,6 +10,7 @@ import type { World } from 'planck';
 import { sameStorey, type LevelTower } from '../../level/tower.ts';
 import type { LevelFight, LevelLava } from '../../level/types.ts';
 import { FIGHTING } from './fighting.ts';
+import { FLYING_KINDS } from './kinds.ts';
 import { Road } from './road.ts';
 import type { Prey, Robot } from './types.ts';
 
@@ -94,7 +95,7 @@ export class Packs {
     const earlier = this.packs.filter((pack) => pack.fight.x < fight.x && sameStorey(this.tower, pack.fight.y, fight.y) && pack.robots.some(isLiving));
     const fence = Math.max(-Infinity, ...earlier.map((pack) => pack.fight.x));
     // It flies: a cliff is nothing to it.
-    if (robot.kind === 'buzzbolt') return fence;
+    if (FLYING_KINDS.includes(robot.kind)) return fence;
     const road = this.roadFor(robot)!;
     return Math.max(fence, Math.min(robot.homeX - 1, robot.kind === 'boingo' ? road.hopLeft : road.left));
   }

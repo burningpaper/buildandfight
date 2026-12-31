@@ -17,7 +17,9 @@ export const TURN_UP: Readonly<Record<Difficulty, number>> = { easy: 0.5, medium
 export const SMALLEST_PACK = 2;
 
 /** Who stays at home first, when there are as many of each: the hardest to beat. */
-const TOUGHEST_FIRST: readonly RobotKind[] = ['blockhead', 'rumbleball', 'boingo', 'buzzbolt', 'zipbug'];
+const TOUGHEST_FIRST: readonly RobotKind[] = [
+  'moltworm', 'saucerer', 'rivetron', 'blockhead', 'stormpuff', 'chatterbox', 'rumbleball', 'boingo', 'buzzbolt', 'zipbug',
+];
 
 export function thinned(level: LevelData, difficulty: Difficulty): LevelData {
   const share = TURN_UP[difficulty];

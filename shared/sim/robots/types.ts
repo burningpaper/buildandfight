@@ -50,6 +50,8 @@ export interface Prey {
   flying?: boolean;
   /** Flying higher than ANTI_AIR.highM. */
   flyingHigh?: boolean;
+  /** Boosting, or flying flat out: the wind of it blows a Stormpuff's cloud away. */
+  rushing?: boolean;
   alive(): boolean;
   /** Where its drill or saw blade bites. */
   drillBox: Box | null;
@@ -65,6 +67,13 @@ export interface Prey {
   shove(vx: number, vy: number): void;
   /** Holds the car at (x, y) this step: it can't drive away. */
   hold(x: number, y: number): void;
+}
+
+/** A helicopter going this fast makes as much wind as a boosting car, m/s. */
+const RUSHING_FLYER_MPS = 10;
+
+export function isRushing(boosting: boolean, flying: boolean, vx: number): boolean {
+  return boosting || (flying && Math.abs(vx) > RUSHING_FLYER_MPS);
 }
 
 /** Whether whatever is at `x` meets a monster wheel, and goes under it, rather than the front or back of the car. */
@@ -115,7 +124,7 @@ export interface Robot {
   leaping: boolean;
   /** Boingo: this leap is a hop to catch up, not an attack. */
   hopping: boolean;
-  /** Snapjaw: holding a car, and how hard it's being fought. */
+  /** Snapjaw and Saucerer: holding a car, and how hard it's being fought. */
   holding: boolean;
   wiggles: number;
   lastSteer: -1 | 0 | 1;
@@ -130,7 +139,7 @@ export interface Pickup {
   y: number;
 }
 
-export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'salvo' | 'grab' | 'bump';
+export type RobotAttack = 'bite' | 'burst' | 'squash' | 'ram' | 'salvo' | 'grab' | 'bump' | 'clatter' | 'rivets' | 'zap' | 'beam' | 'slam' | 'erupt';
 
 export type RobotEvent =
   | { type: 'robotWoke'; id: string }
@@ -166,6 +175,8 @@ export interface BrainContext {
   mayAttack(): boolean;
   /** The same for a Zipbug's bite, or a Rumbleball's spikes. */
   mayBite(): boolean;
+  /** Whether some robot already has hold of this player: two would pull them back and forth. */
+  isHeld(player: string): boolean;
   /** Closed fences: this robot can't get past either of these. */
   fences: { left: number; right: number };
   /** Hurts a robot (a Rumbleball crashing into a wall), with the usual events. */

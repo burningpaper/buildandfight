@@ -4,7 +4,7 @@
  * a safe place to win a fight from, so it backs off out of range and waits.
  * The moment the player is within reach it's after them again.
  *
- * A Buzzbolt flies, so it never needs to hide. A Blockhead's rockets fly
+ * The ones that fly never need to hide. A Blockhead's rockets fly
  * further than any gun, so it goes on firing from its hiding place.
  *
  * What it remembers (how long it has been cut off, whether it's hiding) stays
@@ -16,6 +16,9 @@ import { groundBelow } from '../physicsWorld.ts';
 import { FIGHTING } from './fighting.ts';
 import { rollAlong } from './ground.ts';
 import { BLOCKHEAD, BOINGO, RUMBLEBALL, ZIPBUG, type RobotKind } from './kinds.ts';
+import { CHATTERBOX } from './chatterbox.ts';
+import { MOLTWORM } from './moltworm.ts';
+import { RIVETRON } from './rivetron.ts';
 import type { Road } from './road.ts';
 import type { BrainContext, Prey, Robot } from './types.ts';
 
@@ -30,6 +33,9 @@ const HIDERS: Partial<Record<RobotKind, number>> = {
   rumbleball: FIGHTING.rumbleballFollowSpeed,
   blockhead: FIGHTING.blockheadHideSpeed,
   boingo: 0,
+  chatterbox: FIGHTING.rumbleballFollowSpeed,
+  rivetron: FIGHTING.rumbleballFollowSpeed,
+  moltworm: FIGHTING.rumbleballFollowSpeed,
 };
 
 interface Mind {
@@ -87,14 +93,16 @@ export class Hiding {
 const free = (robot: Robot) => robot.state === 'awake' || robot.kind === 'blockhead';
 
 /** How each rolling kind copes with bumps. */
-const LEGS = { zipbug: ZIPBUG, rumbleball: RUMBLEBALL, blockhead: BLOCKHEAD };
+const LEGS: Partial<Record<RobotKind, { maxStepUp: number; maxDrop: number }>> = {
+  zipbug: ZIPBUG, rumbleball: RUMBLEBALL, blockhead: BLOCKHEAD, chatterbox: CHATTERBOX, rivetron: RIVETRON, moltworm: MOLTWORM,
+};
 
 /** One step further from the player: a Boingo hops, the others roll. `needed` is how far it still has to go. */
 function backAway(world: World, robot: Robot, way: 1 | -1, distance: number, needed: number, fences: { left: number; right: number }): void {
   robot.facing = way;
-  if (robot.kind === 'zipbug' || robot.kind === 'rumbleball' || robot.kind === 'blockhead') {
-    const { maxStepUp, maxDrop } = LEGS[robot.kind];
-    rollAlong(world, robot, way * distance, maxStepUp, maxDrop);
+  const legs = LEGS[robot.kind];
+  if (legs) {
+    rollAlong(world, robot, way * distance, legs.maxStepUp, legs.maxDrop);
     return;
   }
   if (robot.cooldown > 0) return;

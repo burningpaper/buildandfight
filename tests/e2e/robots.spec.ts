@@ -16,10 +16,13 @@ for (const [name, viewport] of [
     });
     await page.goto('/?gallery=robots');
     await expect(page.getByRole('navigation', { name: 'Robot states' })).toBeVisible();
-    for (const state of STATES) {
-      await page.getByRole('button', { name: state }).click();
-      await page.waitForTimeout(500);
-      await info.attach(`${name} ${state}`, { body: await page.screenshot(), contentType: 'image/png' });
+    for (const row of ['First six', 'Later five']) {
+      await page.getByRole('button', { name: row }).click();
+      for (const state of STATES) {
+        await page.getByRole('button', { name: state }).click();
+        await page.waitForTimeout(500);
+        await info.attach(`${name} ${row} ${state}`, { body: await page.screenshot(), contentType: 'image/png' });
+      }
     }
     expect(errors).toEqual([]);
     await context.close();

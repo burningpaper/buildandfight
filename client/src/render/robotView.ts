@@ -10,7 +10,8 @@
  * thing it remembers, as it lingers after a rocket has gone).
  */
 import { Container, Graphics } from 'pixi.js';
-import { BLOCKHEAD, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
+import { BLOCKHEAD, isUnderground, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
+import { drawMarks, round } from './robotMarks.ts';
 import { RobotRig } from './robotRig.ts';
 import type { TextureSet } from './textures.ts';
 import { inSight, type View } from './space.ts';
@@ -22,6 +23,8 @@ const HEAL = 0x3fcf6a;
 const POP_SECONDS = 0.5;
 /** Robots further than this past the edge of the screen aren't drawn, metres. More than the biggest one's reach. */
 const OUT_OF_SIGHT_M = 5;
+/** A Moltworm trails this far behind its head. */
+const WORM_OUT_OF_SIGHT_M = 9;
 
 /** The parts of a squad the view draws. */
 export interface RobotScene {
@@ -39,6 +42,11 @@ const BODY: Record<RobotKind, number> = {
   rumbleball: 0x4a55b8,
   blockhead: 0x6f9a3c,
   snapjaw: 0xf2b53a,
+  chatterbox: 0xe0559b,
+  rivetron: 0xf2b01e,
+  stormpuff: 0xa9a3cf,
+  saucerer: 0x5a3fc0,
+  moltworm: 0xff8a2f,
 };
 
 /** How big the pop is when each kind is destroyed. */
@@ -49,21 +57,12 @@ export const POP_SIZE: Record<RobotKind, number> = {
   rumbleball: 0.9,
   blockhead: 1.1,
   snapjaw: 1.8,
+  chatterbox: 0.9,
+  rivetron: 1.1,
+  stormpuff: 1.3,
+  saucerer: 1.4,
+  moltworm: 1.5,
 };
-
-/**
- * A smooth circle. Pixi picks how many sides a circle gets from its radius in
- * local units, and ours are metres, so its own circles come out as polygons.
- */
-function round(g: Graphics, x: number, y: number, r: number, squash = 1): Graphics {
-  const sides = 32;
-  const points: number[] = [];
-  for (let i = 0; i < sides; i++) {
-    const a = (i / sides) * Math.PI * 2;
-    points.push(x + Math.cos(a) * r, y + Math.sin(a) * r * squash);
-  }
-  return g.poly(points);
-}
 
 /** A puff of rocket smoke: it grows and fades. */
 interface Puff {
@@ -86,6 +85,8 @@ interface Pop {
 export class RobotView {
   readonly root = new Container();
   private readonly rigLayer = new Container();
+  /** Marks on the ground, behind the robots: where a strike will land. */
+  private readonly marks = new Graphics();
   private readonly effects = new Graphics();
   private readonly rigs = new Map<string, RobotRig>();
   private readonly pops: Pop[] = [];
@@ -96,7 +97,7 @@ export class RobotView {
     private readonly textures: TextureSet,
     private readonly calm: boolean,
   ) {
-    this.root.addChild(this.rigLayer, this.effects);
+    this.root.addChild(this.marks, this.rigLayer, this.effects);
   }
 
   /** The burst when a robot is destroyed. */
@@ -124,6 +125,7 @@ export class RobotView {
     this.clock += dt;
     const frame = { dt, clock: this.clock, calm: this.calm };
     const g = this.effects.clear();
+    const marks = this.marks.clear();
     for (const pickup of scene.pickups) this.drawPickup(g, pickup.x, pickup.y);
     for (const robot of scene.robots) {
       if (robot.state === 'destroyed' || robot.state === 'away') {
@@ -131,12 +133,14 @@ export class RobotView {
         continue;
       }
       const rig = this.rigFor(robot);
-      rig.root.visible = !view || inSight(view, robot.x, robot.x, OUT_OF_SIGHT_M);
+      rig.root.visible = !view || inSight(view, robot.x, robot.x, robot.kind === 'moltworm' ? WORM_OUT_OF_SIGHT_M : OUT_OF_SIGHT_M);
       if (!rig.root.visible) continue;
       rig.update(robot, frame);
       if (robot.kind === 'buzzbolt' && robot.state === 'warning') this.drawSpot(g, robot.x, -robot.y);
       if (robot.kind === 'blockhead') this.drawLauncher(g, robot);
-      this.drawHealthBar(g, robot, rig.height);
+      drawMarks(marks, robot, frame);
+      // Nothing can touch it down there, and a bar would give it away.
+      if (!isUnderground(robot)) this.drawHealthBar(g, robot, rig.height);
     }
     this.drawSmoke(g, scene.rockets, dt);
     for (const rocket of scene.rockets) this.drawRocket(g, rocket);

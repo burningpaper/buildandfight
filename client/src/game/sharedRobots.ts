@@ -19,7 +19,7 @@ import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import type { Blow, RobotCopy, RobotHit, RobotNews, RobotsUpdate } from '../../../shared/robotMessages.ts';
-import { ANTI_AIR, FLYING_ABOVE_M, type Claim, type Prey, type Robot, type RobotEvent } from '../../../shared/sim/robots/index.ts';
+import { ANTI_AIR, FLYING_ABOVE_M, isRushing, type Claim, type Prey, type Robot, type RobotEvent } from '../../../shared/sim/robots/index.ts';
 import type { BossEvent, BossState } from '../../../shared/sim/boss/index.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
 
@@ -291,6 +291,7 @@ export class SharedRobots {
       vx: state.vx,
       steer: state.steer,
       flying: state.height > FLYING_ABOVE_M,
+      rushing: isRushing(state.boosting, state.height > FLYING_ABOVE_M, state.vx),
       flyingHigh: state.height > ANTI_AIR.highM,
       alive: () => !state.wrecked,
       drillBox: state.drillBox,

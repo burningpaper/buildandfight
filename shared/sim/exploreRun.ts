@@ -39,7 +39,7 @@ import { WreckingBalls, type WreckingBallEvent } from './wreckingBalls.ts';
 import type { Blow } from '../robotMessages.ts';
 import { Health, MAX_HEALTH } from './health.ts';
 import { addLevel, type LevelBodies } from './levelWorld.ts';
-import { ANTI_AIR, FLYING_ABOVE_M, RobotSquad, type Attack, type Box, type Prey, type RobotEvent } from './robots/index.ts';
+import { ANTI_AIR, FLYING_ABOVE_M, RobotSquad, isRushing, type Attack, type Box, type Prey, type RobotEvent } from './robots/index.ts';
 import { createPhysicsWorld, footingBelow, groundBelow, stepWorld } from './physicsWorld.ts';
 import { thinned } from '../level/thinned.ts';
 import { NO_CONTROLS, Vehicle, type Controls } from './vehicle.ts';
@@ -479,6 +479,7 @@ export class ExploreRun {
       vx: chassis.getLinearVelocity().x,
       steer: this.steer,
       flying: this.height() > FLYING_ABOVE_M,
+      rushing: isRushing(this.car.isBoosting(), this.height() > FLYING_ABOVE_M, chassis.getLinearVelocity().x),
       flyingHigh: this.height() > ANTI_AIR.highM,
       alive: () => !this.wrecked,
       drillBox: this.car.drillBox(),

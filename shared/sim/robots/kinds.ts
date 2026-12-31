@@ -16,7 +16,7 @@
 import type { ForPlayers } from '../howMany.ts';
 import { STRENGTH } from '../strength.ts';
 
-export type RobotKind = 'zipbug' | 'buzzbolt' | 'boingo' | 'rumbleball' | 'blockhead' | 'snapjaw';
+export type RobotKind = 'zipbug' | 'buzzbolt' | 'boingo' | 'rumbleball' | 'blockhead' | 'snapjaw' | 'chatterbox' | 'rivetron' | 'stormpuff' | 'saucerer' | 'moltworm';
 
 export interface RobotStats {
   health: number;
@@ -44,6 +44,12 @@ export const ROBOTS: Record<RobotKind, RobotStats> = {
   rumbleball: { health: 180, radius: 0.7, centreHeight: 0.7, wakeRange: 14, dangerRange: 12, dropChance: 0.7, blocks: false },
   blockhead: { health: 300, radius: 1.0, centreHeight: 1.1, wakeRange: 14, dangerRange: 14, dropChance: 0.8, blocks: false },
   snapjaw: { health: 450, radius: 1.3, centreHeight: 1.6, wakeRange: 12, dangerRange: 8, dropChance: 1, blocks: true },
+  // The five from the later levels. How each one fights is in its own file.
+  chatterbox: { health: 150, radius: 0.65, centreHeight: 0.65, wakeRange: 12, dangerRange: 12, dropChance: 0.7, blocks: false },
+  rivetron: { health: 170, radius: 0.8, centreHeight: 1.1, wakeRange: 17, dangerRange: 17, dropChance: 0.7, blocks: false },
+  stormpuff: { health: 100, radius: 0.95, centreHeight: 3.5, wakeRange: 12, dangerRange: 12, dropChance: 0.7, blocks: false },
+  saucerer: { health: 240, radius: 0.95, centreHeight: 4.2, wakeRange: 12, dangerRange: 12, dropChance: 0.8, blocks: false },
+  moltworm: { health: 260, radius: 0.85, centreHeight: 0.85, wakeRange: 13, dangerRange: 13, dropChance: 0.9, blocks: false },
 };
 
 /** Robots don't notice cars more than this far above or below them. */
@@ -275,7 +281,9 @@ export const SAW_DPS_ON_ROBOTS = 120;
  * hop, which is your attack).
  */
 export const RAM = { damage: 13, shove: 5, rearm: 0.5 };
-export const RAMMING_KINDS: readonly RobotKind[] = ['boingo', 'blockhead'];
+export const RAMMING_KINDS: readonly RobotKind[] = ['boingo', 'blockhead', 'rivetron'];
+/** They fly: no cliff stops them, and they never need to hide. */
+export const FLYING_KINDS: readonly RobotKind[] = ['buzzbolt', 'stormpuff', 'saucerer'];
 export const SHELL_DAMAGE_ON_ROBOTS = 10;
 export const PICKUP_HEAL = 25;
 export const PICKUP_REACH = 1.6;

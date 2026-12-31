@@ -23,7 +23,7 @@ import type { LevelMarbleRun } from '../level/types.ts';
 import type { Target } from './turrets.ts';
 import { groundBelow } from './physicsWorld.ts';
 import { carBox, overlaps } from './robots/boxes.ts';
-import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, ROBOTS, type Prey, type Robot, type RobotKind } from './robots/index.ts';
+import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, ROBOTS, isUnderground, type Prey, type Robot, type RobotKind } from './robots/index.ts';
 
 export const MARBLE = {
   /** About as tall as a car. */
@@ -59,7 +59,7 @@ export const MARBLE = {
  * health (three players' takes one more hit); bigger ones are dented;
  * Snapjaw hardly notices. No more than 100, the most the server lets one hit do.
  */
-export const MARBLE_DAMAGE: Record<RobotKind, number> = { zipbug: 100, buzzbolt: 100, boingo: 90, rumbleball: 90, blockhead: 90, snapjaw: 15 };
+export const MARBLE_DAMAGE: Record<RobotKind, number> = { zipbug: 100, buzzbolt: 100, boingo: 90, rumbleball: 90, blockhead: 90, snapjaw: 15, chatterbox: 90, rivetron: 90, stormpuff: 60, saucerer: 60, moltworm: 60 };
 
 export const SWITCH = {
   radius: 0.5,
@@ -358,7 +358,7 @@ function reaches(marble: Marble, prey: Prey): boolean {
 
 /** Whether it touches a robot. A Buzzbolt hovers over it, and it rolls under a leaping Boingo, which nothing can hurt. */
 function inTheWay(marble: Marble, robot: Robot): boolean {
-  if (robot.state === 'destroyed' || robot.state === 'away') return false;
+  if (robot.state === 'destroyed' || robot.state === 'away' || isUnderground(robot)) return false;
   if (robot.kind === 'boingo' && robot.lift > 0.05) return false;
   const { radius, centreHeight } = ROBOTS[robot.kind];
   return Math.hypot(marble.x - robot.x, marble.y - robot.y - robot.lift - centreHeight) < MARBLE.radius + radius;

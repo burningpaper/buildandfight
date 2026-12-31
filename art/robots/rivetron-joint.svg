@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+<defs><linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a859c" stop-opacity="1"/><stop offset="0.35" stop-color="#454e63" stop-opacity="1"/><stop offset="1" stop-color="#1d2231" stop-opacity="1"/></linearGradient></defs>
+<g transform="translate(-112 -158)">
+<circle cx="112" cy="158" r="10" fill="url(#dark)"/>
+<circle cx="112" cy="158" r="4" fill="#ffc928"/>
+</g>
+</svg>

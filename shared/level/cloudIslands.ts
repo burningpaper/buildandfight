@@ -55,7 +55,7 @@ function buildCloudIslands() {
   windmill(b, 12);
   b.chest({ id: 'first-island', x: 18, y: b.heightAt(18), part: 'drill' });
   b.swarm(first.start + 38);
-  b.robot('buzzbolt', first.start + 45);
+  b.robot('stormpuff', first.start + 45);
   b.fight('first-island-fence', first.start + 13, first.start + 54);
   cross({ id: 'first-breeze', width: 14 });
 
@@ -74,12 +74,12 @@ function buildCloudIslands() {
   const third = hill(b, { height: 4, top: 16, flat: 16 });
   b.flag('third-island', third.start + 12);
   b.swarm(third.topStart + 3, 2);
-  b.robot('buzzbolt', third.topEnd - 3);
+  b.robot('stormpuff', third.topEnd - 3);
   b.chest({ id: 'over-the-hill', x: third.topStart + 8, y: third.top + SKY_CHEST_M, part: 'spring', sky: true });
   const underHill = meadow(b, { length: 56, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('under-the-hill', underHill.start + 4);
   b.swarm(underHill.start + 23);
-  b.robot('buzzbolt', underHill.start + 29).robot('boingo', underHill.start + 33, 0.5).robot('rumbleball', underHill.start + 38);
+  b.robot('stormpuff', underHill.start + 29).robot('boingo', underHill.start + 33, 0.5).robot('rumbleball', underHill.start + 38);
   b.fight('hill-fence', underHill.start + 5, underHill.start + 48);
   windmill(b, underHill.end - 4, 0.9);
   cross({ id: 'long-breeze', width: 20, rise: -2, arc: 3 });
@@ -117,7 +117,7 @@ function buildCloudIslands() {
   b.flag('high-island', high.start + 6);
   b.robot('buzzbolt', high.start + 26);
   b.swarm(high.start + 29);
-  b.robot('boingo', high.start + 35, 0.5).robot('buzzbolt', high.start + 38).robot('rumbleball', high.start + 42);
+  b.robot('boingo', high.start + 35, 0.5).robot('stormpuff', high.start + 38).robot('rumbleball', high.start + 42);
   b.fight('high-fence', high.start + 7, high.start + 52);
   cross({ id: 'down-the-wind', width: 22, rise: -4, arc: 3 });
 
@@ -137,13 +137,13 @@ function buildCloudIslands() {
   windmill(b, mills.start + 2, 1.3);
   windmill(b, mills.start + 14, 1);
   const millHill = hill(b, { height: 3, top: 14, flat: 6 });
-  b.robot('buzzbolt', millHill.topStart + 4);
+  b.robot('stormpuff', millHill.topStart + 4);
   b.swarm(millHill.topStart + 9);
   const behindMills = meadow(b, { length: 58, humps: 3, humpWidth: 16, humpHeight: 0.7 });
   b.flag('behind-the-mills', behindMills.start + 5);
   b.robot('rumbleball', behindMills.start + 26);
   b.swarm(behindMills.start + 30);
-  b.robot('buzzbolt', behindMills.start + 35).robot('boingo', behindMills.start + 38, 0.5).robot('buzzbolt', behindMills.start + 42);
+  b.robot('buzzbolt', behindMills.start + 35).robot('boingo', behindMills.start + 38, 0.5).robot('stormpuff', behindMills.start + 42);
   b.fight('windmill-fence', behindMills.start + 6, behindMills.start + 52);
   tree(b, behindMills.end - 2, 1);
   cross({ id: 'last-puff', width: 18, rise: 2, puffs: { blow: 3, rest: 2.5 } });
@@ -154,7 +154,7 @@ function buildCloudIslands() {
   windmill(b, ninth.start + 12, 1);
   b.robot('buzzbolt', ninth.start + 29).robot('blockhead', ninth.start + 34);
   b.swarm(ninth.start + 42, 2);
-  b.robot('buzzbolt', ninth.start + 48);
+  b.robot('stormpuff', ninth.start + 48);
   b.fight('last-fence', ninth.start + 9, ninth.start + 59);
   b.flag('beyond-the-last-fence', ninth.start + 71);
   descend(b, { drop: 2 });

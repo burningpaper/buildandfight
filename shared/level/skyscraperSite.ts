@@ -32,7 +32,7 @@ function buildSkyscraperSite() {
   b.floor(1).decks().flag('start', 0).cones(9, 10.4, 40);
   b.swarm(26);
   b.flag('hard-hats', 44);
-  b.swarm(62).robot('buzzbolt', 69);
+  b.swarm(62).robot('rivetron', 69);
   b.fight('first-fence', 80);
   b.cones(108).lift();
 
@@ -49,10 +49,10 @@ function buildSkyscraperSite() {
   // ------------------------------------------------ 3: two fights
   b.floor(1).decks().flag('second-floor', 13);
   // Rumbleballs close together, near the fence: the packs that a car with a saw can't just drive through.
-  b.swarm(40.7, 2).robot('rumbleball', 43).robot('rumbleball', 44).robot('buzzbolt', 46).robot('buzzbolt', 48);
+  b.swarm(40.7, 2).robot('rivetron', 43).robot('rumbleball', 44).robot('buzzbolt', 46).robot('buzzbolt', 48);
   b.fight('second-fence', 57);
   b.flag('tool-box', 64);
-  b.swarm(89, 2).robot('rumbleball', 93).robot('rumbleball', 94.5).robot('buzzbolt', 96).robot('buzzbolt', 97.5).robot('boingo', 99);
+  b.swarm(89, 2).robot('rumbleball', 93).robot('rivetron', 94.5).robot('buzzbolt', 96).robot('buzzbolt', 97.5).robot('boingo', 99);
   b.fight('third-fence', 108).lift(1);
 
   // ------------------------------------------------ 4: two balls, and the crane's hooks
@@ -69,7 +69,7 @@ function buildSkyscraperSite() {
   b.flag('halfway-up', 50);
   b.robot('blockhead', 73).swarm(76, 2).robot('buzzbolt', 81);
   b.fight('fourth-fence', 94).cones(102);
-  b.swarm(113).robot('buzzbolt', 117);
+  b.swarm(113).robot('rivetron', 117);
   b.lift();
 
   // ------------------------------------------------ 6: up to the high deck
@@ -88,12 +88,12 @@ function buildSkyscraperSite() {
 
   // ------------------------------------------------ 7: two fights
   b.floor(1).decks().flag('sixth-floor', 13);
-  b.swarm(40.4).robot('buzzbolt', 44).robot('buzzbolt', 45).robot('buzzbolt', 46).robot('rumbleball', 47);
+  b.swarm(40.4).robot('rivetron', 43.5).robot('buzzbolt', 45).robot('buzzbolt', 46).robot('buzzbolt', 47);
   b.fight('fifth-fence', 57);
   b.flag('lunch-break', 64);
   // Turn round before the Blockhead, and it's up behind you.
   b.cacheOnLedge('site-lookout', 'launcher-4', 72);
-  b.robot('blockhead', 87).swarm(90, 3).robot('buzzbolt', 96);
+  b.robot('blockhead', 87).swarm(90, 3).robot('rivetron', 96);
   b.fight('sixth-fence', 108).lift(2);
 
   // ------------------------------------------------ 8: girder to girder

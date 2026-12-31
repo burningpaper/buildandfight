@@ -37,6 +37,12 @@ const ATTACKS: Record<RobotAttack, SoundName | null> = {
   squash: 'stomp',
   ram: 'crash',
   bump: 'crash',
+  clatter: 'chomp',
+  rivets: null,
+  zap: 'blast',
+  beam: 'warning',
+  slam: 'stomp',
+  erupt: 'crash',
 };
 
 /** The bigger the robot, the bigger the bang. */
@@ -47,6 +53,11 @@ const BANGS: Record<RobotKind, Pick<Cue, 'sound' | 'pitch'>> = {
   rumbleball: { sound: 'robotBoom', pitch: 1.2 },
   blockhead: { sound: 'robotBoom', pitch: 1 },
   snapjaw: { sound: 'robotBoom', pitch: 0.8 },
+  chatterbox: { sound: 'robotPop', pitch: 0.95 },
+  rivetron: { sound: 'robotBoom', pitch: 1.15 },
+  stormpuff: { sound: 'robotPop', pitch: 0.8 },
+  saucerer: { sound: 'robotBoom', pitch: 1.05 },
+  moltworm: { sound: 'robotBoom', pitch: 0.9 },
 };
 
 /** The sounds for one step's events. `robotAt` finds a robot by id; `boss` is whose arena this is. */

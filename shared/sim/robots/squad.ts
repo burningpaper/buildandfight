@@ -43,7 +43,12 @@ import { Magnets } from './magnet.ts';
 import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './medium.ts';
 import { Packs, isLiving } from './packs.ts';
 import { buzzbolt, zipbug } from './small.ts';
+import { chatterbox } from './chatterbox.ts';
+import { isUnderground, moltworm } from './moltworm.ts';
+import { rivetron } from './rivetron.ts';
+import { dropCar, liftCar, saucerer } from './saucerer.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
+import { STORMPUFF, stormpuff } from './stormpuff.ts';
 import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
 import {
   type Claim,
@@ -61,7 +66,10 @@ import {
 /** After its launch, a rocket climbs for about this long before it turns on the car. */
 const ROCKET_CLIMB_SECONDS = 0.3;
 
-const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball, blockhead, snapjaw };
+const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball, blockhead, snapjaw, chatterbox, rivetron, stormpuff, saucerer, moltworm };
+
+/** These take double damage while their red light shows. */
+const WEAK_WHEN_OPEN: readonly RobotKind[] = ['chatterbox', 'rivetron', 'saucerer', 'moltworm'];
 
 /** A robot's fields but for what the level says about it: what one device tells another. */
 type RobotCopy = Omit<Robot, 'kind' | 'homeX' | 'homeY'>;
@@ -151,7 +159,8 @@ export class RobotSquad {
    * yet, so a Blockhead's open moment isn't all spent on its rockets.
    */
   targets(car?: { x: number; y: number }): Target[] {
-    const robots = this.living().map((r) => ({
+    // Nobody can aim at what's under the ground.
+    const robots = this.living().filter((r) => !isUnderground(r)).map((r) => ({
       id: r.id,
       x: r.x,
       y: r.y + r.lift + ROBOTS[r.kind].centreHeight,
@@ -169,7 +178,7 @@ export class RobotSquad {
     return [...rockets, ...robots];
   }
 
-  /** True while a robot (Snapjaw) is holding this player's car, so it can't drive. */
+  /** True while a robot (Snapjaw, or a Saucerer's beam) is holding this player's car, so it can't drive. */
   holding(player: string): boolean {
     return this.robots.some((r) => r.holding && r.target === player);
   }
@@ -267,6 +276,7 @@ export class RobotSquad {
       hunting: this.hunting,
       mayAttack: () => this.takeTurn('attack', FIGHTING.secondsBetweenAttacks * this.strength.pause),
       mayBite: () => this.mayBite(),
+      isHeld: (player) => this.holding(player),
       world: this.world,
       preys,
       hangTime: 1 / Math.sqrt(this.gravityShare),
@@ -291,7 +301,11 @@ export class RobotSquad {
     const here = preys.filter((p) => this.sharesFloor(robot, p));
     const prey = chooseTarget(robot, this.withinReach(robot, here.length > 0 ? here : preys), this.giveUpM);
     // The player in its claws has left the level: open them.
-    if (robot.holding && prey.id !== robot.target) letGo(robot, { prey: { ...prey, alive: () => false }, events: this.events });
+    if (robot.holding && prey.id !== robot.target) {
+      const context = { prey: { ...prey, alive: () => false }, events: this.events };
+      if (robot.kind === 'saucerer') dropCar(robot, context);
+      else letGo(robot, context);
+    }
     robot.target = prey.id;
     if (robot.state === 'asleep') {
       if (notices(robot, prey) && this.sharesFloor(robot, prey)) this.wake(robot);
@@ -468,7 +482,8 @@ export class RobotSquad {
         robot.lift += (goal.lift - robot.lift) * blend;
       }
       const held = robot.holding ? preys.find((p) => p.id === robot.target && !p.remote && p.alive()) : undefined;
-      if (held) shakeCar(robot, held);
+      if (held && robot.kind === 'saucerer') liftCar(robot, held, this.world);
+      else if (held) shakeCar(robot, held);
     }
     moveRockets(this.rockets, dt, this.world, preys, this.events);
     moveBullets(this.bullets, dt, this.world, preys);
@@ -482,6 +497,9 @@ export class RobotSquad {
     if (robot.kind === 'boingo' && robot.lift > 0.05) return 0;
     if (robot.kind === 'rumbleball' && robot.state === 'busy' && !robot.leaping) return 0;
     if (robot.kind === 'rumbleball' && robot.state === 'stunned') return damage * 2;
+    if (isUnderground(robot)) return 0;
+    if (robot.kind === 'stormpuff') return damage * (robot.open > 0 ? STORMPUFF.bareTimes : STORMPUFF.cloudShare);
+    if (WEAK_WHEN_OPEN.includes(robot.kind) && robot.open > 0) return damage * 2;
     return damage;
   }
 

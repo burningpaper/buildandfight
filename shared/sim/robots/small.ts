@@ -8,12 +8,12 @@
  *   a burst of four quick shots down at it. A hop into it, or a shell,
  *   finishes it. It climbs after a helicopter, and fires down on that too.
  */
-import { groundBelow } from '../physicsWorld.ts';
 import { ANTI_AIR, BUZZBOLT, LEAP, ROBOTS, ZIPBUG } from './kinds.ts';
 import { FIGHTING } from './fighting.ts';
 import { leadTarget, makeBullet } from './bullets.ts';
 import { canLeapAt, crouch, crouching, flying } from './leap.ts';
 import { rollAlong } from './ground.ts';
+import { climbAfter, flyTowards } from './hover.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, rollsOver, type BrainContext, type Robot } from './types.ts';
 
 /** A Zipbug's leap at someone overhead. */
@@ -70,12 +70,8 @@ export function buzzbolt(robot: Robot, ctx: BrainContext): void {
   // Hover a little ahead of the car, wherever it goes.
   const want = prey.x + BUZZBOLT.ahead;
   const speed = ctx.hunting ? FIGHTING.buzzboltSpeed : prey.flying ? ANTI_AIR.buzzboltSpeed : BUZZBOLT.speed;
-  robot.x += Math.max(-speed * dt, Math.min(speed * dt, want - robot.x));
-  const ground = groundUnder(ctx, robot);
-  // Up high, when the ground steps away (a gap, a cliff), it doesn't jump with it.
-  if (prey.flying) robot.lift = Math.max(0, robot.lift + robot.y - ground);
-  robot.y = ground;
-  climbAfter(robot, ctx);
+  flyTowards(robot, want, speed, ctx);
+  climbAfter(robot, ctx, ANTI_AIR.buzzboltAbove);
 
   // Bumping into it, say with a hop, knocks half its health off: two good
   // hops bring it down.
@@ -123,32 +119,6 @@ function burst(robot: Robot, ctx: BrainContext, centreY: number): void {
   if (robot.shots < BUZZBOLT.shots) return;
   robot.state = 'awake';
   robot.timer = 0;
-}
-
-/** Climbs to hover over a helicopter; over a car, comes back down to its usual height. */
-function climbAfter(robot: Robot, { prey, dt }: BrainContext): void {
-  const want = prey.flying ? Math.max(0, prey.y + ANTI_AIR.buzzboltAbove - robot.y - ROBOTS.buzzbolt.centreHeight) : 0;
-  const step = ANTI_AIR.buzzboltClimb * dt;
-  robot.lift += Math.max(-step, Math.min(step, want - robot.lift));
-}
-
-/** This close to its prey, side to side, it flies over the same ground, metres. */
-const BESIDE_M = 3;
-/** How far down it looks from its prey's height: helicopters fly high. */
-const LOOK_DOWN_M = 20;
-
-/**
- * Flying robots keep track of the ground below, for their height and the
- * bolt's landing spot. Beside its prey that's whatever the prey is over: a
- * Buzzbolt that follows somebody up a ledge has to come up with them, or it
- * would fly on inside the rock, where nobody could hit it.
- */
-function groundUnder(ctx: BrainContext, robot: Robot): number {
-  const { prey, world } = ctx;
-  const beside = Math.abs(prey.x - robot.x) < BESIDE_M;
-  const shared = beside ? groundBelow(world, robot.x, prey.y + 0.5, LOOK_DOWN_M) : null;
-  // Look down from where it flies, so a roof above it never counts.
-  return shared ?? groundBelow(world, robot.x, robot.y + ROBOTS.buzzbolt.centreHeight, 8) ?? robot.y;
 }
 
 /** A steady number in 0..1 from an id. */

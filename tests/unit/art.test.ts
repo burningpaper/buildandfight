@@ -59,7 +59,7 @@ describe('art files', () => {
   });
 });
 
-/** Every piece the robot rigs (client/src/render/robotRig.ts) build robots from. */
+/** Every piece the robot rigs (client/src/render/robotRig.ts and laterRobots/) build robots from. */
 const ROBOT_PIECES = [
   'zipbug',
   'zipbug-wheel',
@@ -77,6 +77,30 @@ const ROBOT_PIECES = [
   'snapjaw-back',
   'snapjaw-claw',
   'snapjaw-tail',
+  'chatterbox',
+  'chatterbox-key',
+  'chatterbox-light',
+  'chatterbox-lower',
+  'chatterbox-shoe',
+  'rivetron',
+  'rivetron-barrel',
+  'rivetron-drum',
+  'rivetron-foot',
+  'rivetron-joint',
+  'rivetron-strut',
+  'stormpuff',
+  'stormpuff-bolt',
+  'stormpuff-puff',
+  'stormpuff-glow',
+  'stormpuff-arc',
+  'saucerer',
+  'saucerer-beam',
+  'saucerer-lamp',
+  'moltworm',
+  'moltworm-cracks',
+  'moltworm-jaw',
+  'moltworm-mound',
+  'moltworm-segment',
 ];
 
 describe('robot art', () => {
