@@ -63,10 +63,36 @@ export const ANTI_AIR = {
   highM: 3,
   /** ...Buzzbolts fire at it more often: seconds from one burst's glow to the next. */
   buzzboltHighInterval: 1.2,
-  /** A Boingo leaps at most this high at a helicopter: only low flyers are in reach. */
-  boingoHeight: 5,
+  /** A Boingo leaps at most this high at a helicopter: higher than any can fly. */
+  boingoHeight: 16,
   /** Rockets turn this much faster after a helicopter, radians a second: it can't hop out of the way. */
   rocketTurnRate: 4,
+};
+/**
+ * How a Zipbug or a Rumbleball leaps at whatever is overhead (Stage 119).
+ * Moving off during the warning dodges it; hanging still doesn't.
+ */
+export const LEAP = {
+  /** This close, side to side, it crouches. */
+  trigger: 3.5,
+  warning: 0.8,
+  /** From this far above its feet you're over its head: too high to bite or ram. */
+  fromM: 1.4,
+  /** Higher than anything can fly. */
+  reachM: 16,
+  /** It never leaps lower than this. */
+  lowestM: 1.5,
+  /** Up and down again, seconds. */
+  zipbugSeconds: 0.9,
+  rumbleballSeconds: 1.1,
+  /** A Zipbug gets its breath back for this long after one. */
+  zipbugRest: 1.2,
+  /** A car (not a helicopter) counts as in the air with this much room under its wheels, metres. */
+  carClearM: 2.5,
+  /** It lands on ground no further up or down than this, or goes back where it came from. */
+  landUpDown: 1.5,
+  /** A Rumbleball that missed is dizzy this long, taking double damage. */
+  dizzySeconds: 2.5,
 };
 /**
  * Once awake, a robot chases until the car is this far away, ahead or
@@ -153,6 +179,8 @@ export const RUMBLEBALL = {
   speed: 10,
   range: 14,
   damage: 26,
+  /** With its car up or down a slope from it, it rolls on until it's this close, metres. */
+  comesWithin: 3,
   /** Further away than `trigger`, it rolls after the car this fast. */
   followSpeed: 4,
   /** Gentle enough that a ram on the exit ramp doesn't wedge the car in the pit. */

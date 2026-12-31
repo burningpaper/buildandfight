@@ -47,17 +47,19 @@ const WAIT_SECONDS = 6;
  * Pilots never look out for each other. On stones that crumble, two of them a
  * few seconds apart drop each other in the lava for ever, where children
  * would let one go first. These take turns, once they've fallen a few times.
+ * They also wait a little longer each time: a pilot who never looks can fall
+ * into step with the trains, and step off in front of the same one for ever.
  */
 export function takingTurns(pilots: readonly Pilot[]): Pilot[] {
   return pilots.map(({ build, play }, turn) => {
-    let [furthest, comebacks, falls, waiting] = [-Infinity, 0, 0, 0];
+    let [furthest, comebacks, falls, waiting, waits] = [-Infinity, 0, 0, 0, 0];
     return {
       build,
       play: (run) => {
         const { x } = run.car.pose();
         const { respawns } = run.asSeen();
         if (x > furthest + 1) [furthest, falls] = [x, 0];
-        if (respawns > comebacks && ++falls >= FALLS_BEFORE_WAITING) [falls, waiting] = [0, turn * WAIT_SECONDS];
+        if (respawns > comebacks && ++falls >= FALLS_BEFORE_WAITING) [falls, waiting] = [0, turn * WAIT_SECONDS + ++waits];
         comebacks = respawns;
         waiting -= STEP;
         return waiting > 0 ? NO_CONTROLS : play(run);

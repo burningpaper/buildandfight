@@ -5,6 +5,7 @@
  *   squashes. It can't be hurt in the air; after an attack it's dizzy, eyes
  *   glowing red. It leaps higher at a low helicopter, and swats it mid-leap.
  * - Rumbleball: rolls after the car, spins up, then rams, again and again.
+ *   It leaps at anyone hovering over it, and can be shot on the way up.
  *   Shells bounce off while it charges. If it misses and crashes into a
  *   wall, the crash costs it half its health and leaves it stunned,
  *   taking double damage.
@@ -12,12 +13,16 @@
  *   the front. Every few seconds it lowers its shield, its launcher glows,
  *   and it fires two homing rockets; the shield stays down a moment after.
  */
-import { ANTI_AIR, BLOCKHEAD, BOINGO, ROBOTS, RUMBLEBALL } from './kinds.ts';
+import { ANTI_AIR, BLOCKHEAD, BOINGO, LEAP, ROBOTS, RUMBLEBALL } from './kinds.ts';
 import { FIGHTING } from './fighting.ts';
 import { groundBelow } from '../physicsWorld.ts';
 import { faceToward, rollAlong } from './ground.ts';
+import { canLeapAt, crouch, crouching, flying } from './leap.ts';
 import { launchRocket } from './rockets.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Prey, type Robot } from './types.ts';
+
+/** A Rumbleball's leap at someone overhead. */
+const BALL_LEAP = { damage: RUMBLEBALL.damage, seconds: LEAP.rumbleballSeconds, attack: 'ram' } as const;
 
 /** Higher than any hill a leap can end on, metres. */
 const SKY_M = 40;
@@ -140,6 +145,7 @@ export function rumbleball(robot: Robot, ctx: BrainContext): void {
     if (robot.open === 0) robot.state = 'awake';
     return;
   }
+  if (robot.leaping) return ballLeap(robot, ctx);
   if (robot.state === 'busy') return charge(robot, ctx);
   if (robot.state === 'warning') {
     robot.timer += dt;
@@ -151,9 +157,15 @@ export function rumbleball(robot: Robot, ctx: BrainContext): void {
     return;
   }
   if (robot.state !== 'awake' || !prey.alive()) return;
-  const close = Math.abs(prey.x - robot.x) < RUMBLEBALL.trigger;
+  if (canLeapAt(robot, ctx)) {
+    if (robot.cooldown === 0 && ctx.mayAttack()) crouch(robot, ctx, 'ram');
+    return;
+  }
+  // Someone overhead has to be nearly on top of it, so it rolls right under them.
+  const overhead = prey.flying && prey.y - CAR_RIDE_HEIGHT - robot.y > LEAP.fromM;
+  const close = Math.abs(prey.x - robot.x) < (overhead ? LEAP.trigger - 1 : RUMBLEBALL.trigger);
   const level = Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 2.5;
-  if (close && level && robot.cooldown === 0) {
+  if (close && level && !overhead && robot.cooldown === 0) {
     if (!ctx.mayAttack()) return;
     robot.state = 'warning';
     robot.timer = 0;
@@ -161,7 +173,9 @@ export function rumbleball(robot: Robot, ctx: BrainContext): void {
     ctx.events.push({ type: 'robotWarning', id: robot.id, attack: 'ram' });
     return;
   }
-  if (!close) {
+  // Up or down a slope there's no ram to be had, so it comes closer: standing there is no way to be left alone.
+  const outOfLine = !level && !overhead && Math.abs(prey.x - robot.x) > RUMBLEBALL.comesWithin;
+  if (!close || outOfLine) {
     faceToward(robot, prey.x);
     rollAlong(ctx.world, robot, robot.facing * (ctx.hunting ? FIGHTING.rumbleballFollowSpeed : RUMBLEBALL.followSpeed) * dt, RUMBLEBALL.maxStepUp, RUMBLEBALL.maxDrop);
   }
@@ -212,6 +226,17 @@ function charge(robot: Robot, ctx: BrainContext): void {
     return;
   }
   if (Math.abs(robot.x - robot.fromX) >= RUMBLEBALL.range) stopRolling(robot, RUMBLEBALL.rest);
+}
+
+/** A leap that hits nobody leaves it dizzy: the moment to shoot it. */
+function ballLeap(robot: Robot, ctx: BrainContext): void {
+  if (robot.state === 'warning') return crouching(robot, ctx, BALL_LEAP);
+  if (!flying(robot, ctx, BALL_LEAP)) return;
+  if (robot.leapHit) return stopRolling(robot, RUMBLEBALL.rest);
+  robot.state = 'stunned';
+  robot.open = LEAP.dizzySeconds;
+  robot.cooldown = LEAP.dizzySeconds + RUMBLEBALL.rest;
+  ctx.events.push({ type: 'robotStunned', id: robot.id });
 }
 
 function stopRolling(robot: Robot, rest: number): void {

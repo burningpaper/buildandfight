@@ -3,17 +3,21 @@
  *
  * - Zipbug: zooms at the car in a swarm. A car driving at it squashes it; a
  *   slow or stopped car gets bitten. A monster wheel rolls over it at any
- *   speed, and isn't bitten.
+ *   speed, and isn't bitten. It leaps at anyone hovering over it.
  * - Buzzbolt: follows the car, hovering just ahead of it, glows, then fires
  *   a burst of four quick shots down at it. A hop into it, or a shell,
  *   finishes it. It climbs after a helicopter, and fires down on that too.
  */
 import { groundBelow } from '../physicsWorld.ts';
-import { ANTI_AIR, BUZZBOLT, ROBOTS, ZIPBUG } from './kinds.ts';
+import { ANTI_AIR, BUZZBOLT, LEAP, ROBOTS, ZIPBUG } from './kinds.ts';
 import { FIGHTING } from './fighting.ts';
 import { leadTarget, makeBullet } from './bullets.ts';
+import { canLeapAt, crouch, crouching, flying } from './leap.ts';
 import { rollAlong } from './ground.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, rollsOver, type BrainContext, type Robot } from './types.ts';
+
+/** A Zipbug's leap at someone overhead. */
+const BUG_LEAP = { damage: ZIPBUG.bite, seconds: LEAP.zipbugSeconds, attack: 'bite' } as const;
 
 export function zipbug(robot: Robot, ctx: BrainContext): void {
   const { prey, dt, world } = ctx;
@@ -24,6 +28,8 @@ export function zipbug(robot: Robot, ctx: BrainContext): void {
     return;
   }
   if (robot.state === 'asleep') return;
+  if (robot.leaping) return bugLeap(robot, ctx);
+  if (robot.cooldown === 0 && canLeapAt(robot, ctx) && ctx.mayBite()) return crouch(robot, ctx, 'bite');
 
   const gap = Math.abs(prey.x - robot.x) - CAR_HALF_LENGTH - ROBOTS.zipbug.radius;
   const level = Math.abs(prey.y - CAR_RIDE_HEIGHT - robot.y) < 1;
@@ -48,6 +54,13 @@ export function zipbug(robot: Robot, ctx: BrainContext): void {
   robot.cooldown = ZIPBUG.cooldown;
   robot.recoil = ZIPBUG.recoilSeconds;
   ctx.events.push({ type: 'robotAttacked', id: robot.id, attack: 'bite', x: robot.x, y: robot.y + 0.3 });
+}
+
+function bugLeap(robot: Robot, ctx: BrainContext): void {
+  if (robot.state === 'warning') return crouching(robot, ctx, BUG_LEAP);
+  if (!flying(robot, ctx, BUG_LEAP)) return;
+  robot.state = 'awake';
+  robot.cooldown = LEAP.zipbugRest;
 }
 
 export function buzzbolt(robot: Robot, ctx: BrainContext): void {
@@ -119,10 +132,23 @@ function climbAfter(robot: Robot, { prey, dt }: BrainContext): void {
   robot.lift += Math.max(-step, Math.min(step, want - robot.lift));
 }
 
-/** Flying robots keep track of the ground below, for their height and the bolt's landing spot. */
+/** This close to its prey, side to side, it flies over the same ground, metres. */
+const BESIDE_M = 3;
+/** How far down it looks from its prey's height: helicopters fly high. */
+const LOOK_DOWN_M = 20;
+
+/**
+ * Flying robots keep track of the ground below, for their height and the
+ * bolt's landing spot. Beside its prey that's whatever the prey is over: a
+ * Buzzbolt that follows somebody up a ledge has to come up with them, or it
+ * would fly on inside the rock, where nobody could hit it.
+ */
 function groundUnder(ctx: BrainContext, robot: Robot): number {
+  const { prey, world } = ctx;
+  const beside = Math.abs(prey.x - robot.x) < BESIDE_M;
+  const shared = beside ? groundBelow(world, robot.x, prey.y + 0.5, LOOK_DOWN_M) : null;
   // Look down from where it flies, so a roof above it never counts.
-  return groundBelow(ctx.world, robot.x, robot.y + ROBOTS.buzzbolt.centreHeight, 8) ?? robot.y;
+  return shared ?? groundBelow(world, robot.x, robot.y + ROBOTS.buzzbolt.centreHeight, 8) ?? robot.y;
 }
 
 /** A steady number in 0..1 from an id. */

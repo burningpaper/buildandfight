@@ -178,7 +178,7 @@ export interface LevelLava {
 /** A fight that holds the road: an energy fence at (x, y) that opens once every one of `robots` is beaten. */
 export interface LevelFight extends LevelMarker {
   robots: string[];
-  /** The pack chases no further back than this: the flag before the fight. Beyond it lie cliffs and arches to get lost on. */
+  /** The flag before the fight. It doesn't stop the pack, which chases on back as far as the road goes (robots/road.ts). */
   back: number;
 }
 

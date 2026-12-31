@@ -241,7 +241,7 @@ export class ExploreRun {
     this.sea = new Sea(data.sea);
     this.wreckingBalls = new WreckingBalls(data.wreckingBalls);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
-    this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower);
+    this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower, data.lava);
     this.fences = new Fences(this.world, this.robots.robots, data.fights, data.tower);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn(), bossLeft) : null;
     this.hazards = new Hazards(this.world, data.hazards);

@@ -36,6 +36,7 @@ const robot = (id: string, changes: Partial<RobotCopy> = {}): RobotCopy => ({
   leapHeight: 0,
   leapHit: false,
   hopping: false,
+  leaping: false,
   holding: false,
   wiggles: 0,
   lastSteer: 0,

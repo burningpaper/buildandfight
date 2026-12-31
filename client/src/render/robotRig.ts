@@ -146,14 +146,27 @@ function wheels(textures: TextureSet, name: string, xs: number[], pivotX: number
   });
 }
 
+/** Crouches before a leap, and stretches on the way up. `feet` is the art y that stays on the ground. */
+function crouchPose(feet: number): (root: Container, robot: Robot, frame: RigFrame) => void {
+  let tall = 1;
+  return (root, robot, { dt, clock, calm }) => {
+    const target = !robot.leaping ? 1 : robot.state === 'warning' ? 0.68 + (calm ? 0 : 0.03 * Math.sin(clock * 40)) : 1.18;
+    tall = ease(tall, target, dt, 16);
+    root.scale.y = tall;
+    root.y = (1 - tall) * feet;
+  };
+}
+
 function zipbug(root: Container, t: TextureSet): Moving {
   const shell = piece(t, 'zipbug');
   const rolling = wheels(t, 'zipbug-wheel', [48, 94, 140], 48, 98);
   root.addChild(shell, ...rolling);
   const radius = 18 / SPECS.zipbug.unitsPerMetre;
+  const pose = crouchPose(SPECS.zipbug.originY);
   return {
     face: root,
-    animate(_robot, frame, roll) {
+    animate(robot, frame, roll) {
+      pose(root, robot, frame);
       for (const wheel of rolling) wheel.rotation += roll / radius;
       // A scurrying bounce while it moves.
       const moving = Math.abs(roll) > 0.002;
@@ -204,9 +217,12 @@ function boingo(root: Container, t: TextureSet): Moving {
 function rumbleball(root: Container, t: TextureSet): Moving {
   const spikes = piece(t, 'rumbleball-spikes', 115, 115);
   root.addChild(spikes, piece(t, 'rumbleball'));
+  // The bottom of the ball: its middle and its 90-unit radius.
+  const pose = crouchPose(SPECS.rumbleball.originY + 90);
   return {
     face: root,
     animate(robot, frame, roll) {
+      pose(root, robot, frame);
       spikes.rotation += roll / ROBOTS.rumbleball.radius;
       // Revving up: the spikes spin the way it's about to go, and it shudders.
       if (robot.state === 'warning') {

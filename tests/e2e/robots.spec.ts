@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const STATES = ['Asleep', 'Awake', 'Warning', 'Weak spot', 'Stunned', 'Attacking', 'Hit', 'Destroyed', 'Turn round'];
+const STATES = ['Asleep', 'Awake', 'Warning', 'Weak spot', 'Stunned', 'Attacking', 'Leaping', 'Hit', 'Destroyed', 'Turn round'];
 
 for (const [name, viewport] of [
   ['iPad', { width: 1194, height: 834 }],

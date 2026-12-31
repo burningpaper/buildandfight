@@ -7,9 +7,9 @@
  * run crosses overhead, dropping marbles as big as a car (sim/marbles.ts).
  *
  * As in Green Hills, fights hold the road: seven energy fences, each with a
- * pack, and open floor, toys and marbles between them. A pack never comes
- * back past the flag before it, and no fight has a cliff inside it, so no
- * robot can be left where nobody can get at it.
+ * pack, and open floor, toys and marbles between them. A pack chases you back
+ * past its flag, but only as far as the floor goes on (sim/robots/road.ts),
+ * so no robot can be left where nobody can get at it.
  *
  * The road, left to right:
  *

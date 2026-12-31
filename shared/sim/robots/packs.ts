@@ -6,9 +6,11 @@
  * start. Looking it up for fifty robots every step was a large part of the
  * whole simulation.
  */
+import type { World } from 'planck';
 import { sameStorey, type LevelTower } from '../../level/tower.ts';
-import type { LevelFight } from '../../level/types.ts';
+import type { LevelFight, LevelLava } from '../../level/types.ts';
 import { FIGHTING } from './fighting.ts';
+import { Road } from './road.ts';
 import type { Prey, Robot } from './types.ts';
 
 interface Pack {
@@ -31,11 +33,15 @@ export class Packs {
   private readonly fightOf = new Map<Robot, LevelFight>();
   /** How often each fight has been lost, by its fence. */
   private readonly timesLost = new Map<string, number>();
+  /** The road each pack that has woken may chase along, by its fence. */
+  private readonly roads = new Map<string, Road>();
 
   constructor(
     fights: readonly LevelFight[],
     robots: readonly Robot[],
+    private readonly world: World,
     private readonly tower?: LevelTower,
+    private readonly lava?: readonly LevelLava[],
   ) {
     this.packs = fights.map((fight) => ({ fight, robots: packFor(fight, robots) }));
     for (const { fight, robots: pack } of this.packs) for (const robot of pack) this.fightOf.set(robot, fight);
@@ -60,14 +66,37 @@ export class Packs {
     return preys.some((p) => p.alive() && p.x < x && x - p.x < FIGHTING.wakeAtFence && sameStorey(this.tower, p.y, y));
   }
 
-  /** How far a robot may go: to the shut fences either side of it, and a pack no further back than its flag. */
+  /** The road this robot's pack chases along, worked out when the pack first wakes. Null for a robot without a pack. */
+  roadFor(robot: Robot): Road | null {
+    const fight = this.fightOf.get(robot);
+    if (!fight) return null;
+    let road = this.roads.get(fight.id);
+    if (!road) this.roads.set(fight.id, (road = new Road(this.world, fight, this.lava)));
+    return road;
+  }
+
+  /**
+   * How far a robot may go: to the shut fences either side of it, and, on the
+   * ground, no further back than the pack's road. Its flag doesn't stop it.
+   */
   roomFor(robot: Robot, shut: readonly number[]): { left: number; right: number } {
     const fight = this.fightOf.get(robot);
     return {
-      left: fight?.back ?? shut.filter((x) => x < robot.homeX).at(-1) ?? -Infinity,
+      left: fight ? this.furthestBack(robot, fight) : (shut.filter((x) => x < robot.homeX).at(-1) ?? -Infinity),
       // Its own fence is shut while it stands. In a tower, others may be nearer, on other floors.
       right: fight?.x ?? shut.find((x) => x > robot.homeX) ?? Infinity,
     };
+  }
+
+  private furthestBack(robot: Robot, fight: LevelFight): number {
+    // Asleep it isn't going anywhere, so there's no road to work out yet.
+    if (robot.state === 'asleep') return Math.min(fight.back, robot.homeX);
+    const earlier = this.packs.filter((pack) => pack.fight.x < fight.x && sameStorey(this.tower, pack.fight.y, fight.y) && pack.robots.some(isLiving));
+    const fence = Math.max(-Infinity, ...earlier.map((pack) => pack.fight.x));
+    // It flies: a cliff is nothing to it.
+    if (robot.kind === 'buzzbolt') return fence;
+    const road = this.roadFor(robot)!;
+    return Math.max(fence, Math.min(robot.homeX - 1, robot.kind === 'boingo' ? road.hopLeft : road.left));
   }
 
   /** The packs that are in a fight, or have been hurt in one. */

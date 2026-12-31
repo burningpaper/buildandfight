@@ -61,6 +61,7 @@ const robot = (id: string, health: number): RobotCopy => ({
   leapHeight: 0,
   leapHit: false,
   hopping: false,
+  leaping: false,
   holding: false,
   wiggles: 0,
   lastSteer: 0,

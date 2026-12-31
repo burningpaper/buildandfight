@@ -54,8 +54,8 @@ function grow(b: LevelBuilder, sea: SeaThings, keepClear: readonly number[], end
 
 /**
  * Every fight starts at the foot of a ledge this high, with its flag this
- * close to it. Robots never go back past the flag, so without the ledge you
- * could stand off behind it and shoot the whole pack in safety.
+ * close to it. Robots can't climb the ledge. They chase you back to the foot
+ * of it, and hide from anyone shooting down from the top (sim/robots/hiding.ts).
  */
 const DROP_M = 2.6;
 const FLAG_FROM_LEDGE_M = 4;

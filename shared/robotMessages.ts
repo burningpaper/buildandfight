@@ -89,7 +89,7 @@ const COPY_NUMBERS = [
   'x', 'y', 'lift', 'health', 'maxHealth', 'timer', 'cooldown', 'recoil', 'open', 'touchRearm',
   'fromX', 'toX', 'shots', 'leapHeight', 'wiggles', 'heldDamage', 'gripped',
 ] as const satisfies readonly (keyof RobotCopy)[];
-const COPY_BOOLEANS = ['leapHit', 'hopping', 'holding'] as const satisfies readonly (keyof RobotCopy)[];
+const COPY_BOOLEANS = ['leapHit', 'hopping', 'leaping', 'holding'] as const satisfies readonly (keyof RobotCopy)[];
 
 function isRobotCopy(v: unknown): boolean {
   if (!isObject(v) || !isId(v.id) || !numbers(v, COPY_NUMBERS) || !booleans(v, COPY_BOOLEANS)) return false;

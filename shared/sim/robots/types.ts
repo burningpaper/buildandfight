@@ -108,9 +108,11 @@ export interface Robot {
   toX: number;
   /** Buzzbolt: shots fired so far in this burst. Blockhead: rockets in this salvo. */
   shots: number;
-  /** Boingo: how high this leap goes, and whether it has already hit something on the way. */
+  /** How high this leap goes, and whether it has already hit something on the way. */
   leapHeight: number;
   leapHit: boolean;
+  /** Zipbug and Rumbleball: this attack is a leap at someone overhead (leap.ts). */
+  leaping: boolean;
   /** Boingo: this leap is a hop to catch up, not an attack. */
   hopping: boolean;
   /** Snapjaw: holding a car, and how hard it's being fought. */

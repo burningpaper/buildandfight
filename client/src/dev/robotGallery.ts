@@ -11,11 +11,11 @@
 import type { Application } from 'pixi.js';
 import { Container, Graphics } from 'pixi.js';
 import type { Robot, RobotKind } from '../../../shared/sim/robots/index.ts';
-import { ROBOTS } from '../../../shared/sim/robots/index.ts';
+import { LEAP, ROBOTS } from '../../../shared/sim/robots/index.ts';
 import { RobotView } from '../render/robotView.ts';
 import { robotTextures } from '../render/textures.ts';
 
-export const GALLERY_STATES = ['Asleep', 'Awake', 'Warning', 'Weak spot', 'Stunned', 'Attacking', 'Hit', 'Destroyed'] as const;
+export const GALLERY_STATES = ['Asleep', 'Awake', 'Warning', 'Weak spot', 'Stunned', 'Attacking', 'Leaping', 'Hit', 'Destroyed'] as const;
 type GalleryState = (typeof GALLERY_STATES)[number];
 
 /** Where each robot stands, in metres, with room for the widest. */
@@ -53,6 +53,7 @@ function standing(kind: RobotKind, x: number): Robot {
     toX: x,
     shots: 0,
     hopping: false,
+    leaping: false,
     holding: false,
     wiggles: 0,
     lastSteer: 0,
@@ -156,6 +157,9 @@ export class RobotGallery {
       case 'Attacking':
         this.attack(robot);
         break;
+      case 'Leaping':
+        this.leap(robot);
+        break;
       case 'Hit':
         robot.health = ROBOTS[kind].health * 0.6;
         if (this.beat > 0.6) {
@@ -171,6 +175,16 @@ export class RobotGallery {
         if (this.beat > 1.8) this.show('Destroyed');
         break;
     }
+  }
+
+  /** Crouch, then up and down again, as at a helicopter. Only those that leap do. */
+  private leap(robot: Robot): void {
+    if (robot.kind !== 'zipbug' && robot.kind !== 'rumbleball') return;
+    const loop = robot.timer % 2.4;
+    robot.leaping = loop < 1.8;
+    robot.state = loop < LEAP.warning ? 'warning' : robot.leaping ? 'busy' : 'awake';
+    const t = robot.state === 'busy' ? loop - LEAP.warning : 0;
+    robot.lift = 4 * 2.5 * t * (1 - t);
   }
 
   private attack(robot: Robot): void {

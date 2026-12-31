@@ -18,13 +18,13 @@ export const FIGHTING = {
    * doesn't wait. Nor does a Blockhead, because its shield only drops when it
    * attacks, but the others wait for it.
    */
-  secondsBetweenAttacks: 4.2,
+  secondsBetweenAttacks: 4.35,
   /** Bites, bumps and spikes take turns with each other, too. */
   secondsBetweenBites: 2,
   /** Whoever is left of a pack is back to full health after a wreck. Beaten robots stay beaten. */
   survivorsHeal: true,
   /** ...but only this many times at one fence. After that the damage stays, so nobody is held there for ever. */
-  healsPerFight: 4,
+  healsPerFight: 2,
   /** The whole pack wakes when a car comes this close to its fence, if it hasn't already, metres. */
   wakeAtFence: 12,
 
@@ -43,4 +43,11 @@ export const FIGHTING = {
   blockheadPeekSeconds: 2.5,
   /** ...and it has this much of its usual health, for the same reason. */
   blockheadHealthTimes: 0.65,
+
+  /** A robot backs off from a player who is off its road for this long, seconds: longer than it takes to notice, shorter than it takes to win. */
+  hideAfterSeconds: 0.3,
+  /** Hiding is being this far from everybody: past the reach of every gun, and of the stray shells that fly on past what they were aimed at, metres. */
+  hideM: 38,
+  /** A Blockhead backs off faster than it comes on, m/s. Its rockets still reach. */
+  blockheadHideSpeed: 6,
 };

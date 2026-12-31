@@ -259,6 +259,27 @@ Status: Complete
 
 ---
 
+# Milestone 28: No safe places (approved 2026-12-31)
+
+Two safe places the kids have found: hovering over Rumbleballs and Zipbugs, which can't reach up, and standing behind a flag, which a pack never goes past (`Packs.roomFor`).
+
+## Stage 119: Rumbleballs and Zipbugs jump
+Goal: Both leap at a vehicle in the air above them, helicopter or flying car, each with a warning first. Boingo's leap reaches as high as you can fly too.
+Success Criteria: Hovering still over either one gets you hit, at any height you can fly. Moving away during the warning dodges it. They can be shot in the air, and a Rumbleball that misses is dizzy for a moment. They still take turns to attack. A car on the ground meets nothing new.
+Status: Complete
+
+## Stage 120: Flags don't stop robots
+Goal: A pack chases you back past its flag, as far as the ground lets it. If you shoot from somewhere it can't reach, it backs off out of range.
+Success Criteria: No spot behind a flag, in any long level, lets you beat a pack unhurt. Coming back at a flag is still safe: the pack goes home first. No robot is left somewhere nobody can reach, which would keep its fence shut for ever.
+Status: Complete
+
+## Stage 121: All together
+Goal: Set how hard it is with the kids' own vehicles, and check it with two and three players.
+Success Criteria: Every fence can still be won by those vehicles. All unit and browser tests pass. A release note says what's new.
+Status: Complete
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Three household profiles, Player 1 (orange), Player 2 (blue) and, since Stage 98, Player 3 (green), pickable from any device. A room refuses the same profile twice.

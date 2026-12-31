@@ -4,6 +4,26 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2026-12-31 — Stages 119 to 121: No safe places
+
+The kids had found two. Park a helicopter over a Rumbleball, and it sat there fuming while you emptied your cannons into it. Or stand just behind a flag, where no robot would come.
+
+**Overhead.** Zipbugs and Rumbleballs now crouch, glow, and leap (`robots/leap.ts`). They aim at where you are when the crouch ends, not where you'll be, and that's the whole game: hang still and you're hit, fly on and you're not. A Rumbleball that misses lands dizzy. A leap with nowhere to land drops back where it started. A Boingo's leap used to stop at 5 m; now nobody can fly over it.
+
+**Behind the flag.** That was our own rule, from the day a Boingo hopped onto an arch nobody could reach and kept its fence shut for ever. The rule was right about the arch and wrong about the flag. So each pack now works out its road (`robots/road.ts`): back from the fence for as long as every step could be driven both ways, ending at a cliff, a ledge or lava. Shoot from beyond that and they don't stand there and take it. They back off out of range and wait (`robots/hiding.ts`).
+
+There was a third place nobody had told us about. A Rumbleball stopped 12 m short of a car on a slope and never charged, for ever. It comes closer now.
+
+A fourth we made ourselves, and caught in time. Buzzbolts were free to follow you up a ledge, but kept flying at the old height, inside the rock. Nobody could hit them, so the fence stayed shut for good. Beside you, they now fly over whatever you're over.
+
+The first joined-up version was too much for the starter car: 20 wrecks where 16 is the limit. The trouble was that every wreck healed the pack, four times over, so whoever was losing kept starting again. We tried letting it heal once. The starter car was happy, and two laser cars began winning levels at full speed without stopping, which is the very thing the fences are for. So: twice, a hair longer between attacks (4.35 s), and a longer dizzy spell for a Rumbleball that misses.
+
+Hovering over a pack now costs about 190 damage a fight, up from 87. Over all eleven levels, with test pilots who never dodge, Player 2's helicopter went from 17 wrecks to 31, Player 1's car from 23 to 22, and the starter car from 82 to 94. Every fence can still be won.
+
+One more trap, and it was ours: a test walker fell in front of the same train for ten minutes, because its falls and the trains had the same rhythm. Children look before they step. The test pilot now waits a bit longer after each few falls.
+
+---
+
 ## 2026-12-30 — Stages 115 to 118: Everybody gets a name
 
 "Player 1" was a slot, and slots don't care who's sitting in them. A child on the iPad and a child on the phone could both be Player 1, and each kept finding the other's drill in their garage. So a save now belongs to a person.
