@@ -4,6 +4,7 @@
  * little ahead in the direction the car is going. When a helicopter flies high
  * it slides up the screen, so its pilot can still see the ground. On the moon,
  * where a boosted jump goes higher than that can show, the camera pulls back.
+ * So it does with something giant chasing you, to show that as well.
  */
 import type { Container } from 'pixi.js';
 
@@ -62,13 +63,16 @@ export class Camera {
     this.pixelsPerMetre = this.usualPixelsPerMetre;
   }
 
-  /** `height`: metres above the ground, for something flying. */
-  follow(x: number, y: number, vx: number, dt: number, height = 0): void {
-    const targetAhead = Math.max(-3, Math.min(3, vx * 0.25));
+  /** `height`: metres above the ground, for something flying. `behind`: how much must be in view behind the car, metres. What's ahead stays as it was. */
+  follow(x: number, y: number, vx: number, dt: number, height = 0, behind = 0): void {
+    const usualAhead = Math.max(-3, Math.min(3, vx * 0.25));
+    const usualWidth = this.width / this.usualPixelsPerMetre;
+    const more = Math.max(0, behind - (CAR_SCREEN_X * usualWidth - usualAhead));
+    const targetAhead = usualAhead - (1 - CAR_SCREEN_X) * more;
     this.lookAhead += (targetAhead - this.lookAhead) * Math.min(1, dt * 1.5);
     const ease = Math.min(1, dt * 6);
     this.x += (x + this.lookAhead - this.x) * ease;
-    if (this.pullsBack) this.followHeight(height, dt);
+    this.pullBackTo(Math.max(1 + more / usualWidth, this.pullsBack ? this.pullBackFor(height) : 1), dt);
     const down = Math.min(this.visibleHeight * this.pullBack * MOST_LOOK_DOWN, Math.max(0, height - LOOK_DOWN_ABOVE_M) * LOOK_DOWN);
     this.y += (y - down - this.y) * Math.min(1, dt * 3);
   }
@@ -92,10 +96,13 @@ export class Camera {
     this.y += (Math.max(0, car.y * 0.5) + FIGHT_LOOK_UP * this.visibleHeight * (this.pullBack - 0.9) - this.y) * Math.min(1, dt * 3);
   }
 
-  /** Pulls back until the ground under a high jump is on screen, and comes in again on the way down. */
-  private followHeight(height: number, dt: number): void {
+  /** Far enough back to have the ground under a high jump on screen. */
+  private pullBackFor(height: number): number {
     const mostBelow = this.visibleHeight * (1 - CAR_SCREEN_Y + MOST_LOOK_DOWN);
-    const target = Math.max(1, Math.min(MOST_PULL_BACK, (height + GROUND_IN_VIEW_M) / mostBelow));
+    return Math.max(1, Math.min(MOST_PULL_BACK, (height + GROUND_IN_VIEW_M) / mostBelow));
+  }
+
+  private pullBackTo(target: number, dt: number): void {
     this.pullBack += (target - this.pullBack) * Math.min(1, dt * 2.5);
     this.pixelsPerMetre = this.usualPixelsPerMetre / this.pullBack;
   }

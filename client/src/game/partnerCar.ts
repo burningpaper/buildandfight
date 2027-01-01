@@ -16,10 +16,12 @@ import type { ProfileId } from '../../../shared/profile.ts';
 import type { SillyId } from '../../../shared/sim/silly/index.ts';
 import type { MoveState, RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
+import { GadgetViews } from '../render/gadgets/index.ts';
 import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
 import { partTextures } from '../render/textures.ts';
 import { NameTag } from '../render/nameTag.ts';
 import { VehicleView } from '../render/vehicleView.ts';
+import type { SeenVehicle } from '../render/placeViews.ts';
 import type { Tether } from '../render/sillyGun.ts';
 import { PartnerArrow } from '../ui/partnerArrow.ts';
 import { friendsIn } from './friends.ts';
@@ -32,7 +34,10 @@ export class PartnerCar {
   private view: VehicleView | null = null;
   /** Under water, their car rides in one too. */
   private bubble: AirBubble | null = null;
+  private gadgets: GadgetViews | null = null;
   private drawnLook = '';
+  private drawn: SeenVehicle | null = null;
+  private build: Build | null = null;
   private readonly track = new RemoteTrack();
   private readonly stopMoves: () => void;
   private destroyed = false;
@@ -55,14 +60,21 @@ export class PartnerCar {
     const here = friendsIn(this.level, this.room.partners()).some((friend) => friend.profile === this.id);
     const state = here ? this.track.sample(performance.now()) : null;
     this.root.visible = state !== null && this.view !== null;
+    this.drawn = state && this.build && !state.wrecked ? { pose: state, build: this.build } : null;
     if (state && this.view) {
       this.view.root.visible = !state.wrecked;
       this.bubble?.update(state, state, dt);
       this.view.carry(state.carrying === true);
       this.view.update(state, dt);
       this.view.aimTurrets(state.aims);
+      if (this.gadgets) this.view.root.alpha = this.gadgets.update(state.gadgets ?? {}, state, dt);
     }
     return state;
+  }
+
+  /** Where it was last drawn, and what it is; null if it isn't there. */
+  seen(): SeenVehicle | null {
+    return this.drawn;
   }
 
   /** Their silly weapon of this kind nearest to `from`, if they're here and have one. */
@@ -98,7 +110,10 @@ export class PartnerCar {
       if (this.destroyed || look !== this.drawnLook) return;
       this.view?.destroy();
       this.view = new VehicleView(build, textures, prefersReducedMotion());
-      this.root.addChild(this.view.root);
+      this.build = build;
+      this.gadgets?.destroy();
+      this.gadgets = new GadgetViews(build, textures, prefersReducedMotion());
+      this.root.addChild(this.gadgets.behind, this.view.root, this.gadgets.front);
       this.bubble?.destroy();
       this.bubble = airBubbleFor(this.level, build, prefersReducedMotion());
       if (this.bubble) this.root.addChild(this.bubble.root);

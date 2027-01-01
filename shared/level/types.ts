@@ -5,6 +5,7 @@ import type { Surface } from '../sim/physicsWorld.ts';
 import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
+import type { LevelManor } from './sections/manor.ts';
 import type { LevelTower } from './tower.ts';
 
 export interface LevelChain {
@@ -179,6 +180,27 @@ export interface LevelFight extends LevelMarker {
   back: number;
 }
 
+/** A loop the loop (Funfair Frenzy, sim/loop.ts): a circle standing on flat road at (x, y), its lowest point. Nothing in it is solid. */
+export interface LevelLoop extends LevelMarker {
+  radius: number;
+  /** The share of a vehicle's top speed that gets it round; the usual when left out. */
+  need?: number;
+}
+
+/** What turns a vehicle upside down, or back again. `x` is its middle, `y` the floor or ceiling it lies on. */
+export interface LevelGravityPad extends LevelMarker {
+  width: number;
+  on: 'floor' | 'ceiling';
+}
+
+/** A stretch where gravity pads work (The Mothership, sim/upsideDown.ts). Past either end, down is always down. */
+export interface LevelUpsideDown {
+  id: string;
+  from: number;
+  to: number;
+  pads: LevelGravityPad[];
+}
+
 /**
  * A gust of wind (Cloud Islands) that carries a car along its path, left to
  * right. Each point is where the middle of the car goes.
@@ -313,6 +335,30 @@ export interface LevelPlant {
   colour: 'green' | 'pink' | 'orange' | 'purple';
 }
 
+/** A block of jelly (Sugar Rush): whoever lands on it is thrown back up, and over to whatever is next. */
+export interface LevelJellyBlock {
+  id: string;
+  from: number;
+  to: number;
+  /** How far whoever lands on it sinks in: its skin stands a little over this. */
+  y: number;
+  colour: 'green' | 'pink' | 'yellow' | 'purple' | 'blue';
+  /** It stands in a river. The others are set into the road. */
+  standing: boolean;
+  /** Where it throws you, going left and going right. */
+  left: GroundPoint;
+  right: GroundPoint;
+}
+
+/** Sugar Rush's sweets: what bounces, what sticks, and what's good to eat. */
+export interface LevelSweets {
+  jellies: LevelJellyBlock[];
+  /** Puddles of sticky toffee, each the ground it lies on, left to right. */
+  toffee: GroundPoint[][];
+  /** Flying doughnuts to eat. */
+  doughnuts: LevelMarker[];
+}
+
 /** A wrecking ball, swinging at a steady beat (Skyscraper Site). */
 export interface LevelWreckingBall {
   id: string;
@@ -328,6 +374,35 @@ export interface LevelPhysics {
   /** Under water: less grip, and the water holds you back. */
   tyreGrip?: number;
   drag?: number;
+}
+
+/**
+ * A passage a giant boulder rolls through after you (Lost Temple). It rests on
+ * a ledge over the start of `path`. When a car passes `trigger` it rumbles,
+ * drops, and rolls along to the far end.
+ */
+export interface LevelChase {
+  id: string;
+  /** A little before the ledge, so the boulder comes down behind you. */
+  trigger: number;
+  /** What its underside rolls along, left to right: the road, and stone rails over the pits and the dips. */
+  path: GroundPoint[];
+  /** Dips in the road to hide in: it goes by on the rails, overhead. */
+  dips: { from: number; to: number }[];
+  /** Stone gates that drop shut just before it, and that it smashes to bits. */
+  gates: number[];
+  /** How fast it goes, as a share of how fast you were going when you set it off. */
+  haste: number;
+  /** It shatters against a doorway too small for it, or falls down a pit. */
+  end: 'door' | 'pit';
+}
+
+/** A spike pit from rim to rim, `y` the height of the lower one. Fall in and you're back at the last flag. */
+export interface LevelSpikePit {
+  id: string;
+  from: number;
+  to: number;
+  y: number;
 }
 
 /** The boss of an arena: where its feet are, and where its charge ends, at the far wall. */
@@ -393,6 +468,8 @@ export interface LevelData {
   vines?: LevelMarker[];
   /** Wind to ride from island to island (Cloud Islands). */
   gusts?: LevelGust[];
+  loops?: LevelLoop[];
+  upsideDowns?: LevelUpsideDown[];
   /** The top of the sea of cloud. Fall this low and you're back at the last flag. */
   cloudSeaY?: number;
   /** Platforms that move, and the drops beside them (Train Yard, Skyscraper Site). */
@@ -406,8 +483,14 @@ export interface LevelData {
   /** The whole level is under water, up to `surfaceY` (Deep Sea). */
   sea?: { surfaceY: number; jets: LevelJet[]; currents: LevelCurrent[]; jellies: LevelJelly[]; ship: LevelShip; plants: LevelPlant[] };
   wreckingBalls?: LevelWreckingBall[];
+  /** Creaky floors, lamps, and how dark it is (Spooky Manor). */
+  manor?: LevelManor;
+  /** Jelly, toffee and doughnuts (Sugar Rush). */
+  sweets?: LevelSweets;
   /** Floors one above another, instead of one road (Skyscraper Site). */
   tower?: LevelTower;
+  /** Boulders to outrun, and spike pits to jump (Lost Temple). */
+  temple?: { chases: LevelChase[]; pits: LevelSpikePit[] };
   /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
   flightCeilingM?: number;
   boss?: LevelBoss;

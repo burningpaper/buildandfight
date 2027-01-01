@@ -7,6 +7,8 @@
  * get the same few handles, so the drive screen needn't know which it has.
  */
 import type { Container } from 'pixi.js';
+import type { Build } from '../../../shared/build.ts';
+import type { VehiclePose } from '../../../shared/sim/vehicle.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
 import { CityView } from './cityView.ts';
@@ -17,7 +19,20 @@ import { SeaView } from './seaView.ts';
 import type { View } from './space.ts';
 import { TrainView } from './trainView.ts';
 import { VolcanoView } from './volcanoView.ts';
+import { world2View } from './world2/index.ts';
 import { WoodsView } from './woodsView.ts';
+
+/** The part of the level on screen, its height too. Metres, y up. */
+export interface Screen extends View {
+  bottom: number;
+  height: number;
+}
+
+/** A vehicle on the road just now: mine, or a friend's as their device tells it. */
+export interface SeenVehicle {
+  pose: VehiclePose;
+  build: Build;
+}
 
 export interface PlaceView {
   /** Behind the whole level. */
@@ -26,14 +41,22 @@ export interface PlaceView {
   front?: Container;
   /** Among the level's own things: under its ground, and just over it. */
   dressing?: { under: Container; over: Container };
-  update(run: ExploreRun, dt: number, view: View): void;
+  /** `vehicles`: everybody who is here and not wrecked, me first. */
+  update(run: ExploreRun, dt: number, view: Screen, vehicles: readonly SeenVehicle[]): void;
   show?(event: ExploreEvent): void;
+  /** How much has to be in view behind the car just now, metres, because something's coming from there. */
+  behindInView?(run: ExploreRun): number;
   /** For what isn't gone once its containers are. */
   destroy?(): void;
 }
 
+/** How each of World 2's levels makes its own (world2/). */
+export type MakePlaceView = (level: LevelData, calm: boolean, paint: GroundPaint) => PlaceView;
+
 /** The view for what's special to this level, or null if nothing is. */
 export function placeViewFor(level: LevelData, calm: boolean, paint: GroundPaint): PlaceView | null {
+  const world2 = world2View(level.id);
+  if (world2) return world2(level, calm, paint);
   if (level.id === 'train-yard') return new TrainView(level, calm);
   if (level.id === 'deep-sea') return new SeaView(level, calm);
   if (level.id === 'skyscraper-site') return new CityView(level, calm);

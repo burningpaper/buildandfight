@@ -1,9 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeDevices, newDevice, openAs } from './devices.ts';
+import { GETTABLE_PARTS } from '../../shared/level/chests.ts';
+import { PARTS } from '../../shared/parts.ts';
 import { pickLevel } from './map.ts';
 import { PretendPlayer } from './pretendPlayer.ts';
 
 test.afterEach(closeDevices);
+
+/** Worked out from the game itself, as every new level adds a prize. */
+const PRIZES = GETTABLE_PARTS.filter((part) => PARTS[part].source === 'chest').length;
 
 const dialog = (page: Page) => page.getByRole('alertdialog', { name: /Start the whole game again|All new/ });
 
@@ -27,7 +32,7 @@ test('one player starts the whole game again, while they are out in a level on a
 
   const driving = await openAs(browser, 'Player 1');
   await driving.getByRole('button', { name: 'Play alone' }).click();
-  await expect(driving.getByText('Find chest')).toHaveCount(11);
+  await expect(driving.getByText('Find chest')).toHaveCount(PRIZES - 1);
   await driving.getByRole('button', { name: 'Go and explore' }).click();
   await pickLevel(driving, 'Dusty Dunes');
   await expect(driving.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
@@ -52,7 +57,7 @@ test('one player starts the whole game again, while they are out in a level on a
 
   await expect(driving.getByText("Player 1's game was started again.")).toBeVisible();
   await driving.getByRole('button', { name: 'Play alone' }).click();
-  await expect(driving.getByText('Find chest')).toHaveCount(12);
+  await expect(driving.getByText('Find chest')).toHaveCount(PRIZES);
   await driving.getByRole('button', { name: 'Go and explore' }).click();
   await expect(driving.getByRole('button', { name: /^Level 3, Dusty Dunes\..*Finish Green Hills to open it/ })).toBeVisible();
 });

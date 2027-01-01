@@ -100,6 +100,28 @@
   animation-delay: calc(120ms + var(--i) * 45ms);
 }
 
+/* World 2 has five stops to a row, and no side stop: only room for the bend. */
+.map[data-world='2'] .map__stops {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) calc(var(--disc) * 0.7);
+}
+
+.map__world {
+  position: relative;
+  white-space: nowrap;
+}
+
+/* A friend is in the other world. */
+.map__there {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-left: 8px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--partner);
+  vertical-align: middle;
+}
+
 /* ---------------------------------------------------------------- one stop */
 
 .map.is-settled .map__stop-cell {
@@ -122,6 +144,11 @@
   color: var(--text);
   border-radius: var(--radius-m);
   cursor: pointer;
+}
+
+/* Five to a row leaves room for longer names on one line. */
+.map[data-world='2'] .stop {
+  width: min(100%, calc(var(--disc) + 72px));
 }
 
 /* The side stop has a column to itself, and more to say: two levels open it. */
@@ -306,12 +333,12 @@
   animation: stop-glow 1.8s ease-in-out infinite;
 }
 
-.stop.is-locked .stop__disc {
+.stop:is(.is-locked, .is-soon) .stop__disc {
   filter: saturate(0.35) brightness(0.62);
   box-shadow: 0 6px 0 rgba(10, 14, 34, 0.3);
 }
 
-.stop.is-locked .stop__name {
+.stop:is(.is-locked, .is-soon) .stop__name {
   color: var(--text-soft);
 }
 
@@ -465,8 +492,22 @@
 }
 
 @media (max-width: 760px) {
-  .map__robots span {
+  .map__robots span,
+  .map__back {
     display: none;
+  }
+  .map__buttons {
+    gap: 8px;
+  }
+  .map__buttons .soft-button {
+    padding-inline: 12px;
+  }
+  /* A very long name wraps, and doesn't push the buttons off the screen. */
+  .map__words {
+    min-width: 0;
+  }
+  .map__sub {
+    overflow-wrap: anywhere;
   }
 }
 
@@ -498,21 +539,18 @@
     height: 12px;
     padding: 1px;
   }
-  /* Together, who makes it easier goes beside the title: there's no room under it. */
-  .map__words {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-  }
+  /* Together, who makes it easier goes in two small lines under a small title: with two worlds' buttons there's no room beside it. */
   .map__title {
-    flex: none;
+    font-size: 20px;
   }
   .map__sub {
+    display: -webkit-box;
+    overflow: hidden;
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.15;
-    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .stop {
     margin-bottom: 18px;

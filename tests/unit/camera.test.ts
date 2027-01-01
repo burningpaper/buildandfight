@@ -48,6 +48,22 @@ describe('the camera on the moon', () => {
   });
 });
 
+describe('the camera with something chasing you', () => {
+  it.each([[1194, 834], [844, 390]])('shows that far behind you, and no less of what is ahead (%i by %i)', (width, height) => {
+    const settle = (behind: number) => {
+      const camera = new Camera(13);
+      camera.resize(width, height);
+      camera.snapTo(0, 0);
+      for (let t = 0; t < 8; t += 1 / 60) camera.follow(0, 0, 14, 1 / 60, 0, behind);
+      return camera;
+    };
+    const usual = settle(0);
+    const chased = settle(13.5);
+    expect(chased.leftEdge()).toBeLessThan(-13.4);
+    expect(chased.leftEdge() + chased.visibleWidth()).toBeCloseTo(usual.leftEdge() + usual.visibleWidth(), 1);
+  });
+});
+
 describe('the camera in a boss fight', () => {
   const settle = (carX: number, bossX: number, width = 1194, height = 834) => {
     const camera = new Camera(13);

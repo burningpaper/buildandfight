@@ -1,6 +1,6 @@
 /** Where each fitted part's art sits on the chassis. Physics, renderer and garage all use this. */
-import { isHelicopter, isWalker, type Build } from './build.ts';
-import { HELICOPTER_BACK_MOUNT, HELICOPTER_ROTOR_MOUNT, MOUNTS, WALKER_MOUNTS, cabinRoofPoint, placePart, type FixedMount, type Rect } from './mounts.ts';
+import { bodyOf, isHelicopter, isWalker, type Build } from './build.ts';
+import { BELLY_MOUNT, HELICOPTER_BACK_MOUNT, HELICOPTER_ROTOR_MOUNT, MOUNTS, WALKER_MOUNTS, cabinRoofPoint, placePart, type FixedMount, type Rect } from './mounts.ts';
 import type { MountId, PartId } from './parts.ts';
 import { cabinMount } from './rules/build.ts';
 
@@ -13,6 +13,7 @@ export interface Placement {
 /** The point a mount sits at, or null when it isn't there: the roof without a cabin, the mast on a car. */
 export function mountPoint(build: Build, mount: MountId): FixedMount | null {
   if (mount === 'rotor') return isHelicopter(build) ? HELICOPTER_ROTOR_MOUNT : null;
+  if (mount === 'belly') return bodyOf(build) === 'car' ? BELLY_MOUNT : null;
   if (mount === 'cabinRoof') {
     const cabin = cabinMount(build);
     const under = cabin && cabin !== 'cabinRoof' ? mountPoint(build, cabin) : null;

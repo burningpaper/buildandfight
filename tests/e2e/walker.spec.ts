@@ -1,7 +1,7 @@
 /** The walking robot: found, chosen, built on, and walking on both screens. */
 import { expect, test, type Page } from '@playwright/test';
 import { closeDevices, meet, openAs } from './devices.ts';
-import { pickLevel } from './map.ts';
+import { onTheMap, pickLevel } from './map.ts';
 import { PretendPlayer, startingBuild } from './pretendPlayer.ts';
 
 test.afterEach(closeDevices);
@@ -80,7 +80,7 @@ test('walks in a level, and the other player sees it', async ({ browser }, info)
   await expect(two.locator('.partner-strip__line')).toHaveText("They found the walking robot. You haven't yet.");
   await one.getByRole('button', { name: 'Go and explore' }).click();
   await two.getByRole('button', { name: 'Go and explore' }).click();
-  await expect(two.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(two);
   await pickLevel(one);
   await expect(one.getByRole('button', { name: 'Back to the garage' })).toBeVisible();
   await expect(two.getByRole('button', { name: 'Back to the garage' })).toBeVisible();

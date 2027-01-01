@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { choosePlayer, closeDevices, meet } from './devices.ts';
-import { pickLevel } from './map.ts';
+import { onTheMap, pickLevel, showWorld } from './map.ts';
 import { PretendPlayer } from './pretendPlayer.ts';
 import { tapTheWire } from './wire.ts';
 
@@ -21,7 +21,7 @@ async function toMap(page: Page, player: 'Player 1' | 'Player 2' | 'Player 3' = 
   await choosePlayer(page, player);
   await page.getByRole('button', { name: 'Play alone' }).click();
   await page.getByRole('button', { name: 'Go and explore' }).click();
-  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await showWorld(page, 1);
 }
 
 test('the map shows every level, with the open one ready to go', async ({ browser }) => {
@@ -198,7 +198,7 @@ test('a closed level says why, and starts nothing', async ({ browser }) => {
   // Marked aria-disabled, so Playwright won't tap it unless told; a finger can.
   await page.getByRole('button', { name: /^Level 10, Moon Base\./ }).click({ force: true });
   await expect(page.getByRole('status')).toHaveText('Finish Cloud Islands to open Moon Base.');
-  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(page);
 });
 
 test('the keyboard picks a level, and the map button comes back to the map', async ({ browser }) => {
@@ -208,7 +208,7 @@ test('the keyboard picks a level, and the map button comes back to the map', asy
   const back = page.getByRole('button', { name: 'Back to the map' });
   await expect(back).toBeVisible();
   await back.click();
-  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(page);
   await page.getByRole('button', { name: 'Garage' }).click();
   await expect(page.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
 });
@@ -250,7 +250,7 @@ test('together: either player picks, and both go to that level', async ({ browse
 
   await one.getByRole('button', { name: 'Go and explore' }).click();
   await two.getByRole('button', { name: 'Go and explore' }).click();
-  await expect(one.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(one);
   await pickLevel(two);
   await expect(one.getByRole('status')).toHaveText('Player 2 picked Green Hills!');
   await expect(two.getByRole('status')).toHaveText('You picked Green Hills!');
@@ -261,7 +261,7 @@ test('together: either player picks, and both go to that level', async ({ browse
   await one.getByRole('button', { name: 'Back to the map' }).click();
   await expect(one.getByRole('button', { name: /Green Hills\..*Player 2 is here\./ })).toBeVisible();
   await one.reload();
-  await expect(one.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(one);
 });
 
 test('together: when the room has gone, a tap on the map still starts the level', async ({ browser }) => {
@@ -291,6 +291,6 @@ async function bothOnTheMap(browser: Browser) {
   const wire = await tapTheWire(one);
   await one.reload();
   for (const page of [one, two]) await page.getByRole('button', { name: 'Go and explore' }).click();
-  for (const page of [one, two]) await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  for (const page of [one, two]) await onTheMap(page);
   return { one, two, wire };
 }

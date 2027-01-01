@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES, easiest } from '../../shared/difficulty.ts';
 import { CLANKOSAURUS_ARENA } from '../../shared/level/clankosaurus.ts';
 import { LEVELS } from '../../shared/level/levels.ts';
-import { LONG_LEVELS, levelData } from '../../shared/level/registry.ts';
+import { LONG_LEVELS, isBuilt, levelData } from '../../shared/level/registry.ts';
 import { SMALLEST_PACK, thinned } from '../../shared/level/thinned.ts';
 import { BOSS, STOMP } from '../../shared/sim/boss/index.ts';
 import { ROBOTS } from '../../shared/sim/robots/index.ts';
@@ -41,7 +41,7 @@ describe('strength', () => {
   });
 });
 
-describe.each(LEVELS.map(({ id }) => id))('who turns up on %s', (id) => {
+describe.each(LEVELS.map(({ id }) => id).filter(isBuilt))('who turns up on %s', (id) => {
   const level = levelData(id);
 
   it('is everyone on Hard', () => {

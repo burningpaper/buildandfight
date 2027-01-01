@@ -4,7 +4,7 @@
  * chest rules and the server can look one up by id alone. Chest ids are unique
  * across levels, so a saved list of opened chests needs no level beside it.
  */
-import type { PrizeId } from '../parts.ts';
+import { PARTS, PART_IDS, type PartId, type PrizeId } from '../parts.ts';
 import type { LevelId } from './levels.ts';
 import { LEVEL_DATA } from './registry.ts';
 
@@ -24,3 +24,6 @@ if (duplicates.length) throw new Error(`chest ids must be unique across levels: 
 export function chestById(id: string): ChestDef | undefined {
   return CHESTS.find((chest) => chest.id === id);
 }
+
+/** Every part there is to get. A prize whose level isn't built yet is in no chest, so the garage keeps quiet about it. */
+export const GETTABLE_PARTS: readonly PartId[] = PART_IDS.filter((part) => PARTS[part].source !== 'chest' || CHESTS.some((chest) => chest.part === part));

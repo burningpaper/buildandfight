@@ -4,6 +4,8 @@
  */
 import type { ExploreEvent } from '../../../shared/sim/exploreRun.ts';
 import type { RobotAttack, RobotKind } from '../../../shared/sim/robots/index.ts';
+import type { TwistEvent } from '../../../shared/sim/twists/index.ts';
+import type { GadgetEvent } from '../../../shared/sim/gadgets/index.ts';
 import type { SillyId } from '../../../shared/sim/silly/index.ts';
 import type { BossKind } from '../../../shared/sim/boss/index.ts';
 import { bossCues } from './bossCues.ts';
@@ -159,6 +161,14 @@ function cueFor(event: ExploreEvent, robotAt: (id: string) => Point | undefined)
     default:
       return null;
   }
+}
+
+/** What a level's twist or a gadget sounds like is with its words. */
+export function wordCues(events: readonly ExploreEvent[], words: (event: TwistEvent | GadgetEvent) => { sound?: Omit<Cue, 'at'> } | undefined): Cue[] {
+  return events.flatMap((event) => {
+    const sound = event.type === 'twist' || event.type === 'gadget' ? words(event)?.sound : undefined;
+    return sound ? [{ ...sound, at: event as Point }] : [];
+  });
 }
 
 /** Hears each robot bullet and rocket as it first appears, whichever device's robots fired it. */

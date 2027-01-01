@@ -24,6 +24,11 @@ export function bodyOf(build: Build): Body {
   return build.body ?? 'car';
 }
 
+/** A ghost engine is an engine too. */
+export function engineCount(build: Build): number {
+  return countPart(build, 'engine') + countPart(build, 'ghost');
+}
+
 export function isHelicopter(build: Build): boolean {
   return build.body === 'helicopter';
 }

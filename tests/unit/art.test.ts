@@ -181,7 +181,7 @@ describe('robot art', () => {
 });
 
 describe('mounts.json', () => {
-  it.each(MOUNT_IDS.filter((m) => m !== 'rotor'))('defines the %s mount', (mount) => {
+  it.each(MOUNT_IDS.filter((m) => m !== 'rotor' && m !== 'belly'))('defines the %s mount', (mount) => {
     expect(MOUNTS.mounts).toHaveProperty(mount);
   });
 

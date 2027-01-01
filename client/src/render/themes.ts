@@ -8,6 +8,7 @@
  * playable before it has been dressed.
  */
 import type { LevelId } from '../../../shared/level/levels.ts';
+import { WORLD_2_THEMES } from './themes2/index.ts';
 import type { LevelStroke } from '../../../shared/level/types.ts';
 
 type EdgeStyle = LevelStroke['style'];
@@ -33,7 +34,7 @@ export interface CapLook {
   flowers?: readonly string[];
 }
 
-export type SoilDetail = 'ice' | 'ripples' | 'boards' | 'treads';
+export type SoilDetail = 'ice' | 'ripples' | 'boards' | 'treads' | 'blocks';
 
 export interface GroundLook {
   /** The soil: just under the surface, further down, and deep. */
@@ -63,10 +64,12 @@ export interface LevelTheme {
   dust: string;
   /** Dust hangs about and settles slowly, in low gravity. */
   dustDrifts?: boolean;
+  /** What flies up when somebody falls in the river: big drops, then small ones. River water when left out. */
+  splash?: readonly [number, number];
 }
 
-const SOFT: readonly EdgeStyle[] = ['grass', 'sand', 'snow'];
-const lines = (soft: StrokeStyle, rock: StrokeStyle, sinking = rock): Record<EdgeStyle, StrokeStyle> => ({
+export const SOFT: readonly EdgeStyle[] = ['grass', 'sand', 'snow'];
+export const lines = (soft: StrokeStyle, rock: StrokeStyle, sinking = rock): Record<EdgeStyle, StrokeStyle> => ({
   grass: soft,
   sand: soft,
   snow: soft,
@@ -279,5 +282,5 @@ const THEMES: Partial<Record<LevelId, LevelTheme>> = {
 };
 
 export function themeFor(level: LevelId): LevelTheme {
-  return THEMES[level] ?? GREEN_HILLS_THEME;
+  return THEMES[level] ?? WORLD_2_THEMES[level] ?? GREEN_HILLS_THEME;
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeDevices, meet } from './devices.ts';
-import { pickLevel } from './map.ts';
+import { onTheMap, pickLevel, showWorld } from './map.ts';
 import { nearlyBeaten } from './bossFight.ts';
 import { openTheArena } from './pretendPlayer.ts';
 
@@ -19,7 +19,7 @@ test('two players fight one Clankosaurus, and a reload comes back to the same fi
   const { one, two } = await meet(browser);
   for (const page of [one, two]) page.on('pageerror', (error) => errors.push(error.message));
   for (const page of [one, two]) await page.getByRole('button', { name: 'Go and explore' }).click();
-  await expect(two.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(two);
   await pickLevel(one, 'Clankosaurus');
   for (const page of [one, two]) await inTheArena(page);
 
@@ -61,6 +61,8 @@ test('beating it says "You did it!", saves the win, and Play again starts afresh
   friend.leave();
 
   await page.getByRole('button', { name: 'Back to the map' }).click();
+  // Beating him may have opened World 2, and then the map shows that.
+  await showWorld(page, 1);
   await expect(page.getByRole('button', { name: /^Boss fight, Clankosaurus\..* Finished\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -416,6 +416,63 @@ Status: Complete
 
 ---
 
+# Milestone 32: World 2 (approved 2027-01-01)
+
+Ten new levels from the design canvas (World 2 page), numbers 12 to 21, each with its own animated backdrop, its own twist on driving, and a new working part in its chest. They follow every rule the first eleven have: 1,100 to 1,300 m, a flag every 120 to 140 m, 6 to 8 energy fences, Snapjaw at the gate, three purple chests, starter parts always enough for a car, a helicopter or a walker.
+
+World 2 has a map screen of its own. Finishing Dino Volcano opens it; beating Clankosaurus isn't needed. Clankosaurus keeps his star and loses his hidden number 12.
+
+Each level has a main group of robots, which makes up about half its robots. What's in a purple chest keeps its rule (half the time the player's pick), but the other half now leans towards two weapons that are strong in the *next* level. Level 21 mixes all four groups.
+
+| # | Level | The twist | Main robots | Chests lean to | Prize, and what it does |
+|---|---|---|---|---|---|
+| 12 | Sugar Rush | Jelly bounces you over chocolate rivers; toffee is sticky | Jumpers: Boingo, Moltworm | Banana, Popcorn | Toffee tyres: cling to the steepest hills, and toffee can't slow them |
+| 13 | Spooky Manor | Dark: you see what your headlights, the pumpkins and the moon light up | Flyers: Stormpuff, Buzzbolt | Bubble, Slime | Ghost engine: after a hit you go see-through, and nothing hurts you for a moment |
+| 14 | Lost Temple | Outrun a giant boulder; hop the spike pits | Chargers: Rumbleball, Chatterbox | Launcher, Pie | Tank tracks: slow, but nothing shoves you about |
+| 15 | Pirate Cove | Decks tilt with the waves; cannons fire from the ships | Armoured: Rivetron, Blockhead | Snowman, Punch | Boat hull: floats across water |
+| 16 | Crystal Caverns | Ride runaway mine carts | Jumpers: Moltworm, Boingo | Plunger, Launcher | Crystal lamp: lights the dark, and its flash dazzles robots |
+| 17 | Robot Factory | Conveyor belts push you along or back; presses come down in time | Armoured: Rivetron, Blockhead, with Zipbugs off the belt | Quack, Slime | Helper bot: flies beside you and zaps robots |
+| 18 | Funfair Frenzy | Loop the loop | Chargers: Chatterbox, Rumbleball | Laser, Banana | Turbo booster: a longer, harder push |
+| 19 | Pixel Planet | Block platforms, and power-up boxes to bump | Flyers: Saucerer, Buzzbolt | Pie, Plunger | Rewind button: once per flag, a wreck winds back three seconds instead |
+| 20 | Castle Siege | Drawbridges, and catapults throwing fireballs | Armoured: Blockhead, Rivetron | Laser, Popcorn | Battering ram: hit robots at speed and they come off worse |
+| 21 | The Mothership | Gravity pads: drive on the ceiling | All of them, Saucerers most | Boom Box, Quack | Gravity flipper: everything goes light for two seconds, for huge floaty jumps |
+
+Kindness rules: a loop too slow to finish rolls you back to try again, with a road round it. Presses and the boulder warn first, and a squash is a hit, not a wreck. Falls into chocolate, sea, moat or spikes put you back at the last flag. On the ceiling, left and right still mean left and right on the screen.
+
+## Stage 140: Room for World 2
+Goal: The second map and the way between the two; ten levels and ten prizes in the lists; the chests' lean; shared shapes so levels can be built side by side.
+Success Criteria: Real saves load with nothing lost (on copies). Nothing open gets locked. A level not built yet says "Coming soon". The map works on the smallest iPhone.
+Status: Complete
+
+## Stage 141: New ways to drive
+Goal: The physics of the twists on test tracks first: jelly, toffee, tilting decks, conveyor belts, presses, the loop, and upside-down gravity. These are the risky part.
+Success Criteria: A car, a helicopter and a walker get through each in tests, with starter parts and with monster wheels. Nobody is ever stuck. Two devices agree where everything that moves is.
+Status: In Progress (jelly, toffee, the loop and upside-down gravity done; decks come with Pirate Cove, belts and presses with Robot Factory)
+
+## Stage 142: Sugar Rush, Spooky Manor, Lost Temple
+Goal: Three levels with backdrops, twists and prizes. Release.
+Success Criteria: Every body finishes. Can't be rushed without fighting. Every chest reached. Side-by-side pictures match the design. The prize does what it says in tests.
+Status: Complete
+
+## Stage 143: Pirate Cove, Crystal Caverns, Robot Factory
+Goal and Success Criteria: As 142. Release.
+Status: Not Started
+
+## Stage 144: Funfair Frenzy, Pixel Planet
+Goal and Success Criteria: As 142. Release.
+Status: Not Started
+
+## Stage 145: Castle Siege, The Mothership
+Goal and Success Criteria: As 142. Release.
+Status: Not Started
+
+## Stage 146: All together
+Goal: World 2 on the nine difficulty steps, starting at about Dino Volcano's level and climbing gently; the new prizes tried in the old levels; speed of the busiest backdrops.
+Success Criteria: The steps stay in order. No new prize lets an old level be rushed or a boss be beaten easily. All unit and browser tests pass.
+Status: Not Started
+
+---
+
 ## Decisions (agreed 2026-12-27)
 
 1. **Profiles.** Three household profiles, Player 1 (orange), Player 2 (blue) and, since Stage 98, Player 3 (green), pickable from any device. A room refuses the same profile twice.

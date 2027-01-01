@@ -10,8 +10,8 @@ import { NO_CONTROLS, type Controls } from '../../../shared/sim/vehicle.ts';
 import type { PartId } from '../../../shared/parts.ts';
 import { paintedIconUrl } from '../ui/partIcons.ts';
 
-export type ControlName = keyof Controls | 'fire' | 'grab';
-export type HeldControls = Controls & { fire: boolean; grab: boolean };
+export type ControlName = keyof Controls | 'fire' | 'grab' | 'flip';
+export type HeldControls = Controls & { fire: boolean; grab: boolean; flip: boolean };
 
 const KEYS: Record<string, ControlName> = {
   ArrowLeft: 'left',
@@ -28,6 +28,7 @@ const KEYS: Record<string, ControlName> = {
   KeyS: 'down',
   KeyE: 'lift',
   KeyG: 'grab',
+  KeyQ: 'flip',
 };
 
 /** After a hiccup, a pile of old taps doesn't all go off. */
@@ -37,7 +38,7 @@ const ARROW = (d: string) =>
   `<svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export interface ActionButton {
-  control: 'boost' | 'fire' | 'hop' | 'lift' | 'down' | 'grab';
+  control: 'boost' | 'fire' | 'hop' | 'lift' | 'down' | 'grab' | 'flip';
   label: string;
   /** The picture on the button: a part, or the helicopter's rotor. Without one, an arrow down. */
   part?: PartId;
@@ -54,7 +55,7 @@ const actionButton = ({ control, label, part }: ActionButton, colours: PaintColo
 
 export class TouchControls {
   readonly element: HTMLElement;
-  private readonly held: HeldControls = { ...NO_CONTROLS, fire: false, grab: false };
+  private readonly held: HeldControls = { ...NO_CONTROLS, fire: false, grab: false, flip: false };
   /** Presses of Fire the game hasn't used yet. Counted, so a tap quicker than a frame, or a second thumb, isn't lost. */
   private fireTaps = 0;
   private readonly keyHeld = new Set<ControlName>();

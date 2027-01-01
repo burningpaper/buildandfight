@@ -17,13 +17,16 @@
  *   flight ceiling), so robots can still reach it and it can't skip the level.
  *   Nose against a wall, holding Lift, the ceiling gives way so it can climb over.
  *
+ * Under a ceiling in an upside-down zone its heights are its own ones (down.ts),
+ * but Lift is still up the screen and Down is still down it.
+ *
  * Every push is a force towards a target speed (force = mass × gain × the
  * speed still missing), capped, which keeps the motion smooth and stable.
  */
 import { Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
-import { levelOut } from './angles.ts';
-import { footingBelow, type FixtureTag } from './physicsWorld.ts';
+import type { Down } from './down.ts';
+import type { FixtureTag } from './physicsWorld.ts';
 import { waterPace } from './water.ts';
 
 export interface FlightControls {
@@ -123,6 +126,7 @@ export class Rotor {
     private readonly engines: number,
     /** The skids' lowest point below the chassis origin, metres (negative). */
     private readonly skidsLocalY: number,
+    private readonly down: Down,
     private readonly turbo = false,
   ) {}
 
@@ -161,8 +165,9 @@ export class Rotor {
     return this.groundUnderY === null ? null : this.skidsY() - this.groundUnderY;
   }
 
+  /** How high the skids are, in its own heights. */
   private skidsY(): number {
-    return this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY)).y;
+    return this.down.own(this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY)).y);
   }
 
   /** Metres from the skids down to the ground the ceiling is measured from. */
@@ -177,10 +182,11 @@ export class Rotor {
    * helicopter isn't told it is far too high and dropped into the gap.
    */
   private sense(dt: number): void {
-    const skids = this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY));
-    const footing = footingBelow(this.world, skids.x, skids.y + 0.05, FLIGHT.groundSearchM);
+    const { x } = this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY));
+    const skids = this.skidsY();
+    const footing = this.down.footing(this.world, x, skids + 0.05, FLIGHT.groundSearchM);
     const ground = footing?.y ?? null;
-    const landed = footing !== null && skids.y - footing.y < LANDED_M;
+    const landed = footing !== null && skids - footing.y < LANDED_M;
     this.carriedAt = landed ? { vx: footing.vx, vy: footing.vy } : { vx: 0, vy: 0 };
     this.groundUnderY = ground;
     const previous = this.ceilingGroundY;
@@ -200,21 +206,29 @@ export class Rotor {
     this.moved = false;
   }
 
+  /** Left here in the air: here is where it stays, until a button moves it. */
+  stayHere(): void {
+    this.sense(0);
+    this.left = { y: this.skidsY(), clearance: Math.min(this.groundClearance() ?? Infinity, FLIGHT.clearanceM) };
+  }
+
   /** Wind or bubbles are taking it up: where they leave it is where it stays. */
   carriedUp(): void {
     if (this.left) this.left.y = Math.max(this.left.y, this.skidsY());
   }
 
-  update(controls: FlightControls, dt: number): void {
+  update(pressed: FlightControls, dt: number): void {
+    const controls = this.down.way === 1 ? pressed : { ...pressed, lift: pressed.down, down: pressed.lift };
     this.sense(dt);
     if (this.engines < 1) return;
     const mass = this.chassis.getMass();
-    const velocity = this.chassis.getLinearVelocity();
-    this.easeCeiling(controls, velocity.x, dt);
-    this.noteHeight(controls, velocity.y);
-    this.pushUpAndDown(this.climbWanted(controls, velocity.x), mass, velocity.y - this.carriedAt.vy);
-    this.pushAlong(controls, mass, velocity.x - this.carriedAt.vx);
-    this.level(velocity.x - this.carriedAt.vx);
+    const { x: vx, y } = this.chassis.getLinearVelocity();
+    const vy = this.down.own(y);
+    this.easeCeiling(controls, vx, dt);
+    this.noteHeight(controls, vy);
+    this.pushUpAndDown(this.climbWanted(controls, vx), mass, vy - this.carriedAt.vy);
+    this.pushAlong(controls, mass, vx - this.carriedAt.vx);
+    this.level(vx - this.carriedAt.vx);
   }
 
   /** Holding Lift and pushing against a wall at the ceiling: let it rise until it clears the top. */
@@ -266,7 +280,7 @@ export class Rotor {
   private clearanceAhead(vx: number): number {
     const x = this.chassis.getPosition().x + vx * FLIGHT.lookAheadS;
     const y = this.skidsY();
-    const ahead = footingBelow(this.world, x, y + FLIGHT.lookUpM, FLIGHT.groundSearchM);
+    const ahead = this.down.footing(this.world, x, y + FLIGHT.lookUpM, FLIGHT.groundSearchM);
     return Math.min(this.groundClearance() ?? Infinity, ahead ? y - ahead.y : Infinity);
   }
 
@@ -274,7 +288,7 @@ export class Rotor {
     const accel = Math.min(this.climbAccel(), FLIGHT.verticalGain * (target - vy));
     // Never pull it down harder than gravity: Down means sinking, not diving.
     const force = Math.max(0, mass * (this.tuning.gravity + accel));
-    this.chassis.applyForceToCenter(new Vec2(0, force), true);
+    this.chassis.applyForceToCenter(new Vec2(0, this.down.own(force)), true);
   }
 
   private pushAlong(controls: FlightControls, mass: number, vx: number): void {
@@ -288,6 +302,6 @@ export class Rotor {
   /** Leans into the way it is going (nose down going right), and levels itself. */
   private level(vx: number): void {
     const lean = Math.max(-1, Math.min(1, vx / this.topSpeed()));
-    levelOut(this.chassis, (-lean * FLIGHT.leanDegrees * Math.PI) / 180, FLIGHT.levelGain);
+    this.down.levelOut(this.chassis, (-lean * FLIGHT.leanDegrees * Math.PI) / 180, FLIGHT.levelGain);
   }
 }

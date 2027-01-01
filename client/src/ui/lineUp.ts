@@ -4,7 +4,7 @@
  */
 import type { Difficulty } from '../../../shared/difficulty.ts';
 import { levelInfo, type LevelId } from '../../../shared/level/levels.ts';
-import { levelData } from '../../../shared/level/registry.ts';
+import { isBuilt, levelData } from '../../../shared/level/registry.ts';
 import { thinned } from '../../../shared/level/thinned.ts';
 import type { RobotKind } from '../../../shared/sim/robots/index.ts';
 import { GROUP_NAMES, GROUP_OF, ROBOT_GROUPS, type RobotGroup } from '../../../shared/weaponStrengths.ts';
@@ -18,6 +18,7 @@ export interface GroupLineUp {
 
 /** The groups in a level, the biggest first. A group with nobody in it is left out. */
 export function lineUp(level: LevelId, difficulty: Difficulty): GroupLineUp[] {
+  if (!isBuilt(level)) return [];
   const counts = new Map<RobotKind, number>();
   for (const { kind } of thinned(levelData(level), difficulty).robots) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const all = [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count);
@@ -38,5 +39,6 @@ export function bossLine(level: LevelId): string | null {
 /** "27 chargers, 15 flyers", or about the boss. For screen readers. */
 export function lineUpWords(level: LevelId, difficulty: Difficulty): string {
   const robots = lineUp(level, difficulty).map(({ group, count }) => `${count} ${GROUP_NAMES[group].toLowerCase()}`);
+  if (!isBuilt(level)) return '';
   return [bossLine(level), robots.length > 0 ? `Robots: ${robots.join(', ')}.` : null].filter((words) => words !== null).join(' ');
 }

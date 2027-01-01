@@ -22,14 +22,15 @@ export const GROUND_FRICTION = 1;
  * What the ground is made of, where it isn't ordinary earth: sand, or the
  * sinking sand of a pit, which is sand that also holds you back and swallows
  * a car that stops in it. Snow and moon dust grip like ordinary earth; they
- * only fly up behind the wheels.
+ * only fly up behind the wheels. What jelly and toffee do is in
+ * twists/sugarRush.ts.
  */
-export type Surface = 'sand' | 'sinking' | 'ice' | 'snow' | 'moondust';
+export type Surface = 'sand' | 'sinking' | 'ice' | 'snow' | 'moondust' | 'jelly' | 'toffee';
 
 export const isSandy = (surface: Surface | null | undefined): boolean => surface === 'sand' || surface === 'sinking';
 
 /** What rolls (or floats) on an axle. */
-export type Tread = 'wheel' | 'paddle' | 'spikes' | 'hover' | 'ball' | 'monster';
+export type Tread = 'wheel' | 'paddle' | 'spikes' | 'hover' | 'ball' | 'monster' | 'toffee' | 'tracks';
 
 export interface FixtureTag {
   kind: 'ground' | 'car' | 'wheel' | 'prop' | 'boss' | 'shot';
@@ -68,6 +69,8 @@ function wheelGrip(a: Fixture, b: Fixture, tuning: Tuning): number | null {
   if (wheel?.kind !== 'wheel') return null;
   // A hover pad never really touches the ground, so nothing on it can make it slip.
   if (wheel.tread === 'hover') return null;
+  // Toffee clings to anything: sand, ice or a cliff.
+  if (wheel.tread === 'toffee') return tuning.toffeeGrip;
   if (isSandy(ground?.surface)) return wheel.tread === 'paddle' ? tuning.tyreGrip : tuning.sandGrip;
   if (ground?.surface === 'ice') return wheel.tread === 'spikes' ? tuning.tyreGrip : tuning.iceGrip;
   return null;
@@ -127,16 +130,18 @@ export interface Footing {
   y: number;
   vx: number;
   vy: number;
+  /** What it's made of, where it isn't ordinary ground. */
+  surface: Surface | null;
 }
 
-/** The same for a vehicle, which can stand on moving platforms as well. */
-export function footingBelow(world: World, x: number, fromY: number, depth: number): Footing | null {
+/** The same for a vehicle, which can stand on moving platforms as well. `down` is -1 for one that stands on ceilings (down.ts). */
+export function footingBelow(world: World, x: number, fromY: number, depth: number, down: 1 | -1 = 1): Footing | null {
   let found: Footing | null = null;
-  world.rayCast(new Vec2(x, fromY), new Vec2(x, fromY - depth), (fixture, point, _normal, fraction) => {
+  world.rayCast(new Vec2(x, fromY), new Vec2(x, fromY - depth * down), (fixture, point, _normal, fraction) => {
     const category = fixture.getFilterCategoryBits();
     if ((category & (CATEGORY.ground | CATEGORY.prop | CATEGORY.mover)) === 0) return -1;
     const { x: vx, y: vy } = category & CATEGORY.mover ? fixture.getBody().getLinearVelocity() : { x: 0, y: 0 };
-    found = { y: point.y, vx, vy };
+    found = { y: point.y, vx, vy, surface: tagOf(fixture)?.surface ?? null };
     return fraction;
   });
   return found;

@@ -20,7 +20,8 @@
  */
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
 import { BOSS_WORDS } from '../../../shared/names.ts';
-import { BOSS_PRIZES, PARTS, PART_IDS, MOUNT_NAMES, isGun, isRolling, type GunId, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
+import { BOSS_PRIZES, PARTS, MOUNT_NAMES, isGun, isRolling, type GunId, type MountId, type PartId, type PrizeId } from '../../../shared/parts.ts';
+import { GETTABLE_PARTS } from '../../../shared/level/chests.ts';
 import { mountPoint } from '../../../shared/placements.ts';
 import { canLeaveGarage, isThirdKind, mountsFor, occupant, stripParts, takeOffKind, tapMount, weaponKinds } from '../../../shared/rules/build.ts';
 import { buildFor } from '../../../shared/rules/builds.ts';
@@ -67,8 +68,8 @@ export interface GarageOptions {
 
 /** The two ends of the tray. */
 const TRAY_GROUPS = [
-  { id: 'parts', name: 'Parts', shows: PART_IDS.filter((id) => !isGun(id)) },
-  { id: 'weapons', name: 'Weapons', shows: PART_IDS.filter(isGun) },
+  { id: 'parts', name: 'Parts', shows: GETTABLE_PARTS.filter((id) => !isGun(id)) },
+  { id: 'weapons', name: 'Weapons', shows: GETTABLE_PARTS.filter(isGun) },
 ] as const;
 type TrayGroup = (typeof TRAY_GROUPS)[number]['id'];
 
@@ -503,7 +504,7 @@ export class GarageScreen implements Screen {
       const url = paintedIconUrl(art, colours);
       if (img.src !== url) img.src = url;
     };
-    for (const id of PART_IDS) dress(`.part-tile[data-part="${id}"]`, id);
+    for (const id of GETTABLE_PARTS) dress(`.part-tile[data-part="${id}"]`, id);
     for (const body of BODIES) dress(`.body-switch__option[data-body="${body}"]`, BODY_LABELS[body].art);
     this.paintTray.show(colours);
 
@@ -522,7 +523,7 @@ export class GarageScreen implements Screen {
   /** Weapons aren't in chests: until one is built, its tile counts its pieces and leads to the workbench. */
   private renderWeapons(): void {
     const { profile } = this.options.player;
-    for (const id of PART_IDS.filter(isWeaponId)) {
+    for (const id of GETTABLE_PARTS.filter(isWeaponId)) {
       const weapon = benchWeapon(profile, id);
       const tile = this.tileOf(id)!;
       tile.classList.toggle('is-unbuilt', weapon.state !== 'built');
@@ -579,7 +580,7 @@ export class GarageScreen implements Screen {
       option.setAttribute('aria-disabled', String(!have));
       option.setAttribute('aria-label', have ? name : `${name}, not found yet`);
     }
-    this.root.querySelector('.garage__found')!.textContent = `You have ${PART_IDS.filter((id) => owned.has(id)).length} of ${PART_IDS.length}`;
+    this.root.querySelector('.garage__found')!.textContent = `You have ${GETTABLE_PARTS.filter((id) => owned.has(id)).length} of ${GETTABLE_PARTS.length}`;
     this.root.querySelector('.garage__hint')!.textContent = this.hint();
     this.renderTakeOff(kinds);
     this.renderStats();

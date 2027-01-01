@@ -26,6 +26,9 @@ export interface Tuning {
   boosterForceN: number;
   boosterSeconds: number;
   boosterRechargeSeconds: number;
+  /** The Turbo booster: harder, and for longer. It recharges as fast. */
+  twinForceN: number;
+  twinSeconds: number;
   hopSpeed: number;
   /**
    * In the air, holding left or right leans the car towards this angle
@@ -57,6 +60,14 @@ export interface Tuning {
   hoverGlideM: number;
   /** A bouncy wheel's radius: the ball as it is drawn. */
   ballRadiusM: number;
+  /** A toffee tyre's radius: the tyre, and the toffee it squashes flat. */
+  toffeeRadiusM: number;
+  /** Half the height of a tank track. */
+  tracksRadiusM: number;
+  /** Top speed on two tank tracks, as a share of the usual. */
+  tracksTopSpeed: number;
+  /** Grip of a toffee tyre on anything at all. */
+  toffeeGrip: number;
   /** Monster wheels: the biggest there are. */
   monsterRadiusM: number;
   /** A car on a monster wheel takes this long to get up to speed, where others take `wheelSpinUpSeconds`. */
@@ -107,6 +118,8 @@ export function defaultTuning(): Tuning {
     boosterForceN: 2200,
     boosterSeconds: 1.2,
     boosterRechargeSeconds: 3,
+    twinForceN: 2800,
+    twinSeconds: 1.9,
     // Spec says 5 m/s; at 5 the hop up the cave's 1 m step only worked from one exact spot.
     hopSpeed: 6,
     airTiltMaxDegrees: 35,
@@ -126,6 +139,10 @@ export function defaultTuning(): Tuning {
     // A 3 m gap (LEVELS.md §3), and a little over so the pad is safely across.
     hoverGlideM: 3.4,
     ballRadiusM: 60 / 160,
+    toffeeRadiusM: 62 / 160,
+    tracksRadiusM: 52 / 160,
+    tracksTopSpeed: 0.72,
+    toffeeGrip: 2.6,
     // Its knobs reach 92 art units out against the plain tyre's 57.
     monsterRadiusM: 92 / 160,
     monsterSpinUpSeconds: 3,

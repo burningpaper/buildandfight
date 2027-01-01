@@ -18,7 +18,7 @@ export interface MountsData {
   unitsPerMetre: number;
   chassis: { w: number; h: number };
   /** The car's mounts, from the design. The helicopter's own are below. */
-  mounts: Record<Exclude<MountId, 'cabinRoof' | 'rotor'>, FixedMount> & {
+  mounts: Record<Exclude<MountId, 'cabinRoof' | 'rotor' | 'belly'>, FixedMount> & {
     cabinRoof: { kind: 'top'; parent: 'cabin'; offsetX: number; offsetY: number };
   };
   parts: Record<string, { w: number; h: number; anchorX?: number }>;
@@ -64,6 +64,9 @@ export const HELICOPTER_ART = {
  * this one tucks it under the tail boom, its back end behind the body.
  */
 export const HELICOPTER_BACK_MOUNT: FixedMount = { x: 215, y: 240, kind: 'rear' };
+
+/** Under the car, between its wheels, where a boat hull goes. The middle of the part sits here. */
+export const BELLY_MOUNT: FixedMount = { x: 316, y: 276, kind: 'axle' };
 
 /**
  * The top of the mast, where a turbo rotor goes. It takes the place of the

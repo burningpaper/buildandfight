@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { nearlyBeaten } from './bossFight.ts';
 import { closeDevices, joinAs, meet, meetThree } from './devices.ts';
-import { pickLevel } from './map.ts';
+import { onTheMap, pickLevel } from './map.ts';
 import { PretendPlayer, openTheArena } from './pretendPlayer.ts';
 import { tapTheWire } from './wire.ts';
 
@@ -18,7 +18,7 @@ const arrow = (page: Page, name: string) => page.locator('.partner-arrow__name',
 /** All three from their garages into a level that Player 1 picks. */
 async function driveTogether(pages: Page[], level?: string): Promise<void> {
   for (const page of pages) await go(page);
-  for (const page of pages) await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  for (const page of pages) await onTheMap(page);
   await pickLevel(pages[0]!, level);
   for (const page of pages) await driving(page);
 }
@@ -63,7 +63,7 @@ test('a third player joins with the code in the garage, and Go waits for everyon
   await expect(one.getByRole('button', { name: 'Waiting for Player 3…' })).toBeVisible();
   await expect(two.getByRole('button', { name: 'Waiting for Player 3…' })).toBeVisible();
   await go(three);
-  for (const page of [one, two, three]) await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  for (const page of [one, two, three]) await onTheMap(page);
 
   // Whoever taps is the one named, not just the first friend in the list.
   await pickLevel(three);

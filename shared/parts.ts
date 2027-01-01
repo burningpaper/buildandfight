@@ -6,12 +6,13 @@
 
 export const PART_IDS = [
   'cabin', 'wheel', 'engine', 'cannon', 'booster', 'wing', 'armour', 'drill', 'spring', 'shield', 'paddle', 'spikes', 'turbo', 'hover', 'saw', 'ball', 'magnet', 'propeller', 'grab', 'laser', 'launcher', 'monster',
+  'toffee', 'ghost', 'tracks', 'hull', 'lamp', 'helper', 'twin', 'rewind', 'ram', 'flip',
   'banana', 'pie', 'snowman', 'plunger', 'bubble', 'punch', 'slime', 'boombox', 'quack', 'popcorn',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
 export const MOUNT_IDS = [
-  'rearDeck', 'middle', 'bonnet', 'cabinRoof', 'nose', 'back', 'rearAxle', 'frontAxle', 'rotor',
+  'rearDeck', 'middle', 'bonnet', 'cabinRoof', 'nose', 'back', 'rearAxle', 'frontAxle', 'rotor', 'belly',
 ] as const;
 export type MountId = (typeof MOUNT_IDS)[number];
 export type AxleMountId = 'rearAxle' | 'frontAxle';
@@ -49,6 +50,17 @@ export const PARTS: Record<PartId, PartDef> = {
   laser: { id: 'laser', name: 'Laser cannon', massKg: 15, source: 'built', does: 'A beam that never misses, and goes through every robot in line' },
   launcher: { id: 'launcher', name: 'Rocket launcher', massKg: 22, source: 'built', does: 'Slow rockets with a big blast. Keep your distance' },
   monster: { id: 'monster', name: 'Monster wheel', massKg: 24, source: 'boss', does: 'Huge and heavy. It squashes Zipbugs and logs flat' },
+  // World 2's prizes. What each one does is in sim/gadgets/, or in vehicle.ts for those that roll or push.
+  toffee: { id: 'toffee', name: 'Toffee tyre', massKg: 11, source: 'chest', does: 'A sticky wheel that clings to the steepest hills' },
+  ghost: { id: 'ghost', name: 'Ghost engine', massKg: 30, source: 'chest', does: 'An engine. Get hit, and nothing can hurt you for a moment' },
+  tracks: { id: 'tracks', name: 'Tank track', massKg: 22, source: 'chest', does: 'Slow and steady. Robots can’t shove you' },
+  hull: { id: 'hull', name: 'Boat hull', massKg: 24, source: 'chest', does: 'Floats you across water' },
+  lamp: { id: 'lamp', name: 'Crystal lamp', massKg: 10, source: 'chest', does: 'Lights up the dark and dazzles robots' },
+  helper: { id: 'helper', name: 'Helper bot', massKg: 12, source: 'chest', does: 'Flies beside you and zaps robots' },
+  twin: { id: 'twin', name: 'Turbo booster', massKg: 20, source: 'chest', does: 'A longer, harder rocket push' },
+  rewind: { id: 'rewind', name: 'Rewind button', massKg: 8, source: 'chest', does: 'Undoes one wreck after every flag' },
+  ram: { id: 'ram', name: 'Battering ram', massKg: 26, source: 'chest', does: 'Hit robots at full speed and they come off worse' },
+  flip: { id: 'flip', name: 'Gravity flipper', massKg: 10, source: 'chest', does: 'Makes you light for two seconds, for huge floaty jumps' },
   banana: { id: 'banana', name: 'Banana Boomerang', massKg: 12, source: 'built', does: 'Hits on the way out, then again on the way back' },
   pie: { id: 'pie', name: 'Pie Thrower', massKg: 16, source: 'built', does: "Splat! A robot with cream in its eyes can't aim" },
   snowman: { id: 'snowman', name: 'Snowman Maker', massKg: 18, source: 'built', does: 'Turns robots into snowmen until they melt' },
@@ -73,7 +85,7 @@ export const PRIZES: Record<PrizeId, { name: string; does: string }> = {
 };
 
 /** Parts that go on an axle and drive the car: a car needs one on each axle to leave the garage. */
-export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster'];
+export const ROLLING_PARTS: readonly PartId[] = ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'toffee', 'tracks'];
 
 export function isRolling(part: PartId | undefined): boolean {
   return part !== undefined && ROLLING_PARTS.includes(part);
@@ -97,20 +109,25 @@ export function isGun(part: PartId | undefined): part is GunId {
   return part !== undefined && (GUNS as readonly PartId[]).includes(part);
 }
 
-const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', ...TOP_GUNS, 'wing', 'propeller'];
+/** World 2's gadgets that sit on top. */
+const TOP_GADGETS = ['ghost', 'lamp', 'helper', 'rewind', 'flip'] as const satisfies readonly PartId[];
+
+const TOP_PARTS: readonly PartId[] = ['cabin', 'engine', ...TOP_GUNS, 'wing', 'propeller', ...TOP_GADGETS];
 
 /** Which parts each mount accepts. Springs ride on axles in their own slot. */
 export const MOUNT_ACCEPTS: Record<MountId, readonly PartId[]> = {
   rearDeck: TOP_PARTS,
   middle: TOP_PARTS,
   bonnet: TOP_PARTS,
-  cabinRoof: ['engine', ...TOP_GUNS, 'wing', 'propeller'],
-  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab', ...NOSE_GUNS],
-  back: ['booster', ...BACK_GUNS],
-  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
-  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
+  cabinRoof: ['engine', ...TOP_GUNS, 'wing', 'propeller', ...TOP_GADGETS],
+  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab', 'ram', ...NOSE_GUNS],
+  back: ['booster', 'twin', ...BACK_GUNS],
+  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'toffee', 'tracks', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'toffee', 'tracks', 'spring'],
   // The top of a helicopter's mast. A car has none (see `canFit`).
   rotor: ['turbo'],
+  // Under a car, between its wheels.
+  belly: ['hull'],
 };
 
 export const MOUNT_NAMES: Record<MountId, string> = {
@@ -123,6 +140,7 @@ export const MOUNT_NAMES: Record<MountId, string> = {
   rearAxle: 'back axle',
   frontAxle: 'front axle',
   rotor: 'mast',
+  belly: 'underneath',
 };
 
 export const STARTER_PARTS: readonly PartId[] = PART_IDS.filter((id) => PARTS[id].source === 'start');

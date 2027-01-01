@@ -9,6 +9,7 @@ import { HELICOPTER_ART, MOUNTS, ORIGIN_ART_Y, WALKER_ART, UNITS_PER_METRE } fro
 import { partPlacements } from '../placements.ts';
 import { CHASSIS_MASS_KG, LEGS_MASS_KG, PARTS, ROTOR_MASS_KG, isRolling, type AxleMountId, type PartId } from '../parts.ts';
 import type { Tuning } from '../tuning.ts';
+import type { Down } from './down.ts';
 import { HoverPad } from './hover.ts';
 import { CATEGORY, GROUND_FRICTION, type FixtureTag, type Tread } from './physicsWorld.ts';
 
@@ -89,7 +90,7 @@ export interface WheelRig {
 
 /** What an axle's part rolls on. */
 function treadOf(part: PartId | undefined): Tread {
-  return part === 'paddle' || part === 'spikes' || part === 'hover' || part === 'ball' || part === 'monster' ? part : 'wheel';
+  return part === 'paddle' || part === 'spikes' || part === 'hover' || part === 'ball' || part === 'monster' || part === 'toffee' || part === 'tracks' ? part : 'wheel';
 }
 
 /** The vehicle being built, and what every piece of it needs to know. */
@@ -100,6 +101,7 @@ export interface Frame {
   tuning: Tuning;
   owner: string;
   filter: object;
+  down: Down;
 }
 
 /** `groupIndex`: a unique negative number per car, so a car's own pieces never collide. */
@@ -160,6 +162,8 @@ export function addParts(frame: Frame): void {
     const centre = artToLocal(rect.x + rect.w / 2, rect.y + rect.h / 2);
     chassis.createFixture(new Box(hw, hh, centre), {
       ...filter,
+      // A hull has its weight, but never catches on the top of a hill.
+      isSensor: part === 'hull',
       density: PARTS[part].massKg / (4 * hw * hh),
       friction: isWalker(build) ? WALKER_FRICTION : 0.6,
       userData: { kind: 'car', owner, id: `${part}@${mount}` } satisfies FixtureTag,
@@ -190,13 +194,13 @@ export function addWheels(frame: Frame, torque: number): WheelRig[] {
 }
 
 /** A wheel on its axle: a body of its own, on a sprung joint with a motor of `torque`. */
-function addWheel({ world, chassis, build, tuning, owner, filter }: Frame, mount: AxleMountId, torque: number): WheelRig {
+function addWheel({ world, chassis, build, tuning, owner, filter, down }: Frame, mount: AxleMountId, torque: number): WheelRig {
   const axle = MOUNTS.mounts[mount];
   const local = artToLocal(axle.x, axle.y);
   const position = chassis.getWorldPoint(local);
   const body = world.createBody({ type: 'dynamic', position });
   const tread = treadOf(build.parts[mount]);
-  const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM, ball: tuning.ballRadiusM, monster: tuning.monsterRadiusM }[tread];
+  const r = { wheel: tuning.wheelRadiusM, paddle: tuning.paddleRadiusM, spikes: tuning.spikesRadiusM, hover: tuning.hoverRadiusM, ball: tuning.ballRadiusM, monster: tuning.monsterRadiusM, toffee: tuning.toffeeRadiusM, tracks: tuning.tracksRadiusM }[tread];
   const springMass = build.springs[mount] ? PARTS.spring.massKg : 0;
   body.createFixture(new Circle(r), {
     ...filter,
@@ -220,7 +224,7 @@ function addWheel({ world, chassis, build, tuning, owner, filter }: Frame, mount
       new Vec2(0, 1),
     ),
   ) as WheelJoint;
-  const hover = tread === 'hover' ? new HoverPad(body, world, tuning) : null;
+  const hover = tread === 'hover' ? new HoverPad(body, world, tuning, down) : null;
   return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r, pull: tread === 'monster' ? tuning.monsterPull : 1, hover };
 }
 

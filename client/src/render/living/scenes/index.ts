@@ -12,6 +12,7 @@ import { moonBase } from './moonBase.ts';
 import { stadium } from './stadium.ts';
 import { trainYard } from './trainYard.ts';
 import { skyscraperSite } from './skyscraperSite.ts';
+import { WORLD_2_SCENES } from './world2/index.ts';
 import { whisperingWoods } from './whisperingWoods.ts';
 
 const SCENES: Partial<Record<LevelId, LivingScene>> = {
@@ -30,4 +31,4 @@ const SCENES: Partial<Record<LevelId, LivingScene>> = {
   'big-grudge': stadium,
 };
 
-export const sceneFor = (level: LevelId): LivingScene => SCENES[level] ?? greenHills;
+export const sceneFor = (level: LevelId): LivingScene => SCENES[level] ?? WORLD_2_SCENES[level] ?? greenHills;

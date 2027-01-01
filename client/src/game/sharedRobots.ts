@@ -294,6 +294,7 @@ export class SharedRobots {
       rushing: isRushing(state.boosting, state.height > FLYING_ABOVE_M, state.vx),
       flyingHigh: state.height > ANTI_AIR.highM,
       alive: () => !state.wrecked,
+      ...(state.twist ? { twist: state.twist } : {}),
       drillBox: state.drillBox,
       saw: state.saw === true,
       magnet: state.magnet === true,

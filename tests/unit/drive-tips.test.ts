@@ -10,7 +10,7 @@ import type { ExploreEvent, ExploreRun } from '../../shared/sim/exploreRun.ts';
 let said: string[];
 let run: { wrecked: boolean; car: { pose(): { x: number; y: number } }; fences: { holdingUp(): object | null }; isCacheOpen(): boolean; robots: { robots: { id: string; x: number; kind?: RobotKind }[] } };
 
-function tips(parts: Build['parts'] = {}, springs: Build['springs'] = {}, level: ConstructorParameters<typeof DriveTips>[1] = { caches: [] }): DriveTips {
+function tips(parts: Build['parts'] = {}, springs: Build['springs'] = {}, level: ConstructorParameters<typeof DriveTips>[1] = { id: 'green-hills' as const, caches: [] }): DriveTips {
   return new DriveTips({ parts, springs }, level, run as unknown as ExploreRun, (text) => said.push(text), (player) => player === 'p1');
 }
 const event = (e: object) => e as ExploreEvent;
@@ -29,14 +29,14 @@ describe('advice', () => {
   });
 
   it('is given once for each valley of lava, and each of the boss’s attacks', () => {
-    const tip = tips({}, {}, { caches: [], boss: CLANKOSAURUS_ARENA.boss });
+    const tip = tips({}, {}, { id: 'green-hills' as const, caches: [], boss: CLANKOSAURUS_ARENA.boss });
     for (const id of ['a', 'a', 'b']) tip.note(event({ type: 'lavaRising', id }));
     for (const attack of ['stomp', 'charge', 'stomp']) tip.note(event({ type: 'bossWarning', attack }));
     expect(said).toEqual(['The lava is rising! Keep moving!', 'The lava is rising! Keep moving!', 'Back away!', 'Hide in the dip!']);
   });
 
   it('suits the boss who is here', () => {
-    const tip = tips({}, {}, { caches: [], boss: BIG_GRUDGE_STADIUM.boss });
+    const tip = tips({}, {}, { id: 'green-hills' as const, caches: [], boss: BIG_GRUDGE_STADIUM.boss });
     for (const attack of ['charge', 'snap'] as const) tip.note(event({ type: 'bossWarning', attack }));
     expect(said).toEqual(['Hide in the pit!', 'His jaw! Back away!']);
   });
@@ -133,7 +133,7 @@ it('says "Go!" after a wreck, but not over the news of being swallowed', () => {
 });
 
 describe('a hidden cache', () => {
-  const at = (y: number) => ({ caches: [{ id: 'c', x: 5, y }] });
+  const at = (y: number) => ({ id: 'green-hills' as const, caches: [{ id: 'c', x: 5, y }] });
 
   it('up on a ledge: says how to get to it, once', () => {
     const tip = tips({}, {}, at(3.4));

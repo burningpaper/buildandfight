@@ -33,6 +33,8 @@ const STONES = 118;
 const BOARD_ROWS = 16;
 const GRAIN_PER_BOARD = 34;
 const SPECKS = 560;
+/** Blocks of stone: how many to a row, and rows of them. An even number of rows, as with the boards. */
+const BLOCKS = { across: 12, rows: 20 } as const;
 /** Marks in a row of tyre tracks, across a piece. */
 const TREADS_ACROSS = 50;
 
@@ -122,7 +124,32 @@ const DETAIL: Record<Exclude<NonNullable<GroundLook['detail']>, 'boards'>, (g: C
       }
     }
   },
+  /** Big blocks laid like bricks, with a golden sign on one here and there. */
+  blocks(g) {
+    const [wide, tall] = [PIECE_PX / BLOCKS.across, PIECE_PX / BLOCKS.rows];
+    for (let row = 0; row < BLOCKS.rows; row++) {
+      for (let i = 0; i < BLOCKS.across; i++) {
+        g.strokeStyle = 'rgba(20,20,10,.35)';
+        g.lineWidth = 3;
+        g.strokeRect((i + (row % 2) / 2) * wide, row * tall, wide, tall);
+        if ((i * 5 + row * 3) % 23 === 0) goldenSign(g, (i + (row % 2) / 2 + 0.5) * wide, (row + 0.5) * tall, (i + row) % 3);
+      }
+    }
+  },
 };
+
+/** A ring, a mountain, or an eye. */
+function goldenSign(g: Ctx, x: number, y: number, which: number): void {
+  const gold = 'rgba(255,214,110,.45)';
+  if (which === 1) return line(g, [[x - 13, y + 10], [x, y - 12], [x + 13, y + 10]], gold, 4);
+  g.strokeStyle = gold;
+  g.lineWidth = 4;
+  g.beginPath();
+  if (which === 0) g.arc(x, y, 12, 0, 5);
+  else g.rect(x - 11, y - 11, 22, 22);
+  g.stroke();
+  if (which === 2) line(g, [[x - 4, y], [x + 4, y]], gold, 4);
+}
 
 /** The thick edge along the top: three uneven bands, then grass and flowers. The surface is ABOVE_PX down. */
 export function capTexture(look: CapLook): Texture {

@@ -5,6 +5,7 @@
  */
 import type { Difficulty } from '../../../shared/difficulty.ts';
 import { LEVELS, type LevelId } from '../../../shared/level/levels.ts';
+import { isBuilt } from '../../../shared/level/registry.ts';
 import { GROUP_NAMES } from '../../../shared/weaponStrengths.ts';
 import { escapeHtml } from './html.ts';
 import { bossLine, lineUp, lineUpWords, type GroupLineUp } from './lineUp.ts';
@@ -14,6 +15,9 @@ import { groupPicture } from './robotGroups.ts';
 import { trapTab } from './trapTab.ts';
 
 const arrow = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/** A level that's coming soon has nobody in it yet. */
+const TO_SHOW = LEVELS.filter(({ id }) => isBuilt(id));
 
 /** Robots are called what the code calls them. */
 const nameOf = (kind: string) => kind[0]!.toUpperCase() + kind.slice(1);
@@ -72,8 +76,8 @@ export class LineUpDialog {
 
   /** Round and round: after the last comes the first. */
   private step(by: number): void {
-    const now = LEVELS.findIndex(({ id }) => id === this.level);
-    this.level = LEVELS[(now + by + LEVELS.length) % LEVELS.length]!.id;
+    const now = TO_SHOW.findIndex(({ id }) => id === this.level);
+    this.level = TO_SHOW[(now + by + TO_SHOW.length) % TO_SHOW.length]!.id;
     this.show();
     this.element.querySelector('.line-up__aloud')!.textContent = `${LEVELS.find(({ id }) => id === this.level)!.name}. ${lineUpWords(this.level, this.difficulty)}`;
   }

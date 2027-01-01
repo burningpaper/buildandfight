@@ -22,18 +22,19 @@ const buggy = (): Build => ({
   springs: {},
 });
 
-/** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels Milestone 24's two weapons and Milestone 31's ten, written out independently of shared/parts.ts. */
+/** Spec §5's table, plus LEVELS.md §3's paddle and spiked wheels, Milestone 24's two weapons, Milestone 31's ten and World 2's prizes, written out independently of shared/parts.ts. */
 const SPEC_TABLE: Record<MountId, PartId[]> = {
-  rearDeck: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
-  middle: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
-  bonnet: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
-  cabinRoof: ['engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller'],
-  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab', 'punch', 'slime'],
-  back: ['booster', 'quack'],
-  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
-  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'spring'],
+  rearDeck: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller', 'ghost', 'lamp', 'helper', 'rewind', 'flip'],
+  middle: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller', 'ghost', 'lamp', 'helper', 'rewind', 'flip'],
+  bonnet: ['cabin', 'engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller', 'ghost', 'lamp', 'helper', 'rewind', 'flip'],
+  cabinRoof: ['engine', 'cannon', 'laser', 'launcher', 'banana', 'pie', 'snowman', 'plunger', 'bubble', 'boombox', 'popcorn', 'wing', 'propeller', 'ghost', 'lamp', 'helper', 'rewind', 'flip'],
+  nose: ['armour', 'drill', 'saw', 'shield', 'magnet', 'grab', 'punch', 'slime', 'ram'],
+  back: ['booster', 'twin', 'quack'],
+  rearAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'toffee', 'tracks', 'spring'],
+  frontAxle: ['wheel', 'paddle', 'spikes', 'hover', 'ball', 'monster', 'toffee', 'tracks', 'spring'],
   // Only a helicopter has a mast, and these tests build a car.
   rotor: [],
+  belly: ['hull'],
 };
 
 describe('which parts go where', () => {
@@ -56,6 +57,14 @@ describe('which parts go where', () => {
   it('only offers a spring on an axle with a wheel', () => {
     const oneWheel = remove(buggy(), 'frontAxle');
     expect(mountsFor('spring', oneWheel)).toEqual(['rearAxle']);
+  });
+
+  it('hangs a hull under a car only, and takes it off with the wheels', () => {
+    const boat = fit(buggy(), 'hull', 'belly');
+    for (const body of ['helicopter', 'walker'] as const) {
+      expect(switchBody(boat, body).parts.belly).toBeUndefined();
+      expect(mountsFor('hull', switchBody(buggy(), body))).toEqual([]);
+    }
   });
 
   it('refuses a part on the wrong mount', () => {

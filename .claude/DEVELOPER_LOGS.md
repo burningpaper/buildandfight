@@ -4,6 +4,30 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2027-01-01 — Stages 140 to 142: World 2 opens
+
+Ten new levels arrived from the design studio at once. Built one after another they'd have taken days, so most of this story is about building them side by side.
+
+**Room first.** Before anyone drew a lollipop we made the places things go. A level's special trick is a *twist* (`shared/sim/twists/`); a prize that does something of its own is a *gadget* (`shared/sim/gadgets/`). Each is one file behind one small interface, and the run calls it at the same moments every step without knowing what it does. Every level got a file for its data, twist, view, backdrop, colours and words, all empty. An empty one says "Coming soon" on the map. Then each level could be somebody's whole job.
+
+**The hard physics first, too.** A loop seen from the side crosses itself, and a car on the ceiling has every idea of "up" wrong. Both were tried on test tracks before any level needed them. The loop has nothing solid in it: go in fast enough and you're carried round like a roller coaster, or you roll back and the next try asks for a little less. Upside down, every vehicle has its own `down`, and everything that used to assume it now asks.
+
+**Nobody stuck behind the dinosaur.** World 2 opens after Dino Volcano. Clankosaurus is the hardest fight there is, and a whole world shouldn't wait on him. He lost his number for it (Sugar Rush is 12) and got a star. With two maps, the map now opens on the world you were just in.
+
+**Sugar Rush.** Jelly throws you higher the further you fall, towards the next landing. On jelly, a walker that let go of everything could bob there for ever; a balance test found it before a child did. The level came back once for being too kind. More robots didn't fix that, only who stood beside whom.
+
+**Spooky Manor.** The dark is one layer with lights cut out of it (`client/src/render/darkness.ts`), and it's never pitch black. Everything that can hurt you carries a light of its own, so the dark is a mood and not a trick. The Ghost engine gives you a second and a half of being a ghost after a hit, then needs nine to recover.
+
+**Lost Temple.** Three players, one boulder: whoever wakes it picks a speed the slowest friend can outrun, tells the others, and after that the shared clock rolls it. Being caught is a hit and a shove. It never gets you twice.
+
+**What the last run caught.** A second map means one more button, and on a small iPhone a friend with a very long name pushed the sound button off the edge. Names wrap now. The test that counts the garage's prizes works the number out from the game, because every level adds one.
+
+Purple chests in World 2 lean towards two weapons that are strong in the *next* level, when they aren't giving the one you picked.
+
+One morning's false alarm: nine tests timed out at the same minute, each after seven minutes. The Mac had gone to sleep. Long runs are wrapped in `caffeinate` now.
+
+---
+
 ## 2026-12-31 — Stages 134 to 139: Ten silly weapons, and two at a time
 
 The design canvas had bananas, custard pies and rubber ducks on it. The rule from the family was sharper: two kinds of weapon on a vehicle, and each good against some robots and poor against others, so somebody has to *think* before they drive off.

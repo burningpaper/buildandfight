@@ -1,6 +1,6 @@
 import { GREEN_HILLS } from '../../shared/level/greenHills.ts';
 import { ROBOTS } from '../../shared/sim/robots/index.ts';
-import { pickLevel } from './map.ts';
+import { onTheMap, pickLevel } from './map.ts';
 import { PretendPlayer } from './pretendPlayer.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { choosePlayer } from './devices.ts';
@@ -67,7 +67,7 @@ test('a fence holds the road until its robots are beaten; then driving to the ga
   await expect(done.getByRole('button')).toBeFocused();
   await done.getByRole('button', { name: 'Back to the map' }).click();
   // Back on the map, Green Hills has its tick, and it opened both the Woods and Dusty Dunes.
-  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(page);
   await expect(page.getByRole('button', { name: /^Level 1, Green Hills\..* Finished\./ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Level 2, Whispering Woods\./ })).not.toHaveAttribute('aria-disabled');
   await expect(page.getByRole('button', { name: /^Level 3, Dusty Dunes\./ })).not.toHaveAttribute('aria-disabled');
@@ -110,7 +110,7 @@ test("the other player starting the level again doesn't take your win away", asy
 
   friend.say({ t: 'restartLevel', level: 'green-hills' });
   await friend.hears((m) => m.t === 'restartLevel');
-  await expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(page);
   await expect(page.getByRole('button', { name: /^Level 1, Green Hills\..* Finished\./ })).toBeVisible();
   friend.leave();
 });

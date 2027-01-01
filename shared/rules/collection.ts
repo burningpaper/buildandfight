@@ -5,7 +5,7 @@
  */
 import { cacheById, cachesIn } from '../level/caches.ts';
 import { CHESTS, chestById } from '../level/chests.ts';
-import type { LevelId } from '../level/levels.ts';
+import { levelInfo, type LevelId } from '../level/levels.ts';
 import { levelData } from '../level/registry.ts';
 import { BOSS_PRIZES, CHEST_PRIZES, STARTER_PARTS, type PrizeId } from '../parts.ts';
 import { hasEveryPiece, isPieceId, isWeaponId, WEAPON_IDS, WEAPONS, type PieceId, type WeaponId } from '../pieces.ts';
@@ -83,12 +83,19 @@ export function goalOf(collection: Collection): WeaponId | null {
   return unfinished.reduce<WeaponId | null>((best, weapon) => (best && shareFound(collection, best) >= shareFound(collection, weapon) ? best : weapon), null);
 }
 
-/** What a cache holds for this player: a piece they don't have, or null once they have them all. `random` gives 0 up to 1. */
-export function pieceToFind(collection: Collection, random: () => number): PieceId | null {
+/**
+ * What a cache holds for this player: a piece they don't have, or null once
+ * they have them all. When it isn't for the weapon they're working towards,
+ * World 2's levels choose one of the two weapons they lean to (`leans`), for
+ * as long as either has a piece missing. `random` gives 0 up to 1.
+ */
+export function pieceToFind(collection: Collection, random: () => number, leans: readonly WeaponId[] = []): PieceId | null {
   const goal = goalOf(collection);
   if (!goal) return null;
   const forGoal = missingPieces(collection, goal);
-  const forOthers = WEAPON_IDS.filter((weapon) => weapon !== goal).flatMap((weapon) => missingPieces(collection, weapon));
+  const missingFrom = (weapons: readonly WeaponId[]) => weapons.filter((weapon) => weapon !== goal).flatMap((weapon) => missingPieces(collection, weapon));
+  const leaned = missingFrom(leans);
+  const forOthers = leaned.length > 0 ? leaned : missingFrom(WEAPON_IDS);
   const pieces = forOthers.length === 0 || random() < GOAL_SHARE ? forGoal : forOthers;
   return pieces[Math.floor(random() * pieces.length)]!;
 }
@@ -102,10 +109,11 @@ export type OpenCacheResult =
 
 /** Opens a cache for one player. Until it fills again, it gives nothing more. */
 export function openCache(collection: Collection, cacheId: string, random: () => number): OpenCacheResult {
-  if (!cacheById(cacheId)) return { kind: 'noSuchCache', collection };
+  const cache = cacheById(cacheId);
+  if (!cache) return { kind: 'noSuchCache', collection };
   if (collection.openedCaches.includes(cacheId)) return { kind: 'alreadyOpen', collection };
   const opened = { ...collection, openedCaches: [...collection.openedCaches, cacheId] };
-  const piece = pieceToFind(collection, random);
+  const piece = pieceToFind(collection, random, levelInfo(cache.level).leans);
   if (!piece) return { kind: 'repaired', collection: opened };
   return { kind: 'found', piece, collection: { ...opened, foundPieces: [...collection.foundPieces, piece] } };
 }

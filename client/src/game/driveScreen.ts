@@ -29,6 +29,8 @@ import type { BossLook } from '../render/bossLook.ts';
 import { loadBossLook } from '../render/bossLooks.ts';
 import { BossView } from '../render/bossView.ts';
 import type { CacheOpened, ChestOpened } from '../net/profileClient.ts';
+import { GadgetViews } from '../render/gadgets/index.ts';
+import { wordFor } from './twistWords/wordFor.ts';
 import { airBubbleFor, type AirBubble } from '../render/airBubble.ts';
 import { LivingBackdrop } from '../render/living/livingBackdrop.ts';
 import { DustView } from '../render/dustView.ts';
@@ -36,7 +38,7 @@ import { ExplosionView } from '../render/explosionView.ts';
 import { HazardView } from '../render/hazardView.ts';
 import { placeViewFor, type PlaceView } from '../render/placeViews.ts';
 import { themeFor } from '../render/themes.ts';
-import { FRIEND_GAIN, NewShots, cuesFor, shotSound, type Cue } from '../audio/cues.ts';
+import { FRIEND_GAIN, NewShots, cuesFor, shotSound, wordCues, type Cue } from '../audio/cues.ts';
 import type { SoundPlayer } from '../audio/soundPlayer.ts';
 import { soundButton } from '../ui/soundButton.ts';
 import { LevelCards } from '../ui/levelCards.ts';
@@ -166,6 +168,7 @@ export class DriveScreen {
   private readonly world = new Container();
   private readonly camera: Camera;
   private readonly carView: VehicleView;
+  private readonly gadgetViews: GadgetViews;
   /** Under water, a car or walker rides in a bubble of air. */
   private readonly bubble: AirBubble | null;
   private readonly levelView: LevelView;
@@ -275,8 +278,9 @@ export class DriveScreen {
       this.world.addChild(this.friends.root);
     }
     this.carView = new VehicleView(build, parts, prefersReducedMotion());
+    this.gadgetViews = new GadgetViews(build, parts, prefersReducedMotion());
     this.bubble = airBubbleFor(level.id, build, prefersReducedMotion());
-    this.world.addChild(this.dust.root, this.carView.root, ...(this.bubble ? [this.bubble.root] : []), this.hazardView.root, this.explosion.root);
+    this.world.addChild(this.dust.root, this.gadgetViews.behind, this.carView.root, this.gadgetViews.front, ...(this.bubble ? [this.bubble.root] : []), this.hazardView.root, this.explosion.root);
     // The pits' dark sand goes over the car, so a sinking car goes down into it.
     this.world.addChild(this.levelView.front);
     if (this.placeView?.front) this.world.addChild(this.placeView.front);
@@ -399,7 +403,7 @@ export class DriveScreen {
   private frame(dt: number): void {
     this.time += dt;
     // While a card is up, the car waits with no buttons held.
-    const held = this.cards.open ? { ...NO_CONTROLS, fire: false, grab: false } : this.controls.read();
+    const held = this.cards.open ? { ...NO_CONTROLS, fire: false, grab: false, flip: false } : this.controls.read();
     this.firing = held.fire;
     const blend = this.loop.advance(dt, (step) => this.step({ ...held, fireTapped: this.controls.takeFireTap() && !this.cards.open }, step));
     const pose = this.session.pose(blend);
@@ -410,6 +414,8 @@ export class DriveScreen {
     this.bubble?.update(pose, { wrecked: run.wrecked, health: run.health.value }, dt);
     this.carView.aimTurrets(run.guns.aims);
     this.carView.root.y = run.sinkDepth * SINK_DRAWN_M;
+    this.carView.root.alpha = this.gadgetViews.update(run.gadgetsShown(), pose, dt);
+    this.gadgetViews.behind.visible = this.gadgetViews.front.visible = !run.wrecked;
     this.tips.sinking(run.sinkDepth, dt);
     this.kickUpDust(dt, pose);
     this.levelView.update(dt);
@@ -429,16 +435,16 @@ export class DriveScreen {
       this.bossBar?.update(run.boss.state);
       this.camera.followFight(pose, run.boss.state.x, dt);
     } else {
-      this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround());
+      this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround(), this.placeView?.behindInView?.(run));
     }
     this.camera.apply(this.world);
-    const view = { left: this.camera.leftEdge(), width: this.camera.visibleWidth() };
+    const view = { left: this.camera.leftEdge(), width: this.camera.visibleWidth(), bottom: this.camera.bottomEdge(), height: this.options.app.screen.height / this.camera.pixelsPerMetre };
     this.robotView.update(run.robots, dt, view, tethers);
     this.hazardView.update(run.hazards, dt, view);
     this.fenceView?.update(run.fences.fences, run.robots.robots, pose.x, dt, view, pose.y);
     this.hitFlash.update(run.health.value, run.wrecked);
     this.tips.update(pose.x);
-    this.placeView?.update(run, dt, view);
+    this.placeView?.update(run, dt, view, [...(run.wrecked ? [] : [{ pose, build: this.options.build }]), ...(this.friends?.seen() ?? [])]);
     this.bossFall?.update(dt);
     this.explosion.update(dt);
     const shake = this.explosion.shakeOffset();
@@ -522,6 +528,7 @@ export class DriveScreen {
     if (events.length === 0) return;
     const { level } = this.options;
     this.hear(cuesFor(events, (id) => this.session.run.robots.robots.find((robot) => robot.id === id), level.boss?.kind));
+    this.hear(wordCues(events, (event) => wordFor(event, level.id)));
     for (const event of events) {
       if (this.bossView && this.bossFall) showBossEvent(event, { view: this.bossView, fall: this.bossFall, explosion: this.explosion });
       this.showGuns(event);
@@ -531,6 +538,9 @@ export class DriveScreen {
       switch (event.type) {
         case 'fenceOpened':
           this.fenceView?.opened(event.id);
+          break;
+        case 'twist':
+          this.explosion.shakeScreen(wordFor(event, level.id)?.shake ?? 0);
           break;
         case 'hurt':
           this.hitFlash.hit(event.amount);
@@ -634,7 +644,7 @@ export class DriveScreen {
           queueMicrotask(() => this.options.lives?.onGone(this.session.run.boss?.healthLeft));
           break;
         case 'splashed':
-          this.hazardView.splash(event.x, event.y);
+          this.hazardView.splash(event.x, event.y, themeFor(level.id).splash);
           break;
         case 'lavaTouched':
           this.hazardView.lavaSplash(event.x, event.y);

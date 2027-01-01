@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeDevices, meet, newDevice, openAs } from './devices.ts';
-import { pickLevel } from './map.ts';
+import { onTheMap, pickLevel } from './map.ts';
 import { PretendPlayer } from './pretendPlayer.ts';
 import { tapTheWire } from './wire.ts';
 
@@ -10,7 +10,6 @@ const SCREENS = [[1194, 834], [1024, 768], [956, 440], [956, 340], [844, 390], [
 const list = (page: Page) => page.getByLabel("Who's playing?");
 /** The map's button, which says the player's own difficulty. */
 const howHard = (page: Page, now: string) => page.getByRole('button', { name: `${now}. Change how hard it is` });
-const onTheMap = (page: Page) => expect(page.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
 
 async function change(page: Page, from: string, to: string): Promise<void> {
   await howHard(page, from).click();

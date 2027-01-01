@@ -113,10 +113,10 @@ export class HazardView {
     this.spray(x, -y, 9, 0.12, LOG_WOOD, 8, random);
   }
 
-  /** Into the river: up goes the water. */
-  splash(x: number, y: number, random: () => number = Math.random): void {
-    this.spray(x, -y, 16, 0.2, RIVER, 8, random);
-    this.spray(x, -y, 10, 0.12, SNOW, 9, random);
+  /** Into the river: up goes the water, or whatever it's a river of. */
+  splash(x: number, y: number, [big, small]: readonly [number, number] = [RIVER, SNOW], random: () => number = Math.random): void {
+    this.spray(x, -y, 16, 0.2, big, 8, random);
+    this.spray(x, -y, 10, 0.12, small, 9, random);
   }
 
   /** A vine cut down: leaves and juice. */

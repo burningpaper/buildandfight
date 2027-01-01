@@ -15,10 +15,11 @@ import { MOON_BASE } from './moonBase.ts';
 import { TRAIN_YARD } from './trainYard.ts';
 import { SKYSCRAPER_SITE } from './skyscraperSite.ts';
 import { WHISPERING_WOODS } from './whisperingWoods.ts';
+import { WORLD_2_BUILT } from './world2/index.ts';
 import type { LevelId } from './levels.ts';
 import type { LevelData } from './types.ts';
 
-const BUILT: readonly LevelData[] = [GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, TRAIN_YARD, DEEP_SEA, GIANTS_PLAYROOM, SKYSCRAPER_SITE, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO, CLANKOSAURUS_ARENA, BIG_GRUDGE_STADIUM];
+const BUILT: readonly LevelData[] = [GREEN_HILLS, WHISPERING_WOODS, DUSTY_DUNES, FROZEN_PEAK, TRAIN_YARD, DEEP_SEA, GIANTS_PLAYROOM, SKYSCRAPER_SITE, CLOUD_ISLANDS, MOON_BASE, DINO_VOLCANO, CLANKOSAURUS_ARENA, BIG_GRUDGE_STADIUM, ...WORLD_2_BUILT];
 
 export const LEVEL_DATA: ReadonlyMap<LevelId, LevelData> = new Map(BUILT.map((level) => [level.id, level]));
 

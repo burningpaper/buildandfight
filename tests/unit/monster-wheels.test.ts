@@ -43,7 +43,7 @@ describe('fitting monster wheels', () => {
     const others = PART_IDS.filter((id) => mountsFor(id, bare).includes('rearAxle') && id !== 'monster' && id !== 'spring');
     for (const id of others) {
       expect(PARTS.monster.massKg, id).toBeGreaterThan(PARTS[id].massKg);
-      expect(MOUNTS.parts.monster!.w, id).toBeGreaterThan(MOUNTS.parts[id]!.w);
+      expect(MOUNTS.parts.monster!.h, id).toBeGreaterThan(MOUNTS.parts[id]!.h);
     }
   });
 

@@ -1,6 +1,8 @@
 /** Two kinds of weapon at most, what each is good against, and who's waiting in each level. */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { demoBuild, type Build } from '../../shared/build.ts';
+import { LEVELS } from '../../shared/level/levels.ts';
+import { isBuilt } from '../../shared/level/registry.ts';
 import { GUNS, PART_IDS } from '../../shared/parts.ts';
 import { choosePlayer, closeDevices } from './devices.ts';
 import { pickLevel } from './map.ts';
@@ -120,8 +122,12 @@ for (const [name, width, height] of SIZES) {
     await expect(box).toContainText('Green Hills');
     await page.waitForTimeout(400);
     await page.screenshot({ path: shot(`line-up-${name}`) });
-    // Back past the first level are the bosses.
-    await box.getByRole('button', { name: 'Level before' }).click();
+    // Back past the first level is World 2, its last built level first, and then the bosses.
+    for (const { name: level } of LEVELS.filter(({ id, world }) => world === 2 && isBuilt(id)).reverse()) {
+      await box.getByRole('button', { name: 'Level before' }).click();
+      await expect(box).toContainText(level);
+    }
+    await page.keyboard.press('ArrowLeft');
     await expect(box).toContainText('Every weapon hurts Big Grudge the same.');
     await page.keyboard.press('ArrowLeft');
     await expect(box).toContainText('Every weapon hurts Clankosaurus the same.');

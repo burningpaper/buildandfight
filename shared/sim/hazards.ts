@@ -413,7 +413,7 @@ function enter(meteor: Meteor, state: Meteor['state']): void {
 }
 
 /** How far a point is from the car's box; 0 inside it. */
-function distanceToCar(x: number, y: number, prey: Prey): number {
+export function distanceToCar(x: number, y: number, prey: Prey): number {
   const nearestX = Math.max(prey.x - CAR_HALF_LENGTH, Math.min(x, prey.x + CAR_HALF_LENGTH));
   const nearestY = Math.max(prey.y - CAR_BOTTOM, Math.min(y, prey.y + CAR_TOP));
   return Math.hypot(x - nearestX, y - nearestY);

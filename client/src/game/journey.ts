@@ -48,6 +48,8 @@ const DIFFICULTY_WAIT_MS = 300;
 export class Journey {
   /** The level being played, or last played: Go in the garage heads back to it. */
   private currentLevel: LevelId = FIRST_LEVEL;
+  /** The last level driven since the start screen: the map opens on its world. */
+  private lastPlayed: LevelId | undefined;
   /** Each player's last flag and lives, so a trip to the garage (say, to fit a part just found) changes neither. */
   private readonly progress = new LevelProgress();
   /** Where this device is, in a game together. The server's word on it can be a moment behind. */
@@ -228,6 +230,7 @@ export class Journey {
           ui: app.ui,
           sounds: app.sounds,
           view: view(),
+          from: this.lastPlayed,
           onPick: go,
           onDifficulty: (difficulty) => player.setDifficulty(difficulty),
           onGarage: () => this.showGarage(id),
@@ -253,6 +256,7 @@ export class Journey {
         ui: app.ui,
         sounds: app.sounds,
         view: view(),
+          from: this.lastPlayed,
         // The room may have closed while we looked at the map: then there's nobody to ask.
         onPick: (level) => (room.room ? room.pickLevel(level) : go(level)),
         onDifficulty: (difficulty) => player.setDifficulty(difficulty),
@@ -283,6 +287,7 @@ export class Journey {
     const { app } = this;
     const player = app.requirePlayer();
     const level = this.currentLevel;
+    this.lastPlayed = level;
     this.won = false;
     const why = this.sentBack?.level === level ? this.sentBack.why : undefined;
     this.sentBack = null;
@@ -398,6 +403,7 @@ export class Journey {
     this.progress.forget(id);
     this.sentBack = null;
     this.currentLevel = FIRST_LEVEL;
+    this.lastPlayed = undefined;
     clearResume();
     if (!this.atStart) this.showStart(`${this.app.requirePlayer().profile.name}'s game was started again.`);
   }

@@ -11,7 +11,7 @@
  */
 import { type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
-import { footingBelow } from './physicsWorld.ts';
+import type { Down } from './down.ts';
 import { WATER, swimAlong, underWater } from './water.ts';
 
 export const PROPELLER = {
@@ -39,7 +39,7 @@ const LOOK_DOWN_M = 60;
 const STANDING_M = 0.85;
 
 export interface PropellerPush {
-  /** m/s², the same for every part of the vehicle. */
+  /** m/s², the same for every part of the vehicle. `up` is away from the ground it stands on (down.ts). */
   along: number;
   up: number;
 }
@@ -51,6 +51,7 @@ export class Propeller {
     private readonly chassis: Body,
     private readonly world: World,
     private readonly tuning: Tuning,
+    private readonly down: Down,
   ) {}
 
   /** Spinning fast, because Float is held. */
@@ -71,7 +72,7 @@ export class Propeller {
   }
 
   private swim(throttle: number): PropellerPush {
-    const { x: vx, y: vy } = this.chassis.getLinearVelocity();
+    const { vx, vy } = this.speed();
     const room = PROPELLER.ceilingM - this.offTheGround();
     const wanted = room > 0 ? PROPELLER.climbSpeed * Math.min(1, room / PROPELLER.ceilingEaseM) : -PROPELLER.sinkSpeed;
     const up = this.tuning.gravity + WATER.liftGain * (wanted - vy);
@@ -80,7 +81,7 @@ export class Propeller {
 
   /** Like a parachute: nothing at all on the way up, and as much as your weight at `fallSpeed`. */
   private float(grounded: boolean): PropellerPush | null {
-    const { x: vx, y: vy } = this.chassis.getLinearVelocity();
+    const { vx, vy } = this.speed();
     if (grounded || vy >= 0) return null;
     const tooFast = Math.max(0, Math.abs(vx) - PROPELLER.glideSpeed);
     return {
@@ -89,9 +90,15 @@ export class Propeller {
     };
   }
 
+  private speed(): { vx: number; vy: number } {
+    const { x, y } = this.chassis.getLinearVelocity();
+    return { vx: x, vy: this.down.own(y) };
+  }
+
   private offTheGround(): number {
-    const { x, y } = this.chassis.getPosition();
-    const bottom = footingBelow(this.world, x, y, LOOK_DOWN_M);
+    const { x, y: worldY } = this.chassis.getPosition();
+    const y = this.down.own(worldY);
+    const bottom = this.down.footing(this.world, x, y, LOOK_DOWN_M);
     return bottom === null ? LOOK_DOWN_M : Math.max(0, y - bottom.y - STANDING_M);
   }
 }

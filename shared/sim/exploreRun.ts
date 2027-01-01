@@ -35,6 +35,8 @@ import { Marbles, type MarbleEvent } from './marbles.ts';
 import { Pillars, type PillarEvent } from './pillars.ts';
 import { TRAIN_GRIP, gripTrain } from './trainGrip.ts';
 import { Movers } from './movers.ts';
+import { gadgetsOn, shownBy, type Gadget, type GadgetContext, type GadgetEvent, type GadgetsShown } from './gadgets/index.ts';
+import { twistOf, type Twist, type TwistContext, type TwistEvent } from './twists/index.ts';
 import { Sea, type SeaEvent } from './sea.ts';
 import { Signals, type SignalEvent } from './signals.ts';
 import { WreckingBalls, type WreckingBallEvent } from './wreckingBalls.ts';
@@ -100,7 +102,7 @@ const SKY_CHEST_REACH_Y = 2.2;
 const CHEST_MIDDLE = 0.65;
 
 /** The car's controls plus the Fire button, which belongs to the run, not the car. */
-export type RunControls = Controls & { fire?: boolean; /** Fire was pressed since the last step, however briefly. */ fireTapped?: boolean; grab?: boolean };
+export type RunControls = Controls & { fire?: boolean; /** Fire was pressed since the last step, however briefly. */ fireTapped?: boolean; grab?: boolean; /** The gravity flipper's button. */ flip?: boolean };
 
 export type { Attack };
 
@@ -152,6 +154,8 @@ export type ExploreEvent =
   | SignalEvent
   | SeaEvent
   | WreckingBallEvent
+  | TwistEvent
+  | GadgetEvent
   | { type: 'respawned' };
 
 export class ExploreRun {
@@ -205,6 +209,11 @@ export class ExploreRun {
   readonly wreckingBalls: WreckingBalls;
   /** The level's wind. */
   readonly gusts: Gusts;
+  /** What's special about driving here, in World 2. */
+  readonly twist: Twist | null;
+  /** The fitted parts that do something of their own. */
+  readonly gadgets: readonly Gadget[];
+  private controls: RunControls = NO_CONTROLS;
   /**
    * The other players in the level, as the robots see them (Stage 18). Empty
    * when playing alone, or when another device runs the robots.
@@ -272,6 +281,8 @@ export class ExploreRun {
     this.guns = new Guns(build, this.car.rotor !== null, this.shellGravity, gravityShare);
     this.grabber = this.car.clawAt() ? new Grabber() : null;
     this.ledges = new Ledges(this.world, data.ledges);
+    this.twist = twistOf(data.id)?.(this.world, data, tuning) ?? null;
+    this.gadgets = gadgetsOn(build);
     this.resetStuck();
   }
 
@@ -310,6 +321,7 @@ export class ExploreRun {
 
   step(controls: RunControls, dt: number): ExploreEvent[] {
     this.time += dt;
+    this.controls = controls;
     this.steer = controls.right && !controls.left ? 1 : controls.left && !controls.right ? -1 : 0;
     this.world.setGravity({ x: 0, y: -this.tuning.gravity });
     const events: ExploreEvent[] = [];
@@ -326,6 +338,10 @@ export class ExploreRun {
     this.movers.step(dt);
     this.gripsTrain = !this.wrecked && gripTrain(this.car, this.movers, this.steer !== 0, dt);
     if (!this.wrecked) this.ledges.step(this.car, this.steer);
+    const putBack = { wanted: false };
+    const twisting = this.twist && this.twistContext(dt, events, putBack);
+    if (twisting) this.twist?.before?.(twisting);
+    if (!this.wrecked) for (const gadget of this.gadgets) gadget.before?.(this.gadgetContext(gadget, dt, events));
     stepWorld(this.world, this.tuning);
     this.moveShells(dt, events);
     this.movePartnerShells(dt, events);
@@ -348,6 +364,8 @@ export class ExploreRun {
     this.checkBoss(events);
     events.push(...this.hazards.step(dt, this.prey(events)));
     this.meetDangers(dt, events);
+    if (twisting) this.twist?.after?.(twisting);
+    for (const gadget of this.gadgets) if (!this.wrecked) gadget.after?.(this.gadgetContext(gadget, dt, events));
     this.rollMarbles(dt, events);
     this.crumble(dt, events);
     this.touchChests(events);
@@ -357,6 +375,7 @@ export class ExploreRun {
     this.watchForStuck(controls);
     // Blown up this very step, it's gone already: falling too would bring it straight back, or cost a second life.
     if (this.wrecked) return events;
+    if (putBack.wanted) events.push(this.respawn());
     this.sink(dt, events);
     this.fallIntoClouds(events);
     this.fallIntoWater(events);
@@ -389,11 +408,48 @@ export class ExploreRun {
     if (this.wrecked) return [];
     const { x, y, angle } = this.car.pose();
     const fromFront = (attack.from.x - x) * Math.cos(angle) + (attack.from.y - y) * Math.sin(angle) > 0;
-    const amount = damageAfterParts(this.car.build, { amount: attack.amount, shieldBlocks: attack.shieldBlocks, fromFront });
+    const arrives = damageAfterParts(this.car.build, { amount: attack.amount, shieldBlocks: attack.shieldBlocks, fromFront });
+    const amount = this.gadgets.reduce((left, gadget) => gadget.soften?.(attack, left) ?? left, arrives);
+    if (amount <= 0 && arrives > 0) return [];
     const emptied = this.health.hurt(amount);
     const events: ExploreEvent[] = [{ type: 'hurt', amount, health: this.health.value }];
-    if (emptied) events.push(this.wreck());
+    if (emptied) events.push(...this.saveOrWreck());
     return events;
+  }
+
+  /** A gadget may have one more chance in it. */
+  private saveOrWreck(): ExploreEvent[] {
+    const events: ExploreEvent[] = [];
+    const saved = this.gadgets.some((gadget) => gadget.saves?.(this.gadgetContext(gadget, 0, events)));
+    if (saved) this.health.reset();
+    else events.push(this.wreck());
+    return events;
+  }
+
+  private twistContext(dt: number, events: ExploreEvent[], putBack: { wanted: boolean }): TwistContext {
+    return {
+      world: this.world, level: this.data, tuning: this.tuning, car: this.car, dt, time: this.movers.time, controls: this.controls,
+      me: this.prey(events), others: this.partners,
+      tell: (what, x, y, id) => events.push({ type: 'twist', what, x, y, ...(id === undefined ? {} : { id }) }),
+      putBack: () => { putBack.wanted = true; },
+    };
+  }
+
+  private gadgetContext(gadget: Gadget, dt: number, events: ExploreEvent[]): GadgetContext {
+    return {
+      world: this.world, car: this.car, level: this.data, dt, controls: this.controls, gravity: this.tuning.gravity,
+      targets: () => this.inTheOpen(),
+      strike: (id, damage, from) => {
+        events.push({ type: 'shellHit', targetId: id, damage, x: from.x, y: from.y });
+        events.push(...this.takeHit(id, damage, from));
+      },
+      tell: (what, x, y) => events.push({ type: 'gadget', gadget: gadget.id, what, x, y }),
+    };
+  }
+
+  /** What the gadgets show right now, for drawing. */
+  gadgetsShown(): GadgetsShown {
+    return shownBy(this.gadgets);
   }
 
   /** Out of lives, the car stays gone. Asked again every few seconds, in case nobody heard. */
@@ -464,6 +520,8 @@ export class ExploreRun {
     this.gusts.letGo();
     this.sea.letGo();
     this.ledges.reset();
+    this.twist?.reset?.();
+    for (const gadget of this.gadgets) gadget.reset?.();
     for (const body of this.car.bodies()) body.setActive(true);
     this.car.placeAt(this.spawnPoint());
     this.car.freshBooster();
@@ -475,7 +533,7 @@ export class ExploreRun {
   targets(): Target[] {
     const car = this.car.at();
     const robots = this.robots.targets(car);
-    return [...this.practiceTargets, ...robots, ...(this.boss?.targets() ?? []), ...this.hazards.targets(), ...this.marbles.targets(car, robots), ...this.signals.targets()];
+    return [...this.practiceTargets, ...robots, ...(this.boss?.targets() ?? []), ...this.hazards.targets(), ...this.marbles.targets(car, robots), ...this.signals.targets(), ...(this.twist?.targets?.() ?? [])];
   }
 
   /** The same, but for what's on another floor of a tower: aiming at that only shoots the ceiling. */
@@ -516,7 +574,8 @@ export class ExploreRun {
 
   private shove(vx: number, vy: number): void {
     const { chassis } = this.car;
-    const mass = chassis.getMass() * (this.gripsTrain ? TRAIN_GRIP.shoveShare : 1);
+    const steady = this.gadgets.reduce((share, gadget) => share * (gadget.shoveShare?.() ?? 1), this.car.shoveShare);
+    const mass = chassis.getMass() * (this.gripsTrain ? TRAIN_GRIP.shoveShare : 1) * steady;
     chassis.applyLinearImpulse(new Vec2(vx * mass, vy * mass), chassis.getWorldCenter(), true);
   }
 
@@ -532,8 +591,9 @@ export class ExploreRun {
     if (floor !== null) this.car.placeAt({ x, y: floor + LIFT_M });
   }
 
-  /** Metres off the ground, for a helicopter, or a car swimming with a propeller; 0 for any other. */
+  /** Metres off the ground, for a helicopter, a car swimming with a propeller, or anything up on a ceiling; 0 for any other. */
   private height(): number {
+    if (this.car.down === -1) return this.overTheFloor();
     return this.car.rotor?.heightAboveGround() ?? this.car.propeller?.height() ?? 0;
   }
 
@@ -543,6 +603,10 @@ export class ExploreRun {
    */
   heightOffGround(): number {
     if (this.car.rotor || !this.data.physics) return this.height();
+    return this.overTheFloor();
+  }
+
+  private overTheFloor(): number {
     const { x, y } = this.car.at();
     const footing = footingBelow(this.world, x, y, LOOK_DOWN_M);
     return footing === null ? LOOK_DOWN_M : y - footing.y;
@@ -551,8 +615,8 @@ export class ExploreRun {
   // ---------------------------------------------------------------- shared with another device
 
   /** What the device running the robots needs to know about this car. */
-  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; magnet: boolean; monsterFront: boolean; monsterBack: boolean; carrying: boolean; respawns: number } {
-    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, magnet: this.car.hasMagnet, ...this.monsterWheels(), carrying: this.grabber?.holding != null, respawns: this.respawns };
+  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; magnet: boolean; monsterFront: boolean; monsterBack: boolean; carrying: boolean; gadgets?: GadgetsShown; twist?: number[]; respawns: number } {
+    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, magnet: this.car.hasMagnet, ...this.monsterWheels(), carrying: this.grabber?.holding != null, ...(this.gadgets.length ? { gadgets: this.gadgetsShown() } : {}), ...(this.twist?.says ? { twist: this.twist.says() } : {}), respawns: this.respawns };
   }
 
   /** The robots, run on another device, did this to this car. */
@@ -638,7 +702,7 @@ export class ExploreRun {
     const centre = this.car.chassis.getPosition();
     const pull = new Vec2((toX - centre.x) * HOLD_STIFFNESS, (toY - centre.y) * HOLD_STIFFNESS);
     for (const body of this.car.bodies()) body.setLinearVelocity(pull);
-    this.car.chassis.setAngularVelocity(-this.car.chassis.getAngle() * HOLD_STIFFNESS);
+    this.car.chassis.setAngularVelocity((this.car.down === 1 ? -this.car.chassis.getAngle() : this.car.lean()) * HOLD_STIFFNESS);
   }
 
   private fire(dt: number, { fire = false, fireTapped = false }: RunControls, events: ExploreEvent[]): void {
@@ -754,7 +818,7 @@ export class ExploreRun {
   /** A hit on a robot or the boss, from this car or another player's. A shell says which way it was going. */
   takeHit(id: string, damage: number, shell?: { vx: number; vy: number; x: number; y: number }, by?: HitBy): ExploreEvent[] {
     if (this.boss && (id === SHIELD_ID || id === CORE_ID)) return this.boss.hit(id, damage);
-    return this.hazards.hitLog(id) ?? this.marbles.hit(id) ?? this.signals.hit(id) ?? this.robots.hit(id, damage, shell, by);
+    return this.twist?.hit?.(id, damage) ?? this.hazards.hitLog(id) ?? this.marbles.hit(id) ?? this.signals.hit(id) ?? this.robots.hit(id, damage, shell, by);
   }
 
   /** My own marbles. What they do to a robot goes the way of a shell's hit, so it counts whoever runs the robots. */
@@ -817,6 +881,7 @@ export class ExploreRun {
         // A new flag fills the health bar: with no healing over time, it's
         // what keeps one bad fight from spoiling the rest of a long level.
         this.health.heal(MAX_HEALTH);
+        for (const gadget of this.gadgets) gadget.flag?.();
         events.push({ type: 'checkpoint', index: i });
       }
     }
@@ -870,7 +935,7 @@ export class ExploreRun {
   private fallIntoWater(events: ExploreEvent[]): void {
     const { x, y } = this.car.at();
     const pool = this.data.water?.find(({ from, to }) => x > from && x < to);
-    if (!pool || y > pool.y) return;
+    if (!pool || y > pool.y || this.gadgets.some((gadget) => gadget.floats?.())) return;
     events.push({ type: 'splashed', x, y: pool.y }, this.respawn());
   }
 

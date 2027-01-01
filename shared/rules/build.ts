@@ -3,7 +3,7 @@
  * The garage screen, the server and the tests all go through these, so there
  * is exactly one answer to "can this part go there?".
  */
-import { cloneBuild, emptyBuild, isHelicopter, isWalker, type Body, type Build } from '../build.ts';
+import { cloneBuild, emptyBuild, engineCount, isHelicopter, isWalker, type Body, type Build } from '../build.ts';
 import { sanitisePaint } from '../paint.ts';
 import {
   MOUNT_ACCEPTS,
@@ -65,6 +65,8 @@ function hasPlaceFor(part: PartId, mount: MountId, build: Build): boolean {
   if (isAxle(mount) && (isHelicopter(build) || isWalker(build))) return false;
   // Only a helicopter has a mast.
   if (mount === 'rotor') return isHelicopter(build);
+  // Only a car has wheels to hang a hull between.
+  if (mount === 'belly') return !isHelicopter(build) && !isWalker(build);
   if (mount === 'cabinRoof' && (cabinMount(build) === null || part === 'cabin')) return false;
   // A helicopter has a rotor of its own to hold it up.
   if (part === 'propeller' && isHelicopter(build)) return false;
@@ -143,6 +145,7 @@ export function switchBody(build: Build, body: Body): Build {
     return next;
   }
   next.body = body;
+  delete next.parts.belly;
   for (const axle of AXLES) delete next.parts[axle];
   if (body === 'helicopter') for (const mount of MOUNT_IDS) if (next.parts[mount] === 'propeller') delete next.parts[mount];
   next.springs = {};
@@ -187,7 +190,7 @@ export function canLeaveGarage(build: Build): LeaveCheck {
 const TOP_MOUNTS: readonly MountId[] = ['rearDeck', 'middle', 'bonnet', 'cabinRoof'];
 
 function needsEngine(build: Build, message: string): LeaveCheck {
-  if (MOUNT_IDS.some((m) => build.parts[m] === 'engine')) return { ok: true };
+  if (engineCount(build) > 0) return { ok: true };
   const mounts = TOP_MOUNTS.filter((m) => canFit('engine', m, build));
   return { ok: false, missing: [{ part: 'engine', mounts }], message };
 }

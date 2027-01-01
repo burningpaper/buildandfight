@@ -6,12 +6,14 @@ import type { ActionButton } from '../input/controls.ts';
 /** Action buttons appear only for parts that are fitted (spec §6). */
 export function actionsFor(build: Build): ActionButton[] {
   const actions: ActionButton[] = [];
-  if (build.parts.back === 'booster') actions.push({ control: 'boost', label: 'Boost', part: 'booster' });
+  const { back } = build.parts;
+  if (back === 'booster' || back === 'twin') actions.push({ control: 'boost', label: 'Boost', part: back });
   // One button fires every gun; it wears the picture of the first.
   const gun = Object.values(build.parts).find(isGun);
   if (gun) actions.push({ control: 'fire', label: 'Fire', part: gun });
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
   if (build.parts.nose === 'grab') actions.push({ control: 'grab', label: 'Grab', part: 'grab' });
+  if (countPart(build, 'flip') > 0) actions.push({ control: 'flip', label: 'Float', part: 'flip' });
   // Last, so it sits under the right thumb.
   if (isHelicopter(build)) actions.push({ control: 'lift', label: 'Lift', part: 'propeller' }, { control: 'down', label: 'Down' });
   else if (countPart(build, 'propeller') > 0) actions.push({ control: 'lift', label: 'Float', part: 'propeller' });

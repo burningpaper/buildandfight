@@ -7,8 +7,8 @@ import { finishLevel, nextLevel, openLevels, openedBy, openersOf, sanitiseFinish
 const builtOnly = (...ids: LevelId[]) => (id: LevelId) => ids.includes(id);
 
 describe('the level list', () => {
-  it('has the map\'s eleven levels in order, then Clankosaurus, then the side stop, which has no number', () => {
-    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, null]);
+  it('has World 1\'s eleven levels in order, then Clankosaurus and the side stop, then World 2\'s ten; a boss has no number', () => {
+    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, null, null, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
     expect(ROAD.map((l) => l.id)).toEqual(LEVEL_IDS.filter((id) => id !== 'big-grudge'));
     expect(LEVELS.map((l) => l.id)).toEqual([...LEVEL_IDS]);
     expect(levelInfo('dusty-dunes')).toMatchObject({ number: 3, name: 'Dusty Dunes', prize: 'Paddle wheels' });
@@ -17,7 +17,15 @@ describe('the level list', () => {
   it('goes from Moon Base to Dino Volcano, and from there to the boss', () => {
     expect(nextLevel('moon-base')).toBe('dino-volcano');
     expect(nextLevel('dino-volcano')).toBe('clankosaurus');
-    expect(nextLevel('clankosaurus')).toBeNull();
+  });
+
+  it('opens World 2 after Dino Volcano, without having to beat Clankosaurus, and after him too', () => {
+    const all = () => true;
+    expect(openLevels([['dino-volcano']], all).has('sugar-rush')).toBe(true);
+    expect(nextLevel('clankosaurus', all)).toBe('sugar-rush');
+    expect(openLevels([['moon-base']], all).has('sugar-rush')).toBe(false);
+    expect(nextLevel('sugar-rush', all)).toBe('spooky-manor');
+    expect(nextLevel('mothership', all)).toBeNull();
   });
 
   it('opens both Dino Volcano and the boss after Moon Base, so nobody loses him', () => {

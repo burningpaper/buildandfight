@@ -3,7 +3,11 @@
  * to do about something new ("Rolling logs! Hop over!"). Advice suits the
  * build being driven, and is given once in each drive.
  */
-import { isHelicopter, type Build } from '../../../shared/build.ts';
+import type { GadgetEvent } from '../../../shared/sim/gadgets/index.ts';
+import type { TwistEvent } from '../../../shared/sim/twists/index.ts';
+import { twistWords } from './twistWords/index.ts';
+import { wordFor } from './twistWords/wordFor.ts';
+import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
 import { isGun, type PartId } from '../../../shared/parts.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { BossAttack, BossKind } from '../../../shared/sim/boss/index.ts';
@@ -64,6 +68,7 @@ export class DriveTips {
   private readonly told = new Set<string>();
   private readonly fitted: readonly PartId[];
   private readonly flies: boolean;
+  private readonly walks: boolean;
   private readonly hops: boolean;
   /** Logs come from ahead: only the front wheel meets them. */
   private readonly monsterInFront: boolean;
@@ -76,7 +81,7 @@ export class DriveTips {
 
   constructor(
     build: Build,
-    private readonly level: Pick<LevelData, 'lava' | 'railways' | 'caches' | 'boss'>,
+    private readonly level: Pick<LevelData, 'id' | 'lava' | 'railways' | 'caches' | 'boss'>,
     private readonly run: Pick<ExploreRun, 'wrecked' | 'fences' | 'car' | 'isCacheOpen' | 'robots'>,
     private readonly say: (text: string, seconds?: number) => void,
     /** Whether a robot that names a player means the one with this screen. */
@@ -84,6 +89,7 @@ export class DriveTips {
   ) {
     this.fitted = Object.values(build.parts);
     this.flies = isHelicopter(build);
+    this.walks = isWalker(build);
     this.monsterInFront = build.parts.frontAxle === 'monster';
     this.hops = Boolean(build.springs.rearAxle || build.springs.frontAxle);
   }
@@ -126,7 +132,7 @@ export class DriveTips {
   }
 
   private cloudAdvice(): string {
-    if (this.fitted.includes('booster')) return 'Boost past it to blow its cloud away!';
+    if (this.fitted.includes('booster') || this.fitted.includes('twin')) return 'Boost past it to blow its cloud away!';
     return this.flies ? 'Fly past it fast to blow its cloud away!' : 'Keep shooting! Its cloud soaks up hits!';
   }
 
@@ -207,6 +213,10 @@ export class DriveTips {
       case 'pickupTaken':
         if (!this.run.wrecked) this.say('+25 health', 1);
         break;
+      case 'twist':
+      case 'gadget':
+        this.wordTip(event);
+        break;
       case 'bossWarning':
         this.bossTip(event.attack);
         break;
@@ -217,7 +227,7 @@ export class DriveTips {
         this.swallowed('Into the clouds! Back to the flag.');
         break;
       case 'splashed':
-        this.swallowed('Splash! Back to the flag.');
+        this.swallowed(twistWords(this.level.id).splashed?.tip?.car ?? 'Splash! Back to the flag.');
         break;
       case 'dropped':
         this.swallowed('Mind the gap! Back to the flag.');
@@ -230,6 +240,16 @@ export class DriveTips {
         this.justSwallowed = false;
         break;
     }
+  }
+
+  /** What a twist or a gadget says, in words that suit this vehicle. */
+  private wordTip(event: TwistEvent | GadgetEvent): void {
+    const word = wordFor(event, this.level.id);
+    if (word?.putBack) this.swallowed(word.putBack);
+    const tip = word?.tip;
+    if (!tip) return;
+    const words = (this.flies ? tip.helicopter : this.walks ? tip.walker : undefined) ?? tip.car;
+    this.once(`${event.type} ${event.what}`, words, tip.seconds ?? 2.4);
   }
 
   private once(what: string, words: string, seconds: number): void {

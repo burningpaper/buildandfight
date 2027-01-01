@@ -25,7 +25,7 @@ import { partPlacements, type Placement } from '../../../shared/placements.ts';
 import { PIVOT_IN_ART } from '../../../shared/sim/turrets.ts';
 import { isSilly, type SillyId } from '../../../shared/sim/silly/index.ts';
 import { CLAW_IN_ART, ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
-import { LEG_BOXES, STANDING_FEET, legPieces, type LegPiece, type Point } from './walkerLegs.ts';
+import { LEG_BOXES, footTilt, STANDING_FEET, legPieces, type LegPiece, type Point } from './walkerLegs.ts';
 import { SillyGun, type Tether } from './sillyGun.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 
@@ -154,6 +154,8 @@ export class VehicleView {
   /** The grabber's jaws and what's in them, if it has one. */
   private claw: { top: Sprite; bottom: Sprite; load: Graphics; turn: number } | null = null;
   private carrying = false;
+  /** The axles with tank tracks: they stay level with the car instead of turning. */
+  private readonly tracked = new Set<AxleMountId>();
   /** The walking robot's leg pieces, in the order `legPieces` lists them. */
   private legs: Sprite[] = [];
 
@@ -243,6 +245,7 @@ export class VehicleView {
       const rolling = build.parts[mount];
       if (!rolling || !isRolling(rolling)) continue;
       if (rolling === 'hover') this.addHoverGlow(mount);
+      if (rolling === 'tracks') this.tracked.add(mount);
       // Wheels of every kind turn with the physics wheel; a hover pad stays level.
       const wheel = new Sprite(requireTexture(textures, rolling));
       wheel.anchor.set(0.5);
@@ -371,7 +374,7 @@ export class VehicleView {
   private moveLegs(pose: VehiclePose): void {
     if (this.legs.length === 0 || !pose.feet) return;
     const soles = pose.feet.map((foot) => worldToArt(foot, pose));
-    legPieces(soles, pose.angle).forEach((piece, i) => placeLeg(this.legs[i]!, piece));
+    legPieces(soles, footTilt(pose.angle)).forEach((piece, i) => placeLeg(this.legs[i]!, piece));
   }
 
   /** The mast and rotor, at the back of the body so roof parts sit in front of the mast. */
@@ -393,7 +396,7 @@ export class VehicleView {
       .poly([-54, 204.9, -90.4, 206.2, -108.6, 214, -90.4, 221.8, -54, 223.1])
       .fill('#fff2a8');
     this.flame.pivot.set(-54, 214);
-    const booster = placements.find((p) => p.part === 'booster')?.rect;
+    const booster = placements.find((p) => p.part === 'booster' || p.part === 'twin')?.rect;
     if (!booster) return;
     const nose = placements.find((p) => p.mount === 'nose')?.rect;
     const y = booster.y + booster.h / 2;
@@ -439,7 +442,7 @@ export class VehicleView {
         sprite.rotation = pose.angle - wheel.angle;
       } else if (sprite) {
         sprite.position.set(wheel.x, -wheel.y);
-        sprite.rotation = this.hovering.has(wheel.mount) ? -pose.angle : -wheel.angle;
+        sprite.rotation = this.hovering.has(wheel.mount) || this.tracked.has(wheel.mount) ? -pose.angle : -wheel.angle;
       }
       const glow = this.hovering.get(wheel.mount);
       if (glow) this.updateHoverGlow(glow, wheel, pose.angle);

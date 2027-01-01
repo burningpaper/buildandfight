@@ -70,7 +70,7 @@ describe.each([...LEVEL_DATA.values()].map((level) => [level.id, level] as const
     const chains = roadChains(level);
     for (let i = 1; i < chains.length; i++) {
       const before = chains[i - 1]!.points;
-      const gaps = level.cloudSeaY !== undefined || level.lava !== undefined || level.water !== undefined;
+      const gaps = level.cloudSeaY !== undefined || level.lava !== undefined || level.water !== undefined || level.temple !== undefined;
       if (gaps && chains[i]!.points[0]![0] > before[before.length - 1]![0]) continue;
       expect(chains[i]!.points[0], chains[i]!.id).toEqual(before[before.length - 1]);
     }

@@ -6,6 +6,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CACHES } from '../../shared/level/caches.ts';
+import { LEVELS } from '../../shared/level/levels.ts';
 import { chestById } from '../../shared/level/chests.ts';
 import { PARTS } from '../../shared/parts.ts';
 import { PIECE_IDS, PIECE_NAMES, WEAPONS, WEAPON_IDS, weaponOf, type PieceId, type WeaponId } from '../../shared/pieces.ts';
@@ -60,6 +61,21 @@ describe('finding and building (pure rules)', () => {
     others.forEach((piece, i) => expect(pieceToFind(some, rolls(OTHER, (i + 0.5) / others.length))).toBe(piece));
     expect(weaponOf(pieceToFind(some, rolls(0.499, 0))!)).toBe('laser');
     expect(weaponOf(pieceToFind(some, rolls(0.5, 0))!)).not.toBe('laser');
+  });
+
+  it('leans to the two weapons a World 2 level names, until they are all found, and never in place of the one picked', () => {
+    const some = having(['banana-1'], 'laser');
+    for (const roll of [0, 0.5, 0.99]) expect(['banana', 'popcorn']).toContain(weaponOf(pieceToFind(some, rolls(OTHER, roll), ['banana', 'popcorn'])!));
+    expect(weaponOf(pieceToFind(some, rolls(GOAL, 0.5), ['banana', 'popcorn'])!)).toBe('laser');
+    const done = having([...WEAPONS.banana, ...WEAPONS.popcorn], 'laser');
+    expect(['laser', 'banana', 'popcorn']).not.toContain(weaponOf(pieceToFind(done, rolls(OTHER, 0), ['banana', 'popcorn'])!));
+  });
+
+  it('has every World 2 level lean to two weapons, and every weapon leaned to somewhere', () => {
+    const leans = LEVELS.filter(({ world }) => world === 2).map((level) => level.leans!);
+    for (const two of leans) expect(new Set(two).size).toBe(2);
+    expect(new Set(leans.flat())).toEqual(new Set(WEAPON_IDS));
+    expect(LEVELS.filter(({ world, leans: some }) => world === 1 && some)).toEqual([]);
   });
 
   it('gives from the one side when nothing is missing on the other', () => {

@@ -25,7 +25,7 @@ import type { Surface } from '../sim/physicsWorld.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
 import { ledgeAt } from './sections/ledges.ts';
-import type { LevelBridge, LevelCache, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLedge, LevelLog, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRailway, LevelRock, LevelSignal, LevelSnowball, LevelStroke, LevelToy, LevelTunnel, LevelWater } from './types.ts';
+import type { LevelBridge, LevelCache, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLedge, LevelLog, LevelLoop, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRailway, LevelRock, LevelSignal, LevelSnowball, LevelStroke, LevelToy, LevelTunnel, LevelUpsideDown, LevelWater } from './types.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -55,6 +55,8 @@ export class LevelBuilder {
   /** The tops of the floating islands already finished (see `gap`). Empty for a level in one piece. */
   private readonly islandTops: GroundPoint[][] = [];
   private readonly gustList: LevelGust[] = [];
+  private readonly loopList: LevelLoop[] = [];
+  private readonly upsideDownList: LevelUpsideDown[] = [];
   private readonly strokeList: LevelStroke[] = [];
   private readonly caveList: GroundPoint[][] = [];
   private readonly rockList: LevelRock[] = [];
@@ -102,7 +104,8 @@ export class LevelBuilder {
     private readonly id: LevelId,
     x: number,
     y: number,
-    private readonly defaultStyle: StrokeStyle,
+    /** How the ground's edge is drawn when a section doesn't say. A level may change it on the way: grass outside, floorboards in a house. */
+    public edgeStyle: StrokeStyle,
     wallHeight = 12,
   ) {
     this.startX = x;
@@ -125,18 +128,13 @@ export class LevelBuilder {
     return this.end[1];
   }
 
-  /** How the level's ground edge is drawn when a section doesn't say. */
-  get edgeStyle(): StrokeStyle {
-    return this.defaultStyle;
-  }
-
   /** Ordinary ground: the wheels touch it, the earth is drawn up to it, and its edge is stroked. */
   road(points: GroundPoint[], options: RoadOptions = {}): this {
     const from = this.end;
     const fresh = same(points[0], from) ? points.slice(1) : points;
     this.roadOnly(fresh, options.surface);
     this.skyline(fresh);
-    this.stroke(options.style ?? this.defaultStyle, [from, ...fresh]);
+    this.stroke(options.style ?? this.edgeStyle, [from, ...fresh]);
     return this;
   }
 
@@ -164,9 +162,9 @@ export class LevelBuilder {
   }
 
   /** A separate solid shape, such as an arch or a slab over a cave. A second "arch" becomes "arch-2". */
-  solid(id: string, points: GroundPoint[]): this {
+  solid(id: string, points: GroundPoint[], surface?: Surface): this {
     const taken = this.extraChains.filter((chain) => chain.id === id || chain.id.startsWith(`${id}-`)).length;
-    this.extraChains.push({ id: taken ? `${id}-${taken + 1}` : id, points, loop: true });
+    this.extraChains.push({ id: taken ? `${id}-${taken + 1}` : id, points, loop: true, ...(surface ? { surface } : {}) });
     return this;
   }
 
@@ -378,6 +376,18 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A loop the loop, on road that's already flat there (sections/loops.ts lays both). */
+  loop(loop: LevelLoop): this {
+    this.loopList.push(loop);
+    return this;
+  }
+
+  /** Somewhere gravity pads work (sections/ceilings.ts lays one, ceiling and all). */
+  upsideDown(zone: LevelUpsideDown): this {
+    this.upsideDownList.push(zone);
+    return this;
+  }
+
   /** The height of the road at `x`, for standing robots and chests on it. */
   heightAt(x: number): number {
     for (const { points } of this.roadChains) {
@@ -468,6 +478,8 @@ export class LevelBuilder {
       ...(this.tunnelList.length ? { tunnels: this.tunnelList } : {}),
       ...(this.railwayList.length ? { railways: this.railwayList } : {}),
       ...(this.gustList.length ? { gusts: this.gustList } : {}),
+      ...(this.loopList.length ? { loops: this.loopList } : {}),
+      ...(this.upsideDownList.length ? { upsideDowns: this.upsideDownList } : {}),
       ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
       walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],
       bounds: { left: this.startX, right, bottom },

@@ -56,6 +56,8 @@ export interface Prey {
   /** Boosting, or flying flat out: the wind of it blows a Stormpuff's cloud away. */
   rushing?: boolean;
   alive(): boolean;
+  /** What the level's twist says on that player's device (Twist.says). */
+  twist?: readonly number[];
   /** Where its drill or saw blade bites. */
   drillBox: Box | null;
   /** It's a saw blade: it bites robots harder than a drill. */

@@ -12,6 +12,10 @@
  * Big Grudge is a side stop: finishing Deep Sea or Giant's Playroom opens
  * him, and beating him opens nothing more.
  *
+ * World 2 comes after World 1's road, so beating Clankosaurus opens it. So does
+ * finishing Dino Volcano: he's the hardest fight there is, and nobody should
+ * be stuck behind him.
+ *
  * Playing together, a level is open if anyone in the room has opened it, so
  * nobody is left behind.
  */
@@ -28,6 +32,7 @@ const ALSO_OPENS: Partial<Record<LevelId, readonly LevelId[]>> = {
   'deep-sea': ['big-grudge'],
   'giants-playroom': ['cloud-islands', 'big-grudge'],
   'moon-base': ['clankosaurus'],
+  'dino-volcano': ['sugar-rush'],
 };
 
 /** The first built level after this one along the road, if there is one yet. */
@@ -40,6 +45,7 @@ export function nextLevel(id: LevelId, built: BuiltCheck = isBuilt): LevelId | n
 
 /** Every level whose finish opens this one, in the map's order. Finishing any one of them is enough. */
 export function openersOf(id: LevelId, built: BuiltCheck = isBuilt): LevelId[] {
+  if (!built(id)) return [];
   return LEVELS.filter((level) => built(level.id) && (nextLevel(level.id, built) === id || ALSO_OPENS[level.id]?.includes(id))).map((level) => level.id);
 }
 

@@ -1,4 +1,4 @@
-import { pickLevel } from './map.ts';
+import { onTheMap, pickLevel } from './map.ts';
 import { tapTheWire } from './wire.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { choosePlayer, closeDevices, meet, newDevice, openAs } from './devices.ts';
@@ -7,7 +7,7 @@ test.afterEach(closeDevices);
 
 /** Both on the map together: Player 1 picks Green Hills, and both go there. */
 async function bothPick(one: Page, two: Page): Promise<void> {
-  await expect(two.getByRole('heading', { name: 'Pick a level' })).toBeVisible();
+  await onTheMap(two);
   await pickLevel(one);
 }
 
