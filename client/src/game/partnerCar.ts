@@ -13,6 +13,7 @@ import type { Build } from '../../../shared/build.ts';
 import { paintColours } from '../../../shared/paint.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
+import type { Movers } from '../../../shared/sim/movers.ts';
 import type { SillyId } from '../../../shared/sim/silly/index.ts';
 import type { MoveState, RoomMember } from '../../../shared/protocol.ts';
 import type { RoomClient } from '../net/roomClient.ts';
@@ -26,6 +27,7 @@ import type { Tether } from '../render/sillyGun.ts';
 import { PartnerArrow } from '../ui/partnerArrow.ts';
 import { friendsIn } from './friends.ts';
 import { RemoteTrack } from './remoteTrack.ts';
+import { RideAlong } from './rideAlong.ts';
 
 export class PartnerCar {
   readonly root = new Container();
@@ -39,6 +41,7 @@ export class PartnerCar {
   private drawn: SeenVehicle | null = null;
   private build: Build | null = null;
   private readonly track = new RemoteTrack();
+  private readonly riding = new RideAlong();
   private readonly stopMoves: () => void;
   private destroyed = false;
 
@@ -55,10 +58,12 @@ export class PartnerCar {
     });
   }
 
-  /** Draws the car where it was ~100 ms ago. Returns where that is in the world, or null if it isn't there. */
-  update(dt: number): { x: number; y: number } | null {
+  /** Draws the car where it was ~100 ms ago, on whatever it's riding. Returns where that is in the world, or null if it isn't there. */
+  update(dt: number, movers: Movers): { x: number; y: number } | null {
     const here = friendsIn(this.level, this.room.partners()).some((friend) => friend.profile === this.id);
-    const state = here ? this.track.sample(performance.now()) : null;
+    const was = here ? this.track.sample(performance.now()) : null;
+    if (!was) this.riding.reset();
+    const state = was && this.riding.place(was, movers, dt);
     this.root.visible = state !== null && this.view !== null;
     this.drawn = state && this.build && !state.wrecked ? { pose: state, build: this.build } : null;
     if (state && this.view) {
@@ -89,6 +94,11 @@ export class PartnerCar {
 
   tethers(): Tether[] {
     return this.root.visible ? (this.view?.tethers() ?? []) : [];
+  }
+
+  /** How many ms to wait before showing what they just did (RemoteTrack.wait). */
+  wait(): number {
+    return this.track.wait(performance.now());
   }
 
   /** What their device last told us, or null before the first update. */

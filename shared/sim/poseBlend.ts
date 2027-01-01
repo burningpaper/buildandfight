@@ -39,3 +39,9 @@ export function blendPose(a: VehiclePose, b: VehiclePose, t: number): VehiclePos
     }),
   };
 }
+
+/** The same pose, this much further right and up. */
+export function movePose<T extends VehiclePose>(pose: T, dx: number, dy: number): T {
+  const move = <P extends { x: number; y: number }>(at: P): P => ({ ...at, x: at.x + dx, y: at.y + dy });
+  return { ...move(pose), wheels: pose.wheels.map(move), ...(pose.feet ? { feet: pose.feet.map(move) } : {}) };
+}

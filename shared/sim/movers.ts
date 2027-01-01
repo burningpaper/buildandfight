@@ -46,6 +46,13 @@ export interface Mover {
   vy: number;
 }
 
+/** Something on a platform: which one, and how far from its middle. */
+export interface Ride {
+  id: string;
+  x: number;
+  y: number;
+}
+
 /** Where something moving this way is at `time`. */
 export function motionAt(motion: LevelMotion, time: number): { x: number; y: number } {
   switch (motion.kind) {
@@ -180,6 +187,18 @@ export class Movers {
         return top !== null && y > mover.y + top && y < mover.y + top + MOVER.rideHeight;
       }) ?? null
     );
+  }
+
+  /** What something with its middle at (x, y) is riding, if anything. */
+  rideAt(x: number, y: number): Ride | null {
+    const mover = this.under(x, y);
+    return mover && { id: mover.def.id, x: x - mover.x, y: y - mover.y };
+  }
+
+  /** Where something on that ride is now. */
+  placeOf(ride: Ride): { x: number; y: number } | null {
+    const mover = this.movers.find(({ def }) => def.id === ride.id);
+    return mover ? { x: mover.x + ride.x, y: mover.y + ride.y } : null;
   }
 }
 

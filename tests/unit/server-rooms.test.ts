@@ -106,6 +106,17 @@ describe('rooms', () => {
     expect(two.last('roomGone')).toEqual({ t: 'roomGone', reason: 'notFound' });
   });
 
+  it('stops looking after thirty wrong codes from one player, until ten minutes have gone by', async () => {
+    const { code, player, timers } = await roomOfTwo();
+    const three = await player('p3');
+    for (let i = 0; i < 30; i++) await three.say({ t: 'join', code: 'QQQQ' });
+    await three.say({ t: 'join', code });
+    expect(three.last('room')).toBeUndefined();
+    timers.advance(10 * 60_000);
+    await three.say({ t: 'join', code });
+    expect(three.last('room')!.room.members).toHaveLength(3);
+  });
+
   it('refuses the same player twice on two devices', async () => {
     const { code, player } = await roomOfTwo();
     const another = await player('p1', 'p1-phone');

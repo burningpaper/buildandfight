@@ -541,54 +541,62 @@ Status: Complete
 
 ---
 
-# Milestone 34: The game goes online (draft, 2027-01-01; waiting for approval)
+# Milestone 34: The game goes online (agreed 2027-01-01, except for where)
 
 Today the game lives on the Mac, and only works for devices on the same Wi-Fi while `npm run play` is running. After this it has an address of its own that works anywhere, all day, with a passcode at the door.
 
-**Where.** One small computer at Fly.io in Johannesburg, always on, with a disk for the saves. One, and not several: a game in progress lives in the server's memory, and the saves are files, so a second copy would be a second world. Vercel can't do it, because it ends live connections after a time limit.
+**Where.** One small computer, always on, with a disk for the saves. We agreed on Fly.io in Johannesburg, and then found that Fly.io closes Johannesburg by the end of March 2027 and offers it to nobody new. Measured from home, there and back: a server in South Africa 20 to 50 ms, London about 190, Frankfurt about 200. So there are two choices, and Stage 154 is where we find out:
 
-**What it costs.** About $6 to $8 a month, at Fly.io's prices on 2027-01-01:
+- **Fly.io in London** (preferred if it plays well). Fly.io looks after the computer. Your own car never waits for the server, so playing alone hardly changes. A friend's car is seen about a fifth of a second later than at home.
+- **A plain server in Johannesburg** (Vultr has them, at about $6 a month). Quick, but its updates, its certificate and its safety are ours to look after, for ever.
+
+One, and not several: a game in progress lives in the server's memory, and the saves are files, so a second copy would be a second world. Vercel can't do it, because it ends live connections after a time limit.
+
+**What it costs.** About $5 to $7 a month in London, at Fly.io's prices on 2027-01-01:
 
 | | A month |
 |---|---|
-| The computer: shared-cpu-1x with 512 MB, in Johannesburg ($3.69 × 1.303) | about $4.80 |
+| The computer: shared-cpu-1x with 512 MB, in London ($3.69 × 1.135) | about $4.20 |
 | A 1 GB disk, and its daily copies (the first 10 GB of copies are free) | $0.15 |
-| Data sent: three players use 0.36 GB an hour (measured), at $0.12 a GB | about $0.04 an hour: $1.30 for 30 hours |
+| Data sent: three players use 0.36 GB an hour (measured), at $0.02 a GB in Europe; at most $0.12 if Africa's price applies | $0.25 to $1.30 for 30 hours |
 
 The game needs 98 MB of memory with three players in a level (measured), so 512 MB is plenty.
 
 **What only a grown-up can do.** Open the Fly.io account, put in the card, sign in once on the Mac, and choose the passcode. I never see the card or the account's password.
 
-## To decide before we start
+## Decided
 
-1. **One passcode for everybody?** Recommended: yes, one for family and the friends you trust with it. Anybody who has it sees the list of players, and could play as any of them or delete one. Deleted saves are always kept, so that can be put right.
-2. **Once it's online, is that the only real game?** Recommended: yes, at home as well. Two places to play would mean two sets of saves that drift apart. `npm run play` stays, for trying out new versions on a practice copy. The price of this: no internet at home, no game with the real saves.
-3. **What is it called?** The address is free as `something.fly.dev`. Anybody can see the name, so it shouldn't have a child's name in it. An address of our own can be added later, and costs whatever the name does.
+1. **One passcode for everybody.** Agreed: one for family and the friends you trust with it. Anybody who has it sees the list of players, and could play as any of them or delete one. Deleted saves are always kept, so that can be put right.
+2. **Once it's online, that's the only real game.** Agreed, at home as well. Two places to play would mean two sets of saves that drift apart. `npm run play` stays, for trying out new versions on a practice copy. The price of this: no internet at home, no game with the real saves.
+3. **What is it called?** Chosen: `buildandfight.fly.dev`, if Fly.io still has it free, and if Stage 154 settles on Fly.io. Anybody can see the name, so the address says what the door page doesn't: that there's a game here. It names no child, and the door is what keeps people out. An address of our own can be added later, and costs whatever the name does.
 
 ## Stage 152: A lock on the door
 Goal: Nobody gets to the game, the players' names or the live connection without the passcode.
 How: A small page in the game's own style asks for it. A device that gets it right is remembered for about a year, with a signed cookie that the page's own code can't read. Changing the passcode asks every device again. Wrong guesses are limited: 10 in a quarter of an hour from one address and 100 an hour altogether. A device that's already in is never held up by somebody else's guessing. Guesses at a game code are limited too. The passcode lives in Fly.io's secrets, and never in the code or in git. Search engines are asked to stay away.
-Success Criteria: Without the cookie, every address but the door and the health check gives nothing away: tested one by one, the live connection too. Started for the internet with no passcode, or a short one, the server refuses to run. At home with `npm run play`, nothing has changed. The door works on the smallest iPhone, by keyboard and with a screen reader. A security review finds nothing serious.
-Status: Not Started
+Success Criteria: Without the cookie, every address but the door and the health check gives nothing away: tested one by one, the live connection too. Started for the internet with no passcode, or one that's easy to guess (fewer than three different words), the server refuses to run. At home with `npm run play`, nothing has changed. The door works on the smallest iPhone, by keyboard and with a screen reader. A security review finds nothing serious.
+Reviewed 2027-01-01: nobody got past it. The four small gaps it found are closed.
+Only if we choose the plain server: listen to this computer alone and not the whole internet (`HOST`), close every port but the web's, and have whatever stands in front overwrite the header named in `ADDRESS_HEADER`, never `X-Forwarded-For`.
+Status: Complete
 
 ## Stage 153: Saves that survive anything
 Goal: A mistake, a fault or a lost disk costs a day at most.
-How: Three nets. The server keeps a dated copy of every save each day for 30 days, on its own disk. Fly.io copies the whole disk daily, kept for 30 days and not the usual 5. And `npm run fetch-saves` brings a copy to the Mac, for the day the account itself is the trouble. When it's told to stop, the server finishes what it's writing first.
+How: Three nets. The server keeps a dated copy of every save each day for 30 days, on its own disk. Fly.io copies the whole disk daily, kept for 30 days and not the usual 5. And `npm run fetch-saves` (made in Stage 155, once we know where) brings a copy to the Mac, for the day the account itself is the trouble. When it's told to stop, the server finishes what it's writing first.
 Success Criteria: Each of the three is used to bring saves back, for real, on a practice copy. Stopping the server in the middle of saving never loses or damages one. A full disk is reported and damages nothing.
-Status: Not Started
+Status: In Progress
 
 ## Stage 154: Playing from far away
 Goal: Three players in three houses have as good a time as three on one sofa.
 How: The game was tuned for home Wi-Fi: a friend's car is drawn a tenth of a second late, to hide small hiccups. We play it with the delays and lost moments of home fibre and of a phone's connection, and let that tenth stretch by itself when a connection is bad.
-Success Criteria: With 50 ms and 150 ms of delay that wanders, friends' cars glide, shared robots die once, fences open for everybody, and carts, lifts and presses stay in step. Coming back after ten seconds without a connection works. Measured, and watched.
-Status: Not Started
+Success Criteria: With 50 ms and 200 ms there and back, wandering as real ones do, friends' cars glide, shared robots die once, fences open for everybody, and carts, lifts and presses stay in step. It settles London or Johannesburg. Coming back after ten seconds without a connection works. Measured, and watched.
+Outcome: **London is good enough for three children in three houses on home internet.** Played by real pages and by pretend players over a pretend road to London (190 ms there and back, with a quarter of a second lost every ten). Everything shared comes out the same on every screen: robots die once, fences open for everybody, bosses are beaten once. A friend's car is seen 0.46 s late (0.1 s at home, 0.12 s from Johannesburg) but glides. Somebody who isn't running the robots sees their hit count after 0.4 s. A phone connection to London works, but friends' cars stop for up to 0.7 s, 8 to 15 times a minute. After ten seconds without a connection everybody is back in the same game with the same robots, though one that was destroyed during the gap can have to be destroyed again. What pretend players can't say is how it feels: that's for the first evening with a practice copy.
+Status: Complete
 
 ## Stage 155: The first journey out
 Goal: A practice copy online, with pretend players and no real saves.
-How: A recipe for the server (`Dockerfile`, `fly.toml`) that leaves out `data/`, the design folder and the tests. `npm run release` puts a new version up: it refuses with unsaved work, with failing tests, or while somebody is playing, because a new version takes the game away for a few seconds and ends any game in progress. A health check restarts it if it ever hangs.
+How: A recipe for the server (`Dockerfile`, `fly.toml`) that leaves out `data/`, the design folder and the tests. `npm run release` puts a new version up: it refuses with unsaved work, with failing tests, or while somebody is playing, because a new version takes the game away for a few seconds and ends any game in progress. The recipe itself says `ONLINE=1`, so a forgotten passcode means no game and not an open one. If the game crashes, Fly.io starts it again. If it only hangs, Fly.io notices but does nothing, so it needs a small watchdog of its own that ends it, to be started again. `npm run set-passcode` asks for the passcode without showing it, and hands it to Fly.io. Bringing back a save needs the game stopped and its disk still in reach: the computer is told to run `sleep` for an hour instead of the game, `npm run bring-back` is run on it, and the next release puts the game back. To be tried on the practice copy.
 Needs: The Fly.io account, and your go-ahead before anything goes up.
-Success Criteria: The address works on an iPad at home and on a phone that isn't on the Wi-Fi. It's still there after a day, and after being restarted. Two releases in a row work, and so does going back to the one before. What it uses matches the sums above.
-Status: Not Started
+Success Criteria: Eleven wrong passcodes, each with a made-up `Fly-Client-IP`, are still counted as one guesser. The address works on an iPad at home and on a phone that isn't on the Wi-Fi. It's still there after a day, and after being restarted. Two releases in a row work, and so does going back to the one before. What it uses matches the sums above.
+Status: In Progress
 
 ## Stage 156: Moving house
 Goal: The players' real progress is online, and they play there.
@@ -597,7 +605,7 @@ Needs: Your go-ahead on the day, with nobody playing.
 Success Criteria: Every player has exactly the weapons, parts, ammunition, levels, builds and paint they had. `npm run play` says where the real game is, and uses practice saves. There's a page for grown-ups on how to release, go back, bring back a save, change the passcode and switch it all off. Release note for the players.
 Status: Not Started
 
-**What could go wrong, and what then.** A fault at Fly.io in Johannesburg: the game is off until it's mended, or goes back to the Mac with the last fetched saves. The passcode gets out: change it, and every device asks again. A bigger bill than expected: the computer can't grow by itself, so only data could do it, and the sums say that takes a lot of playing.
+**What could go wrong, and what then.** A fault where the server lives: the game is off until it's mended, or goes back to the Mac with the last fetched saves. The passcode gets out: change it, and every device asks again. A bigger bill than expected: the computer can't grow by itself, so only data could do it, and the sums say that takes a lot of playing.
 
 **Not in this:** accounts and passwords for each player, friends finding each other without a code, and more than three in a game.
 

@@ -7,6 +7,7 @@ import { Container } from 'pixi.js';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import { LIVES } from '../../../shared/sim/exploreRun.ts';
+import type { Movers } from '../../../shared/sim/movers.ts';
 import type { SillyId } from '../../../shared/sim/silly/index.ts';
 import type { RoomClient } from '../net/roomClient.ts';
 import type { Camera } from '../render/camera.ts';
@@ -27,6 +28,8 @@ export class PartnerCars {
   readonly arrows = document.createElement('div');
   private readonly cars = new Map<ProfileId, PartnerCar>();
   private readonly stopListening: () => void;
+  /** What friends have done that isn't shown yet. */
+  private toShow: { at: number; show: () => void }[] = [];
 
   constructor(
     private readonly room: RoomClient,
@@ -56,9 +59,25 @@ export class PartnerCars {
     }
   }
 
-  update(dt: number, camera: Camera, width: number, height: number): void {
+  /** Shows what a friend just did, such as a shot, as their car is drawn doing it. From nearby, that's at once. */
+  showWithCar(id: ProfileId, show: () => void): void {
+    const wait = this.cars.get(id)?.wait() ?? 0;
+    if (wait > 0) this.toShow.push({ at: performance.now() + wait, show });
+    else show();
+  }
+
+  private showWhatIsDue(): void {
+    const now = performance.now();
+    const due = this.toShow.filter(({ at }) => at <= now);
+    if (due.length === 0) return;
+    this.toShow = this.toShow.filter(({ at }) => at > now);
+    for (const { show } of due) show();
+  }
+
+  update(dt: number, movers: Movers, camera: Camera, width: number, height: number): void {
+    this.showWhatIsDue();
     const cars = [...this.cars.values()];
-    const places = cars.map((car) => car.update(dt));
+    const places = cars.map((car) => car.update(dt, movers));
     const above = (metres: number) => places.map((place) => place && camera.toScreen(place.x, place.y + metres));
     const arrows = arrowPoints(above(0.6), width, height);
     const tops = above(TAG_ABOVE_M);

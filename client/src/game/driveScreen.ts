@@ -370,9 +370,11 @@ export class DriveScreen {
     this.stopTogether.push(
       room.onMove((from, state) => {
         if (state.place !== 'level' || state.level !== this.options.level.id) return;
-        run.addPartnerShells(state.shots);
-        run.addPartnerFire(state);
-        this.hearFriend(from, state);
+        this.friends!.showWithCar(from, () => {
+          run.addPartnerShells(state.shots);
+          run.addPartnerFire(state);
+          this.hearFriend(from, state);
+        });
       }),
       room.onRockSmashed((id) => this.removeRock(id, true)),
       room.onFoundSomething((name, built) => this.notices.say(built ? `${name} built a weapon!` : `${name} found something!`, 2.4)),
@@ -502,7 +504,7 @@ export class DriveScreen {
     this.world.x += shake.x * this.world.scale.x;
     this.world.y += shake.y * this.world.scale.y;
     const { width, height } = this.options.app.screen;
-    this.friends?.update(dt, this.camera, width, height);
+    this.friends?.update(dt, run.movers, this.camera, width, height);
     this.friends?.squash((id) => run.twist?.flatness?.(id) ?? 0);
     this.dropout?.update(dt);
     this.sendMove(dt);

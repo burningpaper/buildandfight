@@ -40,3 +40,15 @@ describe('starting when the port is taken', () => {
     expect(scripts.play).toMatch(/^tsx server\/checkPort\.ts && vite build && /);
   });
 });
+
+describe('starting for the internet', () => {
+  it('says what is wrong and stops, rather than stand open with no passcode', async () => {
+    const env = { ...process.env, ONLINE: '1', PASSCODE: '', PORT: '0', DATA_DIR: await tempDir() };
+    const { code, said } = await new Promise<{ code: unknown; said: string }>((resolve) => {
+      execFile(process.execPath, ['--import', 'tsx', 'server/index.ts', '--dev'], { env, timeout: 20_000 }, (error, _out, err) => resolve({ code: error?.code ?? 0, said: err }));
+    });
+    expect(code).toBe(1);
+    expect(said).toContain('needs a passcode');
+    expect(said).not.toContain('    at ');
+  });
+});

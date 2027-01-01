@@ -22,6 +22,7 @@ import { easiest, type Difficulty } from '../shared/difficulty.ts';
 import type { LevelId } from '../shared/level/levels.ts';
 import { LEVEL_DATA } from '../shared/level/registry.ts';
 import { send, type RoomHooks, type Session } from './gameServer.ts';
+import { GuessLimit } from './guessLimit.ts';
 import { RobotLedger, type Clock, type LedgerPlayer } from './robotLedger.ts';
 
 export const DROP_GRACE_MS = DROP_GRACE_SECONDS * 1000;
@@ -61,13 +62,18 @@ const realSchedule = (fn: () => void, ms: number): (() => void) => {
   return () => clearTimeout(timer);
 };
 
+/** Wrong game codes from one player. Four letters make 160,000 codes, and nobody looking for a friend needs thirty tries. */
+const CODE_GUESSES = { guesses: 30, everyMs: 10 * 60_000 };
+
 export class Rooms implements RoomHooks {
   private readonly rooms = new Map<string, Room>();
   private readonly bySession = new Map<Session, Room>();
   private readonly clock: Clock;
+  private readonly guesses: GuessLimit;
 
   constructor(private readonly deps: RoomDeps) {
     this.clock = { schedule: deps.schedule ?? realSchedule, now: deps.now ?? Date.now };
+    this.guesses = new GuessLimit(CODE_GUESSES, this.clock.now);
   }
 
   /** For tests and the server log. */
@@ -152,9 +158,11 @@ export class Rooms implements RoomHooks {
     if (!id) return;
     // Before looking at who's here: nobody else can sit down between the look and the seat.
     const profile = await this.deps.loadProfile(id);
-    const code = normaliseRoomCode(typed);
+    // Past the limit they hear the same as for a wrong code, and it isn't even looked up.
+    const code = this.guesses.wait(id) > 0 ? null : normaliseRoomCode(typed);
     const room = code ? this.rooms.get(code) : undefined;
     if (!room) {
+      if (code) this.guesses.missed(id);
       send(session, { t: 'roomGone', reason: 'notFound' });
       return;
     }

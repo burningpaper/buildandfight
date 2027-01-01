@@ -4,6 +4,8 @@ import type { ClientMessage, ServerMessage } from '../../shared/protocol.ts';
 export class FakeSocket extends EventTarget {
   static readonly OPEN = 1;
   static newest: FakeSocket;
+  /** How many there have been. */
+  static made = 0;
   readyState = 0;
   readonly sent: ClientMessage[] = [];
   closed = false;
@@ -11,6 +13,7 @@ export class FakeSocket extends EventTarget {
   constructor() {
     super();
     FakeSocket.newest = this;
+    FakeSocket.made++;
   }
 
   send(text: string): void {

@@ -1,0 +1,12 @@
+# Nothing leaves this computer but what's named here. Above all, not data/: those are the players' saves.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!art
+!client
+!server
+!shared
+!tools/online/start.sh
+**/.DS_Store

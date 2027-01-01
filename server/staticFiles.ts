@@ -53,10 +53,10 @@ export function mimeTypeFor(filePath: string): string {
   return MIME_TYPES[path.extname(filePath).toLowerCase()] ?? 'application/octet-stream';
 }
 
-/** Vite puts a content hash in asset names, so those can be cached for a long time. */
+/** Vite puts a content hash in asset names, so those can be kept for a long time: by the device, and by nothing in between that would hand them to somebody with no passcode. */
 function cacheHeaderFor(filePath: string): string {
   return filePath.includes(`${path.sep}assets${path.sep}`)
-    ? 'public, max-age=31536000, immutable'
+    ? 'private, max-age=31536000, immutable'
     : 'no-cache';
 }
 

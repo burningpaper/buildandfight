@@ -36,7 +36,7 @@ import { LAVA, Lava, type LavaEvent } from './lava.ts';
 import { Marbles, type MarbleEvent } from './marbles.ts';
 import { Pillars, type PillarEvent } from './pillars.ts';
 import { TRAIN_GRIP, gripTrain } from './trainGrip.ts';
-import { Movers } from './movers.ts';
+import { Movers, type Ride } from './movers.ts';
 import { gadgetsOn, shownBy, type Gadget, type GadgetContext, type GadgetEvent, type GadgetsShown } from './gadgets/index.ts';
 import { twistOf, type Twist, type TwistContext, type TwistEvent } from './twists/index.ts';
 import { Sea, type SeaEvent } from './sea.ts';
@@ -640,9 +640,10 @@ export class ExploreRun {
 
   // ---------------------------------------------------------------- shared with another device
 
-  /** What the device running the robots needs to know about this car. */
-  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; magnet: boolean; monsterFront: boolean; monsterBack: boolean; carrying: boolean; gadgets?: GadgetsShown; twist?: number[]; respawns: number } {
-    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, magnet: this.car.hasMagnet, ...this.monsterWheels(), carrying: this.grabber?.holding != null, ...(this.gadgets.length ? { gadgets: this.gadgetsShown() } : {}), ...(this.twist?.says ? { twist: this.twist.says() } : {}), respawns: this.respawns };
+  /** What the other devices need to know about this car, besides its pose. */
+  asSeen(): { wrecked: boolean; steer: -1 | 0 | 1; height: number; drillBox: Box | null; saw: boolean; magnet: boolean; monsterFront: boolean; monsterBack: boolean; carrying: boolean; gadgets?: GadgetsShown; twist?: number[]; ride?: Ride; respawns: number } {
+    const ride = this.wrecked ? null : this.movers.rideAt(this.car.at().x, this.car.at().y);
+    return { wrecked: this.wrecked, steer: this.steer, height: this.height(), drillBox: this.car.drillBox(), saw: this.car.hasSaw, magnet: this.car.hasMagnet, ...this.monsterWheels(), carrying: this.grabber?.holding != null, ...(this.gadgets.length ? { gadgets: this.gadgetsShown() } : {}), ...(this.twist?.says ? { twist: this.twist.says() } : {}), ...(ride ? { ride } : {}), respawns: this.respawns };
   }
 
   /** The robots, run on another device, did this to this car. */

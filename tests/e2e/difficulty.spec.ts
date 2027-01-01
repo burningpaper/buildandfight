@@ -164,5 +164,8 @@ test('fits on every screen, with the longest names', async ({ browser, baseURL }
     await page.setViewportSize({ width, height });
     await fits('.how-hard, .how-hard button, .difficulty__choice', `box, ${width} by ${height}`);
   }
+  // The tests share their players, and the next one may look for this one by name.
+  helper.say({ t: 'rename', profile: 'p2', name: 'Player 2' });
+  await helper.hears((m) => m.t === 'profile' && m.profile.name === 'Player 2');
   helper.leave();
 });

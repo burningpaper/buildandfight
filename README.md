@@ -25,6 +25,18 @@ Every player also picks how hard the robots are: Easy, Medium or Hard. The butto
 
 Everything the players have won is in `data/`, one small file each. The first three are `p1.json`, `p2.json` and `p3.json`; everyone since has a longer, random name, and the player's own name is inside. They aren't in git, so **copy that folder somewhere safe now and then**. The server also keeps a spare copy of each beside it, made each time it starts (`p1.json.bak`). To go back to one, stop the game, rename `p1.json.bak` to `p1.json`, and start again. Do it before the next restart, because every start replaces the spare copy.
 
+It also copies everybody's save once a day into `data/copies/`, in a folder with the date as its name, and keeps the newest thirty. To bring one back, stop the game first:
+
+```
+npm run bring-back                       # which days there are, and who is in each
+npm run bring-back -- 2027-01-31 Sam     # one player, as they were that day
+npm run bring-back -- 2027-01-31         # everybody
+```
+
+What they had until then is kept beside it, as `p1.before-bringing-back-<date and time>.json`, so choosing the wrong day does no harm. These copies are on the same disk as the saves, so they're no help if the computer itself is lost.
+
+Stop the game with Ctrl+C, once. It finishes what it's saving first, which you won't notice. Pressing it again stops it at once.
+
 Three more kinds of copy are never replaced:
 
 - `before-named-players/` has the saves as they were before players had names.

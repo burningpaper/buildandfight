@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { REMOTE_DELAY_MS, REMOTE_STALE_MS, RemoteTrack } from '../../client/src/game/remoteTrack.ts';
+import { MOST_DELAY_MS, REMOTE_DELAY_MS, REMOTE_STALE_MS, RemoteTrack } from '../../client/src/game/remoteTrack.ts';
+import { RideAlong } from '../../client/src/game/rideAlong.ts';
 import { arrowPoints, edgePoint, nameTags } from '../../client/src/ui/partnerArrow.ts';
 import type { MoveState } from '../../shared/protocol.ts';
+import type { Ride } from '../../shared/sim/movers.ts';
+import { DISTANCES, Journey, Line, dice, type Distance } from '../support/farAway.ts';
 
 function move(x: number, sentAt: number): MoveState {
   return { x, y: 0, angle: 0, vx: 0, vy: 0, wheels: [], boosting: false, boostCharge: 1, grounded: true, place: 'level', level: 'green-hills', firing: false, health: 100, wrecked: false, steer: 0, height: 0, drillBox: null, respawns: 0, aims: [], shots: [], sentAt };
@@ -43,6 +46,129 @@ describe('smoothing the other car', () => {
     track.push(move(0, 90_000), 1000);
     track.push(move(5, 10), 2000);
     expect(track.sample(2000 + REMOTE_DELAY_MS)!.x).toBe(5);
+  });
+});
+
+describe('smoothing a friend who is far away', () => {
+  const FRAME = 1000 / 60;
+
+  /** They drive at a steady 10 m/s, and I look 60 times a second. How far they're drawn each frame, and how far behind, ms. */
+  function watch(distances: [Distance, Distance], seconds: number, lostFor?: { from: number; to: number }) {
+    const up = new Journey(new Line(distances[0], dice(1)));
+    const down = new Journey(new Line(distances[1], dice(2)));
+    const track = new RemoteTrack();
+    const frames: { now: number; moved: number; behind: number }[] = [];
+    let now = 0;
+    let sent = -1;
+    let last: number | null = null;
+    for (let frame = 0; now < seconds * 1000; now = ++frame * FRAME) {
+      if (Math.floor(now / 50) > sent) {
+        sent = Math.floor(now / 50);
+        const state = move(now / 100, 5_000_000 + now);
+        up.send(now, () => down.send(now, () => track.push(state, now)));
+      }
+      const lost = lostFor && now > lostFor.from && now < lostFor.to;
+      if (!lost) up.deliver(now);
+      down.deliver(now);
+      const x = track.sample(now)?.x ?? null;
+      if (x !== null && last !== null) frames.push({ now, moved: x - last, behind: now - x * 100 });
+      last = x;
+    }
+    return frames;
+  }
+
+  const A_FRAME_M = FRAME / 100;
+  const stoodStill = (frames: { moved: number }[]) => frames.filter(({ moved }) => moved < A_FRAME_M * 0.1).length / frames.length;
+  const behind = (frames: { behind: number }[]) => frames.map((f) => f.behind).sort((a, b) => a - b)[frames.length >> 1]!;
+
+  it.each(['homeWifi', 'southAfrica'] as const)('%s: a tenth of a second and the journey, as it always was', (name) => {
+    const distance = DISTANCES[name];
+    const frames = watch([distance, distance], 60).slice(60);
+    expect(stoodStill(frames)).toBe(0);
+    for (const frame of frames) expect(frame.behind).toBeLessThan(REMOTE_DELAY_MS + distance.roundTrip + 2 * FRAME);
+  });
+
+  it('London: learns to hide a stall, and never leaps', () => {
+    const { london } = DISTANCES;
+    const frames = watch([london, london], 120).slice(60);
+    expect(Math.max(...frames.map((f) => f.moved))).toBeLessThan(A_FRAME_M * 1.6);
+    const learned = frames.filter((f) => f.now > 20_000);
+    expect(stoodStill(learned)).toBeLessThan(0.01);
+    expect(behind(learned)).toBeLessThan(london.roundTrip + MOST_DELAY_MS + 2 * FRAME);
+  });
+
+  it("a phone's long stalls make it wait, and then hurry, but not fall further and further behind", () => {
+    const { phoneToLondon } = DISTANCES;
+    const frames = watch([phoneToLondon, phoneToLondon], 120).slice(60);
+    expect(Math.max(...frames.map((f) => f.moved))).toBeLessThan(A_FRAME_M * 1.6);
+    expect(behind(frames)).toBeLessThan(phoneToLondon.roundTrip + MOST_DELAY_MS + 2 * FRAME);
+  });
+
+  it('goes back to a tenth of a second once the line has been good for a while', () => {
+    const quiet = { ...DISTANCES.homeWifi, wanders: 0 };
+    const frames = watch([quiet, quiet], 60, { from: 5000, to: 5250 });
+    const at = (ms: number) => frames.find((f) => f.now >= ms)!.behind;
+    expect(at(4000)).toBeLessThan(REMOTE_DELAY_MS + 2 * FRAME);
+    expect(at(8000)).toBeGreaterThan(250);
+    expect(at(30_000)).toBeLessThan(REMOTE_DELAY_MS + 2 * FRAME);
+    expect(Math.min(...frames.map((f) => f.moved))).toBeGreaterThanOrEqual(0);
+  });
+
+  it("doesn't play back all it missed after ten seconds in a tunnel", () => {
+    const frames = watch([DISTANCES.southAfrica, DISTANCES.southAfrica], 30, { from: 5000, to: 15_000 });
+    expect(frames.find((f) => f.now > 15_200)!.behind).toBeLessThan(MOST_DELAY_MS + 100);
+  });
+
+  it('has their shots wait for the car, but only when it is further behind than usual', () => {
+    const track = new RemoteTrack();
+    expect(track.wait(0)).toBe(0);
+    for (let t = 0; t <= 1000; t += 50) {
+      track.push(move(0, t), t);
+      track.sample(t);
+      expect(track.wait(t)).toBe(0);
+    }
+    for (let t = 1017; t < 1300; t += 17) track.sample(t);
+    track.push(move(0, 1050), 1300); // a quarter of a second late
+    track.push(move(0, 1300), 1300);
+    track.sample(1300);
+    expect(track.wait(1300)).toBeGreaterThan(150);
+  });
+});
+
+describe('a friend on something that moves', () => {
+  /** A cart at 10 m/s that I see where it is now, and a friend on it that I see half a second late. */
+  const cart = (now: number) => ({ placeOf: (ride: Ride) => (ride.id === 'cart' ? { x: now / 100 + ride.x, y: ride.y } : null) });
+  const was = (now: number, riding = true): MoveState => ({ ...move((now - 500) / 100 + 1, now), y: 1, ...(riding ? { ride: { id: 'cart', x: 1, y: 1 } } : {}) });
+  const settle = (along: RideAlong, riding: boolean, from = 0) => {
+    for (let now = from; now < from + 2000; now += 16) along.place(was(now, riding), cart(now), 0.016);
+  };
+
+  it('is drawn on it, in the same spot', () => {
+    const along = new RideAlong();
+    settle(along, true);
+    const { x, y } = along.place(was(2000), cart(2000), 0.016);
+    expect(x).toBeCloseTo(21, 4);
+    expect(y).toBeCloseTo(1, 4);
+  });
+
+  it('glides across when they get on or off', () => {
+    const along = new RideAlong();
+    settle(along, false);
+    let last = along.place(was(2000, false), cart(2000), 0.016).x;
+    expect(last).toBeCloseTo(16);
+    for (let now = 2016; now < 6000; now += 16) {
+      const { x } = along.place(was(now, now < 4000), cart(now), 0.016);
+      expect(Math.abs(x - last - 0.16)).toBeLessThan(0.7); // 5 m in all
+      last = x;
+    }
+    expect(last).toBeCloseTo((5984 - 500) / 100 + 1, 2);
+  });
+
+  it('is left alone on the ground, on a ride this level has not got, or on one that has gone round again', () => {
+    const along = new RideAlong();
+    expect(along.place(move(5, 0), cart(0), 0.016).x).toBe(5);
+    expect(along.place({ ...move(5, 0), ride: { id: 'no-such-cart', x: 0, y: 0 } }, cart(0), 0.016).x).toBe(5);
+    expect(along.place({ ...move(5, 0), ride: { id: 'cart', x: 0, y: 0 } }, cart(-9000), 0.016).x).toBe(5);
   });
 });
 

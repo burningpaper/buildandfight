@@ -4,14 +4,26 @@
  * Position updates are never queued: an old position is worse than none.
  */
 import { SOCKET_PATH } from '../../../shared/config.ts';
+import { backToTheDoor } from './atTheDoor.ts';
 import { parseServer, type ClientMessage, type ServerMessage } from '../../../shared/protocol.ts';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed';
 type Handler<T extends ServerMessage['t']> = (message: Extract<ServerMessage, { t: T }>) => void;
 
 const MAX_QUEUE = 50;
+/** Friends are waiting while we try to get back, and there are only three of us to bother the server. */
+const LONGEST_RETRY_MS = 2000;
 
 type MessageTypes = ReadonlySet<ClientMessage['t']>;
+
+/** The server has something to say to these, always. */
+const ALWAYS_ANSWERED: MessageTypes = new Set<ClientMessage['t']>(['listPlayers', 'hello']);
+/**
+ * An internet connection can die without either end being told, and then it
+ * looks open for minutes. If one of those gets no answer, and nothing else is
+ * heard for this long either, we stop believing in it and make a new one.
+ */
+const NO_ANSWER_MS = 8000;
 
 /**
  * Hidden for longer than this, the server may have given up on us (it does
@@ -52,6 +64,8 @@ export class Connection {
   private readonly openListeners = new Set<() => void>();
   private retryDelay = 500;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Running while we wait to hear something, anything, from the server. */
+  private answerTimer: ReturnType<typeof setTimeout> | null = null;
   status: ConnectionStatus = 'closed';
 
   constructor(private readonly url = defaultUrl()) {}
@@ -80,6 +94,7 @@ export class Connection {
     });
     socket.addEventListener('message', (event) => {
       if (!isCurrent()) return;
+      this.stopWaitingForAnswer();
       const message = parseServer(String(event.data));
       if (!message) {
         console.warn('[net] dropped an unreadable message from the server');
@@ -89,8 +104,11 @@ export class Connection {
     });
     socket.addEventListener('close', () => {
       if (!isCurrent()) return;
+      const neverOpened = this.status === 'connecting';
       this.socket = null;
+      this.stopWaitingForAnswer();
       this.setStatus('closed');
+      if (neverOpened) void backToTheDoor();
       this.scheduleRetry();
     });
     socket.addEventListener('error', () => {
@@ -122,7 +140,21 @@ export class Connection {
     this.closeOldSocket();
     this.oldSocket = this.socket;
     this.socket = null;
+    this.stopWaitingForAnswer();
     this.setStatus('closed');
+  }
+
+  private waitForAnswer(): void {
+    this.answerTimer ??= setTimeout(() => {
+      console.warn('[net] no answer from the server; connecting again');
+      this.setSocketAside();
+      this.start();
+    }, NO_ANSWER_MS);
+  }
+
+  private stopWaitingForAnswer(): void {
+    if (this.answerTimer) clearTimeout(this.answerTimer);
+    this.answerTimer = null;
   }
 
   private closeOldSocket(): void {
@@ -159,13 +191,14 @@ export class Connection {
       this.retryTimer = null;
       this.start();
     }, this.retryDelay);
-    this.retryDelay = Math.min(this.retryDelay * 2, 5000);
+    this.retryDelay = Math.min(this.retryDelay * 2, LONGEST_RETRY_MS);
   }
 
   /** True if it went now; false if it's waiting for the connection or the room, or was no use late. */
   send(message: ClientMessage): boolean {
     if (this.canSend(message.t)) {
       this.socket!.send(JSON.stringify(message));
+      if (ALWAYS_ANSWERED.has(message.t)) this.waitForAnswer();
       return true;
     }
     if (STALE_IF_LATE.has(message.t)) return false;

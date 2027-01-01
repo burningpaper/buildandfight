@@ -5,20 +5,24 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { SOCKET_PATH } from '../shared/config.ts';
+import type { Door } from './door.ts';
 import type { GameServer } from './gameServer.ts';
 
 /** The biggest real message, every robot in a level at once, is well under this. */
 const MOST_BYTES = 256 * 1024;
+/** Of an address somebody sent, which can be as long as they like. */
+const MOST_LOGGED = 100;
 const PING_EVERY_MS = 10_000;
 /** Pings that may go unanswered before a device counts as gone. */
 const MOST_MISSED = 2;
 
-export function openSockets(httpServer: Server, game: GameServer, pingEveryMs = PING_EVERY_MS): WebSocketServer {
+/** With a `door`, only devices that have given the passcode may connect. That's asked first, so strangers can't fill the log. */
+export function openSockets(httpServer: Server, game: GameServer, pingEveryMs = PING_EVERY_MS, door: Door | null = null): WebSocketServer {
   const sockets = new WebSocketServer({
     server: httpServer,
     path: SOCKET_PATH,
     maxPayload: MOST_BYTES,
-    verifyClient: ({ req }: { req: IncomingMessage }) => isWelcome(req),
+    verifyClient: ({ req }: { req: IncomingMessage }) => (door === null || door.isOpenTo(req)) && isWelcome(req),
   });
   sockets.on('connection', (socket) => {
     const session = game.connect({ send: (text) => socket.send(text), close: () => socket.close() });
@@ -63,7 +67,7 @@ function dropTheSilent(sockets: WebSocketServer, everyMs: number): void {
 
 function isWelcome(req: IncomingMessage): boolean {
   if (isSameHost(req.headers.origin, req.headers.host)) return true;
-  console.warn(`[ws] refused a connection: the page came from ${req.headers.origin}, but this game is at ${req.headers.host}`);
+  console.warn(`[ws] refused a connection: the page came from ${req.headers.origin?.slice(0, MOST_LOGGED)}, but this game is at ${req.headers.host}`);
   return false;
 }
 

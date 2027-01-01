@@ -23,6 +23,18 @@ const overlaps = (page: Page, selector: string) =>
     return boxes.flatMap(([a, p], i) => boxes.slice(i + 1).flatMap(([b, q]) => (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ? [`${a} and ${b}`] : [])));
   });
 
+test('a connection that never answers is given up by itself, and then the players are there', async ({ page }) => {
+  let connections = 0;
+  await page.routeWebSocket(/\/ws$/, (socket) => {
+    connections++;
+    // The first looks open, and nobody is there.
+    if (connections > 1) socket.connectToServer();
+  });
+  await page.goto('/');
+  await expect(list(page).locator('option', { hasText: 'Player 1' })).toBeAttached({ timeout: 15_000 });
+  expect(connections).toBe(2);
+});
+
 test('makes a player, who is remembered here, can be changed, and can be deleted', async ({ page }) => {
   await page.goto('/');
   await expect(list(page).locator('option').last()).toHaveText('New player…');

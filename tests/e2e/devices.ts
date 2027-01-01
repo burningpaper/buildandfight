@@ -7,22 +7,23 @@ export async function closeDevices(): Promise<void> {
   await Promise.all(opened.splice(0).map((context) => context.close()));
 }
 
-export async function newDevice(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+/** `address`: the game's, if this device gets to it by a road of its own (tests/support/farAway.ts). */
+export async function newDevice(browser: Browser, address?: string): Promise<Page> {
+  const context = await browser.newContext({ ...(address ? { baseURL: address } : {}), viewport: { width: 1194, height: 834 }, hasTouch: true });
   opened.push(context);
   return context.newPage();
 }
 
-export async function openAs(browser: Browser, player: 'Player 1' | 'Player 2' | 'Player 3'): Promise<Page> {
-  const page = await newDevice(browser);
+export async function openAs(browser: Browser, player: 'Player 1' | 'Player 2' | 'Player 3', address?: string): Promise<Page> {
+  const page = await newDevice(browser, address);
   await page.goto('/');
   await choosePlayer(page, player);
   return page;
 }
 
 /** On another device: types the code, and lands in the garage. */
-export async function joinAs(browser: Browser, player: 'Player 2' | 'Player 3', code: string): Promise<Page> {
-  const page = await openAs(browser, player);
+export async function joinAs(browser: Browser, player: 'Player 2' | 'Player 3', code: string, address?: string): Promise<Page> {
+  const page = await openAs(browser, player, address);
   await page.getByRole('button', { name: 'Play together' }).click();
   await page.getByLabel(/Game code/).fill(code.toLowerCase());
   await page.getByRole('button', { name: 'Join' }).click();
@@ -30,8 +31,8 @@ export async function joinAs(browser: Browser, player: 'Player 2' | 'Player 3', 
   return page;
 }
 
-/** Player 1 makes a game, Player 2 types the code. Returns both pages in their garages. */
-export async function meet(browser: Browser): Promise<{ one: Page; two: Page; code: string }> {
+/** Player 1 makes a game, Player 2 types the code, from `address` if there is one. Returns both pages in their garages. */
+export async function meet(browser: Browser, address?: string): Promise<{ one: Page; two: Page; code: string }> {
   const one = await openAs(browser, 'Player 1');
   await one.getByRole('button', { name: 'Play together' }).click();
   await one.getByRole('button', { name: 'New game' }).click();
@@ -41,7 +42,7 @@ export async function meet(browser: Browser): Promise<{ one: Page; two: Page; co
   expect(code).toMatch(/^[A-Z]{4}$/);
   await expect(one.getByText('Waiting for a friend…')).toBeVisible();
 
-  const two = await joinAs(browser, 'Player 2', code);
+  const two = await joinAs(browser, 'Player 2', code, address);
   await expect(one.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
   await expect(two.getByRole('heading', { name: 'Your vehicle' })).toBeAttached();
   return { one, two, code };

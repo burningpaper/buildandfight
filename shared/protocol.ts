@@ -17,6 +17,7 @@ import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotHit, type RobotNews,
 import type { Box } from './sim/robots/index.ts';
 import type { Beam } from './sim/laser.ts';
 import type { Missile } from './sim/launcher.ts';
+import type { Ride } from './sim/movers.ts';
 import { isGadgetsShown, type GadgetsShown } from './sim/gadgets/index.ts';
 import { isSilly, type SillyShot } from './sim/silly/index.ts';
 import type { VehiclePose } from './sim/vehicle.ts';
@@ -53,6 +54,8 @@ export interface MoveState extends VehiclePose {
   gadgets?: GadgetsShown;
   /** What the level's twist has to tell the other devices (Twist.says). */
   twist?: number[];
+  /** The lift, wagon or cart it's on, and how far from the middle of it: other screens draw it on the same one, however late this arrives. */
+  ride?: Ride;
   /** How many times this car has come back at a flag: robots waiting there go home. */
   respawns: number;
   /** Where each gun points (Guns.aims), and the shells fired since the last move: the other screen draws them. */
@@ -241,6 +244,8 @@ const isShortListOf = (v: unknown, check: (item: unknown) => boolean) => v === u
 
 const isFoot = (v: unknown) => isObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
 
+const isRide = (v: unknown): v is Ride => isObject(v) && typeof v.id === 'string' && v.id.length <= 64 && isFiniteNumber(v.x) && isFiniteNumber(v.y);
+
 function isMoveState(v: unknown): v is MoveState {
   if (!isObject(v)) return false;
   const numbers = ['x', 'y', 'angle', 'vx', 'vy', 'boostCharge', 'health', 'height', 'respawns', 'sentAt'];
@@ -253,6 +258,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (![v.saw, v.magnet, v.monsterFront, v.monsterBack, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;
   if (v.gadgets !== undefined && !isGadgetsShown(v.gadgets)) return false;
   if (!isShortListOf(v.twist, isFiniteNumber)) return false;
+  if (v.ride !== undefined && !isRide(v.ride)) return false;
   if (!Array.isArray(v.aims) || v.aims.length > 8 || !v.aims.every(isFiniteNumber)) return false;
   if (!Array.isArray(v.shots) || v.shots.length > 16 || !v.shots.every(isShot)) return false;
   if (!isShortListOf(v.beams, isBeam) || !isShortListOf(v.rockets, isRocket) || !isShortListOf(v.sillies, isSillyShot)) return false;

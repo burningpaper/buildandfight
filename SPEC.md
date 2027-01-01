@@ -285,7 +285,7 @@ So one player can win alone with starter parts, slowly. A drill helps a lot, and
 This is a friendly game at home, so keep it simple. It doesn't need to prevent cheating.
 
 - Each device runs the physics for **its own** vehicle, so driving always feels instant.
-- It sends its position 20 times a second. The other device draws that vehicle about 100 ms behind and smooths between updates.
+- It sends its position 20 times a second. The other device draws that vehicle about 100 ms behind and smooths between updates. On a bad or long connection that stretches to 300 ms at most, and shrinks again by itself.
 - The player who made the room is the **host**. The host's device runs the boss, its attacks and its health.
 - Each device decides when its own vehicle is hit, and tells the host when it hits the boss.
 - Smashed rocks are shared: if one player drills them, they are gone for both.

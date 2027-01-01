@@ -4,6 +4,76 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2027-01-02 — Stage 155, the half at home: Packing for London
+
+Everything the game needs to live on the internet, made and rehearsed here. Nothing has been sent anywhere yet.
+
+**The suitcase is packed by name.** `.dockerignore` keeps out everything, and then lets eight things in. A list of what to leave out would only need one forgotten line to send the children's saves to somebody else's computer.
+
+**Rehearsed without the stage.** There's no Docker on this Mac, so we built the same folders by hand, with the same Node, and started it. It fell over at once: the server reads `art/mounts.json`, and nobody had packed `art`. Better here than there.
+
+**A dog that watches the clock.** Fly.io notices when a game hangs, and then does nothing: it only starts programs again that have ended. So a second thread looks for a heartbeat every five seconds, and after six looks without one it ends the game, to be started again. It counts looks and not seconds, so a computer that was only paused isn't punished for it.
+
+**Is anybody playing?** A new version ends every game in progress, so `npm run release` asks first. The answer is how many children are online, which is nobody else's business, so the server only tells a program on its own computer. Anyone outside gets the door.
+
+**The passcode never touches a file.** `npm run set-passcode` doesn't show it, checks it by the server's own rule, and passes it on where other programs can't read it.
+
+---
+
+## 2027-01-01 — Stage 154: Half a second to London
+
+Fly.io is closing Johannesburg, so the game may have to live in London. Is that too far for three children in three houses? Nobody wanted to guess.
+
+**A pretend road.** `tests/support/farAway.ts` sits between a page and the real server and holds everything up: a little for home, 190 ms there and back for London, and now and then it loses something, so that all goes quiet and then comes at once. It lives with the tests, and a test checks that nothing in the game imports it.
+
+**What was already right.** Nearly everything. Each device drives its own car, one of them runs the robots, and the carts go by a shared clock. So from any distance, in all 21 levels, robots died once, fences opened for everybody and bosses were beaten once. We expected the clock to need mending, because it takes no notice of how long a message travels. It didn't: everybody is late by nearly the same amount, and from London, carts agree to within about 25 cm.
+
+**What wasn't.** Friends' cars. They were drawn a tenth of a second late to hide hiccups, and London's hiccups are longer: 8 to 17 jumps a minute, some of 1.7 metres. Now the tenth stretches to what the last twelve seconds needed, up to 0.3 s, and a car that has fallen behind hurries instead of jumping. No jumps at all now, and at home nothing changed: still 104 ms. The price is that a friend in London is seen 0.46 s late instead of 0.26. Smooth and a bit late beats prompt and jerky, because cars never bump into each other here.
+
+**The friend who floated behind the train.** A friend is drawn in the past and the train in the present, so from London they sat 2.3 metres from their place on the wagon. Now a move says what you're riding and where on it you are, and your friends draw you there on their own train. Shots wait for the car too, so they leave the gun and not the air in front of it.
+
+**The question nobody answered, which somebody had.** Twice in a full run, a page from London sat for two minutes waiting for Player 2 to turn up in the list. Alone, the same test passed every time. We decided an answer had been lost on the way, hammered the connection two hundred times to catch it, and wrote that down as the reason. It wasn't. The test before it had renamed Player 2 to sixteen wide letters, to see whether they fit, and never changed it back. The clue was in the order, not in the network.
+
+What we built while we were wrong is still worth having: if the server has nothing to say for eight seconds after a question it always answers, the page gives that connection up and makes another. On the internet a connection can die without either end being told.
+
+**Left alone.** A hit on a robot takes 0.4 s to show from London, unless your device is the one running the robots. We could flash the robot at once, but then it would flash for hits that a shield stopped. And after ten seconds with no connection, a robot somebody destroyed while cut off can stand up again, once: the device running the robots knows better. That happened in 2 of 12 tries, from near and far.
+
+---
+
+## 2027-01-01 — Stage 152: A door, and somebody paid to kick it
+
+At home the front door is the Wi-Fi password. On the internet there isn't one, and behind it are children's names. So the server now has a door: one page, one passcode, and a signed cookie that lets a device in again for about a year. At home there's no door, and none of it runs.
+
+**No accounts, and no second secret.** The cookie's key is made from the passcode. Change the passcode and every old cookie stops working, with nothing else to remember or lose.
+
+**Ten guesses, then a rest.** A hundred an hour for the whole world. Somebody determined could use those up and keep a new device waiting, but devices already in never notice.
+
+**Then another agent tried to break it.** It couldn't get past, but it read the page's source, and there was our own comment: "the door of the game on the internet". The page that gives nothing away said what was behind it. The test had used a stand-in page, so it couldn't have noticed. Now it reads the real one.
+
+**"password123" used to be good enough.** A hundred guesses an hour is 876,000 a year, and that's further down the list of favourite passwords than most people would like. Now it wants three different words.
+
+**A passcode of three dinosaurs was no passcode at all.** Tidying up what's typed removes everything but letters and numbers, so an emoji passcode became an empty one, and an empty one meant "at home", with no door. Now what was really typed is looked at first.
+
+---
+
+## 2027-01-01 — Stage 153, the server's half: Yesterday, kept for a month
+
+Every start used to replace the one spare copy, so a mistake noticed a day late was there for good. Now each day's saves get a folder of their own in `data/copies/`, for thirty days.
+
+**It looks every hour, and doesn't wait for midnight.** A Mac is asleep at midnight. Looking often and doing nothing is simpler than being on time, and it means a copy that failed is tried again without any code for that.
+
+**Thirty copies, and not thirty days.** If the game is off for a month, or the clock is wrong, counting days would throw away the only good copies there are. And nothing old goes until something new is safely there.
+
+**Bringing one back is for a bad day.** So `npm run bring-back` won't work while the game runs (a running game would write its own saves over these), and it keeps what it replaces.
+
+**Ctrl+C, once, arrives twice.** Under `npm start`, the terminal tells the server to stop and npm passes the same press on a millisecond later. "A second press stops at once" would have made every stop a rude one. Two within 150 ms are now one.
+
+**`tsx` was an impatient middleman.** It passes the signal on, and if the server hasn't answered within about 60 ms it kills it outright. We tried it with a busy program, and it never got to run its goodbye. So `start` and `play` now run `node --import tsx`, with nobody in between. Whatever starts the server online should do the same.
+
+**A disk filled to the last byte.** A real one, 4 MB, made for the purpose. The save stayed whole and the player was told, but until now a failed write left its half-written file behind, taking up the last of the room. Now it's cleared away.
+
+---
+
 ## 2027-01-01 — Stages 147 to 151: The day the pies ran out
 
 One of the players had built all twelve weapons, and then there was nothing left to build towards. More weapons would only put that off. So now they run out, and after five reloads they fall to bits, and the collecting starts again.

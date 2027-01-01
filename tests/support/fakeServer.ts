@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { GameServer, type Session } from '../../server/gameServer.ts';
 import { ProfileStore } from '../../server/profileStore.ts';
+import { writeThrough } from '../../server/saveFiles.ts';
 import type { ClientMessage, ServerMessage } from '../../shared/protocol.ts';
 
 export interface FakeDevice {
@@ -27,23 +28,38 @@ export async function makeServer(dir?: string, random: () => number = () => 0): 
   return {
     server,
     dir: dataDir,
-    device() {
-      const inbox: ServerMessage[] = [];
-      const device: FakeDevice = {
-        inbox,
-        closed: false,
-        session: server.connect({
-          send: (text) => inbox.push(JSON.parse(text) as ServerMessage),
-          close: () => {
-            device.closed = true;
-          },
-        }),
-        say: (message) => server.receive(device.session, typeof message === 'string' ? message : JSON.stringify(message)),
-        last: (type) => [...inbox].reverse().find((m) => m.t === type) as never,
-      };
-      return device;
+    device: () => deviceOn(server),
+  };
+}
+
+export function deviceOn(server: GameServer): FakeDevice {
+  const inbox: ServerMessage[] = [];
+  const device: FakeDevice = {
+    inbox,
+    closed: false,
+    session: server.connect({
+      send: (text) => inbox.push(JSON.parse(text) as ServerMessage),
+      close: () => {
+        device.closed = true;
+      },
+    }),
+    say: (message) => server.receive(device.session, typeof message === 'string' ? message : JSON.stringify(message)),
+    last: (type) => [...inbox].reverse().find((m) => m.t === type) as never,
+  };
+  return device;
+}
+
+/** A disk that can be filled: then only half of a file fits, as on a real one. */
+export function fullDisk() {
+  const disk = {
+    full: false,
+    async write(file: string, text: string): Promise<void> {
+      if (!disk.full) return writeThrough(file, text);
+      await writeThrough(file, text.slice(0, text.length / 2));
+      throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
     },
   };
+  return disk;
 }
 
 /** A fake clock: jobs run in order, at their own time, and may schedule more. */

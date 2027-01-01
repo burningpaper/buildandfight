@@ -1,9 +1,10 @@
 import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { GameServer } from '../../server/gameServer.ts';
 import { ProfileStore } from '../../server/profileStore.ts';
 import { defaultProfile } from '../../shared/profile.ts';
-import { makeServer, tempDir } from '../support/fakeServer.ts';
+import { deviceOn, fullDisk, makeServer, tempDir } from '../support/fakeServer.ts';
 
 describe('ProfileStore', () => {
   it('starts new players with a default profile', async () => {
@@ -103,6 +104,96 @@ describe('damaged saves and copies', () => {
     expect((await new ProfileStore(dir).load('p1')).name).toBe('Sam');
     const kept = (await readdir(dir)).find((f) => f.startsWith('p1.unreadable-'))!;
     expect(await read(dir, kept)).toBe(BROKEN);
+  });
+});
+
+describe('a full disk', () => {
+  let errors: MockInstance;
+  beforeEach(() => {
+    errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => errors.mockRestore());
+
+  it('damages nothing, leaves no half-written files, and saves again once there is room', async () => {
+    const dir = await tempDir();
+    const disk = fullDisk();
+    const store = new ProfileStore(dir, { write: disk.write });
+    await store.update('p1', (p) => ({ ...p, name: 'Before' }));
+    const before = await readFile(path.join(dir, 'p1.json'), 'utf8');
+
+    disk.full = true;
+    await expect(store.update('p1', (p) => ({ ...p, name: 'After' }))).rejects.toThrow('ENOSPC');
+    expect(await readFile(path.join(dir, 'p1.json'), 'utf8')).toBe(before);
+    expect(await readdir(dir)).toEqual(['p1.json']);
+    // What never reached the disk isn't taken for saved.
+    expect((await store.load('p1')).name).toBe('Before');
+
+    disk.full = false;
+    await store.update('p1', (p) => ({ ...p, foundParts: ['drill'] }));
+    expect(await new ProfileStore(dir).load('p1')).toMatchObject({ name: 'Before', foundParts: ['drill'] });
+  });
+
+  it('keeps the older spare copy', async () => {
+    const dir = await tempDir();
+    const disk = fullDisk();
+    const store = new ProfileStore(dir, { write: disk.write });
+    await store.update('p1', (p) => ({ ...p, name: 'Sam' }));
+    await store.backUp();
+    const spare = await readFile(path.join(dir, 'p1.json.bak'), 'utf8');
+    await store.update('p1', (p) => ({ ...p, name: 'Max' }));
+    disk.full = true;
+    await store.backUp();
+    expect(await readFile(path.join(dir, 'p1.json.bak'), 'utf8')).toBe(spare);
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('could not back up the save for p1'), expect.anything());
+  });
+
+  it('is written in the log, and the player is told instead of being shown a prize', async () => {
+    const disk = fullDisk();
+    const store = new ProfileStore(await tempDir(), { write: disk.write });
+    await store.update('p1', (p) => p);
+    const ipad = deviceOn(new GameServer(store));
+    await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    disk.full = true;
+    await ipad.say({ t: 'openChest', chestId: 'hilltop' });
+    expect(ipad.last('error')?.message).toContain('went wrong saving');
+    expect(ipad.last('collection')).toBeUndefined();
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('openChest'), expect.objectContaining({ code: 'ENOSPC' }));
+
+    disk.full = false;
+    await ipad.say({ t: 'openChest', chestId: 'hilltop' });
+    expect(ipad.last('collection')?.found).toBe('drill');
+  });
+});
+
+describe('waiting for saves to finish', () => {
+  it('waits for everything queued, and for what is asked for meanwhile', async () => {
+    const dir = await tempDir();
+    const store = new ProfileStore(dir);
+    await store.settled(); // nothing to wait for
+    const first = store.update('p1', (p) => ({ ...p, name: 'One' }));
+    void first.then(() => store.update('p2', (p) => ({ ...p, name: 'Two' })));
+    void store.update('p1', (p) => ({ ...p, foundParts: ['drill'] }));
+    await store.settled();
+    const again = new ProfileStore(dir);
+    expect(await again.load('p1')).toMatchObject({ name: 'One', foundParts: ['drill'] });
+    expect((await again.load('p2')).name).toBe('Two');
+  });
+
+  it("isn't put off by a save that failed", async () => {
+    const store = new ProfileStore(await tempDir(), { rename: () => Promise.reject(new Error('stuck')) });
+    const failed = expect(store.update('p1', (p) => p)).rejects.toThrow('stuck');
+    await store.settled();
+    await failed;
+  });
+
+  it('a server waits for what a device asked for, even one that has gone', async () => {
+    const { server, device, dir } = await makeServer();
+    const ipad = device();
+    void ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
+    void ipad.say({ t: 'openChest', chestId: 'hilltop' });
+    void server.disconnect(ipad.session);
+    await server.settled();
+    expect((await new ProfileStore(dir).load('p1')).openedChests).toEqual(['hilltop']);
   });
 });
 

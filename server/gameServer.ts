@@ -63,6 +63,8 @@ export class GameServer {
   readonly sessions = new Set<Session>();
   /** Players are made, renamed and deleted one at a time, so two can't take the same name at once. */
   private roster: Promise<unknown> = Promise.resolve();
+  /** What devices have asked for and isn't done yet. */
+  private readonly busy = new Set<Promise<void>>();
   rooms: RoomHooks = NO_ROOMS;
 
   constructor(
@@ -72,6 +74,10 @@ export class GameServer {
     /** Decides what's in a cache: 0 up to 1. Tests pass their own. */
     private readonly random: () => number = Math.random,
   ) {}
+
+  howManyPlaying(): number {
+    return new Set([...this.sessions].map(({ profile }) => profile).filter((id) => id !== null)).size;
+  }
 
   connect(peer: Peer): Session {
     const session: Session = { peer, profile: null, device: null, work: Promise.resolve() };
@@ -98,8 +104,16 @@ export class GameServer {
    * game" make two rooms.
    */
   private inTurn(session: Session, job: () => void | Promise<void>): Promise<void> {
-    session.work = session.work.then(job).catch((error: unknown) => console.error('[server] something went wrong:', error));
-    return session.work;
+    const work = session.work.then(job).catch((error: unknown) => console.error('[server] something went wrong:', error));
+    session.work = work;
+    this.busy.add(work);
+    void work.then(() => this.busy.delete(work));
+    return work;
+  }
+
+  /** Resolves when everything that any device has asked for is done, even one that has gone. */
+  async settled(): Promise<void> {
+    while (this.busy.size > 0) await Promise.all(this.busy);
   }
 
   private async read(session: Session, text: string): Promise<void> {

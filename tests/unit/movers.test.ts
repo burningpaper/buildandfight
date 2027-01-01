@@ -153,6 +153,26 @@ describe.each(BODIES)('%s', (_name, build) => {
   });
 });
 
+describe('riding along', () => {
+  it("tells the other players which one I'm on, and where on it", () => {
+    const run = aboard(starterFull, place([platform({ ...TRAIN, start: 60 })]));
+    hold(run, 1);
+    const { ride } = run.asSeen();
+    const { x, y } = run.car.at();
+    expect(ride!.id).toBe('ride');
+    expect(run.movers.placeOf(ride!)!.x).toBeCloseTo(x);
+    expect(run.movers.placeOf(ride!)!.y).toBeCloseTo(y);
+    hold(run, 1);
+    expect(run.movers.placeOf(ride!)!.x).toBeCloseTo(x + TRAIN.speed, 1);
+  });
+
+  it('says nothing on solid ground', () => {
+    const run = start(starterFull, place([platform(TRAIN)]), { x: 0, y: 1.2 });
+    hold(run, 1);
+    expect(run.asSeen()).not.toHaveProperty('ride');
+  });
+});
+
 describe('the shared clock', () => {
   const level = place([platform(TRAIN), { ...platform(LIFT), id: 'lift' }]);
   const now = 1_800_000_000;

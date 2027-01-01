@@ -58,6 +58,44 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('a connection that died without a word', () => {
+  const connections = () => FakeSocket.made;
+
+  it('is given up when the server never answers, and the next one asks again', () => {
+    const old = newest();
+    connection.send({ t: 'listPlayers' });
+    vi.advanceTimersByTime(7900);
+    expect(newest()).toBe(old);
+    vi.advanceTimersByTime(200);
+    expect(newest()).not.toBe(old);
+    newest().open();
+    expect(sent()).toContain('hello');
+    // That one is silent too: on to the next, for as long as it takes.
+    const second = newest();
+    vi.advanceTimersByTime(8100);
+    expect(newest()).not.toBe(second);
+  });
+
+  it('is believed in as soon as anything is heard, and when nothing was asked', () => {
+    const before = connections();
+    connection.send({ t: 'listPlayers' });
+    vi.advanceTimersByTime(5000);
+    newest().says({ t: 'players', players: [] });
+    vi.advanceTimersByTime(60_000);
+    expect(connections()).toBe(before);
+  });
+
+  it('that closes while we wait is replaced once, and not twice', () => {
+    connection.send({ t: 'listPlayers' });
+    drop();
+    const before = connections();
+    reopen();
+    greeted();
+    vi.advanceTimersByTime(20_000);
+    expect(connections()).toBe(before + 1);
+  });
+});
+
 describe('waking up', () => {
   it('after a long sleep connects afresh at once, and goes back to the room', () => {
     const old = newest();
@@ -79,6 +117,7 @@ describe('waking up', () => {
     sleep(25);
     const fresh = newest();
     fresh.open();
+    greeted();
     old.says({ t: 'roomGone', reason: 'left' });
     old.drop();
     vi.advanceTimersByTime(10_000);
@@ -104,6 +143,15 @@ describe('waking up', () => {
     sleep(15);
     expect(newest()).toBe(old);
   });
+});
+
+it('tries again within two seconds, however long the connection has been gone', () => {
+  for (let tries = 0; tries < 10; tries++) {
+    const last = newest();
+    last.drop();
+    vi.advanceTimersByTime(2000);
+    expect(newest()).not.toBe(last);
+  }
 });
 
 describe('after a drop, in a room', () => {
