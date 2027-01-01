@@ -44,6 +44,7 @@ function buildFunfairFrenzy() {
   b.swarm(entrance.start + 42, 2);
   b.robot('chatterbox', entrance.start + 48).robot('rivetron', entrance.start + 55);
   b.fight('entrance-fence', entrance.start + 32, entrance.start + 66);
+  b.ammoBox('fair-entrance', entrance.start + 71.5);
   b.flag('small-loop', entrance.start + 76);
   const small = loopTheLoop(b, { id: 'small', radius: 5.5, need: 0.6, runUp: 20, after: 18 });
 
@@ -62,6 +63,7 @@ function buildFunfairFrenzy() {
 
   // ------------------------------------------------ a hill to roll down, and the second loop
   hill(b, { height: 4.5, top: 8, flat: 2 });
+  b.ammoBox('foot-of-the-roller-hill', second.start + 83.2);
   const rolling = loopTheLoop(b, { id: 'rolling', radius: 6, runUp: 14, after: 18 });
 
   // ------------------------------------------------ the first hammer, and a fight
@@ -87,6 +89,7 @@ function buildFunfairFrenzy() {
   // ------------------------------------------------ bumper cars, and a fight with a hammer in it
   const yard = flat(18);
   b.flag('second-rink', yard.start + 6);
+  b.ammoBox('down-from-the-bank', yard.start - 2.5);
   bumperCars(b, fair, 'second-rink', ['green', 'pink']);
   const fifth = flat(90);
   b.robot('chatterbox', fifth.start + 18);
@@ -101,6 +104,7 @@ function buildFunfairFrenzy() {
   bigWheel(b, fair, 'second-wheel');
   const prize = flat(34);
   b.flag('prize-stall', prize.start + 7);
+  b.ammoBox('up-at-the-prize-stall', prize.start + 14);
   const chest = { x: prize.start + 22, y: b.y };
   b.chest({ id: 'twin-chest', ...chest, part: 'twin' });
   descend(b, { drop: 8, flat: 4 });
@@ -114,6 +118,8 @@ function buildFunfairFrenzy() {
   b.robot('chatterbox', sixth.start + 42).robot('zipbug', sixth.start + 48);
   b.fight('giant-fence', sixth.start + 10, sixth.start + 58);
   b.flag('helter-skelter', sixth.start + 67);
+  // Past the popcorn stall, as against a counter it looks like part of it.
+  b.ammoBox('past-the-giant-loop', sixth.start + 71.5);
   hammer(b, fair, 'third-hammer', sixth.start + 78);
   flat(6);
   bumperCars(b, fair, 'third-rink', ['blue', 'red', 'green']);
@@ -131,6 +137,7 @@ function buildFunfairFrenzy() {
   const twinTwo = loopTheLoop(b, { id: 'double-two', radius: 7.5, runUp: TWINS_M / 2, after: 20 });
   const last = flat(64);
   b.flag('last-fight', last.start + 4);
+  b.ammoBox('past-the-double-loop', last.start + 8.5);
   b.robot('rumbleball', last.start + 24).robot('chatterbox', last.start + 30);
   b.robot('chatterbox', last.start + 35).robot('zipbug', last.start + 36.3);
   b.robot('buzzbolt', last.start + 42).robot('moltworm', last.start + 47);

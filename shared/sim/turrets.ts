@@ -230,6 +230,8 @@ export class Turrets {
    * Hanging from a ceiling, straight up is down the screen.
    */
   readonly aims: number[];
+  /** How many full shots went off in the last step: a quick one is less than one. */
+  spent = 0;
 
   /** Where every target was last step, so a free-aiming turret knows how fast each one moves. */
   private lastSeen = new Map<string, Point>();
@@ -250,6 +252,7 @@ export class Turrets {
    */
   update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): Muzzle[] {
     const fired: Muzzle[] = [];
+    this.spent = 0;
     for (let i = 0; i < this.mounts.length; i++) {
       const pivot = this.pivotOf(i, chassis);
       const turn = this.options.freeAim ? this.freeTurn(i, pivot, chassis, targets, dt) : this.turnOnArc(i, pivot, chassis, targets);
@@ -258,6 +261,7 @@ export class Turrets {
       if (i !== tapped && (!firing || this.cooldowns[i]! > 0)) continue;
       const power = powerAfter(this.charge(i), this.options.quick);
       this.cooldowns[i] = this.options.reload;
+      this.spent += power;
       fired.push({ ...this.muzzle(i, chassis), power });
     }
     if (this.options.freeAim) this.lastSeen = new Map(targets.map(({ id, x, y }) => [id, { x, y }]));

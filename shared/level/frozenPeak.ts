@@ -65,6 +65,7 @@ function buildFrozenPeak() {
   b.robot('buzzbolt', terrace1.start + 32);
   b.fight('step-fence', terrace1.start, terrace1.start + 42);
   climb(b, { height: 4, top: 8 });
+  b.ammoBox('past-the-first-terrace', terrace1.end + 1.5);
   const ramp1 = iceSlope(b, { rise: 3, length: 40 });
   b.robot('buzzbolt', ramp1.start + 18);
   const snowfield = meadow(b, { length: 30, humps: 1, humpWidth: 16, humpHeight: 0.6 });
@@ -81,6 +82,7 @@ function buildFrozenPeak() {
   b.robot('rumbleball', terrace2.start + 26).robot('buzzbolt', terrace2.start + 32);
   b.fight('terrace-fence', terrace2.start, terrace2.start + 42);
   const step4 = climb(b, { height: 4, top: 10 });
+  b.ammoBox('past-the-icy-terrace', terrace2.end + 2);
   b.flag('high-ice', step4.topStart + 5);
   const ramp2 = iceSlope(b, { rise: 3, length: 40 });
   b.robot('buzzbolt', ramp2.start + 22);
@@ -96,6 +98,8 @@ function buildFrozenPeak() {
   // ------------------------------------------------ the peak, and the long icy slide
   const peak = climb(b, { height: 4, top: 20 });
   b.flag('the-peak', peak.topStart + 14);
+  // Before the slide and not on it: nobody should turn back with the snowball coming.
+  b.ammoBox('top-of-the-slide', peak.topEnd - 0.5);
   const slide = iceSlope(b, { rise: -26, length: 260 });
   // The giant snowball: it waits at the top, and chases whoever rolls past.
   // It bursts at the bottom, before the flag there.
@@ -117,6 +121,7 @@ function buildFrozenPeak() {
 
   // ------------------------------------------------ the frozen lake
   const lake = iceSheet(b, { length: 60, humps: 2, humpWidth: 16, humpHeight: 0.4 });
+  b.ammoBox('edge-of-the-frozen-lake', lake.start + 2);
   b.robot('buzzbolt', lake.start + 18).robot('rumbleball', lake.start + 24);
   b.swarm(lake.start + 30);
   b.robot('boingo', lake.start + 40, 0.5);
@@ -136,6 +141,7 @@ function buildFrozenPeak() {
   b.fight('ledge-fence', underLedges.start + 5, underLedges.start + 48);
   // Nobody up here: it's the run-up to the leap.
   const upAgain = climb(b, { height: 3, top: 10 });
+  b.ammoBox('past-the-ledges', underLedges.end + 2);
   b.flag('before-the-crevasse', upAgain.topStart + 5);
 
   // ------------------------------------------------ the crevasse
@@ -156,6 +162,7 @@ function buildFrozenPeak() {
   b.robot('buzzbolt', rollingIce.start + 38);
   b.fight('rolling-fence', rollingIce.start, rollingIce.start + 49);
   const lastHill = climb(b, { height: 3, top: 14 });
+  b.ammoBox('past-the-rolling-ice', rollingIce.end + 1);
   b.flag('last-hill', lastHill.topStart + 4);
   descend(b, { drop: 3, flat: 6 });
   const lastIce = iceSheet(b, { length: 50 });

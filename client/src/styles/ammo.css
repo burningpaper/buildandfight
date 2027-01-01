@@ -1,0 +1,146 @@
+/*
+ * Ammunition (Stage 149): the gauge that says how full a weapon is, wherever
+ * it's shown. The Ammo page itself is in the three files after this one.
+ */
+
+/* ---------------------------------------------------------- the gauge */
+
+.ammo-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.ammo-gauge__bar {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 12px;
+  border: 2px solid var(--text-soft);
+  border-radius: 7px;
+  /* What was loaded on top of a full weapon lies over the rest in a lighter stripe. */
+  background:
+    linear-gradient(#d6fff8, #d6fff8) left / var(--spare) 45% no-repeat,
+    linear-gradient(var(--gauge), var(--gauge)) left / var(--share) 100% no-repeat,
+    var(--navy-900);
+  transition: background-size 700ms var(--ease-out);
+}
+
+.ammo-gauge.is-empty .ammo-gauge__words {
+  color: #ffb3b9;
+}
+
+.ammo-gauge.is-last .ammo-gauge__bar {
+  border-color: #ffd0d4;
+  animation: ammo-last 1.3s ease-in-out infinite;
+}
+
+.ammo-gauge.is-last .ammo-gauge__words {
+  color: #ffb3b9;
+}
+
+.ammo-gauge b {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  margin-right: 0.3em;
+  border-radius: 50%;
+  background: #ff6b76;
+  color: var(--navy-900);
+}
+
+@keyframes ammo-last {
+  50% {
+    box-shadow: 0 0 0 4px rgba(255, 75, 92, 0.5);
+  }
+}
+
+/* ---------------------------------------------------------- in the garage */
+
+/* On the vehicle, it's a small dark label just under the weapon. */
+.fitted-gauge {
+  position: absolute;
+  z-index: 1;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: rgba(20, 26, 51, 0.88);
+  font-size: 13px;
+  pointer-events: none;
+  transform: translate(-50%, -4px);
+}
+
+/* At the two ends it grows inwards, and at the back it's above the weapon (ui/fittedGauges.ts). */
+.fitted-gauge--back {
+  transform: translate(0, -100%);
+}
+
+.fitted-gauge--nose {
+  transform: translate(-100%, -4px);
+}
+
+.fitted-gauge .ammo-gauge__bar {
+  width: 40px;
+  height: 10px;
+}
+
+/* On its tile there's just room for the bar, and a "!" beside the last of it. */
+.part-tile__ammo {
+  position: absolute;
+  left: 7px;
+  bottom: 5px;
+  display: flex;
+}
+
+.part-tile__ammo:empty {
+  display: none;
+}
+
+.part-tile__ammo .ammo-gauge {
+  gap: 4px;
+  font-size: 12px;
+}
+
+.part-tile__ammo .ammo-gauge__bar {
+  width: 42px;
+  height: 11px;
+}
+
+.part-tile__ammo .is-last .ammo-gauge__bar {
+  width: 28px;
+}
+
+.part-tile__ammo .ammo-gauge__count {
+  display: none;
+}
+
+/* Empty is a word, and nothing else. */
+.fitted-gauge .is-empty .ammo-gauge__bar,
+.part-tile__ammo .is-empty .ammo-gauge__bar {
+  display: none;
+}
+
+.part-tile__ammo .is-empty .ammo-gauge__count {
+  display: inline;
+}
+
+.part-tile__ammo .is-empty .ammo-gauge__words,
+.fitted-gauge:has(.is-empty) {
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: #ff6b76;
+}
+
+.part-tile__ammo .is-empty .ammo-gauge__words,
+.fitted-gauge .is-empty .ammo-gauge__words {
+  color: var(--navy-900);
+}
+
+/* A built weapon's picture makes room for what's under it. */
+.part-tile--weapon:has(.ammo-gauge) img {
+  margin-bottom: 14px;
+  height: 36px;
+}

@@ -70,6 +70,7 @@ function buildDustyDunes() {
   // ------------------------------------------------ a run of pits, short and long
   const pitRock = rock(b, 14);
   b.flag('pits', pitRock.start + 7);
+  b.ammoBox('edge-of-the-pits', pitRock.start + 12);
   pit(7);
   sand(b, { flat: 20 });
   pit(8);
@@ -87,6 +88,7 @@ function buildDustyDunes() {
   // ------------------------------------------------ the long sandy climb to the skeleton
   const up = sandSlope(b, { rise: 5, length: 46 });
   b.robot('buzzbolt', up.start + 30);
+  b.ammoBox('foot-of-the-climb', up.start + 5);
   sand(b, { flat: 8 });
   const skeleton = rock(b, 22);
   b.flag('skeleton', skeleton.start + 3);
@@ -109,6 +111,7 @@ function buildDustyDunes() {
 
   // ------------------------------------------------ rock shelves with pits between
   sand(b, { flat: 12 });
+  b.ammoBox('past-the-rolling-dunes', restRock.start + 22);
   // Sand after each pit: climbing a shelf straight out of a pit, still held
   // to a crawl, the starter car sank every time.
   rockShelf(b, { height: 1.2, length: 20 });
@@ -125,6 +128,7 @@ function buildDustyDunes() {
   b.swarm(pastShelves.start + 23, 2);
   b.robot('buzzbolt', pastShelves.start + 28).robot('rumbleball', pastShelves.start + 32);
   b.fight('shelves-fence', shelf3.topEnd, pastShelves.start + 42);
+  b.ammoBox('past-the-shelves', pastShelves.start + 47.5);
 
   // ------------------------------------------------ the dune sea, and a mesa to rest on
   const sea = sand(b, { count: 3, width: 18, height: 2.2 });
@@ -143,6 +147,7 @@ function buildDustyDunes() {
   b.fight('mesa-fence', mesa.start + 5, mesa.start + 52);
   b.scenery('cactus', mesa.start + 12, b.y, 1);
   sandSlope(b, { rise: -3, length: 28 });
+  b.ammoBox('mesa-edge', mesa.start + 58);
   const belowMesa = sand(b, { flat: 16, count: 2, width: 16, height: 1.6 });
   b.flag('below-the-mesa', belowMesa.start + 8);
   b.cacheOnLedge('below-the-mesa', belowMesa.start + 11);
@@ -164,6 +169,7 @@ function buildDustyDunes() {
   b.swarm(blockRock.start + 31);
   b.robot('blockhead', blockRock.start + 42, 0, 'blockhead-rock');
   b.fight('blockhead-rock-fence', blockRock.start + 5, blockRock.start + 54);
+  b.ammoBox('past-blockhead-rock', blockRock.start + 58.6);
   b.scenery('cactus', blockRock.start + 34, b.y, 0.7);
   const lastDunes = sand(b, { flat: 8, count: 2, width: 16, height: 1.8, flatAfter: 4 });
   b.flag('last-dunes', lastDunes.start + 3);

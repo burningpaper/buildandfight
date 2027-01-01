@@ -58,6 +58,7 @@ function buildSugarRush() {
   b.swarm(doorstep.start + 24);
   b.robot('boingo', doorstep.start + 34, 0.5);
   b.fight('doorstep-fence', doorstep.start + 20, doorstep.start + 45);
+  b.ammoBox('before-the-first-river', doorstep.start + 49.6);
   b.flag('first-river', doorstep.start + 54);
   cross({ id: 'first', blocks: [{ gap: 0, width: WIDE, step: -0.3 }, { gap: GAP, width: WIDE, step: 0 }], last: { gap: GAP, step: 0 } });
 
@@ -87,6 +88,7 @@ function buildSugarRush() {
   b.swarm(top.start + 33, 2);
   b.robot('moltworm', beyond.start + 4).robot('buzzbolt', beyond.start + 9);
   b.fight('stairs-fence', top.start + 20, beyond.start + 18);
+  b.ammoBox('top-of-the-jelly-stairs', beyond.start + 23.5);
   descend(b, { drop: 3.5, flat: 4 });
 
   // ------------------------------------------------ toffee to jump over, two ways
@@ -105,6 +107,7 @@ function buildSugarRush() {
   b.swarm(fourth.start + 42, 2);
   b.robot('buzzbolt', fourth.start + 47).robot('boingo', fourth.start + 52, 0.5);
   b.fight('sticky-fence', fourth.start + 20, fourth.start + 66);
+  b.ammoBox('past-the-sticky-road', fourth.start + 70.6);
   b.flag('low-river', fourth.start + 75);
   cross({
     id: 'low',
@@ -119,6 +122,7 @@ function buildSugarRush() {
   b.swarm(fifth.start + 39, 2);
   b.robot('moltworm', fifth.start + 45);
   b.fight('hollow-fence', fifth.start + 12, fifth.start + 56);
+  b.ammoBox('above-the-candy-hollow', fifth.start + 60.6);
   b.flag('candy-hollow', fifth.start + 65);
   const down = descend(b, { drop: 3.3, flat: 10 });
   toffeePuddle(b, sweets, 8);
@@ -134,6 +138,7 @@ function buildSugarRush() {
   b.swarm(sixth.start + 32, 2);
   b.robot('buzzbolt', sixth.start + 35).robot('buzzbolt', sixth.start + 38).robot('moltworm', sixth.start + 41).robot('rivetron', sixth.start + 44);
   b.fight('cake-fence', sixth.start + 12, sixth.start + 56);
+  b.ammoBox('foot-of-the-cake', sixth.start + 60.6);
   b.flag('great-river', sixth.start + 65);
   const up = cross({
     id: 'great',
@@ -154,6 +159,7 @@ function buildSugarRush() {
   // ------------------------------------------------ a fight in toffee
   const seventh = level(34);
   b.flag('down-from-the-cake', seventh.start + 8);
+  b.ammoBox('below-the-cake', seventh.start + 12.7);
   toffeePuddle(b, sweets, 7);
   const more = level(46);
   // Waiting where you come off the big drop and the toffee.

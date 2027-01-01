@@ -11,8 +11,10 @@ import { CHESTS } from '../shared/level/chests.ts';
 import { MAX_PLAYERS, cleanName, sameName, type Profile, type ProfileId } from '../shared/profile.ts';
 import { parseClient, type ClientMessage, type PlayerRefusal, type ServerMessage } from '../shared/protocol.ts';
 import { bodyOf } from '../shared/build.ts';
-import { sanitiseBuild } from '../shared/rules/build.ts';
-import { withBuild } from '../shared/rules/builds.ts';
+import { sanitiseBuild, weaponKinds } from '../shared/rules/build.ts';
+import { withBuild, withOnly } from '../shared/rules/builds.ts';
+import { makeCharge, reloadWeapon, useAmmo } from '../shared/rules/ammo.ts';
+import { isWeaponId, type WeaponId } from '../shared/pieces.ts';
 import { buildWeapon, openCache, openChest, ownedParts, refillCaches, winPrize, type Collection } from '../shared/rules/collection.ts';
 import { finishLevel, openLevels } from '../shared/rules/levels.ts';
 import type { ProfileStore } from './profileStore.ts';
@@ -180,6 +182,13 @@ export class GameServer {
       case 'buildWeapon':
         await this.buildWeapon(session, id, message);
         return;
+      case 'makeCharge':
+      case 'reload':
+        await this.workOnAmmo(id, message);
+        return;
+      case 'ammoLeft':
+        await this.ammoUsed(session, id, message);
+        return;
       case 'finishLevel':
         await this.finishLevel(session, id, message);
         return;
@@ -280,12 +289,12 @@ export class GameServer {
     }
     const [profile, result] = await this.profiles.transact(id, (p) => {
       if (!isThisGame(p, message)) return [p, null];
-      const opened = openCache(p, cacheId, this.random);
+      const opened = openCache(p, cacheId, this.random, weaponKinds(p.build).filter(isWeaponId));
       return [{ ...p, ...opened.collection }, opened];
     });
     if (!result) return;
     const foundPiece = result.kind === 'found' ? result.piece : null;
-    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null, foundPiece, cacheId, ...(result.kind === 'repaired' ? { repaired: true } : {}) });
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null, foundPiece, cacheId, ...(result.kind === 'repaired' ? { repaired: true } : {}), ...(result.kind === 'foundAmmo' ? { foundAmmo: result.part } : {}) });
     if (foundPiece) this.tellOthersOfAFind(session, profile);
   }
 
@@ -301,6 +310,36 @@ export class GameServer {
     if (!built) console.warn(`[server] ${id} can't build a ${weapon}: pieces are missing, or it's built already`);
     this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: built ? weapon : null, chestId: null });
     if (built) this.tellOthersOfAFind(session, profile, { built: true });
+  }
+
+  /** At the workbench: parts into a charge, or a charge into its weapon. What they have now goes back whether it worked or not. */
+  private async workOnAmmo(id: ProfileId, message: Extract<ClientMessage, { t: 'makeCharge' | 'reload' }>): Promise<void> {
+    const [profile, done] = await this.profiles.transact(id, (p) => {
+      if (!isThisGame(p, message)) return [p, false];
+      const result = message.t === 'makeCharge' ? makeCharge(p, message.weapon) : reloadWeapon(p, message.weapon, message.reloads);
+      return [result.owner, result.done];
+    });
+    if (!done) console.warn(`[server] ${id} asked for ${message.t} on a ${message.weapon}, and it can't be done now`);
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null });
+  }
+
+  /** What has been fired is gone. A weapon that has fired its last is ruined, and comes off every vehicle. */
+  private async ammoUsed(session: Session, id: ProfileId, message: Extract<ClientMessage, { t: 'ammoLeft' }>): Promise<void> {
+    const [profile, ruined] = await this.profiles.transact<WeaponId[]>(id, (p) => {
+      if (!isThisGame(p, message)) return [p, []];
+      let next = p;
+      const gone: WeaponId[] = [];
+      for (const used of message.weapons) {
+        const result = useAmmo(next, used);
+        next = result.owner;
+        if (result.ruined) gone.push(used.weapon);
+      }
+      return [gone.length > 0 ? withOnly(next, ownedParts(next)) : next, gone];
+    });
+    if (ruined.length === 0) return;
+    this.sendToProfile(id, { t: 'profile', profile });
+    this.sendToProfile(id, { t: 'collection', collection: collectionOf(profile), found: null, chestId: null, ruined });
+    await this.rooms.onMessage(session, { t: 'build', build: profile.build });
   }
 
   /** Only who, and whether they found or built it: what it is, is theirs to tell. */
@@ -368,6 +407,6 @@ function isThisGame(profile: Profile, { startedAt }: { startedAt?: number }): bo
 }
 
 function collectionOf(profile: Profile): Collection {
-  const { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels } = profile;
-  return { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels };
+  const { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels, ammoParts, charges, ammo } = profile;
+  return { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels, ammoParts, charges, ammo };
 }

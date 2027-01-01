@@ -26,6 +26,8 @@ If you download sounds, choose ones marked CC0. Those are free to use.
 | `chomp` | A robot bites or grabs you |
 | `stomp` | A robot lands or slams the ground |
 | `crash` | A robot rams you |
+| `dryClick` | A weapon fires the last it had |
+| `ruined` | A weapon fires its very last shot |
 | `hurt` | You lose health |
 | `robotPop` | You beat a small robot |
 | `robotBoom` | You beat a big robot |

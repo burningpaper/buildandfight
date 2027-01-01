@@ -13,10 +13,12 @@
  * A vehicle takes two kinds of weapon. With a third in hand, the garage says
  * so, offers to take off either of the two, and lights up only the places
  * where the new one would take an old one's place. Weapons have their own end
- * of the tray, where each shows who it's strong and weak against.
+ * of the tray, where each shows who it's strong and weak against, and how much
+ * ammunition is left in it. So does each weapon on the vehicle.
  *
  * Paint swaps the parts tray for the paint tray (ui/paintTray.ts), and back.
- * The workbench (ui/workbench.ts), where weapons are built, opens over it all.
+ * The workbench (ui/workbench.ts), where weapons are built and reloaded, opens
+ * over it all.
  */
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
 import { BOSS_WORDS } from '../../../shared/names.ts';
@@ -33,6 +35,8 @@ import { paintColours, repaint, type Coat, type PaintColours, type PaintId } fro
 import type { Screen } from '../app.ts';
 import type { SoundPlayer } from '../audio/soundPlayer.ts';
 import type { ProfileClient } from '../net/profileClient.ts';
+import { ammoGauge, gaugeHtml, gaugeWords, type AmmoGauge } from '../ui/ammoGauge.ts';
+import { fittedGauges } from '../ui/fittedGauges.ts';
 import { escapeHtml } from '../ui/html.ts';
 import { PaintTray, paintSplash } from '../ui/paintTray.ts';
 import { seenPieces } from '../ui/seenPieces.ts';
@@ -87,7 +91,7 @@ function tileHtml(id: PartId): string {
     <button type="button" class="part-tile${gun ? ' part-tile--weapon' : ''}" data-part="${id}">
       <img alt="" draggable="false" />
       <span class="part-tile__name"></span>
-      ${gun ? `<span class="part-tile__match">${strengthLines(id)}</span><span class="part-tile__on">On</span>` : ''}
+      ${gun ? `<span class="part-tile__match">${strengthLines(id)}</span><span class="part-tile__on">On</span><span class="part-tile__ammo"></span>` : ''}
     </button>`;
 }
 
@@ -266,6 +270,7 @@ export class GarageScreen implements Screen {
   private closeWorkbench(): void {
     this.workbench?.destroy();
     this.workbench = null;
+    this.renderWeapons();
     this.root.querySelector<HTMLElement>('.garage__bench')!.focus();
   }
 
@@ -528,6 +533,8 @@ export class GarageScreen implements Screen {
       const tile = this.tileOf(id)!;
       tile.classList.toggle('is-unbuilt', weapon.state !== 'built');
       tile.classList.toggle('is-ready', weapon.state === 'ready');
+      const gauge = this.gaugeOf(id);
+      tile.querySelector('.part-tile__ammo')!.innerHTML = gauge ? gaugeHtml(gauge) : '';
       if (weapon.state === 'built') continue;
       tile.querySelector('.part-tile__name')!.innerHTML = `${weapon.name}<span class="part-tile__count"><span class="part-tile__build">Build it</span> <span class="part-tile__pieces">${pieceCount(weapon)}</span></span>`;
       tile.setAttribute('aria-label', `${weapon.name}, ${pieceCount(weapon)} pieces found. Open the workbench. ${strengthWords(id)}`);
@@ -540,13 +547,22 @@ export class GarageScreen implements Screen {
     button.querySelector('.garage__bench-news')!.textContent = badge;
   }
 
+  /** How full a weapon is. None for the cannon, which never runs out, or one that isn't built. */
+  private gaugeOf(part: PartId): AmmoGauge | null {
+    const { player } = this.options;
+    const ammo = isWeaponId(part) && player.owned().has(part) ? player.profile.ammo[part] : undefined;
+    return isWeaponId(part) && ammo ? ammoGauge(part, ammo) : null;
+  }
+
   private render(): void {
     const owned = this.options.player.owned();
     const kinds = weaponKinds(this.build);
     const check = canLeaveGarage(this.build);
 
     const car = this.root.querySelector<HTMLElement>('.garage__car')!;
-    car.innerHTML = vehicleSvg(this.build, this.options.player.colour, 'garage__svg') + (this.painting ? '' : this.mountButtons(check));
+    const mounts = this.painting ? '' : this.mountButtons(check);
+    // The buttons go where the gauges are, so it's one or the other.
+    car.innerHTML = vehicleSvg(this.build, this.options.player.colour, 'garage__svg') + (mounts || fittedGauges(this.build, this.options.player.profile.ammo));
     for (const button of car.querySelectorAll<HTMLButtonElement>('.mount')) {
       button.addEventListener('click', () => this.tap(button.dataset.mount as MountId));
     }
@@ -563,7 +579,8 @@ export class GarageScreen implements Screen {
       tile.setAttribute('aria-pressed', String(this.selected === part));
       const on = isGun(part) && kinds.includes(part);
       tile.classList.toggle('is-on', on);
-      const about = isGun(part) ? `. ${strengthWords(part)}${on ? '. On your vehicle' : ''}` : '';
+      const gauge = this.gaugeOf(part);
+      const about = isGun(part) ? `. ${strengthWords(part)}${on ? '. On your vehicle' : ''}${gauge ? `. ${gaugeWords(gauge)}` : ''}` : '';
       const label = have ? `${PARTS[part].name}${isNew ? `, just ${fromBoss ? 'won' : 'found'}` : ''}: ${PARTS[part].does}` : `${PARTS[part].name}, ${fromBoss ? `not won yet. ${BEAT_BOSS}` : 'not found yet'}`;
       tile.setAttribute('aria-label', label + about);
       tile.querySelector('.part-tile__name')!.textContent = have ? PARTS[part].name : fromBoss ? BEAT_BOSS : 'Find chest';
@@ -661,6 +678,7 @@ export class GarageScreen implements Screen {
       const canSwap = mountsFor(part, this.build).length > 0;
       return `Two kinds of weapon at a time. ${canSwap ? 'Swap one, or take one off.' : 'Take one off first.'}`;
     }
+    if (this.gaugeOf(part)?.level === 'empty') return 'Empty! Reload it at the workbench';
     if (part === 'cabin') return 'Tap a spot for the cabin';
     return `Tap a spot to fit the ${PARTS[part].name.toLowerCase()}`;
   }

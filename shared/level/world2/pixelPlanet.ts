@@ -61,6 +61,7 @@ function buildPixelPlanet() {
   // ------------------------------------------------ a bolt to go and use, and the block stairs
   level(20);
   b.flag('over-the-first-hop', firstHop.farBank + 8);
+  b.ammoBox('past-the-first-hop', firstHop.farBank + 14);
   spring('bolt', { ahead: 'bolt', above: 'coins' });
   const second = level(86);
   b.swarm(second.start + 14, 2);
@@ -84,6 +85,7 @@ function buildPixelPlanet() {
   b.robot('zipbug', beyond.start + 5);
   b.robot('buzzbolt', beyond.start + 8).robot('saucerer', beyond.start + 12).robot('moltworm', beyond.start + 15).robot('boingo', beyond.start + 18, 0.5);
   b.fight('stairs-fence', top.start + 20, beyond.start + 24);
+  b.ammoBox('top-of-the-blocks', beyond.start + 29);
   descend(b, { drop: 5, flat: 4 });
 
   // ------------------------------------------------ the ramp with a box over it, and a fight on a hill
@@ -97,6 +99,7 @@ function buildPixelPlanet() {
   b.robot('saucerer', hilltop.topStart + 12).robot('boingo', hilltop.topStart + 16, 0.5).robot('boingo', hilltop.topStart + 19, 0.5);
   b.robot('buzzbolt', hilltop.topStart + 21).robot('buzzbolt', hilltop.topStart + 25).robot('moltworm', hilltop.topStart + 29).robot('saucerer', hilltop.topStart + 34);
   b.fight('hill-fence', hilltop.topStart + 4, hilltop.topStart + 44, hilltop.top);
+  b.ammoBox('end-of-the-block-hill', hilltop.topStart + 49.5);
 
   // ------------------------------------------------ up and down over the drop
   descend(b, { drop: 4, flat: 6 });
@@ -121,6 +124,7 @@ function buildPixelPlanet() {
   b.robot('zipbug', fifth.start + 37);
   b.robot('buzzbolt', fifth.start + 39).robot('buzzbolt', fifth.start + 42).robot('boingo', fifth.start + 42, 0.5).robot('buzzbolt', fifth.start + 47);
   b.fight('tower-fence', fifth.start + 14, fifth.start + 54);
+  b.ammoBox('foot-of-the-block-tower', fifth.start + 59);
   b.flag('tower', fifth.start + 64);
 
   // ------------------------------------------------ up the tower to the chest, and the big drop down
@@ -136,6 +140,7 @@ function buildPixelPlanet() {
   });
   const roof = level(30);
   b.flag('on-the-tower', roof.start + 7);
+  b.ammoBox('top-of-the-block-tower', roof.start + 12.5);
   const chest = { x: roof.start + 18, y: b.y };
   b.chest({ id: 'rewind-chest', ...chest, part: 'rewind' });
   const bigDrop = across({
@@ -173,6 +178,7 @@ function buildPixelPlanet() {
   // ------------------------------------------------ the last fight, and the gate
   const seventh = level(70);
   b.flag('over-the-long-way', seventh.start + 5);
+  b.ammoBox('end-of-the-long-way', seventh.start + 11.3);
   b.robot('saucerer', seventh.start + 27).robot('rumbleball', seventh.start + 32);
   b.robot('buzzbolt', seventh.start + 39).robot('boingo', seventh.start + 42, 0.5).robot('buzzbolt', seventh.start + 45).robot('buzzbolt', seventh.start + 48).robot('buzzbolt', seventh.start + 51);
   b.fight('last-fence', seventh.start + 12, seventh.start + 60);

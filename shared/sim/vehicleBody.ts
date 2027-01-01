@@ -26,9 +26,12 @@ const CHASSIS_OUTLINE_ART: [number, number][] = [
  * draws it (1.3× and moved), so they match the picture: the hull, the tail
  * boom, and the skids it lands on.
  */
+/** How much bigger the helicopter is drawn than flyer.svg. */
+export const FLYER_SCALE = 1.3;
+
 function flyerToArt([x, y]: [number, number]): [number, number] {
   const { body } = HELICOPTER_ART;
-  return [body.x + x * 1.3, body.y + y * 1.3];
+  return [body.x + x * FLYER_SCALE, body.y + y * FLYER_SCALE];
 }
 const HULL_FLYER: [number, number][] = [[112, 146], [200, 98], [318, 92], [396, 156], [330, 204], [176, 204]];
 const TAIL_FLYER: [number, number][] = [[12, 72], [44, 66], [130, 112], [130, 150], [34, 126]];

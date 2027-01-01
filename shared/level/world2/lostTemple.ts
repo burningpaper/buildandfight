@@ -32,6 +32,7 @@ function buildLostTemple() {
   b.swarm(path.start + 33, 2);
   b.robot('rumbleball', path.start + 38).robot('chatterbox', path.start + 43);
   b.fight('path-fence', path.start + 20, path.start + 53);
+  b.ammoBox('jungle-path', path.start + 58);
   b.flag('first-pit', path.start + 63);
   temple.pit(2.5).flat(12).pit(2.8);
 
@@ -43,6 +44,7 @@ function buildLostTemple() {
   // ------------------------------------------------ the courtyard
   const court = meadow(b, { length: 86, humps: 2, humpWidth: 18, humpHeight: 0.7 });
   b.flag('courtyard', court.start + 7);
+  b.ammoBox('past-the-first-boulder', court.start + 2);
   b.robot('rumbleball', court.start + 27);
   b.swarm(court.start + 32, 2);
   b.robot('chatterbox', court.start + 39).robot('buzzbolt', court.start + 47);
@@ -61,6 +63,7 @@ function buildLostTemple() {
   b.swarm(steps.topStart + 18, 2);
   b.robot('rumbleball', steps.topStart + 32);
   b.fight('steps-fence', steps.topStart, steps.topStart + 40, steps.top);
+  b.ammoBox('foot-of-the-old-steps', steps.foot + 2);
 
   // ------------------------------------------------ the second boulder: a dip to hide in, and a gate
   const secondRun = meadow(b, { length: 38, humps: 0, humpWidth: 10, humpHeight: 0 });
@@ -77,6 +80,7 @@ function buildLostTemple() {
   b.swarm(snakes.start + 31, 2);
   b.robot('rumbleball', snakes.start + 37).robot('buzzbolt', snakes.start + 43);
   b.fight('snake-fence', snakes.start + 8, snakes.start + 56);
+  b.ammoBox('past-the-snakes', snakes.start + 61.5);
 
   // ------------------------------------------------ the echoing hall
   const hall = meadow(b, { length: 86, humps: 2, humpWidth: 18, humpHeight: 0.7 });
@@ -99,6 +103,7 @@ function buildLostTemple() {
   const treasure = temple.altar(1, 7);
   b.chest({ id: 'tracks-chest', x: treasure, y: b.y, part: 'tracks' });
   temple.slope(5, 6);
+  b.ammoBox('below-the-idol', b.x - 4);
 
   // ------------------------------------------------ the high terrace
   const terrace = hill(b, { height: 5, top: 46, flat: 14 });
@@ -120,6 +125,7 @@ function buildLostTemple() {
   // ------------------------------------------------ the sun court
   const sunCourt = meadow(b, { length: 70, humps: 1, humpWidth: 18, humpHeight: 0.7 });
   b.flag('sun-court', sunCourt.start + 7);
+  b.ammoBox('past-the-last-boulder', sunCourt.start + 1);
   // The hardest fight comes last: a Blockhead to get past, with the rest right behind it.
   b.robot('blockhead', sunCourt.start + 27);
   b.swarm(sunCourt.start + 32, 2);

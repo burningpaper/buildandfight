@@ -32,9 +32,10 @@ export class DriveNotices {
     this.element.append(this.message, this.rescue);
   }
 
-  /** Shows a short message for `seconds`, then hides it. */
-  say(text: string, seconds = 1.6): void {
+  /** Shows a short message for `seconds`, then hides it. `picture`: what it's about, in front of the words. */
+  say(text: string, seconds = 1.6, picture?: string): void {
     this.message.textContent = text;
+    if (picture) this.message.prepend(pictureOf(picture));
     this.message.hidden = false;
     this.message.classList.remove('drive-notice--pop');
     void this.message.offsetWidth; // restart the pop animation
@@ -60,4 +61,12 @@ export class DriveNotices {
     this.messageTimer -= dt;
     if (this.messageTimer <= 0) this.message.hidden = true;
   }
+}
+
+function pictureOf(url: string): HTMLImageElement {
+  const image = document.createElement('img');
+  image.src = url;
+  image.alt = '';
+  image.className = 'drive-notice__picture';
+  return image;
 }

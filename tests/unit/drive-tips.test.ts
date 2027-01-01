@@ -146,6 +146,11 @@ describe('a hidden cache', () => {
     expect(said).toContain('A secret box! Look down below!');
   });
 
+  it('is never a blue one: those are on the road, for everybody', () => {
+    tips({}, {}, { id: 'green-hills', caches: [{ id: 'c', x: 5, y: -3, ammo: true }] }).update(0);
+    expect(said).not.toContain('A secret box! Look down below!');
+  });
+
   it('far off, or open already, goes unmentioned', () => {
     tips({}, {}, at(30)).update(0);
     run.isCacheOpen = () => true;

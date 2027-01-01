@@ -28,6 +28,13 @@ export function withBuild<G extends Garage>(garage: G, build: Build): G {
   return { ...garage, build, builds: { ...garage.builds, [bodyOf(build)]: build } };
 }
 
+/** Every vehicle without the parts this player no longer has, such as a weapon that was ruined. */
+export function withOnly<G extends Garage>(garage: G, owned: ReadonlySet<PrizeId>): G {
+  const builds: Builds = {};
+  for (const body of BODIES) if (garage.builds[body]) builds[body] = sanitiseBuild(garage.builds[body], owned);
+  return { ...garage, builds, build: sanitiseBuild(garage.build, owned) };
+}
+
 /** The vehicle with this body, as it was left. */
 export const buildFor = (garage: Garage, body: Body): Build => garage.builds[body] ?? firstBuild(body);
 

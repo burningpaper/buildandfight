@@ -9,7 +9,8 @@ import { defaultProfile } from '../../shared/profile.ts';
 import { buildFor, firstBuild, withBuild } from '../../shared/rules/builds.ts';
 import { fit } from '../../shared/rules/build.ts';
 import type { ServerMessage } from '../../shared/protocol.ts';
-import type { PieceId } from '../../shared/pieces.ts';
+import { WEAPONS, type PieceId } from '../../shared/pieces.ts';
+import { emptyCollection, type Collection } from '../../shared/rules/collection.ts';
 import { FakeSocket } from '../support/fakeSocket.ts';
 
 const saved = defaultProfile('p1');
@@ -54,7 +55,7 @@ afterEach(() => {
 });
 
 describe("a boss's prize", () => {
-  const collection = { foundParts: ['monster'], openedChests: [], foundPieces: [], finishedLevels: ['big-grudge'] } as const;
+  const collection = { foundParts: ['monster'], openedChests: [], foundPieces: [], finishedLevels: ['big-grudge'], ammoParts: {}, charges: {}, ammo: {} } as const;
   const says = (extra: object) => FakeSocket.newest.says({ t: 'collection', collection, found: null, chestId: null, ...extra } as unknown as ServerMessage);
 
   it('waits to be told once, and is owned at once', () => {
@@ -233,7 +234,7 @@ describe('two vehicles changed in a hurry', () => {
 });
 
 /** What's in a save once these caches have given these pieces. */
-const having = (openedCaches: string[], foundPieces: PieceId[]) => ({ foundParts: [], openedChests: [], foundPieces, openedCaches, goal: null, finishedLevels: [] });
+const having = (openedCaches: string[], foundPieces: PieceId[], extra: Partial<Collection> = {}): Collection => ({ ...emptyCollection(), foundPieces, openedCaches, ...extra });
 
 describe('the weapon to work towards', () => {
   const sent = () => FakeSocket.newest.sent.filter((m) => m.t === 'setGoal').map((m) => m.goal);
@@ -338,6 +339,105 @@ describe('a purple chest', () => {
     backTo({ startedAt: 1_700_000_000_000 });
     expect(asked()).toEqual([]);
     expect(heard).toEqual([]);
+  });
+});
+
+describe('ammunition', () => {
+  const slime = (left: number, reloads = 0, made = 1) => ({ slime: { made, reloads, left } });
+  const built: Partial<Collection> = { foundParts: ['slime'], foundPieces: [...WEAPONS.slime] };
+  const sent = () => FakeSocket.newest.sent.filter((m) => m.t === 'ammoLeft').map((m) => m.weapons);
+  const serverSays = (ammo: Collection['ammo'], extra: object = {}) => FakeSocket.newest.says({ t: 'profile', profile: { ...saved, ...built, ammo, ...extra } });
+  function backTo(ammo: Collection['ammo'], extra: object = {}): void {
+    vi.advanceTimersByTime(500);
+    FakeSocket.newest.open();
+    serverSays(ammo, extra);
+  }
+
+  beforeEach(() => serverSays(slime(1)));
+
+  it('is told once a second however fast they fire, and at once when it is gone', () => {
+    for (let i = 1; i <= 10; i++) player.firedDownTo('slime', 1 - i / 20);
+    expect(sent()).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(sent()).toEqual([[{ weapon: 'slime', ...slime(0.5).slime }]]);
+    vi.advanceTimersByTime(5000);
+    expect(sent()).toHaveLength(1);
+    player.firedDownTo('slime', 0);
+    expect(sent()).toHaveLength(2);
+  });
+
+  it('is never given back by older news on its way', () => {
+    player.firedDownTo('slime', 0.5);
+    FakeSocket.newest.says({ t: 'collection', collection: { ...emptyCollection(), ...built, ammo: slime(1) }, found: null, chestId: null });
+    serverSays(slime(1));
+    expect(player.profile.ammo.slime!.left).toBe(0.5);
+  });
+
+  it('fired with the Wi-Fi off is told when it is back', () => {
+    FakeSocket.newest.drop();
+    player.firedDownTo('slime', 0.5);
+    vi.advanceTimersByTime(1000);
+    FakeSocket.newest.open();
+    serverSays(slime(1));
+    expect(sent()).toEqual([[{ weapon: 'slime', ...slime(0.5).slime }]]);
+    expect(player.profile.ammo.slime!.left).toBe(0.5);
+  });
+
+  it('is told again if the telling was lost, even by a page opened since', () => {
+    player.firedDownTo('slime', 0.5);
+    window.dispatchEvent(new Event('pagehide'));
+    player.dispose();
+    player = new ProfileClient(connection, 'p1');
+    expect(player.profile.ammo.slime!.left).toBe(0.5);
+    FakeSocket.newest.sent.length = 0;
+    serverSays(slime(1));
+    expect(sent()).toEqual([[{ weapon: 'slime', ...slime(0.5).slime }]]);
+  });
+
+  it('is told before a reload, so nothing is gained by being quick', () => {
+    player.firedDownTo('slime', 0.5);
+    expect(player.reload('slime')).toBe(true);
+    expect(FakeSocket.newest.sent.slice(-2).map((m) => m.t)).toEqual(['ammoLeft', 'reload']);
+    FakeSocket.newest.says({ t: 'collection', collection: { ...emptyCollection(), ...built, ammo: slime(1.5, 1) }, found: null, chestId: null });
+    expect(player.profile.ammo.slime).toEqual({ made: 1, reloads: 1, left: 1.5 });
+  });
+
+  it('cannot be loaded or made with the Wi-Fi off, nor later by surprise', () => {
+    FakeSocket.newest.drop();
+    expect(player.reload('slime')).toBe(false);
+    expect(player.makeCharge('slime')).toBe(false);
+    backTo(slime(1));
+    expect(FakeSocket.newest.sent.map((m) => m.t)).not.toContain('reload');
+    expect(FakeSocket.newest.sent.map((m) => m.t)).not.toContain('makeCharge');
+  });
+
+  it('a ruined weapon comes off, even a vehicle changed here and not saved yet', () => {
+    const heard: string[][] = [];
+    player.onRuined((weapons) => heard.push(weapons));
+    player.saveBuild(fit(saved.build, 'slime', 'nose'));
+    const gone = { ...emptyCollection(), ammo: slime(0, 5) };
+    FakeSocket.newest.says({ t: 'profile', profile: { ...saved, ...gone } });
+    FakeSocket.newest.says({ t: 'collection', collection: gone, found: null, chestId: null, ruined: ['slime'] });
+    expect(heard).toEqual([['slime']]);
+    expect(Object.values(player.profile.build.parts)).not.toContain('slime');
+    expect(player.owned().has('slime')).toBe(false);
+  });
+
+  it('goes with the old game', () => {
+    player.firedDownTo('slime', 0.5);
+    serverSays({}, { foundParts: [], foundPieces: [], startedAt: 1_700_000_000_000 });
+    expect(player.profile.ammo).toEqual({});
+    vi.advanceTimersByTime(2000);
+    expect(sent()).toEqual([]);
+  });
+
+  it('in a chest whose answer was lost is still told', () => {
+    const heard: object[] = [];
+    player.onCacheOpened((opened) => heard.push(opened));
+    player.openCache('under-the-road');
+    FakeSocket.newest.drop();
+    backTo(slime(1), { openedCaches: ['under-the-road'], ammoParts: { 'slime-ammo-2': 1 } });
+    expect(heard).toEqual([{ cacheId: 'under-the-road', piece: null, ammo: 'slime-ammo-2' }]);
   });
 });
 

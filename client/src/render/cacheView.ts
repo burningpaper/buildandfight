@@ -1,20 +1,30 @@
 /**
- * The purple chests (caches) and the ledges some of them stand on. Purple, with a pale
- * blue light, so nobody takes one for a chest; a ledge is made of the same
- * stuff, so from the road it says "something's up there".
+ * The caches, purple and blue, and the ledges some of the purple ones stand on.
+ *
+ * A purple chest has a pale blue light, so nobody takes one for an ordinary
+ * chest; a ledge is made of the same stuff, so from the road it says
+ * "something's up there". A blue one is a low, wide ammunition tin with a
+ * handle and a lightning badge, and its light is yellow: it can be told apart
+ * by its shape alone, for anyone who can't by its colour.
  */
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { LevelData, LevelLedge } from '../../../shared/level/types.ts';
 import { flip } from './space.ts';
 import { requireTexture, type TextureSet } from './textures.ts';
 
-const CACHE_HEIGHT_M = 1.25;
 const DECK_M = 0.28;
 /** Between one leg of a ledge and the next. */
 const LEG_EVERY_M = 3;
 const LIGHT = 0x42e8ff;
 
+/** How each kind is drawn. `height` is how tall it stands shut, in metres; its pictures share one scale. */
+const LOOKS = {
+  pieces: { height: 1.25, light: LIGHT, closed: 'cache-closed', open: 'cache-open' },
+  ammo: { height: 0.95, light: 0xffd23d, closed: 'ammo-closed', open: 'ammo-open' },
+} as const;
+
 interface Cache {
+  look: (typeof LOOKS)[keyof typeof LOOKS];
   box: Sprite;
   glow: Graphics;
   open: boolean;
@@ -35,16 +45,17 @@ export class CacheView {
     private readonly calm: boolean,
   ) {
     for (const ledge of level.ledges ?? []) drawLedge(this.ledges, ledge);
-    for (const { id, x, y } of level.caches) {
-      const glow = new Graphics().circle(0, 0, 150).fill({ color: LIGHT, alpha: 0.16 }).circle(0, 0, 95).fill({ color: LIGHT, alpha: 0.2 });
+    for (const { id, x, y, ammo } of level.caches) {
+      const look = ammo ? LOOKS.ammo : LOOKS.pieces;
+      const glow = new Graphics().circle(0, 0, 150).fill({ color: look.light, alpha: 0.16 }).circle(0, 0, 95).fill({ color: look.light, alpha: 0.2 });
       glow.scale.set(0.01);
-      glow.position.set(x, -y - CACHE_HEIGHT_M / 2);
-      const box = new Sprite(requireTexture(art, 'cache-closed'));
+      glow.position.set(x, -y - look.height / 2);
+      const box = new Sprite(requireTexture(art, look.closed));
       box.anchor.set(0.5, 1);
-      box.scale.set(CACHE_HEIGHT_M / box.texture.height);
+      box.scale.set(look.height / box.texture.height);
       box.position.set(x, -y);
       this.root.addChild(glow, box);
-      this.caches.set(id, { box, glow, open: false, age: 0 });
+      this.caches.set(id, { look, box, glow, open: false, age: 0 });
     }
   }
 
@@ -54,7 +65,7 @@ export class CacheView {
     if (!cache || cache.open) return;
     cache.open = true;
     cache.age = celebrate ? 0 : Infinity;
-    cache.box.texture = requireTexture(this.art, 'cache-open');
+    cache.box.texture = requireTexture(this.art, cache.look.open);
   }
 
   /** Shuts it again, when it turned out not to open after all. */
@@ -62,7 +73,7 @@ export class CacheView {
     const cache = this.caches.get(id);
     if (!cache) return;
     cache.open = false;
-    cache.box.texture = requireTexture(this.art, 'cache-closed');
+    cache.box.texture = requireTexture(this.art, cache.look.closed);
   }
 
   update(dt: number): void {

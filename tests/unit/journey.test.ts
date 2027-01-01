@@ -7,6 +7,7 @@ import type { Difficulty } from '../../shared/difficulty.ts';
 import type { LevelId } from '../../shared/level/levels.ts';
 import type { PrizeId } from '../../shared/parts.ts';
 import type { LevelPick, Place, RoomMember } from '../../shared/protocol.ts';
+import { emptyArsenal } from '../../shared/rules/ammo.ts';
 import { LIVES } from '../../shared/sim/exploreRun.ts';
 
 /** What's on screen, and what it was made with. */
@@ -92,7 +93,7 @@ function begin({ place = 'level', level = HILLS, together = true, answered = tru
     setReady: (_ready: boolean, where: Place, which: LevelId | null = null) => (me = { profile: 'p1', place: where, level: which }),
     restartLevel: restartAsked,
   };
-  const player = { id: 'p1', profile: { name: 'Alex', get difficulty() { return myDifficulty; }, finishedLevels: [], openedChests: [], foundPieces: [], openedCaches: [] }, onChange: () => () => {}, finishLevel: () => {}, takeUntoldPrize: () => untold.splice(0)[0] ?? null };
+  const player = { id: 'p1', profile: { name: 'Alex', get difficulty() { return myDifficulty; }, finishedLevels: [], openedChests: [], foundPieces: [], openedCaches: [], foundParts: [], ...emptyArsenal() }, onChange: () => () => {}, finishLevel: () => {}, takeUntoldPrize: () => untold.splice(0)[0] ?? null };
   const app = {
     onStartedOver: (_id: 'p1') => {},
     room,
@@ -121,6 +122,49 @@ beforeEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   };
+});
+
+describe('a pit stop in a boss fight', () => {
+  /** To the garage and straight back. */
+  function pitStop(): void {
+    drive().onGarage();
+    shown.bothReady();
+    pick(BOSS);
+  }
+
+  it('leaves the boss as hurt as he was, and the vehicle too', () => {
+    begin({ level: BOSS });
+    expect(drive()).toMatchObject({ bossLeft: 1, health: 100 });
+    drive().onBossFight!(0.6, 80);
+    drive().onBossFight!(0.4, 35);
+    pitStop();
+    expect(drive()).toMatchObject({ bossLeft: 0.4, health: 35, startCheckpoint: 3 });
+    expect(drive().notice).toContain('still hurt');
+    expect(drive().lives!.left).toBe(2);
+    // Straight out again, without a shot: nothing is forgotten.
+    pitStop();
+    expect(drive()).toMatchObject({ bossLeft: 0.4, health: 35 });
+  });
+
+  it('after a wreck starts with a whole vehicle', () => {
+    begin({ level: BOSS });
+    drive().onBossFight!(0.4, 10);
+    drive().lives!.onLost(1, 0.4);
+    pitStop();
+    expect(drive()).toMatchObject({ bossLeft: 0.4, health: 100 });
+  });
+
+  it('is forgotten once he is beaten, or the fight is started again', () => {
+    begin({ level: BOSS });
+    drive().onBossFight!(0.1, 50);
+    drive().finish!.onFinished();
+    drive().onBossFight!(0, 50);
+    pitStop();
+    expect(drive()).toMatchObject({ bossLeft: 1, health: 100 });
+    drive().onBossFight!(0.3, 50);
+    mine(BOSS);
+    expect(drive()).toMatchObject({ bossLeft: 1, health: 100 });
+  });
 });
 
 describe("a boss's prize", () => {

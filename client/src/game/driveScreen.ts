@@ -4,14 +4,16 @@
  * returns (checkpoint, rock smashed, wreck, respawn) become what you see.
  */
 import type { FightRecord } from '../../../shared/fightRecord.ts';
+import { AmmoWatch, type AmmoLink, type GunState } from './ammoWatch.ts';
 import { FightNotes } from './fightNotes.ts';
 import { HitFlash } from '../ui/hitFlash.ts';
 import { FenceView } from '../render/fenceView.ts';
 import { loadBlockLetters } from '../render/playroomToys.ts';
 import { Container, type Application, type Ticker } from 'pixi.js';
 import type { Build } from '../../../shared/build.ts';
-import type { PrizeId } from '../../../shared/parts.ts';
-import { hasEveryPiece, weaponOf, type PieceId, type WeaponId } from '../../../shared/pieces.ts';
+import { PARTS, type PrizeId } from '../../../shared/parts.ts';
+import { CHARGE_NAMES, AMMO_PART_NAMES, weaponOfAmmo, type AmmoPartId } from '../../../shared/ammo.ts';
+import { hasEveryPiece, isWeaponId, weaponOf, type PieceId, type WeaponId } from '../../../shared/pieces.ts';
 import type { Difficulty } from '../../../shared/difficulty.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
@@ -62,6 +64,7 @@ import { actionsFor, garageButton, mapButton, restartButton } from '../ui/driveB
 import { SharedRobots } from './sharedRobots.ts';
 import { DropoutBanner } from '../ui/dropoutBanner.ts';
 import { levelInfo, type LevelInfo } from '../../../shared/level/levels.ts';
+import { ammoPartUrl } from '../ui/ammoArt.ts';
 import { partFind, pieceFind, prizeFind } from '../ui/foundPart.ts';
 import { HealthPanel } from '../ui/healthPanel.ts';
 import { DriveCards } from './driveCards.ts';
@@ -101,6 +104,8 @@ export interface CacheLink {
   onOpened(listener: (result: CacheOpened) => void): () => void;
   /** Every piece this player has. */
   pieces(): readonly PieceId[];
+  /** Whether they have both parts for a charge of this. */
+  canMakeCharge(weapon: WeaponId): boolean;
   /** "Build it now" on the last piece: off to the workbench. */
   onBuildNow(weapon: WeaponId): void;
 }
@@ -121,6 +126,12 @@ export interface DriveScreenOptions {
   onMap?(): void;
   /** The share of the boss's health an earlier go at it left. */
   bossLeft?: number;
+  /** The vehicle's health as it starts, if it isn't full: back from a pit stop in a boss fight. */
+  health?: number;
+  /** Told how a boss fight stands whenever that changes: the share of the boss's health left, and the vehicle's health. */
+  onBossFight?(bossLeft: number, health: number): void;
+  /** The weapons' ammunition. Without it, nothing runs out. */
+  ammo?: AmmoLink;
   /** Start the level again from the first flag. Without it, there's no restart button. */
   onRestart?(): void;
   /** Said as the level starts, such as who started it again. */
@@ -199,6 +210,9 @@ export class DriveScreen {
   private readonly cacheView: CacheView;
   private readonly robotView: RobotView;
   private readonly healthPanel = new HealthPanel();
+  private readonly ammo: AmmoWatch | null;
+  /** How the boss fight stood when last told. */
+  private fightTold = '';
   private firing = false;
   private readonly notices: DriveNotices;
   private readonly cards: DriveCards;
@@ -248,7 +262,9 @@ export class DriveScreen {
   ) {
     const { app, ui, build, colour, level } = options;
     const opened = options.chests?.opened ?? [];
-    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened, options.caches?.opened, options.bossLeft, options.difficulty);
+    this.ammo = options.ammo ? new AmmoWatch(build, options.ammo, (text, seconds) => this.notices.say(text, seconds)) : null;
+    this.session = new DriveSession(build, level, tuning, options.together?.you ?? 'me', options.startCheckpoint, opened, options.caches?.opened, options.bossLeft, options.difficulty, this.ammo?.tanks);
+    if (options.health !== undefined) this.session.run.health.value = options.health;
     if (options.lives) this.session.run.lives = options.lives.left;
     const theme = themeFor(level.id);
     this.backdrop = new LivingBackdrop(level.id, prefersReducedMotion());
@@ -294,7 +310,8 @@ export class DriveScreen {
     app.stage.addChild(this.backdrop.back, this.world, this.backdrop.front);
 
     ui.appendChild(this.hitFlash.element);
-    this.controls = new TouchControls(actionsFor(build), paintColours(build, colour));
+    this.controls = new TouchControls(actionsFor(build, options.ammo?.hasLostOne), paintColours(build, colour));
+    if (this.ammo) this.controls.putOver('fire', this.ammo.gauges.element);
     ui.appendChild(this.controls.element);
     const top = document.createElement('div');
     top.className = options.together ? 'drive-top drive-top--together' : 'drive-top';
@@ -387,7 +404,33 @@ export class DriveScreen {
     if (this.moveTimer < MOVE_INTERVAL) return;
     this.moveTimer %= MOVE_INTERVAL;
     const run = this.session.run;
-    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...(this.options.lives ? { lives: run.lives } : {}), ...run.asSeen(), aims: [...run.guns.aims], shots: this.shotsToTell.splice(0), beams: this.beamsToTell.splice(0), rockets: this.rocketsToTell.splice(0), sillies: this.silliesToTell.splice(0), sentAt: Date.now() });
+    room.sendMove({ ...this.session.car.pose(), place: 'level', level: this.options.level.id, firing: this.firing && !run.wrecked, health: run.health.value, ...(this.options.lives ? { lives: run.lives } : {}), ...run.asSeen(), aims: run.guns.aims.filter((_, i) => this.gunStates()[i] !== 'ruined'), shots: this.shotsToTell.splice(0), beams: this.beamsToTell.splice(0), rockets: this.rocketsToTell.splice(0), sillies: this.silliesToTell.splice(0), sentAt: Date.now() });
+  }
+
+  /** What each gun aboard is fit for. Nothing, if nothing runs out. */
+  private gunStates(): GunState[] {
+    return this.ammo?.states(this.session.run.guns.order) ?? [];
+  }
+
+  /** So a trip to the garage doesn't mend the boss. */
+  private tellBossFight(bossLeft: number): void {
+    const { health, wrecked } = this.session.run;
+    const fight = `${bossLeft} ${health.value}`;
+    if (wrecked || fight === this.fightTold) return;
+    this.fightTold = fight;
+    this.options.onBossFight?.(bossLeft, health.value);
+  }
+
+  /** A weapon has fired the last it had. A ruined one falls off with a puff. */
+  private ranOut(weapon: WeaponId): void {
+    if (!this.ammo) return;
+    this.ammo.ranOut(weapon);
+    const ruined = this.ammo.isRuined(weapon);
+    this.hear([{ sound: ruined ? 'ruined' : 'dryClick' }]);
+    if (!ruined) return;
+    const { x, y } = this.session.car.pose();
+    this.shellView.burst('puff', x, y + 1);
+    this.explosion.shakeScreen(0.1);
   }
 
   private updateHealth(): void {
@@ -414,6 +457,9 @@ export class DriveScreen {
     this.carView.update(pose, dt);
     this.bubble?.update(pose, { wrecked: run.wrecked, health: run.health.value }, dt);
     this.carView.aimTurrets(run.guns.aims);
+    this.carView.showGuns(this.gunStates());
+    this.carView.showPopGun(run.guns.popGunAim, dt);
+    this.ammo?.update();
     this.carView.squash(run.twist?.flatness?.(run.owner) ?? 0, pose);
     this.carView.root.y += run.sinkDepth * SINK_DRAWN_M;
     this.carView.root.alpha = this.gadgetViews.update(run.gadgetsShown(), pose, dt);
@@ -435,6 +481,7 @@ export class DriveScreen {
     if (run.boss) {
       this.bossView?.update(run.boss, dt);
       this.bossBar?.update(run.boss.state);
+      this.tellBossFight(run.boss.healthLeft);
       this.camera.followFight(pose, run.boss.state.x, dt);
     } else {
       const held = this.placeView?.holdInView?.(run);
@@ -570,6 +617,9 @@ export class DriveScreen {
           break;
         case 'fired':
           this.shellView.burst('flash', event.x, event.y, event.power);
+          break;
+        case 'ranOut':
+          if (isWeaponId(event.weapon)) this.ranOut(event.weapon);
           break;
         case 'shellLanded':
           this.shellView.burst('puff', event.x, event.y);
@@ -747,8 +797,8 @@ export class DriveScreen {
     if (found) this.cards.showFound(partFind(found, this.options.colour), () => this.options.onFitNow?.(found));
   }
 
-  /** The same for a cache: a piece, or the vehicle mended for someone who has them all. The answer can come late, and once is enough. */
-  private cacheOpened({ cacheId, piece, repaired, unknown }: CacheOpened): void {
+  /** The same for a cache: a piece, ammunition, or the vehicle mended for someone with nothing to find in it. The answer can come late, and once is enough. */
+  private cacheOpened({ cacheId, piece, ammo, repaired, unknown }: CacheOpened): void {
     const { caches } = this.options;
     if (unknown) {
       if (!this.options.level.caches.some((cache) => cache.id === cacheId)) return; // It was a chest.
@@ -759,13 +809,23 @@ export class DriveScreen {
     this.session.run.markCacheOpen(cacheId);
     this.cacheView.open(cacheId, false);
     if (repaired) {
-      this.session.run.repair();
-      this.notices.say('All repaired!', 3);
+      this.session.run.repair(cacheId);
+      const blue = this.options.level.caches.some((cache) => cache.id === cacheId && cache.ammo);
+      this.notices.say(blue ? 'Patched up a bit! Build a weapon to find ammo in these.' : 'All repaired!', 3);
     }
+    if (ammo) this.foundAmmo(ammo);
     if (!piece || !caches) return;
     const weapon = weaponOf(piece);
     const pieces = caches.pieces();
     this.cards.showFound(pieceFind(piece, pieces), () => hasEveryPiece(pieces, weapon) && caches.onBuildNow(weapon));
+  }
+
+  /** There are six of these in a level, so it's only a word: nobody has to stop for it. */
+  private foundAmmo(part: AmmoPartId): void {
+    const weapon = weaponOfAmmo(part);
+    const name = AMMO_PART_NAMES[part];
+    const ready = this.options.caches?.canMakeCharge(weapon);
+    this.notices.say(ready ? `${name}! Now you can make ${CHARGE_NAMES[weapon].toLowerCase()}!` : `${name}! Ammo for the ${PARTS[weapon].name.toLowerCase()}.`, 3, ammoPartUrl(part));
   }
 
   destroy(): void {

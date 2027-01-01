@@ -9,11 +9,13 @@ import { levelData } from '../../../shared/level/registry.ts';
 import { BOSS_WORDS } from '../../../shared/names.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
 import type { WeaponId } from '../../../shared/pieces.ts';
+import { canMakeCharge, hasLostOne } from '../../../shared/rules/ammo.ts';
 import { cantPlayLine } from '../net/cantPlay.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { Place } from '../../../shared/protocol.ts';
 import { nextLevel } from '../../../shared/rules/levels.ts';
 import { LIVES } from '../../../shared/sim/exploreRun.ts';
+import { MAX_HEALTH } from '../../../shared/sim/health.ts';
 import type { App } from '../app.ts';
 import type { ProfileClient } from '../net/profileClient.ts';
 import { clearResume, saveResume, type Resume } from '../net/resume.ts';
@@ -57,13 +59,13 @@ export class Journey {
   /** The level on screen has been won, and its card is up. */
   private won = false;
   /** What the drive on screen was started with. */
-  private driving: { difficulty: Difficulty; bossLeft?: number } | null = null;
+  private driving: { difficulty: Difficulty } | null = null;
   private difficultyTimer: ReturnType<typeof setTimeout> | null = null;
   /** Why the next drive starts from the first flag, for someone who wasn't there to see. */
   private sentBack: { level: LevelId; why: string } | null = null;
 
-  /** How hurt the boss was when this player's last life went, in case they leave before the level starts again. */
-  private bossLeft: number | undefined;
+  /** How the boss fight on screen stands, for when they leave it. */
+  private bossFight: { bossLeft: number; health: number } | null = null;
 
   /** The start screen is showing. */
   private atStart = false;
@@ -283,17 +285,20 @@ export class Journey {
     });
   }
 
-  private showDrive(notice?: string, bossLeft?: number): void {
+  /** From the last flag. A boss is as hurt as he was left, and so is the vehicle that left him. */
+  private showDrive(notice?: string): void {
     const { app } = this;
     const player = app.requirePlayer();
     const level = this.currentLevel;
+    const { bossLeft, health } = this.progress.of(player.id, level);
     this.lastPlayed = level;
     this.won = false;
+    this.bossFight = null;
     const why = this.sentBack?.level === level ? this.sentBack.why : undefined;
     this.sentBack = null;
     const difficulty = this.difficultyOf(level);
-    this.driving = { difficulty, bossLeft };
-    const options = { ...this.driveOptions(player, level, notice ?? why), bossLeft, difficulty };
+    this.driving = { difficulty };
+    const options = { ...this.driveOptions(player, level, notice ?? why ?? this.stillHurt(level, bossLeft)), bossLeft, health, difficulty };
     app.room.setReady(false, 'level', level);
     this.remember(player.id, 'level');
     this.show((wanted) => DriveScreen.create(options, wanted));
@@ -321,7 +326,7 @@ export class Journey {
     this.difficultyTimer = setTimeout(() => {
       this.difficultyTimer = null;
       if (!this.atWrongDifficulty) return;
-      this.showDrive(`Playing on ${DIFFICULTY_WORDS[this.difficultyOf(this.currentLevel)].name} now`, this.driving?.bossLeft);
+      this.showDrive(`Playing on ${DIFFICULTY_WORDS[this.difficultyOf(this.currentLevel)].name} now`);
     }, DIFFICULTY_WAIT_MS);
   }
 
@@ -332,6 +337,7 @@ export class Journey {
     const next = nextLevel(level);
     const leave = (go: () => void) => () => {
       this.payUp(level);
+      this.leaveBoss(level);
       go();
     };
     return {
@@ -350,7 +356,7 @@ export class Journey {
       lives: {
         left: lives,
         onLost: (left, bossLeft) => {
-          this.bossLeft = bossLeft;
+          if (bossLeft !== undefined) this.bossFight = { bossLeft, health: MAX_HEALTH };
           progress.change(player.id, level, { lives: left });
           this.remember(player.id, 'level');
         },
@@ -369,6 +375,7 @@ export class Journey {
         open: (cacheId) => player.openCache(cacheId),
         onOpened: (listener) => player.onCacheOpened(listener),
         pieces: () => player.profile.foundPieces,
+        canMakeCharge: (weapon) => canMakeCharge(player.profile, weapon),
         onBuildNow: (weapon) => leave(() => this.showGarage(player.id, { workbench: weapon }))(),
       },
       finish: {
@@ -381,6 +388,12 @@ export class Journey {
         },
         onContinue: () => this.showMap(player.id),
       },
+      ammo: {
+        ammo: player.profile.ammo,
+        hasLostOne: hasLostOne(player.profile),
+        onFired: (weapon, left) => player.firedDownTo(weapon, left),
+      },
+      onBossFight: (bossLeft, health) => (this.bossFight = { bossLeft, health }),
       onFight: (record) => player.recordFight(record),
       together: app.room.room ? app.room : undefined,
       takeUntoldPrize: () => player.takeUntoldPrize(),
@@ -427,9 +440,23 @@ export class Journey {
 
   /** A fresh drive from the first flag. The boss is whole again, unless an earlier go at it still counts. */
   private restartDrive(level: LevelId, notice?: string, bossLeft = 1): void {
-    this.progress.startAfresh(this.app.requirePlayer().id, level);
+    const { id } = this.app.requirePlayer();
+    this.progress.startAfresh(id, level);
+    this.progress.change(id, level, { bossLeft });
+    const stillHurt = this.stillHurt(level, bossLeft);
+    this.showDrive(notice && stillHurt ? `${notice} ${stillHurt}` : notice);
+  }
+
+  /** What to say of a boss who has been hurt before. */
+  private stillHurt(level: LevelId, bossLeft: number): string | undefined {
     const { boss } = levelData(level);
-    this.showDrive(notice && boss && bossLeft < 1 ? `${notice} ${BOSS_WORDS[boss.kind].stillHurt}` : notice, bossLeft);
+    return boss && bossLeft < 1 ? BOSS_WORDS[boss.kind].stillHurt : undefined;
+  }
+
+  /** Off to the garage in the middle of a boss fight: it waits as it stands. */
+  private leaveBoss(level: LevelId): void {
+    if (!this.bossFight || this.won) return;
+    this.progress.change(this.app.requirePlayer().id, level, this.bossFight);
   }
 
   /** Someone's lives ran out, so everyone goes back to the start, wherever they are. */
@@ -441,6 +468,7 @@ export class Journey {
     }
     const { id } = this.app.requirePlayer();
     this.progress.startAfresh(id, level);
+    if (bossLeft !== undefined) this.progress.change(id, level, { bossLeft });
     // Already won it: off to the map, and leave them to it.
     if (drivingIt) return this.showMap(id);
     if (this.here !== 'level') this.sentBack = { level, why };
@@ -452,7 +480,7 @@ export class Journey {
     const { id } = this.app.requirePlayer();
     if (this.progress.of(id, level).lives > 0) return;
     this.progress.startAfresh(id, level);
-    this.app.room.restartLevel(level, true, this.bossLeft);
+    this.app.room.restartLevel(level, true, this.bossFight?.bossLeft);
   }
 
   /** In a game together: remember it in this tab, so a reload drops straight back in. */

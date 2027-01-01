@@ -74,11 +74,12 @@ describe('progress through a level', () => {
     const progress = new LevelProgress();
     progress.change('p1', 'green-hills', { checkpoint: 4 });
     progress.change('p1', 'green-hills', { lives: 2 });
-    expect(progress.of('p1', 'green-hills')).toEqual({ checkpoint: 4, lives: 2 });
-    expect(progress.of('p2', 'green-hills')).toEqual({ checkpoint: 0, lives: LIVES });
+    expect(progress.of('p1', 'green-hills')).toEqual({ checkpoint: 4, lives: 2, bossLeft: 1, health: 100 });
+    expect(progress.of('p2', 'green-hills')).toEqual({ checkpoint: 0, lives: LIVES, bossLeft: 1, health: 100 });
+    progress.change('p1', 'green-hills', { bossLeft: 0.4, health: 30 });
     progress.change('p1', 'moon-base', { lives: 1 });
     progress.startAfresh('p1', 'green-hills');
-    expect(progress.of('p1', 'green-hills')).toEqual({ checkpoint: 0, lives: LIVES });
+    expect(progress.of('p1', 'green-hills')).toEqual({ checkpoint: 0, lives: LIVES, bossLeft: 1, health: 100 });
     expect(progress.of('p1', 'moon-base').lives).toBe(1);
   });
 });

@@ -11,13 +11,17 @@
  * the browser too, and sent again.
  */
 import type { FightRecord } from '../../../shared/fightRecord.ts';
+import { AMMO_PART_IDS } from '../../../shared/ammo.ts';
+import { cacheById } from '../../../shared/level/caches.ts';
 import { BODIES, bodyOf, type Body, type Build } from '../../../shared/build.ts';
 import type { Difficulty } from '../../../shared/difficulty.ts';
 import type { PrizeId } from '../../../shared/parts.ts';
-import type { PieceId, WeaponId } from '../../../shared/pieces.ts';
+import { WEAPON_IDS, type PieceId, type WeaponId } from '../../../shared/pieces.ts';
 import type { LevelId } from '../../../shared/level/levels.ts';
 import { defaultProfile, isProfileId, sanitiseProfile, type Profile, type ProfileId } from '../../../shared/profile.ts';
-import { sameBuild, withBuild, type Builds } from '../../../shared/rules/builds.ts';
+import type { AmmoPartId } from '../../../shared/ammo.ts';
+import { lowerAmmo, type AmmoLeft, type Arsenal } from '../../../shared/rules/ammo.ts';
+import { sameBuild, withBuild, withOnly, type Builds } from '../../../shared/rules/builds.ts';
 import { ownedParts } from '../../../shared/rules/collection.ts';
 import type { Connection } from './connection.ts';
 
@@ -71,11 +75,16 @@ export interface CacheOpened {
   cacheId: string;
   /** Null if it was open already, or there are no more to find. */
   piece: PieceId | null;
-  /** They have every piece, so it mends their vehicle instead. */
+  /** It held ammunition. */
+  ammo?: AmmoPartId;
+  /** There was nothing for them to find, so it mends their vehicle instead. */
   repaired?: boolean;
   /** As for a chest. */
   unknown?: boolean;
 }
+
+/** How often the server hears what has been fired. */
+const AMMO_EVERY_MS = 1000;
 
 /** A vehicle changed here, until the server says it's saved. */
 interface Unsaved {
@@ -94,6 +103,10 @@ export class ProfileClient {
   private readonly listeners = new Set<(p: Profile) => void>();
   private readonly chestListeners = new Set<(c: ChestOpened) => void>();
   private readonly cacheListeners = new Set<(c: CacheOpened) => void>();
+  private readonly ruinListeners = new Set<(weapons: WeaponId[]) => void>();
+  /** What the server last said is in each weapon, or was last told. */
+  private serverAmmo: Arsenal['ammo'];
+  private ammoTimer: ReturnType<typeof setTimeout> | null = null;
   private buildTimer: ReturnType<typeof setTimeout> | null = null;
   /** The difficulty picked here, until the server says it has it. */
   private difficultyWaiting: Difficulty | null = null;
@@ -126,10 +139,14 @@ export class ProfileClient {
     this.profile = cached ? safeParse(cached, id) : defaultProfile(id);
     this.game = cached ? this.profile.startedAt : null;
     this.serverHas = { ...this.profile.builds };
+    this.serverAmmo = this.profile.ammo;
     if (cached) this.recallUnsaved();
     // Closing Safari (or reloading) straight after a tap in the garage would
     // otherwise lose that last change, still waiting in the batch.
-    const sendNow = () => this.sendBuilds();
+    const sendNow = () => {
+      this.sendBuilds();
+      this.sendAmmo();
+    };
     window.addEventListener('pagehide', sendNow);
     this.unsubscribe.push(
       () => window.removeEventListener('pagehide', sendNow),
@@ -143,11 +160,13 @@ export class ProfileClient {
         if (profile.id === id) this.hearProfile(profile);
       }),
       connection.on('buildSaved', ({ n }) => this.hearSaved(n)),
-      connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId, repaired, wonIn }) => {
+      connection.on('collection', ({ collection, found, chestId, foundPiece, cacheId, repaired, foundAmmo, ruined, wonIn }) => {
         if (found && wonIn) this.untoldPrize = found;
-        this.replace({ ...this.profile, ...collection, ...this.pickedGoal() });
+        this.serverAmmo = collection.ammo;
+        this.replace({ ...this.profile, ...collection, ammo: lowerAmmo(collection.ammo, this.profile.ammo), ...this.pickedGoal() });
         if (chestId) for (const listener of this.chestListeners) listener({ chestId, found });
-        if (cacheId) this.hearCache({ cacheId, piece: foundPiece ?? null, ...(repaired ? { repaired } : {}) });
+        if (cacheId) this.hearCache({ cacheId, piece: foundPiece ?? null, ...(repaired ? { repaired } : {}), ...(foundAmmo ? { ammo: foundAmmo } : {}) });
+        if (ruined) for (const listener of this.ruinListeners) listener(ruined);
       }),
       connection.on('unknownChest', ({ chestId }) => {
         for (const listener of this.chestListeners) listener({ chestId, found: null, unknown: true });
@@ -160,10 +179,12 @@ export class ProfileClient {
   /** Stops listening; used when the device switches to another player. */
   dispose(): void {
     this.sendBuilds();
+    this.sendAmmo();
     for (const off of this.unsubscribe) off();
     this.listeners.clear();
     this.chestListeners.clear();
     this.cacheListeners.clear();
+    this.ruinListeners.clear();
   }
 
   /**
@@ -176,10 +197,11 @@ export class ProfileClient {
     this.greeted = true;
     if (profile.difficulty === this.difficultyWaiting) this.difficultyWaiting = null;
     if (profile.goal === this.goalWaiting) this.goalWaiting = undefined;
-    const known = this.profile.foundPieces;
+    const known = this.profile;
     const startedOver = this.game !== null && this.game !== profile.startedAt;
     this.game = profile.startedAt;
     this.serverHas = { ...profile.builds };
+    this.serverAmmo = profile.ammo;
     if (startedOver) {
       // What was built here belonged to the old game.
       this.forgetUnsaved();
@@ -192,11 +214,12 @@ export class ProfileClient {
       return;
     }
     this.forgetOutOfDate();
-    const heard = { ...profile, difficulty: this.difficultyWaiting ?? profile.difficulty, ...this.pickedGoal() };
+    const heard = { ...profile, difficulty: this.difficultyWaiting ?? profile.difficulty, ammo: lowerAmmo(profile.ammo, this.profile.ammo), ...this.pickedGoal() };
     this.keepUnsavedBuilds(heard);
     if (!answersHello) return;
     this.sendWaitingDifficulty();
     this.sendWaitingGoal();
+    this.sendAmmo();
     this.settleCaches(known);
   }
 
@@ -205,7 +228,9 @@ export class ProfileClient {
     const inUse = bodyOf(this.profile.build);
     const builds = { ...profile.builds };
     for (const body of this.unsaved.keys()) builds[body] = this.profile.builds[body];
-    this.replace(withBuild({ ...profile, builds }, builds[inUse] ?? profile.build));
+    const garage = withBuild({ ...profile, builds }, builds[inUse] ?? profile.build);
+    // A weapon may have been ruined since.
+    this.replace(withOnly(garage, ownedParts(profile)));
     this.sendBuilds();
   }
 
@@ -253,6 +278,12 @@ export class ProfileClient {
   onCacheOpened(listener: (c: CacheOpened) => void): () => void {
     this.cacheListeners.add(listener);
     return () => this.cacheListeners.delete(listener);
+  }
+
+  /** Weapons that have fired their last. They're off every vehicle by the time this is heard. */
+  onRuined(listener: (weapons: WeaponId[]) => void): () => void {
+    this.ruinListeners.add(listener);
+    return () => this.ruinListeners.delete(listener);
   }
 
   /** The prize to tell this player about, if there is one. It's given out once: whoever asks does the telling. */
@@ -395,19 +426,63 @@ export class ProfileClient {
    * held. The rest never arrived, and are asked for again, unless they were
    * never sent: those are waiting in the connection's own queue already.
    */
-  private settleCaches(known: readonly PieceId[]): void {
-    const { foundPieces, openedCaches } = this.profile;
-    const news = foundPieces.filter((piece) => !known.includes(piece));
+  private settleCaches(known: Profile): void {
+    const { foundPieces, openedCaches, ammoParts } = this.profile;
+    const pieces = foundPieces.filter((piece) => !known.foundPieces.includes(piece));
+    const ammo = AMMO_PART_IDS.flatMap((part) => Array<AmmoPartId>(Math.max(0, (ammoParts[part] ?? 0) - (known.ammoParts[part] ?? 0))).fill(part));
     const arrived = this.cachesAsked.filter(({ cacheId, sent }) => sent && openedCaches.includes(cacheId));
     const lost = this.cachesAsked.filter((asked) => !arrived.includes(asked));
     this.cachesAsked = lost.map(({ cacheId }) => ({ cacheId, sent: true }));
-    arrived.forEach(({ cacheId }, i) => this.hearCache({ cacheId, piece: news[i] ?? null }));
+    for (const { cacheId } of arrived) {
+      const piece = (cacheById(cacheId)?.holds === 'pieces' && pieces.shift()) || null;
+      const part = piece ? undefined : ammo.shift();
+      this.hearCache({ cacheId, piece, ...(part ? { ammo: part } : {}) });
+    }
     for (const { cacheId, sent } of lost) if (sent) this.sendOpenCache(cacheId);
   }
 
   /** Puts a weapon together. It's in `owned()` once the server says so. False if it has to wait for the connection. */
   buildWeapon(weapon: WeaponId): boolean {
     return this.connection.send({ t: 'buildWeapon', weapon, startedAt: this.profile.startedAt });
+  }
+
+  /** Two ammunition parts into a charge. False if there's no connection: it has to be asked again. */
+  makeCharge(weapon: WeaponId): boolean {
+    return this.connection.send({ t: 'makeCharge', weapon, startedAt: this.profile.startedAt });
+  }
+
+  /** A charge into its weapon. The server must know what was fired first. */
+  reload(weapon: WeaponId): boolean {
+    const ammo = this.profile.ammo[weapon];
+    if (!ammo) return false;
+    this.sendAmmo();
+    return this.connection.send({ t: 'reload', weapon, reloads: ammo.reloads, startedAt: this.profile.startedAt });
+  }
+
+  /**
+   * A weapon was fired, and this many charges are left in it. It's called for
+   * every shot, so the server hears once a second, or at once when it's empty.
+   */
+  firedDownTo(weapon: WeaponId, left: number): void {
+    const ammo = this.profile.ammo[weapon];
+    if (!ammo || left >= ammo.left) return;
+    this.profile = { ...this.profile, ammo: { ...this.profile.ammo, [weapon]: { ...ammo, left: Math.max(0, left) } } };
+    if (left <= 0) this.sendAmmo();
+    else this.ammoTimer ??= setTimeout(() => this.sendAmmo(), AMMO_EVERY_MS);
+  }
+
+  /** Whatever the server thinks is fuller than it is. If this is lost, the next one, or the next hello, says it again. */
+  private sendAmmo(): void {
+    if (this.ammoTimer) clearTimeout(this.ammoTimer);
+    this.ammoTimer = null;
+    const { ammo, startedAt } = this.profile;
+    const weapons = WEAPON_IDS.flatMap((weapon): AmmoLeft[] => {
+      const [mine, theirs] = [ammo[weapon], this.serverAmmo[weapon]];
+      return mine && theirs && lowerAmmo({ [weapon]: theirs }, { [weapon]: mine })[weapon] === mine ? [{ weapon, ...mine }] : [];
+    });
+    if (weapons.length === 0) return;
+    writeStorage(profileKey(this.id), JSON.stringify(this.profile));
+    if (this.greeted && this.connection.send({ t: 'ammoLeft', weapons, startedAt })) this.serverAmmo = ammo;
   }
 
   /** How a fight went, for the server to write down. */

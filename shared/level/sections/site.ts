@@ -225,6 +225,12 @@ export class SiteBuilder {
     return this;
   }
 
+  /** A blue cache, standing on this floor's deck: past a fence, or by the lift. */
+  ammoBox(id: string, x: number): this {
+    this.caches.push({ id, x, y: this.base, ammo: true });
+    return this;
+  }
+
   cones(...xs: number[]): this {
     this.tower.cones.push(...xs.map((x): GroundPoint => [x, this.base]));
     return this;

@@ -504,12 +504,12 @@
   display: none;
 }
 
-/* On the vehicle now. */
+/* On the vehicle now: on the corner of its picture, so its gauge has the room below. */
 .part-tile__on {
   display: none;
   position: absolute;
   left: 4px;
-  bottom: 4px;
+  top: 27px;
   padding: 1px 8px;
   border-radius: 10px;
   background: var(--teal);
@@ -798,7 +798,8 @@
   }
   .part-tile__on {
     left: 3px;
-    bottom: 3px;
+    top: 3px;
+    padding: 0 6px;
     font-size: 11px;
   }
   /* A smaller dot, but the invisible target around it is still over 48 px. */

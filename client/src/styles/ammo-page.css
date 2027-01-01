@@ -1,0 +1,146 @@
+/* The workbench's two tabs, and the Ammo page's list of weapons and rules (Stage 149). */
+
+/* ---------------------------------------------------------- the workbench's tabs */
+
+.bench__tabs {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-s);
+  background: var(--navy-900);
+}
+
+.bench__tab {
+  position: relative;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: calc(var(--radius-s) - 4px);
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 18px;
+  font-weight: 800;
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 110ms var(--ease-out);
+}
+
+.bench__tab:hover {
+  color: var(--text);
+}
+
+.bench__tab:active {
+  transform: scale(0.95);
+}
+
+.bench__tab[aria-selected='true'] {
+  background: var(--navy-500);
+  color: var(--text);
+}
+
+.bench__tab-news:not([hidden]) {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--navy-900);
+  font-size: 15px;
+  animation: piece-in 420ms var(--ease-spring) both;
+}
+
+.bench__body[hidden] {
+  display: none;
+}
+
+.bench__says span {
+  text-wrap: balance;
+}
+
+/* The purple chest is about pieces. */
+.bench-backdrop[data-page='ammo'] .bench__says img {
+  display: none;
+}
+
+/* ---------------------------------------------------------- the list of weapons, and the rules */
+
+.bench__body--ammo {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+}
+
+.ammo-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 6px;
+  margin: -6px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+.ammo-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ammo-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  min-height: 78px;
+}
+
+.ammo-card .bench-card__picture {
+  flex: none;
+  width: 92px;
+  height: 56px;
+}
+
+.ammo-card .bench-card__words {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+
+.ammo-card__gauge {
+  font-size: 15px;
+}
+
+.ammo-card.is-last:not(:has(input:checked)) {
+  border-color: #b23a4c;
+}
+
+/* There's ammo made for it, and room. */
+.ammo-card.can-reload::after {
+  content: 'Reload!';
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 11px;
+  background: var(--yellow);
+  color: var(--navy-900);
+  font-size: 15px;
+}
+
+.ammo-rules {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 14px 16px 14px 36px;
+  border-radius: 18px;
+  background: var(--navy-800);
+  color: var(--text-soft);
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.ammo-rules li::marker {
+  color: var(--yellow);
+}

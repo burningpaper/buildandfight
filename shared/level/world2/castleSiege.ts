@@ -42,6 +42,7 @@ function buildCastleSiege() {
   b.swarm(village.start + 34);
   b.robot('rivetron', village.start + 44);
   b.fight('village-fence', village.start + 20, village.start + 54);
+  b.ammoBox('end-of-the-village', village.start + 64);
   b.flag('first-drawbridge', village.start + 70);
   const first = castle.moat({ id: 'first', hinged: 'far' });
 
@@ -53,6 +54,7 @@ function buildCastleSiege() {
   b.swarm(yard.start + 61);
   b.robot('rivetron', yard.start + 76);
   b.fight('yard-fence', yard.start + 40, yard.start + 80);
+  b.ammoBox('past-the-outer-yard', yard.start + 90);
   b.flag('ramp-bridge', yard.start + 97);
   const ramp = castle.moat({ id: 'ramp', hinged: 'near', start: 6 });
 
@@ -68,6 +70,7 @@ function buildCastleSiege() {
   // ------------------------------------------------ in and out of the gate tower
   const approach = level(26);
   b.flag('gate-tower', approach.start + 4);
+  b.ammoBox('below-siege-hill', approach.start - 9);
   const inward = castle.moat({ id: 'tower-in', hinged: 'far', start: 3 });
   const tower = level(24);
   castle.catapultAtTheBank(inward, tower.start + 12);
@@ -86,6 +89,7 @@ function buildCastleSiege() {
   b.robot('rivetron', butts.start + 28).robot('zipbug', butts.start + 32);
   b.robot('rivetron', butts.start + 35).robot('boingo', butts.start + 42, 0.5);
   b.fight('archers-fence', butts.start + 8, butts.start + 54);
+  b.ammoBox('past-the-archers', butts.start + 64);
 
   // ------------------------------------------------ the courtyard
   const court = meadow(b, { length: 84, humps: 2, humpWidth: 18, humpHeight: 0.7 });
@@ -106,6 +110,7 @@ function buildCastleSiege() {
   b.fight('rampart-fence', ramparts + 4, ramparts + 54, stairs.top);
   castle.catapult(ramparts + 58, ramparts + 30, 4);
   b.flag('inner-moat', ramparts + 66);
+  b.ammoBox('end-of-the-ramparts', ramparts + 72);
   descend(b, { drop: 4, flat: 14 });
 
   // ------------------------------------------------ a bridge, and the treasury with its battering ram
@@ -127,6 +132,7 @@ function buildCastleSiege() {
   // ------------------------------------------------ three moats in a row
   const brink = level(24);
   b.flag('three-moats', brink.start + 2);
+  b.ammoBox('brink-of-the-moats', brink.start + 12);
   const one = castle.moat({ id: 'three-1', hinged: 'far', start: 1 });
   const islandOne = level(26);
   castle.catapultAtTheBank(one, islandOne.start + 13);

@@ -27,6 +27,8 @@ const TO_FENCE = 46;
 const TO_EDGE = 20;
 /** The flag after a fence is this far past it, out of reach of the robots at the back of the pack. */
 const FLAG_AFTER = 7;
+/** A blue cache at the end of a station stands this far past the fence: clear of the flag, and back from the edge. */
+const BOX_AFTER = 11.6;
 
 /** A station to fight at: a flag, a pack placed by `robots`, a fence, and another flag before the trains. */
 function fightAt(b: LevelBuilder, id: string, robots: (x: number) => void, { before = 8, edge = TO_EDGE } = {}) {
@@ -50,6 +52,7 @@ function buildTrainYard() {
   stage(b, 6);
   b.robot('buzzbolt', 34);
   platform(b, 14);
+  b.ammoBox('edge-of-the-yard', b.x - 9);
   const first = line(b, { id: 'first', width: 34, speed: 5, train: ['engine', 'wagon', 'wagon', 'wagon', 'wagon'], gap: 5 });
 
   // ------------------------------------------------ the first fight, and the first signal
@@ -62,19 +65,21 @@ function buildTrainYard() {
   const signalled = line(b, { id: 'signalled', width: 60, speed: 6, train: ['engine', 'wagon', 'wagon', 'wagon', 'engine', 'wagon', 'wagon', 'wagon'], signals: [{ at: 36 }] });
 
   // ------------------------------------------------ a fight, then containers and a low bridge
-  fightAt(b, 'platform-two', (x) => {
+  const two = fightAt(b, 'platform-two', (x) => {
     b.swarm(x + 22);
     b.robot('buzzbolt', x + 27).robot('rumbleball', x + 31).robot('boingo', x + 35, 0.5).robot('buzzbolt', x + 38);
   });
+  b.ammoBox('platform-two-end', two.fence + BOX_AFTER);
   const containers = line(b, {
     id: 'containers', width: 70, speed: 6, train: ['engine', 'wagon', 'rampDown', 'goodsWagon', 'goodsWagon', 'rampUp', 'wagon'], lowBridges: [40],
   });
 
   // ------------------------------------------------ a fight, and up the hill to the mesa
-  fightAt(b, 'goods-yard', (x) => {
+  const goods = fightAt(b, 'goods-yard', (x) => {
     b.swarm(x + 22, 2);
     b.robot('buzzbolt', x + 25).robot('buzzbolt', x + 29).robot('boingo', x + 33, 0.5).robot('rumbleball', x + 37).robot('buzzbolt', x + 39.5);
   });
+  b.ammoBox('goods-yard-end', goods.fence + BOX_AFTER);
   const climb = line(b, { id: 'climb', width: 54, speed: 7, rise: 5, train: ['engine', 'wagon', 'wagon', 'wagon', 'wagon'] });
 
   // ------------------------------------------------ on top, the high bridge and the chest
@@ -88,13 +93,14 @@ function buildTrainYard() {
   });
 
   // ------------------------------------------------ a fight, and fast trains over the canyon
-  fightAt(b, 'bridge-end', (x) => {
+  const bridgeEnd = fightAt(b, 'bridge-end', (x) => {
     b.robot('buzzbolt', x + 20);
     b.swarm(x + 24, 2);
     b.robot('blockhead', x + 32);
     b.swarm(x + 35.5, 2);
     b.robot('buzzbolt', x + 39.5);
   }, { before: 32 });
+  b.ammoBox('foot-of-the-high-bridge', bridgeEnd.flag - 17);
   const canyon = line(b, { id: 'canyon', width: 50, speed: 9, bed: 'canyon', train: ['greenEngine', 'wagon', 'wagon', 'wagon', 'wagon'], gap: 6 });
   platform(b, 24);
   b.flag('signal-box', canyon.to + 8);
@@ -104,20 +110,22 @@ function buildTrainYard() {
   });
 
   // ------------------------------------------------ a fight, and back down the hill
-  fightAt(b, 'canyon-side', (x) => {
+  const canyonSide = fightAt(b, 'canyon-side', (x) => {
     b.swarm(x + 22, 2);
     b.robot('buzzbolt', x + 25).robot('buzzbolt', x + 29).robot('boingo', x + 33, 0.5).robot('rumbleball', x + 37).robot('buzzbolt', x + 39.5);
   });
+  b.ammoBox('canyon-rim', canyonSide.fence + BOX_AFTER);
   const downhill = line(b, {
     id: 'downhill', width: 74, speed: 7, rise: -5, train: ['engine', 'wagon', 'wagon', 'wagon', 'wagon'], signals: [{ at: 24 }, { at: 52, start: 3.5 }],
   });
 
   // ------------------------------------------------ the last fight, and the last train
-  fightAt(b, 'last-platform', (x) => {
+  const lastStop = fightAt(b, 'last-platform', (x) => {
     b.robot('buzzbolt', x + 20).robot('blockhead', x + 32);
     b.swarm(x + 35.5);
     b.robot('buzzbolt', x + 39.5);
   });
+  b.ammoBox('last-platform-end', lastStop.fence + BOX_AFTER);
   const last = line(b, {
     id: 'last', width: 76, speed: 7, train: ['engine', 'wagon', 'rampDown', 'goodsWagon', 'rampUp', 'wagon', 'wagon'], signals: [{ at: 23 }], lowBridges: [48],
   });

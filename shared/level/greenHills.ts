@@ -73,6 +73,7 @@ function buildGreenHills() {
 
   // Two rolling hills under a cloud of Buzzbolts.
   const roll1 = hill(b, { height: 3, top: 10, flat: 10 });
+  b.ammoBox('past-the-meadow', roll1.start + 6);
   b.robot('buzzbolt', roll1.topStart + 4).robot('boingo', roll1.topStart + 8, 0.5);
   b.flag('rolling-hills', roll1.foot + 6);
   // The second hill is held.
@@ -90,6 +91,7 @@ function buildGreenHills() {
   const bumps2 = bumpy(b);
   swarm(b, bumps2.start + 9.5, 2);
   meadow(b, { length: 20, humps: 0, humpWidth: 1, humpHeight: 0 });
+  b.ammoBox('over-the-bumps', b.x - 12);
 
   // Up to the second booster gap. The spring chest waits on its arch.
   const up = climb(b, { height: 5, top: 10, flat: 6 });
@@ -113,10 +115,12 @@ function buildGreenHills() {
 
   // The big hill: a Rumbleball waits at the top, ready to roll down at you.
   const big = hill(b, { height: 6, top: 30, flat: 16 });
+  b.ammoBox('past-the-valley', big.start + 4);
   b.robot('rumbleball', big.topStart + 3, 0, 'rumbleball-hill');
   b.robot('buzzbolt', big.topStart + 7).robot('buzzbolt', big.topStart + 13).robot('rumbleball', big.topStart + 19, 0);
   b.fight('big-hill-fence', big.topStart, big.topStart + 28.5, big.top);
   b.flag('big-hill', big.end - 2);
+  b.ammoBox('foot-of-the-big-hill', big.foot + 4);
 
   // Twin hills with a swarm between: a good place to go fast, then the third booster gap.
   const twin1 = hill(b, { height: 3.5, top: 8, flat: 8 });
@@ -134,6 +138,7 @@ function buildGreenHills() {
   b.robot('boingo', calm3.start + 26, 0.5).robot('buzzbolt', calm3.start + 31).robot('buzzbolt', calm3.start + 37);
   b.fight('cave-fence', calm3.start, calm3.start + 47);
   b.flag('before-the-cave', calm3.end - 25);
+  b.ammoBox('cave-mouth', calm3.end - 17);
   b.tree(calm3.start + 12, b.y, 1).tree(calm3.end - 4, b.y, 0.8);
 
   // The cave, with the hardest chest; the Rumbleball rolls down the exit ramp.
@@ -155,6 +160,7 @@ function buildGreenHills() {
   b.fight('gauntlet-fence', gauntlet1.topStart, gauntlet1.topStart + 22.5, gauntlet1.top);
   const breather = meadow(b, { length: 24, humps: 1, humpWidth: 14, humpHeight: 0.6 });
   b.flag('gauntlet', breather.start + 18);
+  b.ammoBox('foot-of-the-gauntlet', breather.start + 2);
   const gauntlet2 = hill(b, { height: 3, top: 14, flat: 10 });
   b.robot('boingo', gauntlet2.topStart + 3, 0.5).robot('buzzbolt', gauntlet2.topStart + 12);
   const last = meadow(b, { length: 22, humps: 0, humpWidth: 1, humpHeight: 0 });

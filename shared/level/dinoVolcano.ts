@@ -49,6 +49,7 @@ function buildDinoVolcano() {
   b.swarm(foot.start + 34);
   b.robot('moltworm', foot.start + 42);
   b.fight('foot-fence', foot.start + 20, foot.start + 52);
+  b.ammoBox('foot-of-the-volcano', foot.start + 57.5);
   b.flag('first-stones', foot.start + 65);
   cross({
     id: 'steady',
@@ -80,6 +81,7 @@ function buildDinoVolcano() {
   // ------------------------------------------------ a hill
   const third = hill(b, { height: 6, top: 42, flat: 14 });
   b.flag('foot-of-the-hill', third.start + 7);
+  b.ammoBox('below-the-first-hill', third.start + 12);
   b.robot('buzzbolt', third.topStart + 6);
   b.swarm(third.topStart + 14);
   b.robot('buzzbolt', third.topStart + 21).robot('rumbleball', third.topStart + 28);
@@ -97,10 +99,12 @@ function buildDinoVolcano() {
   // ------------------------------------------------ the great valley, and the tallest pillar
   const shore = meadow(b, { length: 79, humps: 1, humpWidth: 18, humpHeight: 0.5 });
   b.flag('great-valley', shore.start + 6);
+  b.ammoBox('up-from-the-hollow', shore.start + 0.5);
   b.robot('boingo', shore.start + 24, 0.5).robot('buzzbolt', shore.start + 29);
   b.swarm(shore.start + 32, 2);
   b.robot('moltworm', shore.start + 40);
   b.fight('shore-fence', shore.start + 7, shore.start + 50);
+  b.ammoBox('edge-of-the-great-valley', shore.start + 54.6);
   b.lavaBomb(shore.start + 34);
   b.flag('edge-of-the-valley', shore.start + 59);
   const great = cross({
@@ -137,6 +141,7 @@ function buildDinoVolcano() {
   // ------------------------------------------------ another hill, and the deep hollow behind it
   const fourth = hill(b, { height: 7, top: 42, flat: 18 });
   b.flag('second-hill', fourth.start + 10);
+  b.ammoBox('past-the-six-stones', fourth.start + 16);
   b.robot('buzzbolt', fourth.topStart + 6).robot('moltworm', fourth.topStart + 12);
   b.swarm(fourth.topStart + 18);
   b.robot('buzzbolt', fourth.topStart + 28);
@@ -152,6 +157,7 @@ function buildDinoVolcano() {
   // ------------------------------------------------ the last valley
   const fifth = meadow(b, { length: 79, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('last-valley', fifth.start + 6);
+  b.ammoBox('up-from-the-deep-hollow', fifth.start + 0.5);
   b.robot('moltworm', fifth.start + 24);
   b.swarm(fifth.start + 29);
   // Three shields to get past here, more than anywhere else: it's the last level.

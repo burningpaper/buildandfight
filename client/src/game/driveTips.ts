@@ -274,10 +274,10 @@ export class DriveTips {
     if (this.run.fences.holdingUp(x, y)) this.once('weapon', 'You need a weapon! Fit one in the garage.', 4);
   }
 
-  /** They're off the road on purpose. Seeing one is half the fun, but turning round for it takes telling. */
+  /** The purple ones are off the road on purpose. Seeing one is half the fun, but turning round for it takes telling. */
   private pointOutCache(): void {
-    for (const { id, x, y } of this.level.caches) {
-      if (this.told.has(`cache ${id}`) || this.run.isCacheOpen(id)) continue;
+    for (const { id, x, y, ammo } of this.level.caches) {
+      if (ammo || this.told.has(`cache ${id}`) || this.run.isCacheOpen(id)) continue;
       const me = this.run.car.pose();
       const up = y - me.y;
       // Level with it, they've found their own way.

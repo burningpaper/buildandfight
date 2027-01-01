@@ -181,7 +181,7 @@ describe('GameServer saving', () => {
     await ipad.say({ t: 'hello', profile: 'p1', device: 'ipad' });
     await ipad.say({ t: 'finishLevel', level: 'green-hills' });
     await ipad.say({ t: 'openChest', chestId: 'hilltop' });
-    expect(ipad.last('collection')?.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'], foundPieces: [], openedCaches: [], goal: null, finishedLevels: ['green-hills'] });
+    expect(ipad.last('collection')?.collection).toEqual({ foundParts: ['drill'], openedChests: ['hilltop'], foundPieces: [], openedCaches: [], goal: null, finishedLevels: ['green-hills'], ammoParts: {}, charges: {}, ammo: {} });
   });
 
   it('says so when a page asks for a chest it has never heard of, and saves nothing', async () => {

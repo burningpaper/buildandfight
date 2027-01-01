@@ -45,6 +45,7 @@ function buildWhisperingWoods() {
   b.swarm(22);
   b.robot('buzzbolt', 30);
   b.fight('edge-fence', 1, 41);
+  b.ammoBox('wood-edge', 47);
   mushrooms(b, [-5, 1.1], [13, 0.8], [48, 1.2]);
   bridges.push(bridge(b, { id: 'little-bridge', width: 13 }));
 
@@ -59,6 +60,7 @@ function buildWhisperingWoods() {
   hills.push(logHill(b, { height: 5, top: 26, flat: 14, logs: 1 }));
   // Past the logs: the flag for the fight before the hill.
   b.flag('first-log', hills[0]!.topStart + 7);
+  b.ammoBox('first-log-hilltop', hills[0]!.topStart + 14);
   b.robot('buzzbolt', hills[0]!.topEnd - 3);
 
   // ------------------------------------------------ the long bridge to the treehouse
@@ -85,6 +87,7 @@ function buildWhisperingWoods() {
   leaps.push(leap(b, { id: 'first-leap', width: 3 }));
   const island = meadow(b, { length: 30, humps: 0, humpWidth: 1, humpHeight: 0 });
   b.robot('buzzbolt', island.start + 18);
+  b.ammoBox('between-the-rivers', island.start + 10);
   mushrooms(b, [island.start + 8, 1]);
   bridges.push(bridge(b, { id: 'island-bridge', width: 18 }));
 
@@ -105,6 +108,7 @@ function buildWhisperingWoods() {
   b.flag('glade', glade.start + 12);
   b.vine(glade.start + 24);
   b.cacheOnLedge('over-the-glade', glade.start + 21);
+  b.ammoBox('end-of-the-glade', glade.start + 34);
   mushrooms(b, [glade.start + 18, 1.4], [glade.start + 30, 0.8], [glade.start + 38, 1]);
   const bumps = bumpy(b);
   b.robot('buzzbolt', bumps.start + 6).robot('boingo', bumps.start + 14, 0.5);
@@ -119,6 +123,7 @@ function buildWhisperingWoods() {
   b.robot('buzzbolt', sixth.start + 30).robot('boingo', sixth.start + 35, 0.5);
   b.swarm(sixth.start + 39);
   b.fight('far-bank-fence', sixth.start + 8, sixth.start + 54);
+  b.ammoBox('past-the-far-bank', sixth.start + 58.7);
   mushrooms(b, [sixth.start + 4, 1.2], [sixth.start + 56, 1]);
 
   // ------------------------------------------------ the big hill: three logs
@@ -143,6 +148,7 @@ function buildWhisperingWoods() {
   const eighth = meadow(b, { length: 36, humps: 1, humpWidth: 18, humpHeight: 0.6 });
   b.flag('over-the-leaps', eighth.start + 9);
   b.robot('buzzbolt', eighth.start + 24);
+  b.ammoBox('past-the-leaps', eighth.start + 32);
   mushrooms(b, [eighth.start + 14, 1.1]);
   const lastHill = hill(b, { height: 4, top: 18, flat: 8 });
   b.robot('boingo', lastHill.topStart + 8, 0.5);

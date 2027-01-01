@@ -49,8 +49,11 @@ export interface LevelChest extends LevelMarker {
   sky?: boolean;
 }
 
-/** A purple chest. Its id, too, is unique across every level. The server decides what's in it when it's opened. */
-export type LevelCache = LevelMarker;
+/** A purple chest, or a blue one. Its id, too, is unique across every level. The server decides what's in it when it's opened. */
+export interface LevelCache extends LevelMarker {
+  /** A blue one: it only ever holds ammunition. */
+  ammo?: true;
+}
 
 /**
  * A ledge beside the road, for a cache to stand on. It runs from its far end
@@ -507,7 +510,7 @@ export interface LevelData {
   caves: GroundPoint[][];
   rocks: LevelRock[];
   chests: LevelChest[];
-  /** The purple chests with weapon pieces in: where, but not which, as the server decides. */
+  /** The purple chests with weapon pieces in, and the blue ones with ammunition: where, but not what, as the server decides. */
   caches: LevelCache[];
   /** Ledges beside the road, up to some of the caches. */
   ledges?: LevelLedge[];

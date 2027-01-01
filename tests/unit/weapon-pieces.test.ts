@@ -18,6 +18,9 @@ import { makeServer, tempDir } from '../support/fakeServer.ts';
 const having = (pieces: readonly PieceId[], goal: WeaponId | null = null): Collection => ({ ...emptyCollection(), foundPieces: [...pieces], goal });
 const allBut = (...missing: PieceId[]) => PIECE_IDS.filter((piece) => !missing.includes(piece));
 
+/** The caches pieces come from. */
+const PURPLE = CACHES.filter((cache) => cache.holds === 'pieces');
+
 /** Random numbers decided beforehand, one after another. */
 const rolls = (...numbers: number[]) => () => numbers.shift()!;
 const GOAL = 0.1;
@@ -90,7 +93,7 @@ describe('finding and building (pure rules)', () => {
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let mine = emptyCollection();
     for (let i = 0; i < PIECE_IDS.length; i++) {
-      const opened = openCache({ ...mine, openedCaches: [] }, CACHES[i % CACHES.length]!.id, random);
+      const opened = openCache({ ...mine, openedCaches: [] }, PURPLE[i % PURPLE.length]!.id, random);
       expect(opened.kind).toBe('found');
       mine = opened.collection;
     }
@@ -124,13 +127,13 @@ describe('finding and building (pure rules)', () => {
     }
     const full = having(WEAPONS[weapon]);
     const made = buildWeapon(full, weapon);
-    expect(made).toEqual({ built: true, collection: { ...full, foundParts: [weapon] } });
+    expect(made).toEqual({ built: true, collection: { ...full, foundParts: [weapon], ammo: { [weapon]: { made: 1, reloads: 0, left: 1 } } } });
     expect(buildWeapon(made.collection, weapon)).toEqual({ built: false, collection: made.collection });
   });
 
   it('loads a save from before there were pieces, and cleans one edited by hand', () => {
     const old = { foundParts: ['drill'], openedChests: ['hilltop'], finishedLevels: ['green-hills'] };
-    expect(sanitiseCollection(old)).toEqual({ ...old, foundPieces: [], openedCaches: [], goal: null });
+    expect(sanitiseCollection(old)).toEqual({ ...old, foundPieces: [], openedCaches: [], goal: null, ammoParts: {}, charges: {}, ammo: {} });
     expect(sanitiseCollection({ foundParts: ['laser'], foundPieces: ['laser-1', 'laser-1', 'laser-9', 7] })).toMatchObject({ foundParts: [], foundPieces: ['laser-1'] });
     expect(sanitiseCollection({ foundPieces: 'laser-1' }).foundPieces).toEqual([]);
     const built = { ...buildWeapon(having(WEAPONS.laser, 'launcher'), 'laser').collection, openedCaches: ['under-the-road'] };
@@ -211,9 +214,9 @@ describe('the server', () => {
     expect((await new ProfileStore(dir).load('p1')).goal).toBeNull();
   });
 
-  it('mends the vehicle of someone who has every piece', async () => {
+  it('mends the vehicle of someone who has every piece and has built nothing with them', async () => {
     const dir = await tempDir();
-    await writeFile(path.join(dir, 'p1.json'), JSON.stringify({ name: 'Sam', foundParts: [...WEAPON_IDS], foundPieces: PIECE_IDS }));
+    await writeFile(path.join(dir, 'p1.json'), JSON.stringify({ name: 'Sam', foundParts: [], foundPieces: PIECE_IDS }));
     const { ipad } = await playing('p1', dir);
     await ipad.say({ t: 'openCache', cacheId: 'under-the-road' });
     expect(ipad.last('collection')).toMatchObject({ foundPiece: null, repaired: true, cacheId: 'under-the-road', collection: { openedCaches: ['under-the-road'] } });
@@ -224,7 +227,7 @@ describe('the server', () => {
   it('builds only with every piece, once, and remembers it after a restart', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { ipad, dir } = await playing('p1');
-    const [last, ...rest] = CACHES.slice(0, WEAPONS.laser.length).map((cache) => cache.id);
+    const [last, ...rest] = PURPLE.slice(0, WEAPONS.laser.length).map((cache) => cache.id);
     for (const cacheId of rest) await ipad.say({ t: 'openCache', cacheId });
     await ipad.say({ t: 'buildWeapon', weapon: 'laser' });
     expect(ipad.last('collection')).toMatchObject({ found: null, collection: { foundParts: [] } });
@@ -246,7 +249,7 @@ describe('the server', () => {
       return (await new ProfileStore(dir).load('p1')).build.parts.middle;
     };
     expect(await fitted()).not.toBe('laser');
-    for (const { id } of CACHES.slice(0, WEAPONS.laser.length)) await ipad.say({ t: 'openCache', cacheId: id });
+    for (const { id } of PURPLE.slice(0, WEAPONS.laser.length)) await ipad.say({ t: 'openCache', cacheId: id });
     await ipad.say({ t: 'buildWeapon', weapon: 'laser' });
     expect(await fitted()).toBe('laser');
   });

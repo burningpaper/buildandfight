@@ -25,6 +25,11 @@ export class SillyGuns {
     return this.turrets.aims;
   }
 
+  /** Full shots fired in the last step. */
+  get spent(): number {
+    return this.turrets.spent;
+  }
+
   update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): SillyShot[] {
     const weapon = SILLY[this.kind];
     const { x, y } = chassis.getPosition();

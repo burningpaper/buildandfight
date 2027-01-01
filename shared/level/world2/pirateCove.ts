@@ -44,6 +44,7 @@ function buildPirateCove() {
   b.swarm(harbour.start + 34);
   b.robot('rivetron', harbour.start + 44);
   b.fight('harbour-fence', harbour.start + 20, harbour.start + 54);
+  b.ammoBox('harbour-wall', harbour.start + 59);
   b.flag('first-ship', harbour.start + 66);
   const first = mooredShip(b, { id: 'ferry', width: 24, degrees: 3, look: 'sloop' });
 
@@ -63,6 +64,7 @@ function buildPirateCove() {
   // ------------------------------------------------ a sandy hill, and the first cannon
   const dune = hill(b, { height: 5, top: 42, flat: 14 });
   b.flag('foot-of-the-dune', dune.start + 7);
+  b.ammoBox('past-the-two-sloops', dune.start - 3);
   b.robot('buzzbolt', dune.topStart + 6).robot('rivetron', dune.topStart + 16);
   b.swarm(dune.topStart + 20, 2);
   b.robot('rivetron', dune.topStart + 26).robot('rivetron', dune.topStart + 33);
@@ -80,6 +82,7 @@ function buildPirateCove() {
   // ------------------------------------------------ three ships to hop
   const pier = meadow(b, { length: 46, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.fight('galleon-fence', galleon.left, pier.start + 6);
+  b.ammoBox('galleon-pier', pier.start + 14.5);
   b.flag('three-ships', pier.start + 20);
   const three = sailAcross(b, {
     id: 'three',
@@ -98,6 +101,7 @@ function buildPirateCove() {
   b.swarm(treasure.start + 34, 2);
   b.robot('rivetron', treasure.start + 39).robot('rivetron', treasure.start + 44).robot('rivetron', treasure.start + 50);
   b.fight('treasure-fence', treasure.start + 13, treasure.start + 59);
+  b.ammoBox('treasure-beach', treasure.start + 64);
   b.flag('treasure', treasure.start + 71);
   b.chest({ id: 'hull-chest', x: treasure.start + 79, y: b.heightAt(treasure.start + 79), part: 'hull' });
   b.cacheOnLedge('palm-shelf', treasure.start + 106);
@@ -122,6 +126,7 @@ function buildPirateCove() {
   b.swarm(cliff.topStart + 20, 2);
   b.robot('rivetron', cliff.topStart + 30);
   b.fight('cliff-fence', cliff.topStart, cliff.topStart + 38, cliff.top);
+  b.ammoBox('below-the-cliff', cliff.foot + 3);
   guns(cliff.topStart + 46, cliff.topStart + 26, { start: 4 });
   const jetty = meadow(b, { length: 30, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('rough-sea', jetty.start + 8);
@@ -140,6 +145,7 @@ function buildPirateCove() {
   // ------------------------------------------------ the last island
   const island = meadow(b, { length: 68, humps: 1, humpWidth: 18, humpHeight: 0.7 });
   b.flag('last-island', island.start + 3);
+  b.ammoBox('past-the-rough-sea', island.start - 3);
   b.robot('rivetron', island.start + 26);
   b.swarm(island.start + 31, 4);
   b.robot('blockhead', island.start + 47);

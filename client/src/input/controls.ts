@@ -169,6 +169,11 @@ export class TouchControls {
     return { ...this.held };
   }
 
+  /** Puts something over a button, if it's there. It goes with the button, and doesn't catch taps. */
+  putOver(control: ControlName, element: HTMLElement): void {
+    this.buttons.get(control)?.append(element);
+  }
+
   /** Shows how charged a button is (the booster's recharge ring). Called every frame, so the page is only touched when it changes. */
   setCharge(control: ControlName, charge: number): void {
     const button = this.buttons.get(control);

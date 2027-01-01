@@ -9,13 +9,15 @@ import { levelInfo, type LevelId } from '../level/levels.ts';
 import { levelData } from '../level/registry.ts';
 import { BOSS_PRIZES, CHEST_PRIZES, STARTER_PARTS, type PrizeId } from '../parts.ts';
 import { hasEveryPiece, isPieceId, isWeaponId, WEAPON_IDS, WEAPONS, type PieceId, type WeaponId } from '../pieces.ts';
+import type { AmmoPartId } from '../ammo.ts';
+import { addAmmoPart, ammoPartToFind, emptyArsenal, loadNew, sanitiseArsenal, type Arsenal } from './ammo.ts';
 import { sanitiseFinished } from './levels.ts';
 
-export interface Collection {
+export interface Collection extends Arsenal {
   /** What this player has found in chests, won from a boss, or built: parts, and the walking robot's body. Starter parts are always owned. */
   foundParts: PrizeId[];
   openedChests: string[];
-  /** Weapon pieces found in caches. They stay here once the weapon is built, so no cache gives one again. */
+  /** Weapon pieces found in caches. They stay here once the weapon is built, so no cache gives one again until it's ruined. */
   foundPieces: PieceId[];
   /** Caches this player has opened since they last finished that level. Finishing it fills them again. */
   openedCaches: string[];
@@ -26,7 +28,7 @@ export interface Collection {
 }
 
 export function emptyCollection(): Collection {
-  return { foundParts: [], openedChests: [], foundPieces: [], openedCaches: [], goal: null, finishedLevels: [] };
+  return { foundParts: [], openedChests: [], foundPieces: [], openedCaches: [], goal: null, finishedLevels: [], ...emptyArsenal() };
 }
 
 export function ownedParts(collection: Collection): Set<PrizeId> {
@@ -102,20 +104,27 @@ export function pieceToFind(collection: Collection, random: () => number, leans:
 
 export type OpenCacheResult =
   | { kind: 'found'; piece: PieceId; collection: Collection }
-  /** They have every piece there is, so it mends their vehicle instead. */
+  | { kind: 'foundAmmo'; part: AmmoPartId; collection: Collection }
+  /** There's nothing for them to find in it, so it mends their vehicle instead. */
   | { kind: 'repaired'; collection: Collection }
   | { kind: 'alreadyOpen'; collection: Collection }
   | { kind: 'noSuchCache'; collection: Collection };
 
-/** Opens a cache for one player. Until it fills again, it gives nothing more. */
-export function openCache(collection: Collection, cacheId: string, random: () => number): OpenCacheResult {
+/**
+ * Opens a cache for one player. Until it fills again, it gives nothing more.
+ * A purple one holds a weapon's piece while there is one to find, and
+ * ammunition after that. A blue one only ever holds ammunition. `aboard`: the
+ * weapons on the vehicle they're driving.
+ */
+export function openCache(collection: Collection, cacheId: string, random: () => number, aboard: readonly WeaponId[] = []): OpenCacheResult {
   const cache = cacheById(cacheId);
   if (!cache) return { kind: 'noSuchCache', collection };
   if (collection.openedCaches.includes(cacheId)) return { kind: 'alreadyOpen', collection };
   const opened = { ...collection, openedCaches: [...collection.openedCaches, cacheId] };
-  const piece = pieceToFind(collection, random, levelInfo(cache.level).leans);
-  if (!piece) return { kind: 'repaired', collection: opened };
-  return { kind: 'found', piece, collection: { ...opened, foundPieces: [...collection.foundPieces, piece] } };
+  const piece = cache.holds === 'pieces' ? pieceToFind(collection, random, levelInfo(cache.level).leans) : null;
+  if (piece) return { kind: 'found', piece, collection: { ...opened, foundPieces: [...collection.foundPieces, piece] } };
+  const part = ammoPartToFind(collection, random, aboard);
+  return part ? { kind: 'foundAmmo', part, collection: addAmmoPart(opened, part) } : { kind: 'repaired', collection: opened };
 }
 
 /** Fills a level's caches again, for a player who has just finished it. Nothing else does. */
@@ -128,16 +137,16 @@ export function canBuild(collection: Collection, weapon: WeaponId): boolean {
   return hasEveryPiece(collection.foundPieces, weapon) && !collection.foundParts.includes(weapon);
 }
 
-/** Makes a weapon from its pieces. With a piece missing, or a second time, nothing changes. */
+/** Makes a weapon from its pieces, loaded. With a piece missing, or a second time, nothing changes. */
 export function buildWeapon(collection: Collection, weapon: WeaponId): { built: boolean; collection: Collection } {
   if (!canBuild(collection, weapon)) return { built: false, collection };
-  return { built: true, collection: { ...collection, foundParts: [...collection.foundParts, weapon] } };
+  return { built: true, collection: loadNew({ ...collection, foundParts: [...collection.foundParts, weapon] }, weapon) };
 }
 
 /** Cleans a collection read from disk or the network. Saves from before the caches have no pieces, and those from before they filled again have no goal and none open. */
 export function sanitiseCollection(input: unknown): Collection {
   if (!input || typeof input !== 'object') return emptyCollection();
-  const raw = input as { foundParts?: unknown; openedChests?: unknown; foundPieces?: unknown; openedCaches?: unknown; goal?: unknown; finishedLevels?: unknown };
+  const raw = input as { foundParts?: unknown; openedChests?: unknown; foundPieces?: unknown; openedCaches?: unknown; goal?: unknown; finishedLevels?: unknown; ammoParts?: unknown; charges?: unknown; ammo?: unknown };
   const foundPieces = Array.isArray(raw.foundPieces) ? [...new Set(raw.foundPieces.filter(isPieceId))] : [];
   // A weapon counts only with every piece of it found.
   const canHave = (part: unknown): part is PrizeId => (isWeaponId(part) ? hasEveryPiece(foundPieces, part) : [...CHEST_PRIZES, ...BOSS_PRIZES].includes(part as PrizeId));
@@ -149,5 +158,5 @@ export function sanitiseCollection(input: unknown): Collection {
     : [];
   const openedCaches = Array.isArray(raw.openedCaches) ? [...new Set(raw.openedCaches.filter((id): id is string => typeof id === 'string' && cacheById(id) !== undefined))] : [];
   const goal = isWeaponId(raw.goal) ? raw.goal : null;
-  return { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels: sanitiseFinished(raw.finishedLevels) };
+  return { foundParts, openedChests, foundPieces, openedCaches, goal, finishedLevels: sanitiseFinished(raw.finishedLevels), ...sanitiseArsenal(raw, foundParts) };
 }

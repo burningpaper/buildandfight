@@ -49,6 +49,7 @@ function buildRobotFactory() {
   b.swarm(bay.start + 66);
   b.robot('boingo', bay.start + 73).robot('rivetron', bay.start + 75);
   b.fight('bay-fence', bay.start + 60, bay.start + 86);
+  b.ammoBox('loading-bay', bay.start + 91.5);
   b.flag('first-press', bay.start + 98);
 
   // ------------------------------------------------ the first press, and a belt against you
@@ -59,6 +60,7 @@ function buildRobotFactory() {
   press(b, hall.start + 64);
   b.robot('blockhead', hall.start + 69).robot('rivetron', hall.start + 73).robot('rivetron', hall.start + 76.5);
   b.fight('hall-fence', hall.start + 41, hall.start + 88);
+  b.ammoBox('past-the-first-press', hall.start + 93);
   b.flag('escalator', hall.start + 98);
 
   // ------------------------------------------------ up an escalator
@@ -76,6 +78,7 @@ function buildRobotFactory() {
   // ------------------------------------------------ the line the Zipbugs come off
   const line = floor(92);
   b.flag('zipbug-line', line.start + 8);
+  b.ammoBox('start-of-the-zipbug-line', line.start + 14.5);
   press(b, line.start + 26, THIRD);
   floorBelt(b, 'zipbug-belt', line.start + 30, line.start + 62, { speed: -2.5 });
   b.swarm(line.start + 40, 2);
@@ -97,6 +100,7 @@ function buildRobotFactory() {
   b.swarm(store.start + 42, 1);
   b.robot('blockhead', store.start + 52);
   b.fight('store-fence', store.start + 9, store.start + 63);
+  b.ammoBox('past-the-store-room', store.start + 67.5);
   b.flag('helper-bot', store.start + 72);
   b.chest({ id: 'helper-chest', x: store.start + 80, y: b.heightAt(store.start + 80), part: 'helper' });
   b.cacheOnLedge('store-shelf', store.start + 108);
@@ -115,6 +119,7 @@ function buildRobotFactory() {
   // ------------------------------------------------ belts that change their minds
   const sorting = floor(108);
   b.flag('sorting-room', sorting.start + 8);
+  b.ammoBox('below-the-roof', sorting.start - 6);
   floorBelt(b, 'switching', sorting.start + 18, sorting.start + 36, { speed: 2.5, switches: { every: 10, start: 0 }, cratesEvery: 6 });
   press(b, sorting.start + 44, THIRD);
   floorBelt(b, 'sorting-belt', sorting.start + 48, sorting.start + 76, { speed: 3, switches: { every: 12, start: 3 } });
@@ -122,6 +127,7 @@ function buildRobotFactory() {
   b.robot('rivetron', sorting.start + 56).robot('blockhead', sorting.start + 72);
   press(b, sorting.start + 80, 2 * THIRD);
   b.fight('sorting-fence', sorting.start + 9, sorting.start + 88);
+  b.ammoBox('past-the-sorting-room', sorting.start + 92.5);
   b.flag('last-pit', sorting.start + 97);
 
   // ------------------------------------------------ four belts over the last pit

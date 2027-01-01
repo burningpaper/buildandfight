@@ -119,6 +119,21 @@ export const RECIPES = {
       .debris({ at: 0.05, lasts: 0.5, bits: 9, pitch: 900, gain: 0.22, decay: 0.035 })
       .crunch(1.7),
   }),
+  dryClick: recipe({
+    label: 'Click! Empty', when: 'A weapon fires the last it had', volume: 0.5, most: 1, gap: 0.3, wander: 0.02,
+    make: () => new Sketch(0.7, 70)
+      .noise({ below: 6000, above: 1800, gain: 0.8, decay: 0.012 })
+      .noise({ at: 0.12, below: 5000, above: 1500, gain: 0.7, decay: 0.012 })
+      .tone({ at: 0.24, from: 392, to: 190, slide: 0.18, gain: 0.6, decay: 0.16, wave: 'triangle' }),
+  }),
+  ruined: recipe({
+    label: 'Weapon ruined', when: 'A weapon fires its very last shot', volume: 0.6, most: 1, gap: 0.5, wander: 0,
+    make: () => new Sketch(1.6, 71)
+      .tone({ from: 240, to: 620, slide: 0.07, gain: 0.8, decay: 0.12, wave: 'triangle' })
+      .noise({ at: 0.1, below: 6000, settle: 600, above: 200, gain: 0.8, decay: 0.09 })
+      .debris({ at: 0.14, lasts: 1, bits: 16, pitch: 1500, gain: 0.35, decay: 0.05 })
+      .tone({ at: 0.3, from: 392, to: 130, slide: 0.35, gain: 0.5, decay: 0.4, wave: 'triangle' }),
+  }),
   hurt: recipe({
     label: 'Hurt', when: 'You lose health', volume: 0.42, most: 2, gap: 0.12, wander: 0.08,
     make: () => new Sketch(0.35, 22)

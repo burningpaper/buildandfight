@@ -79,6 +79,7 @@ function buildDeepSea() {
   b.swarm(fight1.start + 24);
   b.robot('buzzbolt', fight1.start + 30);
   b.fight('ledge-fence', fight1.start + 5, fight1.start + 42);
+  b.ammoBox('before-the-jellyfish', fight1.start + 47);
 
   // ------------------------------------------------ two jellyfish, and a rock to float over
   const drift = seabed(b, 42, { height: 0.7, every: 42 });
@@ -86,6 +87,7 @@ function buildDeepSea() {
   jelly(b, sea, drift.start + 20, { low: 1.4, high: 6, colour: 'purple' });
   jelly(b, sea, drift.start + 31, { low: 1.6, high: 5.5, colour: 'pink', start: 2 });
   const lump = rock(b, sea, { width: 11, height: 3.4 });
+  b.ammoBox('on-the-big-rock', lump.start + 6);
 
   // ------------------------------------------------ the second fight
   const fight2 = seabed(b, 52, { height: 0.5, every: 26 });
@@ -103,6 +105,7 @@ function buildDeepSea() {
   b.chest({ id: 'sunken-ship', x: chestX, y: hull.y, part: 'propeller' });
   // On a shelf outside the ship's door, looking back the way you came.
   b.cacheOnLedge('by-the-wreck', wreck.start + 16);
+  b.ammoBox('under-the-sunken-ship', wreck.start + 36);
   jelly(b, sea, wreck.start + 44, { low: 1.6, high: 7, colour: 'pale', start: 1 });
 
   // ------------------------------------------------ a current pushing back
@@ -122,6 +125,7 @@ function buildDeepSea() {
 
   // ------------------------------------------------ the fourth fight
   seabed(b, 7);
+  b.ammoBox('far-side-of-the-trench', b.x - 2.5);
   ledgeDown(b, DROP_M);
   const fight4 = seabed(b, 54);
   b.flag('over-the-trench', fight4.start + FLAG_FROM_LEDGE_M);
@@ -145,11 +149,13 @@ function buildDeepSea() {
   b.flag('top-of-the-reef', fight5.start + FLAG_FROM_LEDGE_M);
   blockheadPack(b, fight5.start + 22.5);
   b.fight('reef-fence', fight5.start + 5, fight5.start + 45);
+  b.ammoBox('edge-of-the-reef', fight5.start + 50.5);
 
   // ------------------------------------------------ a long fall into a fast current
   ledgeDown(b, 9);
   const river = seabed(b, 62, { height: 1.2, every: 31 });
   b.flag('the-long-fall', river.start + 3);
+  b.ammoBox('out-of-the-fast-current', river.start + 57);
   current(sea, { from: river.start + 8, to: river.start + 50, low: river.y - 1, high: river.y + 9, push: 4 });
   jelly(b, sea, river.start + 24, { low: 2.6, high: 7.5, colour: 'pale' });
   jelly(b, sea, river.start + 40, { low: 2.6, high: 7.5, colour: 'purple', start: 2.5 });

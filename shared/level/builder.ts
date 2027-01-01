@@ -201,6 +201,15 @@ export class LevelBuilder {
     return this.cache({ id, x: cache[0], y: cache[1] });
   }
 
+  /**
+   * A blue cache, standing on the road at `x`. It's easy to get, so it goes
+   * where driving on is all there is to do: a little after a fence, and never
+   * in a fight, before a jump or on anything that moves.
+   */
+  ammoBox(id: string, x: number): this {
+    return this.cache({ id, x, y: this.heightAt(x), ammo: true });
+  }
+
   /** A flag at `x`, on the road unless given a height (a flag on an arch, say). */
   flag(id: string, x: number, y = this.heightAt(x)): this {
     this.flagList.push({ id, x, y });

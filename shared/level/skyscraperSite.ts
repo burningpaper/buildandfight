@@ -36,6 +36,7 @@ function buildSkyscraperSite() {
   b.fight('first-fence', 80);
   b.cacheOnLedge('site-office', 104);
   b.cones(108).lift();
+  b.ammoBox('by-the-first-lift', 111);
 
   // ------------------------------------------------ 2: the first girder, the first ball
   const firstSwing = 91;
@@ -55,6 +56,7 @@ function buildSkyscraperSite() {
   b.flag('tool-box', 64);
   b.swarm(89, 2).robot('rumbleball', 93).robot('rivetron', 94.5).robot('buzzbolt', 96).robot('buzzbolt', 97.5).robot('boingo', 99);
   b.fight('third-fence', 108).lift(1);
+  b.ammoBox('past-the-tool-box', 113);
 
   // ------------------------------------------------ 4: two balls, and the crane's hooks
   const hooks = { from: 14, to: 44 };
@@ -71,6 +73,7 @@ function buildSkyscraperSite() {
   b.cacheOnLedge('paint-store', 60);
   b.robot('blockhead', 73).swarm(76, 2).robot('buzzbolt', 81);
   b.fight('fourth-fence', 94).cones(102);
+  b.ammoBox('past-the-paint-store', 98.8);
   b.swarm(113).robot('rivetron', 117);
   b.lift();
 
@@ -86,6 +89,7 @@ function buildSkyscraperSite() {
   // Solid floor under this one: roll up against the plate, and up you go. Nothing to fall down.
   b.shuttle(4, [76, 0], [76, high], 2, 1.8).backstop(71.8, 0.1, high - 0.4);
   b.flag('high-deck', 65, high).ball(51, { up: high, start: 1 });
+  b.ammoBox('below-the-high-deck', 16);
   b.lift(1);
 
   // ------------------------------------------------ 7: two fights
@@ -97,6 +101,7 @@ function buildSkyscraperSite() {
   b.cacheOnLedge('site-lookout', 72);
   b.robot('blockhead', 87).swarm(90, 3).robot('rivetron', 96);
   b.fight('sixth-fence', 108).lift(2);
+  b.ammoBox('past-the-lunch-break', 113);
 
   // ------------------------------------------------ 8: girder to girder
   const [thirdSwing, fourthSwing] = [92, 60];
@@ -105,6 +110,7 @@ function buildSkyscraperSite() {
   b.flag('between-the-girders', 79.5);
   b.swing(fourthSwing, { start: 4 }).drop(...gapUnder(fourthSwing));
   b.flag('nearly-there', 46).cones(43).ball(31, { period: 5.8, start: 1 }).cones(20);
+  b.ammoBox('by-the-last-lift', 14);
   b.lift();
 
   // ------------------------------------------------ 9: the top

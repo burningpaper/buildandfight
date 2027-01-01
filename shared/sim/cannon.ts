@@ -98,6 +98,11 @@ export class Cannons {
     return this.turrets.aims;
   }
 
+  /** Full shots fired in the last step. */
+  get spent(): number {
+    return this.turrets.spent;
+  }
+
   /** Aims, counts down, and fires every ready cannon if `firing`. Returns the new shells. */
   update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): Shell[] {
     return this.turrets.update(dt, firing, chassis, targets, tapped).map(({ x, y, angle, power }) => {

@@ -9,6 +9,7 @@
 import { Vec2, type World } from 'planck';
 import type { Difficulty } from '../difficulty.ts';
 import type { Build } from '../build.ts';
+import type { GunId } from '../parts.ts';
 import { VINE, Vines, type VineEvent } from './vines.ts';
 import { sameStorey } from '../level/tower.ts';
 import type { LevelData } from '../level/types.ts';
@@ -17,6 +18,7 @@ import type { ToldShot } from '../protocol.ts';
 import type { Tuning } from '../tuning.ts';
 import { SHELL_GRAVITY, moveShell, segmentHitsCircle, type Shell } from './cannon.ts';
 import { Guns } from './guns.ts';
+import type { Tanks } from './tanks.ts';
 import { shine, type Beam } from './laser.ts';
 import { flyMissile, type Burst, type Missile } from './launcher.ts';
 import { SILLY, type SillyHit, type SillyShot } from './silly/index.ts';
@@ -130,6 +132,8 @@ export type ExploreEvent =
   | ({ type: 'sillyHit'; kind: SillyShot['kind']; power?: number } & GunHit)
   /** Its last moment: a splat, a pop, a bang. */
   | { type: 'sillyEnded'; kind: SillyShot['kind']; x: number; y: number; power?: number; friend?: true }
+  /** That was the last shot in this weapon. */
+  | { type: 'ranOut'; weapon: GunId }
   | { type: 'hurt'; amount: number; health: number }
   | RobotEvent
   | GrabEvent
@@ -157,6 +161,9 @@ export type ExploreEvent =
   | TwistEvent
   | GadgetEvent
   | { type: 'respawned' };
+
+/** What a blue cache mends, for a player with no weapon to find ammunition for. */
+export const BLUE_CACHE_MENDS = 25;
 
 export class ExploreRun {
   readonly world: World;
@@ -248,6 +255,8 @@ export class ExploreRun {
     bossLeft = 1,
     /** How strong the robots and the boss are, and how many robots there are. */
     readonly difficulty: Difficulty = 'hard',
+    /** What's left in the weapons aboard. Without it, nothing runs out. */
+    tanks?: Tanks,
   ) {
     const data = thinned(level, difficulty);
     this.data = data;
@@ -280,7 +289,7 @@ export class ExploreRun {
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1, data.tower !== undefined);
     this.lava = new Lava(data.lava, this.car.legs ? LAVA.walkerPace : 1);
     if (this.car.rotor) this.car.rotor.ceilingM = data.flightCeilingM ?? DEFAULT_FLIGHT_CEILING_M;
-    this.guns = new Guns(build, this.car.rotor !== null, this.shellGravity, gravityShare, this.car.ground);
+    this.guns = new Guns(build, this.car.rotor !== null, this.shellGravity, gravityShare, this.car.ground, tanks);
     this.grabber = this.car.clawAt() ? new Grabber() : null;
     this.ledges = new Ledges(this.world, data.ledges);
     this.gadgets = gadgetsOn(build);
@@ -494,9 +503,14 @@ export class ExploreRun {
     this.openedChests.add(id);
   }
 
-  /** A cache with no piece left to give mends the vehicle instead. A wreck comes back mended anyway. */
-  repair(): void {
-    if (!this.wrecked) this.health.reset();
+  /**
+   * A cache with nothing to give this player mends the vehicle instead. A blue
+   * one only mends some of it: there are six in a level, and every fight would
+   * start afresh. A wreck comes back mended anyway.
+   */
+  repair(cacheId: string): void {
+    const blue = this.data.caches.some(({ id, ammo }) => id === cacheId && ammo);
+    if (!this.wrecked) this.health.heal(blue ? BLUE_CACHE_MENDS : MAX_HEALTH);
   }
 
   isCacheOpen(id: string): boolean {
@@ -718,7 +732,7 @@ export class ExploreRun {
   }
 
   private fire(dt: number, { fire = false, fireTapped = false }: RunControls, events: ExploreEvent[]): void {
-    const { shells, beams, missiles, sillies } = this.guns.update(dt, fire, this.car.chassis, this.inTheOpen(), fireTapped);
+    const { shells, beams, missiles, sillies, ranOut } = this.guns.update(dt, fire, this.car.chassis, this.inTheOpen(), fireTapped);
     for (const shell of shells) {
       this.shells.push(shell);
       events.push({ type: 'fired', x: shell.x, y: shell.y, ...ifQuick(shell.power) });
@@ -734,6 +748,7 @@ export class ExploreRun {
       const { kind, x, y, vx, vy, fromX, fromY, n, target, power } = shot;
       events.push({ type: 'sillyFired', shot: { kind, x, y, vx, vy, fromX, fromY, n, target, ...ifQuick(power) } });
     }
+    for (const weapon of ranOut) events.push({ type: 'ranOut', weapon });
   }
 
   private moveSillies(dt: number, events: ExploreEvent[]): void {
@@ -872,11 +887,18 @@ export class ExploreRun {
     }
   }
 
-  /** A cache opens as a chest does. What's in it is for the server to say. */
+  /**
+   * A cache opens as a chest does. What's in it is for the server to say.
+   *
+   * A blue one opens for whoever goes by over it, however high. Ammunition
+   * isn't a thing to hunt for, and at a chest's reach a helicopter flew over
+   * every one, unless it was all but landed.
+   */
   private touchCaches(events: ExploreEvent[]): void {
     const { x, y } = this.car.at();
-    for (const { id, x: cacheX, y: cacheY } of this.data.caches) {
-      if (this.openedCaches.has(id) || Math.abs(x - cacheX) >= CHEST_REACH_X || y < cacheY || y > cacheY + CHEST_REACH_ABOVE) continue;
+    for (const { id, x: cacheX, y: cacheY, ammo } of this.data.caches) {
+      if (this.openedCaches.has(id) || Math.abs(x - cacheX) >= CHEST_REACH_X || y < cacheY) continue;
+      if (ammo ? !sameStorey(this.data.tower, y, cacheY) : y > cacheY + CHEST_REACH_ABOVE) continue;
       this.openedCaches.add(id);
       events.push({ type: 'cacheTouched', id });
     }

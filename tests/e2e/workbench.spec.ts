@@ -127,7 +127,9 @@ test('a weapon in the tray that is not built opens the workbench, by keyboard to
   await page.getByRole('button', { name: /^Rocket launcher, 0 of 5/ }).focus();
   await page.keyboard.press('Enter');
   await expect(shown(page, 'Rocket launcher').getByRole('button')).toBeFocused();
-  // Tab stays in the dialog: close, the list (one stop, and arrows inside it), the weapon's button, and round again.
+  // Tab stays in the dialog: the two tabs (one stop), close, the list (one stop, and arrows inside it), the weapon's button, and round again.
+  await page.keyboard.press('Tab');
+  await expect(bench(page).getByRole('tab', { name: 'Weapons' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(bench(page).getByRole('button', { name: 'Close the workbench' })).toBeFocused();
   await page.keyboard.press('Tab');
@@ -137,6 +139,7 @@ test('a weapon in the tray that is not built opens the workbench, by keyboard to
   await expect(shown(page, 'Laser cannon')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(shown(page, 'Laser cannon').getByRole('button')).toBeFocused();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(bench(page)).toHaveCount(0);
@@ -219,8 +222,8 @@ for (const size of [...SIZES, [838, 319], [765, 264]] as const) {
     await page.screenshot({ path: `${SHOTS}/bench-${width}x${height}.png` });
 
     // Every card and button can be scrolled to, and is big enough for a finger.
-    await expect(page.locator('.bench-card')).toHaveCount(WEAPON_IDS.length);
-    for (const control of [...(await page.locator('.bench-card').all()), ...(await bench(page).getByRole('button').all())]) {
+    await expect(page.locator('#bench-page-weapons .bench-card')).toHaveCount(WEAPON_IDS.length);
+    for (const control of [...(await page.locator('#bench-page-weapons .bench-card').all()), ...(await bench(page).getByRole('button').all())]) {
       await control.scrollIntoViewIfNeeded();
       const box = (await control.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
@@ -233,7 +236,7 @@ for (const size of [...SIZES, [838, 319], [765, 264]] as const) {
     // For every weapon, no words are cut off, run into each other, or leave their card.
     const spills: string[] = [];
     for (const weapon of WEAPON_IDS) {
-      await page.locator(`.bench-card[data-weapon="${weapon}"]`).tap();
+      await page.locator(`#bench-page-weapons .bench-card[data-weapon="${weapon}"]`).tap();
       spills.push(...(await page.evaluate((id) => {
         const cut = (el: Element) => el.scrollWidth > el.clientWidth + 1;
         const long = [...document.querySelectorAll(`[data-weapon="${id}"] .bench-card__name, .bench-show, .bench-show__name, .bench-show__does, .bench-piece__name`)].filter(cut).map((el) => `${id} cut off: ${el.className} ${el.textContent}`);
@@ -243,10 +246,10 @@ for (const size of [...SIZES, [838, 319], [765, 264]] as const) {
       }, weapon)));
     }
     expect(spills).toEqual([]);
-    await page.locator('.bench-card[data-weapon="banana"]').tap();
+    await page.locator('#bench-page-weapons .bench-card[data-weapon="banana"]').tap();
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/bench-collecting-${width}x${height}.png` });
-    await page.locator('.bench-card[data-weapon="laser"]').tap();
+    await page.locator('#bench-page-weapons .bench-card[data-weapon="laser"]').tap();
     await bench(page).getByRole('button', { name: 'Laser cannon: Build it!' }).tap();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/bench-built-${width}x${height}.png` });

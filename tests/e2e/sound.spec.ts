@@ -58,8 +58,12 @@ test('the listening page plays every sound, from the very first tap', async ({ p
   await expect(cards).toHaveCount(SOUND_NAMES.length);
   await cards.first().click();
   await expect.poll(started).toBe(1);
-  for (let i = 1; i < SOUND_NAMES.length; i++) await cards.nth(i).click();
-  await expect.poll(started).toBe(SOUND_NAMES.length);
+  for (let i = 1; i < SOUND_NAMES.length; i++) {
+    // Only so many play at once. All of them in one go is more than that, so halfway the first ones get time to finish.
+    if (i === Math.floor(SOUND_NAMES.length / 2)) await page.waitForTimeout(2500);
+    await cards.nth(i).click();
+    await expect.poll(started, { message: `${await cards.nth(i).getAttribute('data-sound')} plays` }).toBe(i + 1);
+  }
   await page.getByRole('button', { name: 'Play a fight' }).click();
   await expect.poll(started, { timeout: 12_000 }).toBeGreaterThan(40);
 });

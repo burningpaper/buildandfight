@@ -8,8 +8,10 @@ import type { Build } from './build.ts';
 import { isDifficulty, type Difficulty } from './difficulty.ts';
 import { isLevelId, type LevelId } from './level/levels.ts';
 import type { PrizeId } from './parts.ts';
-import { isWeaponId, type PieceId, type WeaponId } from './pieces.ts';
+import { WEAPON_IDS, isWeaponId, type PieceId, type WeaponId } from './pieces.ts';
 import { MAX_PLAYERS, isFavourite, isProfileId, type Profile, type ProfileId } from './profile.ts';
+import type { AmmoPartId } from './ammo.ts';
+import { readAmmo, type AmmoLeft } from './rules/ammo.ts';
 import type { Collection } from './rules/collection.ts';
 import { isRobotHit, isRobotNews, isRobotsUpdate, type RobotHit, type RobotNews, type RobotsUpdate } from './robotMessages.ts';
 import type { Box } from './sim/robots/index.ts';
@@ -137,6 +139,12 @@ export type ClientMessage =
   | { t: 'openChest'; chestId: string; startedAt?: number }
   | { t: 'openCache'; cacheId: string; startedAt?: number }
   | { t: 'buildWeapon'; weapon: WeaponId; startedAt?: number }
+  /** Two ammunition parts into a charge. */
+  | { t: 'makeCharge'; weapon: WeaponId; startedAt?: number }
+  /** A charge into its weapon. `reloads`: how many it has had, so one tap can't load two. */
+  | { t: 'reload'; weapon: WeaponId; reloads: number; startedAt?: number }
+  /** What's left in the weapons that have been fired. It can be said twice, or late, and comes to the same. */
+  | { t: 'ammoLeft'; weapons: AmmoLeft[]; startedAt?: number }
   | { t: 'finishLevel'; level: LevelId; startedAt?: number }
   | { t: 'fightRecord'; record: FightRecord }
   | { t: 'pickLevel'; level: LevelId }
@@ -163,8 +171,8 @@ export type ServerMessage =
   | { t: 'playerRefused'; reason: PlayerRefusal }
   /** To the one who asked. If it failed, somebody still has their old game. */
   | { t: 'startOverDone'; ok: boolean }
-  /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already, or had no piece left to give and `repaired` their vehicle instead. `wonIn`: `found` is the prize for beating that level's boss. */
-  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string; repaired?: true; wonIn?: LevelId }
+  /** `found`: a chest's part, or a weapon just built. `foundPiece`: what was in the cache `cacheId`, or null if it was open already, or had nothing to give and `repaired` their vehicle instead. `foundAmmo`: it held ammunition. `ruined`: weapons that have just fired their last. `wonIn`: `found` is the prize for beating that level's boss. */
+  | { t: 'collection'; collection: Collection; found: PrizeId | null; chestId: string | null; foundPiece?: PieceId | null; cacheId?: string; repaired?: true; foundAmmo?: AmmoPartId; ruined?: WeaponId[]; wonIn?: LevelId }
   /** That build is on disk. Until it hears this, the page keeps the build and sends it again. */
   | { t: 'buildSaved'; n: number }
   /** The page knows a chest or a cache this server doesn't: the server needs starting again. */
@@ -199,6 +207,20 @@ const isGame = (v: unknown): v is number | undefined => v === undefined || Numbe
 
 /** Which game a message belongs to, left out if it didn't say. */
 const ofGame = (startedAt: number | undefined) => (startedAt === undefined ? {} : { startedAt });
+
+const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/** One bad entry, and none of it is believed. */
+function parseAmmoLeft(raw: unknown): AmmoLeft[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > WEAPON_IDS.length) return null;
+  const weapons: AmmoLeft[] = [];
+  for (const one of raw as unknown[]) {
+    const ammo = readAmmo(one);
+    if (!ammo || !isObject(one) || !isWeaponId(one.weapon)) return null;
+    weapons.push({ weapon: one.weapon, ...ammo });
+  }
+  return weapons;
+}
 
 const isMaybeDifficulty = (v: unknown): v is Difficulty | undefined => v === undefined || isDifficulty(v);
 
@@ -299,6 +321,14 @@ export function parseClient(text: string): ClientMessage | null {
       return isShortString(m.cacheId, 32) && isGame(m.startedAt) ? { t: 'openCache', cacheId: m.cacheId, ...ofGame(m.startedAt) } : null;
     case 'buildWeapon':
       return isWeaponId(m.weapon) && isGame(m.startedAt) ? { t: 'buildWeapon', weapon: m.weapon, ...ofGame(m.startedAt) } : null;
+    case 'makeCharge':
+      return isWeaponId(m.weapon) && isGame(m.startedAt) ? { t: 'makeCharge', weapon: m.weapon, ...ofGame(m.startedAt) } : null;
+    case 'reload':
+      return isWeaponId(m.weapon) && isCount(m.reloads) && isGame(m.startedAt) ? { t: 'reload', weapon: m.weapon, reloads: m.reloads, ...ofGame(m.startedAt) } : null;
+    case 'ammoLeft': {
+      const weapons = parseAmmoLeft(m.weapons);
+      return weapons && isGame(m.startedAt) ? { t: 'ammoLeft', weapons, ...ofGame(m.startedAt) } : null;
+    }
     case 'pickLevel':
       return isLevelId(m.level) ? { t: 'pickLevel', level: m.level } : null;
     case 'finishLevel':

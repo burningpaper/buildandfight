@@ -4,6 +4,26 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2027-01-01 — Stages 147 to 151: The day the pies ran out
+
+One of the players had built all twelve weapons, and then there was nothing left to build towards. More weapons would only put that off. So now they run out, and after five reloads they fall to bits, and the collecting starts again.
+
+**How big is a charge?** "About half a level", the family said. The players' own fight notes answered it: 721 fights, 106 seconds of fighting in a typical level, and nearly everyone fits two of the same gun. So a charge is 80 seconds of firing with a pair.
+
+**Nobody can be cheated, or cheat.** The page counts its own shots, as it always has. What it tells the server can only ever lower what's left, and only for the same load of the same weapon. So news can come late, twice or in the wrong order and do no harm. A reload carries the number of reloads before it, and a double tap loads one.
+
+**The pop-gun.** An empty gun at a shut fence would be the end of the game. So when nothing aboard can fire, a red barrel with a cork in it springs up. It has half a cannon's punch and never runs out. A test opens the first fences of three levels with nothing else.
+
+**The boss had to change his mind again.** Leaving his fight used to mend him, which would have made reloading pointless. Now he stays as hurt as you left him, and so do you: the garage isn't a free repair.
+
+**We said five purple chests, and we were wrong.** The guess was that three could never keep up with weapons wearing out. Then we played sixty careers of eighty levels through the real rules. It's ammunition that limits how fast weapons wear out, and not firing. Three chests give a new player everything after about 25 levels, once through both worlds. Five would do it in 13, and half the game would have nothing left to find. That sum is now a test (`tests/unit/economy.test.ts`).
+
+**Blue means go.** Purple chests are hidden; blue boxes stand on the road, just past a fence, when there's time to breathe. At a chest's reach a helicopter missed 114 of 120, so a blue box opens for whoever passes over it. For a player with no weapon there's no ammunition to find, so it mends a quarter of the vehicle. All of it, six times a level, would have been far too kind.
+
+**Safari keeps the keys.** Click a button there and the keyboard goes nowhere, so Escape stopped closing the workbench. The dialog now holds the focus itself. It took a test that goes the whole way round to notice.
+
+---
+
 ## 2027-01-01 — Stages 144 to 146: Loops, pixels, drawbridges and a ceiling to drive on
 
 The last four of World 2's ten levels, each again in a folder of its own.

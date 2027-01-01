@@ -1,0 +1,283 @@
+/* The gauges and the Ammo page on phones and small iPads, and with Reduce Motion. Loaded after the other ammo files, as it changes what they say. */
+
+/* ---------------------------------------------------------- phones */
+
+@media (max-height: 500px) {
+  .bench__tabs {
+    gap: 3px;
+    padding: 0;
+  }
+  .bench__tab {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 16px;
+  }
+  .bench__tab-news:not([hidden]) {
+    top: -2px;
+    width: 18px;
+    height: 18px;
+    font-size: 13px;
+  }
+  .bench__body--ammo {
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  }
+  .ammo-side {
+    gap: 8px;
+  }
+  .ammo-list {
+    gap: 6px;
+  }
+  .ammo-card {
+    gap: 8px;
+    min-height: 54px;
+  }
+  .ammo-card .bench-card__picture {
+    width: 46px;
+    height: 36px;
+  }
+  .ammo-card .bench-card__words {
+    gap: 3px;
+  }
+  .ammo-card__gauge {
+    font-size: 13px;
+  }
+  .ammo-card__gauge .ammo-gauge__bar {
+    width: 44px;
+    height: 11px;
+  }
+  /* No room beside the words: a dot on the corner of the picture instead. */
+  .ammo-card.can-reload::after {
+    content: '!';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 14px;
+  }
+  .ammo-rules {
+    gap: 4px;
+    padding: 8px 10px 8px 26px;
+    border-radius: 14px;
+    font-size: 13px;
+  }
+  .ammo-show {
+    gap: 6px;
+    padding: 6px 10px 10px;
+    border-width: 2px;
+  }
+  .ammo-show__head {
+    grid-template: auto auto / 74px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'picture name pips'
+      'picture gauge gauge';
+    gap: 3px 10px;
+  }
+  .ammo-show__picture {
+    min-height: 46px;
+  }
+  /* Shared out evenly when there's room to spare. */
+  .ammo-show {
+    justify-content: space-between;
+  }
+  .ammo-show__head {
+    flex: none;
+  }
+  .ammo-show__gauge {
+    font-size: 15px;
+  }
+  .ammo-show__gauge .ammo-gauge__bar {
+    height: 17px;
+    border-width: 2px;
+  }
+  .ammo-pips {
+    gap: 2px;
+    font-size: 13px;
+  }
+  .ammo-pips__words {
+    margin-left: 4px;
+  }
+  .ammo-pip {
+    width: 17px;
+    height: 17px;
+  }
+  .ammo-pip svg {
+    width: 12px;
+    height: 12px;
+  }
+  .ammo-steps {
+    gap: 5px;
+  }
+  .ammo-steps__arrow {
+    width: 18px;
+  }
+  .ammo-step {
+    gap: 7px;
+    padding: 9px 7px 10px;
+    border-radius: 14px;
+  }
+  .ammo-plus {
+    margin-top: 14px;
+    font-size: 22px;
+  }
+  .ammo-part,
+  .ammo-box {
+    gap: 3px;
+  }
+  .ammo-part__picture,
+  .ammo-box__picture {
+    width: 52px;
+    height: 52px;
+    border-width: 2px;
+    border-radius: 11px;
+  }
+  .ammo-part.is-missing .ammo-part__picture {
+    border-width: 2px;
+  }
+  .ammo-part__count,
+  .ammo-box__count {
+    top: -6px;
+    right: -8px;
+    min-width: 22px;
+    padding: 1px 5px;
+    font-size: 13px;
+  }
+  .ammo-part__name {
+    font-size: 13px;
+  }
+  .ammo-button {
+    min-height: 44px;
+    font-size: 18px;
+    box-shadow: 0 4px 0 var(--yellow-shadow);
+  }
+  .ammo-button:not(.is-next) {
+    box-shadow: 0 4px 0 var(--navy-shadow);
+  }
+  .ammo-button[aria-disabled='true'] {
+    box-shadow: 0 4px 0 rgba(5, 8, 22, 0.4);
+  }
+  .ammo-show__advice {
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  .ammo-none {
+    gap: 8px;
+  }
+  .ammo-none img {
+    width: 56px;
+    height: 56px;
+  }
+  .ammo-none__title {
+    font-size: 22px;
+  }
+  .ammo-none p {
+    font-size: 15px;
+  }
+  .ammo-none .big-button {
+    min-height: 48px;
+    font-size: 20px;
+  }
+  .fitted-gauge {
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .fitted-gauge .ammo-gauge__bar {
+    width: 30px;
+    height: 9px;
+  }
+  .part-tile--weapon:has(.ammo-gauge) img {
+    height: 32px;
+  }
+  .part-tile__ammo {
+    left: 4px;
+    bottom: 3px;
+  }
+  .part-tile__ammo .ammo-gauge {
+    gap: 2px;
+    font-size: 11px;
+  }
+  .part-tile__ammo .ammo-gauge__bar {
+    width: 34px;
+    height: 10px;
+  }
+  .part-tile__ammo b {
+    margin-right: 0;
+  }
+}
+
+/* A small iPad's tiles are narrow: the picture, and so the gauge, has less room. */
+@media (min-height: 501px) and (max-width: 1100px) {
+  .part-tile__ammo {
+    left: 4px;
+    bottom: 4px;
+  }
+  .part-tile__ammo .ammo-gauge__bar {
+    width: 36px;
+  }
+  .part-tile__ammo b {
+    margin-right: 0;
+  }
+  .part-tile__ammo .is-empty .ammo-gauge__words {
+    padding: 1px 5px;
+  }
+  .part-tile__ammo .is-empty .ammo-gauge__count {
+    font-size: 11px;
+  }
+  .part-tile__on {
+    left: 2px;
+    top: 24px;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+}
+
+/* A narrow phone: the tabs say where you are, so the title gives them its room. It still names the dialog. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .bench__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  /* The five of them say it without words, and the name gets the room. */
+  .ammo-pips__words {
+    display: none;
+  }
+  .ammo-show .bench-show__name {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+}
+
+/* The smallest iPhone. */
+@media (max-height: 500px) and (max-width: 640px) {
+  .ammo-show .bench-show__name {
+    font-size: 15px;
+  }
+  .ammo-card__gauge .ammo-gauge__bar {
+    width: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ammo-gauge.is-last .ammo-gauge__bar,
+  .bench__tab-news:not([hidden]),
+  .ammo-show.is-last,
+  .ammo-button.is-next,
+  .ammo-show.is-made .ammo-box__picture,
+  .ammo-show.is-made .ammo-part__picture,
+  .ammo-show.is-reloaded .ammo-show__picture .bench-weapon,
+  .ammo-show.is-reloaded .ammo-show__gauge .ammo-gauge__bar {
+    animation: none;
+  }
+  .ammo-gauge__bar,
+  .bench__tab {
+    transition: none;
+  }
+}

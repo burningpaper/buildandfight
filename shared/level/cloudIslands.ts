@@ -73,11 +73,13 @@ function buildCloudIslands() {
   // ------------------------------------------------ 3: a hill, with a chest floating over it
   const third = hill(b, { height: 4, top: 16, flat: 16 });
   b.flag('third-island', third.start + 12);
+  b.ammoBox('up-on-the-breeze', third.start + 4.5);
   b.swarm(third.topStart + 3, 2);
   b.robot('stormpuff', third.topEnd - 3);
   b.chest({ id: 'over-the-hill', x: third.topStart + 8, y: third.top + SKY_CHEST_M, part: 'spring', sky: true });
   const underHill = meadow(b, { length: 56, humps: 2, humpWidth: 18, humpHeight: 0.6 });
   b.flag('under-the-hill', underHill.start + 4);
+  b.ammoBox('behind-the-hill', underHill.start - 9);
   b.swarm(underHill.start + 23);
   b.robot('stormpuff', underHill.start + 29).robot('boingo', underHill.start + 33, 0.5).robot('rumbleball', underHill.start + 38);
   b.fight('hill-fence', underHill.start + 5, underHill.start + 48);
@@ -100,6 +102,7 @@ function buildCloudIslands() {
   b.swarm(long.start + 38);
   b.robot('buzzbolt', long.start + 44);
   b.fight('meadow-fence', long.start + 9, long.start + 56);
+  b.ammoBox('past-the-long-meadow', long.start + 62);
   b.flag('before-the-big-gust', long.start + 68);
   tree(b, long.start + 74, 1.1);
   windmill(b, long.end - 2, 0.9);
@@ -111,6 +114,7 @@ function buildCloudIslands() {
   // ------------------------------------------------ 6: up to the high island
   b.flag('after-the-big-gust', b.x - 2);
   const rise = climb(b, { height: 4, top: 18, flat: 18 });
+  b.ammoBox('far-side-of-the-big-gust', rise.start + 10);
   b.robot('buzzbolt', rise.topStart + 4);
   const high = meadow(b, { length: 60, humps: 3, humpWidth: 16, humpHeight: 0.6 });
   windmill(b, high.start + 4, 1.1);
@@ -137,6 +141,7 @@ function buildCloudIslands() {
   b.flag('windmill-island', mills.start + 6);
   windmill(b, mills.start + 2, 1.3);
   windmill(b, mills.start + 14, 1);
+  b.ammoBox('between-the-windmills', mills.start + 19);
   const millHill = hill(b, { height: 3, top: 14, flat: 6 });
   b.robot('stormpuff', millHill.topStart + 4);
   b.swarm(millHill.topStart + 9);
@@ -157,6 +162,7 @@ function buildCloudIslands() {
   b.swarm(ninth.start + 42, 2);
   b.robot('stormpuff', ninth.start + 48);
   b.fight('last-fence', ninth.start + 9, ninth.start + 59);
+  b.ammoBox('past-the-last-islands', ninth.start + 65);
   b.flag('beyond-the-last-fence', ninth.start + 71);
   descend(b, { drop: 2 });
   cross({ id: 'to-the-boss', width: 18, rise: 0 });

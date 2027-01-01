@@ -27,10 +27,15 @@ import { PIVOT_IN_ART } from '../../../shared/sim/turrets.ts';
 import { isSilly, type SillyId } from '../../../shared/sim/silly/index.ts';
 import { CLAW_IN_ART, ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
 import { LEG_BOXES, footTilt, STANDING_FEET, legPieces, type LegPiece, type Point } from './walkerLegs.ts';
+import { PopGunView } from './popGunView.ts';
 import { SillyGun, type Tether } from './sillyGun.ts';
+import type { GunState } from '../game/ammoWatch.ts';
 import { TEXTURE_SCALE, requireTexture, type TextureSet } from './textures.ts';
 
 const ART_TO_METRES = 1 / UNITS_PER_METRE;
+/** An empty gun: grey, with its barrel hanging this far down, radians. */
+const EMPTY_TINT = 0x8d93ab;
+const HANGING = -0.45;
 const HOVER_GLOW = 0x7df3ff;
 /** How far under a hover pad's middle its light sits: just over the ground. */
 const HOVER_GLOW_BELOW_M = 0.3;
@@ -188,8 +193,10 @@ export class VehicleView {
   /** The walking robot's leg pieces, in the order `legPieces` lists them. */
   private legs: Sprite[] = [];
 
+  private popGun: PopGunView | null = null;
+
   constructor(
-    build: Build,
+    private readonly build: Build,
     textures: TextureSet,
     private readonly calm = false,
   ) {
@@ -483,6 +490,30 @@ export class VehicleView {
       turret.rotation = -aim;
       turret.scale.y = (Math.cos(aim) < 0 ? -1 : 1) / TEXTURE_SCALE;
     });
+  }
+
+  /** An empty gun is grey and hangs its barrel. A ruined one has fallen off. Call after `aimTurrets`. */
+  showGuns(states: readonly GunState[]): void {
+    states.forEach((state, i) => {
+      const turret = this.turrets[i];
+      if (!turret) return;
+      const drawn = turret instanceof SillyGun ? turret.root : turret;
+      drawn.visible = state !== 'ruined';
+      drawn.tint = state === 'empty' ? EMPTY_TINT : 0xffffff;
+      if (state !== 'empty') return;
+      if (turret instanceof SillyGun) turret.aim(HANGING);
+      else Object.assign(turret, { rotation: -HANGING });
+    });
+  }
+
+  /** Shows the pop-gun pointing this way, or puts it away. */
+  showPopGun(aim: number | null, dt: number): void {
+    if (aim === null && !this.popGun) return;
+    if (!this.popGun) {
+      this.popGun = new PopGunView(this.build, this.calm);
+      this.body.addChild(this.popGun.root);
+    }
+    this.popGun.update(aim, dt);
   }
 
   /** The silly weapon of this kind nearest to where a shot came from, and how far off it is, metres. */

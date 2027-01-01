@@ -61,6 +61,7 @@ function buildSpookyManor() {
   b.swarm(yard.start + 39, 2);
   b.robot('stormpuff', yard.start + 44).robot('buzzbolt', yard.start + 48);
   b.fight('graveyard-fence', yard.start + 20, yard.start + 54);
+  b.ammoBox('graveyard-path', yard.start + 58.6);
   b.flag('crypt', yard.start + 64);
   // Slow boards, and a purple chest shining up through them: the one to fall for.
   const crypt = creaky({ id: 'crypt', row: ['board', 'board', 'board', 'board'], holds: 1.9, flat: 13 });
@@ -86,12 +87,14 @@ function buildSpookyManor() {
   dark.push({ from: hallStart, share: DARK.house });
   const door = meadow(b, { length: 118, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('front-door', door.start + 4);
+  b.ammoBox('below-the-graveyard-hill', door.start - 8);
   swing(door.start + 21);
   b.flag('great-hall', door.start + 36);
   b.robot('buzzbolt', door.start + 53);
   b.swarm(door.start + 57);
   b.robot('stormpuff', door.start + 62).robot('blockhead', door.start + 69);
   b.fight('hall-fence', door.start + 37, door.start + 78);
+  b.ammoBox('past-the-great-hall', door.start + 83);
   b.flag('creaky-floor', door.start + 88);
   light('candles', door.start + 9, door.start + 30, door.start + 43, door.start + 56, door.start + 70, door.start + 84, door.start + 98, door.start + 112);
   const hallFloor = creaky({ id: 'hall', row: ['board', 'board', 'board', 'board'], holds: 1.5 });
@@ -104,6 +107,7 @@ function buildSpookyManor() {
   b.swarm(stairs.topStart + 25, 2);
   b.robot('buzzbolt', stairs.topStart + 31).robot('boingo', stairs.topStart + 35).robot('buzzbolt', stairs.topStart + 39).robot('stormpuff', stairs.topStart + 43);
   b.fight('gallery-fence', stairs.topStart + 6, stairs.topStart + 50, stairs.top);
+  b.ammoBox('end-of-the-gallery', stairs.topStart + 54.5);
   b.flag('two-chandeliers', stairs.topStart + 60);
   swing(stairs.topStart + 76, 1.2);
   swing(stairs.topStart + 93, 3.9);
@@ -132,6 +136,7 @@ function buildSpookyManor() {
   b.swarm(loft.start + 25);
   b.robot('stormpuff', loft.start + 31).robot('rumbleball', loft.start + 37).robot('buzzbolt', loft.start + 40);
   b.fight('attic-fence', loft.start + 7, loft.start + 50);
+  b.ammoBox('end-of-the-attic', loft.start + 54.5);
   light('lantern', second.to + 3, loft.start + 14, loft.start + 28, loft.start + 42, loft.start + 57);
   light('candles', loft.start + 65, loft.start + 73);
   room('attic', atticStart);
@@ -153,6 +158,7 @@ function buildSpookyManor() {
   b.cacheOnLedge('wine-rack', cellar.start + 70.5);
   light('candles', cellar.start + 12, cellar.start + 26, cellar.start + 40, cellar.start + 58);
   const up = climb(b, { height: 5, top: 8, flat: 8 });
+  b.ammoBox('past-the-wine-rack', up.start + 4);
   light('candles', up.start + 6, up.topStart + 2);
   room('cellar', slideStart);
 

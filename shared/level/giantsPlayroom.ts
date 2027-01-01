@@ -46,6 +46,7 @@ function buildGiantsPlayroom() {
   b.swarm(fight1.start + 24);
   b.robot('buzzbolt', fight1.start + 30).robot('boingo', fight1.start + 34, 0.5);
   b.fight('first-fence', fight1.start + 5, fight1.start + 44);
+  b.ammoBox('past-one-book', fight1.start + 49);
 
   // ------------------------------------------------ the first marbles
   const first = floor(b, 66);
@@ -63,6 +64,7 @@ function buildGiantsPlayroom() {
   b.swarm(fight2.start + 40, 2);
   b.robot('buzzbolt', fight2.start + 42);
   b.fight('shelf-fence', fight2.start + 13, fight2.start + 51);
+  b.ammoBox('before-the-alphabet', fight2.start + 56.5);
 
   // ------------------------------------------------ the alphabet blocks, and the chest beside them
   const before = floor(b, 14);
@@ -90,6 +92,7 @@ function buildGiantsPlayroom() {
   b.swarm(plateau.start + 28);
   b.robot('buzzbolt', plateau.start + 36).robot('chatterbox', plateau.start + 44);
   b.fight('tall-fence', plateau.start + 11, plateau.start + 54, plateau.y);
+  b.ammoBox('on-the-tall-books', plateau.start + 60.5);
 
   // ------------------------------------------------ a fight with marbles rolling through it
   const fight4 = floor(b, 74);
@@ -111,6 +114,7 @@ function buildGiantsPlayroom() {
   // ------------------------------------------------ another fight
   const fight5 = floor(b, 62);
   b.flag('building-blocks', fight5.start + 14);
+  b.ammoBox('off-the-blocks', fight5.start + 9);
   b.robot('buzzbolt', fight5.start + 30).robot('rumbleball', fight5.start + 36);
   b.swarm(fight5.start + 37, 2);
   b.robot('buzzbolt', fight5.start + 40).robot('chatterbox', fight5.start + 42);
@@ -124,6 +128,7 @@ function buildGiantsPlayroom() {
   b.cacheOnLedge('toy-shelf', downhill.start + 7.1);
   const hill = books(b, { shelves: [{ length: 30, height: 3.2 }] });
   const hillTop = hill.tops[0]!;
+  b.ammoBox('top-of-the-book-hill', hillTop.start + 18);
   const hillRun = marbleRun(b, {
     id: 'hill-run', shape: 'bend', at: hillTop.start + 14, trigger: downhill.start + 6, until: hillTop.start + 14, every: 5, leftEnd: downhill.start + 10, rightEnd: hillTop.start + 20,
   });
@@ -145,6 +150,7 @@ function buildGiantsPlayroom() {
   b.robot('boingo', stairs.tops[0]!.start + 8, 0.5);
   const fight7 = floor(b, 62);
   b.flag('last-stretch', fight7.start + 12);
+  b.ammoBox('off-the-last-books', fight7.start + 4);
   b.robot('buzzbolt', fight7.start + 28).robot('blockhead', fight7.start + 34);
   b.swarm(fight7.start + 41, 2);
   b.robot('buzzbolt', fight7.start + 44);

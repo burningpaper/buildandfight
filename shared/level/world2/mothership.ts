@@ -44,6 +44,7 @@ function buildMothership() {
   b.swarm(hangar.start + 22, 2);
   b.robot('saucerer', hangar.start + 28).robot('stormpuff', hangar.start + 34).robot('rivetron', hangar.start + 41);
   b.fight('hangar-fence', hangar.start + 8, hangar.start + 54);
+  b.ammoBox('hangar-door', hangar.start + 58.5);
 
   // ------------------------------------------------ the dormitory: they sleep on the ceiling
   b.flag('dormitory', hangar.end - 3);
@@ -56,6 +57,7 @@ function buildMothership() {
   const landing = flat(28);
   b.flag('lift-shaft', landing.start + 2);
   b.cacheOnLedge('locker', landing.start + 9);
+  b.ammoBox('lift-lobby', landing.start + 16.5);
   const lift = hall({ id: 'lift', length: 90, floorPads: [10], ceilingPads: [66], shafts: [[30, 54]] });
   b.robot('buzzbolt', lift.at(60)).robot('buzzbolt', lift.at(64));
 
@@ -64,6 +66,7 @@ function buildMothership() {
   b.flag('bridge', bridge.start + 3);
   b.robot('stormpuff', bridge.topStart + 14).robot('zipbug', bridge.topStart + 18).robot('buzzbolt', bridge.topStart + 20).robot('saucerer', bridge.topStart + 25).robot('rivetron', bridge.topStart + 32);
   b.fight('bridge-fence', bridge.topStart, bridge.topStart + 42, bridge.top);
+  b.ammoBox('below-the-bridge', bridge.end - 7);
 
   // ------------------------------------------------ the crossroads: blinking pads, and a fight on both sides
   b.flag('crossroads', bridge.end - 1);
@@ -74,6 +77,7 @@ function buildMothership() {
 
   // ------------------------------------------------ the broken roof: gaps to jump, upside down
   const store = flat(26, 1);
+  b.ammoBox('past-the-crossroads', store.start + 8);
   b.flag('broken-roof', store.end - 3);
   const roof = hall({
     id: 'roof',
@@ -98,6 +102,7 @@ function buildMothership() {
   b.swarm(deck.topStart + 18, 2);
   b.robot('chatterbox', deck.topStart + 24).robot('rivetron', deck.topStart + 38).robot('saucerer', deck.topStart + 28);
   b.fight('deck-fence', deck.topStart, deck.topStart + 46, deck.top);
+  b.ammoBox('end-of-the-top-deck', deck.topStart + 61.5);
   b.cacheOnLedge('lookout-post', deck.topStart + 55);
   descend(b, { drop: 4, flat: 6 });
 
@@ -122,6 +127,7 @@ function buildMothership() {
 
   // ------------------------------------------------ Snapjaw and the gate
   const last = gateRun(b, { length: 58, flag: 'before-the-boss' });
+  b.ammoBox('past-the-fleet', last.start + 3.5);
   b.robot('snapjaw', last.start + 48.5, 0, 'snapjaw-gate');
 
   return { level: b.build(), halls: { dock, dormitory, lift, crossroads, roof, reactor } };

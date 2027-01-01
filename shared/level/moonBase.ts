@@ -66,6 +66,7 @@ function buildMoonBase() {
   b.swarm(second.start + 35);
   b.robot('buzzbolt', second.start + 43);
   b.fight('crater-fence', second.start + 6, second.start + 55);
+  b.ammoBox('past-the-first-crater', second.start + 60.5);
   const wide = dig({ width: 25, depth: 2.6 });
   b.swarm(wide.floorStart + 1);
 
@@ -79,6 +80,7 @@ function buildMoonBase() {
   b.meteor(up.start + 14).meteor(up.start + 38);
   const high = meadow(b, { length: 76, humps: 1, humpWidth: 20, humpHeight: 0.4 });
   b.flag('high-ground', high.start + 6);
+  b.ammoBox('top-of-the-long-slope', high.start - 5);
   b.robot('buzzbolt', high.start + 27).robot('boingo', high.start + 32, 0.5).robot('buzzbolt', high.start + 36).robot('saucerer', high.start + 42);
   b.fight('high-ground-fence', high.start + 7, high.start + 55);
 
@@ -94,6 +96,7 @@ function buildMoonBase() {
   b.swarm(rocketYard.start + 38);
   b.robot('rumbleball', rocketYard.start + 44).robot('saucerer', rocketYard.start + 47);
   b.fight('rocket-fence', rocketYard.start + 9, rocketYard.start + 56);
+  b.ammoBox('past-the-rocket', rocketYard.start + 61.5);
 
   // ------------------------------------------------ twin craters
   const twinOne = dig({ width: 20, depth: 1.5 });
@@ -122,6 +125,7 @@ function buildMoonBase() {
   b.cacheOnLedge('over-the-domes', hill.topStart + 15.5);
   dome(b, hill.topStart + 5, 1.2);
   dome(b, hill.topStart + 16, 0.8);
+  b.ammoBox('behind-the-domes', hill.topStart + 24);
   descend(b, { drop: 4 });
   const under = meadow(b, { length: 62, humps: 1, humpWidth: 18, humpHeight: 0.5 });
   b.flag('under-the-base', under.start + 4);
@@ -147,6 +151,7 @@ function buildMoonBase() {
   longSlope(b, { rise: 4, length: 44 });
   const ledge = meadow(b, { length: 24, humps: 0, humpWidth: 10, humpHeight: 0 });
   b.flag('last-hill', ledge.start + 5);
+  b.ammoBox('top-of-the-last-slope', ledge.start - 6);
   dig({ width: 28, depth: 6, drop: 4 });
 
   // ------------------------------------------------ the last plain
@@ -157,6 +162,7 @@ function buildMoonBase() {
   b.swarm(lastPlain.start + 38);
   b.robot('saucerer', lastPlain.start + 44);
   b.fight('last-fence', lastPlain.start + 5, lastPlain.start + 54);
+  b.ammoBox('past-the-last-plain', lastPlain.start + 59.5);
 
   for (const at of [16, 40, 68]) b.meteor(lastPlain.start + at);
 

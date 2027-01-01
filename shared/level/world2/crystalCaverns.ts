@@ -62,6 +62,7 @@ function buildCrystalCaverns() {
   b.swarm(mouth.start + 38, 2);
   b.robot('boingo', mouth.start + 45).robot('buzzbolt', mouth.start + 51);
   b.fight('mouth-fence', mouth.start + 20, mouth.start + 58);
+  b.ammoBox('mine-mouth', mouth.start + 63);
   b.flag('first-cart', mouth.start + 70);
   glow(4, 22, 44, 62, mouth.end - 5);
   const first = cart({ id: 'first', legs: [{ along: 10, up: 0, speed: 6 }, { along: 14, up: -1.5, speed: 7 }, { along: 16, up: 0, speed: CART.creep }] });
@@ -94,6 +95,7 @@ function buildCrystalCaverns() {
   b.swarm(worms.start + 23, 2);
   b.robot('buzzbolt', worms.start + 30).robot('moltworm', worms.start + 36);
   b.fight('dark-fence', steep.to + FLAG_IN + 1, worms.start + 45);
+  b.ammoBox('end-of-the-dark-cave', worms.start + 50.3);
   b.flag('slow-cart', worms.start + 56);
   glow(steep.to + 3, worms.start + 5, worms.start + 15, worms.start + 27, worms.start + 39, worms.start + 51, worms.start + 62, worms.end - 3);
   const slow = cart({
@@ -115,6 +117,7 @@ function buildCrystalCaverns() {
   b.robot('moltworm', mound.topStart + 24);
   b.fight('hill-fence', mound.topStart, mound.topStart + 41, mound.top);
   b.flag('broken-rails', ledge.start);
+  b.ammoBox('before-the-broken-rails', ledge.start + 15.3);
   b.cacheOnLedge('lamp-room', ledge.start + 8);
   glow(slow.to + 2, mound.topStart + 3, mound.topStart + 24, mound.topStart + 39, ledge.start + 12, ledge.end - 4);
   const jump = cart({
@@ -139,6 +142,7 @@ function buildCrystalCaverns() {
   const bumps = bumpy(b);
   const shore = flat(12);
   b.flag('two-carts', bumps.start + 3);
+  b.ammoBox('past-the-treasure-cave', bumps.start + 8);
   glow(jump.to + 3, treasure.start + 6, treasure.start + 20, treasure.start + 38, bumps.start + 2, bumps.end - 3, shore.end - 4);
 
   // ------------------------------------------------ two carts in the dark, and a rock to change on
@@ -161,6 +165,7 @@ function buildCrystalCaverns() {
   const up = climb(b, { height: 6, top: 84, flat: 4 });
   dark.push({ from: up.topStart, share: DARK.dim });
   b.flag('gallery', quick.to + FLAG_IN);
+  b.ammoBox('foot-of-the-gallery', quick.to + FLAG_IN + 5.5);
   b.robot('moltworm', up.topStart + 23);
   b.swarm(up.topStart + 28, 1);
   b.robot('blockhead', up.topStart + 41);
@@ -187,6 +192,7 @@ function buildCrystalCaverns() {
   b.swarm(engine.topStart + 19, 2);
   b.robot('boingo', engine.topStart + 24).robot('rumbleball', engine.topStart + 31).robot('buzzbolt', engine.topStart + 36);
   b.fight('engine-fence', engine.topStart, engine.topStart + 44, engine.top);
+  b.ammoBox('past-the-engine-room', engine.topStart + 49);
   b.flag('runaway', engine.topStart + 54);
   glow(gallery.to + 3, engine.topStart + 3, engine.topStart + 15, engine.topStart + 31, engine.topStart + 48, engine.topStart + 60, engine.topEnd - 3);
   const runaway = cart({

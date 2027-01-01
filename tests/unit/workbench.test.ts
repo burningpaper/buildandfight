@@ -1,10 +1,12 @@
 /** What the workbench, its button in the garage and the map say about weapon pieces (Stages 101 and 104). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { benchNews, benchWeapon, chestsLeftIn, newPieces, pieceCount, piecesLeft, weaponToShow } from '../../client/src/ui/workbenchView.ts';
+import { benchNews, benchWeapon, chestsLeftIn, newPieces, pagesWithNews, pieceCount, piecesLeft, weaponToShow, whereToStart } from '../../client/src/ui/workbenchView.ts';
 import { markPiecesSeen, seenPieces } from '../../client/src/ui/seenPieces.ts';
+import { RELOADS } from '../../shared/ammo.ts';
 import { LEVELS } from '../../shared/level/levels.ts';
 import { LONG_LEVELS } from '../../shared/level/registry.ts';
 import { WEAPONS, WEAPON_IDS, type PieceId } from '../../shared/pieces.ts';
+import { useAmmo } from '../../shared/rules/ammo.ts';
 import { buildWeapon, emptyCollection, type Collection } from '../../shared/rules/collection.ts';
 
 const isLong = (id: string) => LONG_LEVELS.some((level) => level.id === id);
@@ -61,6 +63,34 @@ describe('the Workbench button', () => {
   });
 });
 
+describe('ammunition on the Workbench button', () => {
+  const laser = buildWeapon(having(...WEAPONS.laser), 'laser').collection;
+  const seen = WEAPONS.laser;
+  const empty: Collection = { ...laser, ammo: { laser: { made: 1, reloads: 1, left: 0 } } };
+
+  it('says when a weapon can be reloaded, and when ammunition can be made', () => {
+    expect(benchNews({ ...empty, charges: { laser: 1 } }, seen)).toEqual({ badge: 'Reload!', label: 'Workbench. You can reload the laser cannon!' });
+    expect(benchNews({ ...laser, ammoParts: { 'laser-ammo-1': 1, 'laser-ammo-2': 1 } }, [])).toEqual({ badge: 'Ammo!', label: 'Workbench. You can make ammo for the laser cannon!' });
+    expect(benchNews({ ...laser, ammoParts: { 'laser-ammo-1': 3 } }, seen).badge).toBe('');
+    // A full weapon has no room for it.
+    expect(benchNews({ ...laser, charges: { laser: 1 } }, seen).badge).toBe('');
+  });
+
+  it('comes after a weapon to build, and the bench opens where the news is', () => {
+    const both: Collection = { ...empty, foundPieces: [...laser.foundPieces, ...WEAPONS.pie], charges: { laser: 1 } };
+    expect(benchNews(both, []).badge).toBe('Build!');
+    expect(pagesWithNews(both)).toEqual({ weapons: true, ammo: true });
+    expect(whereToStart(both, [])).toBe('weapons');
+    expect(whereToStart({ ...empty, charges: { laser: 1 } }, [])).toBe('ammo');
+    expect(whereToStart(laser, ['laser'])).toBe('weapons');
+  });
+
+  it('opens at Ammo for an empty weapon on the vehicle, whatever else there is', () => {
+    expect(whereToStart(empty, ['cannon', 'laser'])).toBe('ammo');
+    expect(whereToStart(empty, ['cannon'])).toBe('weapons');
+  });
+});
+
 describe('the map', () => {
   it('counts the purple chests still shut in every long level, and says nothing of the others', () => {
     for (const { id } of LEVELS) expect(chestsLeftIn(id, []), id).toEqual(isLong(id) ? { left: 3, all: 3 } : null);
@@ -70,7 +100,7 @@ describe('the map', () => {
 });
 
 describe('remembering which pieces were seen', () => {
-  const player = { id: 'p1' as const, startedAt: 5, foundPieces: ['laser-1'] as PieceId[] };
+  const player = { ...having('laser-1'), id: 'p1' as const, startedAt: 5 };
   beforeEach(() => {
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) });
@@ -83,6 +113,26 @@ describe('remembering which pieces were seen', () => {
     expect(seenPieces(player)).toEqual(['laser-1']);
     expect(seenPieces({ ...player, id: 'p2' })).toEqual([]);
     expect(seenPieces({ ...player, startedAt: 6 })).toEqual([]);
+  });
+
+  it('has them new again once the weapon has been ruined', () => {
+    const built = { ...player, ...buildWeapon(having(...WEAPONS.laser, 'launcher-1'), 'laser').collection };
+    markPiecesSeen(built);
+    expect(seenPieces(built)).toEqual([...WEAPONS.laser, 'launcher-1']);
+    // Fired down to nothing on its last reload, and then the first piece is found again.
+    const last = { ...built, ammo: { laser: { made: 1, reloads: RELOADS, left: 0.1 } } };
+    const { ruined, owner } = useAmmo(last, { weapon: 'laser', made: 1, reloads: RELOADS, left: 0 });
+    expect(ruined).toBe(true);
+    const again = { ...owner, foundPieces: [...owner.foundPieces, 'laser-1' as const] };
+    expect(seenPieces(again)).toEqual(['launcher-1']);
+    expect(newPieces(again.foundPieces, seenPieces(again))).toEqual(['laser-1']);
+    markPiecesSeen(again);
+    expect(seenPieces(again)).toEqual(['launcher-1', 'laser-1']);
+  });
+
+  it('still knows what was seen before weapons could be ruined', () => {
+    localStorage.setItem('bnf.seenPieces.p1', JSON.stringify({ startedAt: 5, pieces: ['laser-1'] }));
+    expect(seenPieces(player)).toEqual(['laser-1']);
   });
 
   it('does without storage, and with rubbish in it', () => {

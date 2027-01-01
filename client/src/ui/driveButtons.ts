@@ -3,13 +3,13 @@ import { countPart, isHelicopter, type Build } from '../../../shared/build.ts';
 import { isGun } from '../../../shared/parts.ts';
 import type { ActionButton } from '../input/controls.ts';
 
-/** Action buttons appear only for parts that are fitted (spec §6). */
-export function actionsFor(build: Build): ActionButton[] {
+/** Action buttons appear only for parts that are fitted (spec §6). `popGun`: with no gun of its own, it has the pop-gun to fire. */
+export function actionsFor(build: Build, popGun = false): ActionButton[] {
   const actions: ActionButton[] = [];
   const { back } = build.parts;
   if (back === 'booster' || back === 'twin') actions.push({ control: 'boost', label: 'Boost', part: back });
   // One button fires every gun; it wears the picture of the first.
-  const gun = Object.values(build.parts).find(isGun);
+  const gun = Object.values(build.parts).find(isGun) ?? (popGun ? 'cannon' : undefined);
   if (gun) actions.push({ control: 'fire', label: 'Fire', part: gun });
   if (Object.values(build.springs).some(Boolean)) actions.push({ control: 'hop', label: 'Hop', part: 'spring' });
   if (build.parts.nose === 'grab') actions.push({ control: 'grab', label: 'Grab', part: 'grab' });
