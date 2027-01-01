@@ -447,7 +447,7 @@ Status: Complete
 ## Stage 141: New ways to drive
 Goal: The physics of the twists on test tracks first: jelly, toffee, tilting decks, conveyor belts, presses, the loop, and upside-down gravity. These are the risky part.
 Success Criteria: A car, a helicopter and a walker get through each in tests, with starter parts and with monster wheels. Nobody is ever stuck. Two devices agree where everything that moves is.
-Status: In Progress (jelly, toffee, the loop and upside-down gravity done; decks come with Pirate Cove, belts and presses with Robot Factory)
+Status: Complete
 
 ## Stage 142: Sugar Rush, Spooky Manor, Lost Temple
 Goal: Three levels with backdrops, twists and prizes. Release.
@@ -456,20 +456,48 @@ Status: Complete
 
 ## Stage 143: Pirate Cove, Crystal Caverns, Robot Factory
 Goal and Success Criteria: As 142. Release.
-Status: Not Started
+Status: Complete
 
 ## Stage 144: Funfair Frenzy, Pixel Planet
 Goal and Success Criteria: As 142. Release.
-Status: Not Started
+Status: In Progress
 
 ## Stage 145: Castle Siege, The Mothership
 Goal and Success Criteria: As 142. Release.
-Status: Not Started
+Status: In Progress
 
 ## Stage 146: All together
 Goal: World 2 on the nine difficulty steps, starting at about Dino Volcano's level and climbing gently; the new prizes tried in the old levels; speed of the busiest backdrops.
 Success Criteria: The steps stay in order. No new prize lets an old level be rushed or a boss be beaten easily. All unit and browser tests pass.
 Status: Not Started
+
+---
+
+# Milestones 33 and 34: Ammunition, and weapons that wear out (DRAFT 2027-01-01, not approved; starts after World 2)
+
+Why: once every weapon is built there's nothing left to build towards, and we can't add weapons for ever.
+
+The family's rules:
+1. Purple chests hold weapon pieces while there's still a weapon to build.
+2. Blue ammo caches in every level hold ammunition parts. Two parts make one charge.
+3. Every weapon's ammunition runs out, and it can't be used again until it's reloaded.
+4. A weapon remembers what it has left when it's taken off.
+5. One charge lasts about half a level.
+6. Players only find ammunition for weapons they've built.
+7. With every weapon built, purple chests hold ammunition too.
+8. Every 5 reloads a weapon gets more damaged. After 25 it breaks: it's unbuilt, and its pieces have to be found again.
+
+Suggested, to be agreed:
+- The cannon never runs out and never breaks. With every weapon aboard empty, a small pop-gun comes up that never runs out, as a fence only opens when its robots are beaten.
+- Two parts click together as soon as both are found, and the charge is carried along. A Reload button shows when a weapon is empty.
+- About six blue caches a level, leaning to the weapons aboard. That's three charges, where two weapons fired all the way use about four, so changing weapons pays.
+- Two of the same weapon share one tank, and empty it twice as fast.
+- Damage shows (scratches, dents, smoke) and makes a weapon a little weaker each step. It only breaks back in the garage, never in a fight, with a warning on its last few charges.
+- In boss arenas a blue cache is dropped in now and then.
+- With no weapon built yet, a blue cache mends the vehicle.
+- Weapons the players have now start full and undamaged.
+
+Stages, in outline: 147 ammunition in the rules and the saves · 148 blue caches in every level and arena · 149 finding, clicking together and reloading · 150 balance, and release · 151 wear, breaking and rebuilding · 152 balance over many levels, and release.
 
 ---
 

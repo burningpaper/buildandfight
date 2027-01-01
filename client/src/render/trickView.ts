@@ -20,6 +20,7 @@ import { SpritePool } from './spritePool.ts';
 import type { TextureSet } from './textures.ts';
 
 const GOO = { dark: 0x4fae1f, light: 0x8fe34a } as const;
+const DAZZLE = { lid: 0x243a6e, light: 0xd9fbff, spark: 0x7df3ff } as const;
 const SLUSH = 0xd8ecfb;
 /** A snowman begins to shake and drip this long before it melts, seconds. */
 const MELT_SECONDS = 0.9;
@@ -42,6 +43,11 @@ export function tumble(trickTime: number, calm: boolean): number {
   const gone = Math.max(0, TRICK_SECONDS.flung - trickTime);
   if (gone >= TRICKS.flingSeconds) return 0.3;
   return calm ? 0.5 : (gone / TRICKS.flingSeconds) * Math.PI * 4;
+}
+
+/** A spark with four points. */
+function star(g: Graphics, x: number, y: number, r: number, alpha: number): void {
+  g.star(x, y, 4, r, r * 0.35).fill({ color: DAZZLE.spark, alpha });
 }
 
 /** A robot being drawn, and what a trick needs to know of it. */
@@ -73,6 +79,7 @@ export class TrickView {
     flung: (it) => this.flung(it),
     slimed: (it) => this.slimed(it),
     dancing: (it) => this.dancing(it),
+    dazzled: (it) => this.dazzled(it),
   };
 
   constructor(textures: TextureSet) {
@@ -212,6 +219,22 @@ export class TrickView {
   private drip(x: number, from: number, ground: number, size: number, t: number, alpha: number): void {
     const y = from + (ground - from) * Math.max(0, (t - 0.4) / 0.6) ** 2;
     circle(this.over, x, y, size * Math.min(1, t / 0.4)).fill({ color: GOO.dark, alpha });
+  }
+
+  /** Its eyes are screwed up, with sparks of the lamp's light going round them. */
+  private dazzled({ robot, rig, frame, radius, fade }: Subject): void {
+    for (const eye of rig.eyesOf(robot)) {
+      circle(this.over, eye.x, eye.y, eye.r * 1.3).fill({ color: DAZZLE.lid, alpha: fade });
+      const [w, h] = [eye.r * 0.8, eye.r * 0.5];
+      // > for one facing right, < for one facing left.
+      this.over.moveTo(eye.x - w * robot.facing, eye.y - h).lineTo(eye.x + w * robot.facing * 0.6, eye.y).lineTo(eye.x - w * robot.facing, eye.y + h)
+        .stroke({ color: DAZZLE.light, width: Math.max(0.05, eye.r * 0.3), alpha: fade, cap: 'round', join: 'round' });
+    }
+    const top = -(robot.y + robot.lift + rig.height) - 0.25;
+    for (let i = 0; i < 3; i++) {
+      const turn = (frame.calm ? 0 : frame.clock * 4) + (i * Math.PI * 2) / 3;
+      star(this.over, robot.x + Math.cos(turn) * radius, top + Math.sin(turn) * radius * 0.25, 0.2, fade);
+    }
   }
 
   /** From side to side, with a hop on every beat. */

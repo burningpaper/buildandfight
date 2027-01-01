@@ -1,6 +1,6 @@
 /**
  * Things you ride: train wagons, lifts, crane platforms and swinging girders
- * (Train Yard and Skyscraper Site).
+ * (Train Yard and Skyscraper Site), and mine carts (Crystal Caverns).
  *
  * Three rules keep them kind:
  *
@@ -12,12 +12,13 @@
  *   down on top of you, it passes through. So nobody can be squashed, pushed
  *   through the floor or wedged against a wall, however a level is laid out.
  * - Robots don't see them. They stay on solid ground, where their fight is.
+ *   Only a Boingo will jump on a mine cart (robots/stowaways.ts).
  *
  * Metres, x right, y up. Seconds.
  */
 import { Polygon, Vec2, type Body, type Contact, type Fixture, type World } from 'planck';
 import type { GroundPoint } from '../level/features.ts';
-import type { LevelMotion, LevelMover } from '../level/types.ts';
+import type { LevelMotion, LevelMover, LevelRailMark } from '../level/types.ts';
 import { CATEGORY, GROUND_FRICTION, type FixtureTag } from './physicsWorld.ts';
 import { topAt } from './pillars.ts';
 
@@ -72,7 +73,22 @@ export function motionAt(motion: LevelMotion, time: number): { x: number; y: num
       const angle = ((degrees * Math.PI) / 180) * Math.sin((2 * Math.PI * ((motion.start ?? 0) + time)) / period);
       return { x: pivot[0] + Math.sin(angle) * length, y: pivot[1] - Math.cos(angle) * length };
     }
+    case 'rails':
+      return alongRails(motion.marks, wrap((motion.start ?? 0) + time, motion.marks.at(-1)!.t));
   }
+}
+
+/** A smooth curve through both marks that leaves one, and comes to the other, just as fast as they say: no jolt for whoever is riding. */
+function alongRails(marks: readonly LevelRailMark[], t: number): { x: number; y: number } {
+  const next = Math.max(1, marks.findIndex((mark) => mark.t >= t));
+  const [a, b] = [marks[next - 1]!, marks[next]!];
+  const long = b.t - a.t;
+  const u = (t - a.t) / long;
+  const [fromB, leaving, coming] = [u * u * (3 - 2 * u), u * (1 - u) * (1 - u) * long, u * u * (u - 1) * long];
+  return {
+    x: a.x + (b.x - a.x) * fromB + a.vx * leaving + b.vx * coming,
+    y: a.y + (b.y - a.y) * fromB + a.vy * leaving + b.vy * coming,
+  };
 }
 
 const wrap = (value: number, length: number): number => ((value % length) + length) % length;
@@ -169,7 +185,7 @@ function addMover(world: World, { def, x, y }: Mover): Body {
       friction: GROUND_FRICTION,
       filterCategoryBits: CATEGORY.mover,
       filterMaskBits: CATEGORY.car,
-      userData: { kind: 'ground', id: def.id, deck: def.top, train: def.motion.kind === 'loop', ...(def.storey ? { storey: true } : {}) } satisfies FixtureTag,
+      userData: { kind: 'ground', id: def.id, deck: def.top, train: def.motion.kind === 'loop' || def.motion.kind === 'rails', ...(def.look === 'mineCart' ? { cart: true } : {}), ...(def.storey ? { storey: true } : {}) } satisfies FixtureTag,
     });
   }
   return body;

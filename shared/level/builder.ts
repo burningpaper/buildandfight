@@ -26,6 +26,8 @@ import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
 import { ledgeAt } from './sections/ledges.ts';
 import type { LevelBridge, LevelCache, LevelChain, LevelChest, LevelData, LevelDrop, LevelFight, LevelGust, LevelIcicle, LevelLava, LevelLedge, LevelLog, LevelLoop, LevelMarbleRun, LevelMarker, LevelMeteor, LevelMover, LevelPillar, LevelRailway, LevelRock, LevelSignal, LevelSnowball, LevelStroke, LevelToy, LevelTunnel, LevelUpsideDown, LevelWater } from './types.ts';
+import type { LevelFactory } from './sections/factory.ts';
+import type { LevelPirates } from './sections/ships.ts';
 
 type StrokeStyle = LevelStroke['style'];
 type SceneryKind = NonNullable<LevelData['scenery']>[number]['kind'];
@@ -57,6 +59,10 @@ export class LevelBuilder {
   private readonly gustList: LevelGust[] = [];
   private readonly loopList: LevelLoop[] = [];
   private readonly upsideDownList: LevelUpsideDown[] = [];
+  /** Ships and what's on them: sections/ships.ts fills it in. */
+  pirates: LevelPirates | null = null;
+  /** Belts and presses: sections/factory.ts fills it in. */
+  factory: LevelFactory | null = null;
   private readonly strokeList: LevelStroke[] = [];
   private readonly caveList: GroundPoint[][] = [];
   private readonly rockList: LevelRock[] = [];
@@ -221,7 +227,7 @@ export class LevelBuilder {
   }
 
   /** `<kind>-<n>` with the first n nobody has taken, a hand-picked id included. */
-  private freeName(kind: RobotPlacement['kind']): string {
+  freeName(kind: RobotPlacement['kind']): string {
     const taken = new Set(this.robotList.map((r) => r.id));
     let n = this.robotList.filter((r) => r.kind === kind).length + 1;
     while (taken.has(`${kind}-${n}`)) n++;
@@ -480,6 +486,8 @@ export class LevelBuilder {
       ...(this.gustList.length ? { gusts: this.gustList } : {}),
       ...(this.loopList.length ? { loops: this.loopList } : {}),
       ...(this.upsideDownList.length ? { upsideDowns: this.upsideDownList } : {}),
+      ...(this.pirates ? { pirates: this.pirates } : {}),
+      ...(this.factory ? { factory: this.factory } : {}),
       ...(islands.length ? { cloudSeaY: lowestTop - CLOUDS_BELOW } : {}),
       walls: [...this.wallsOf(chains), ...undersides.flatMap(segmentsOf)],
       bounds: { left: this.startX, right, bottom },

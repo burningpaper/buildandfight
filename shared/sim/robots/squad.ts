@@ -43,6 +43,7 @@ import { Hiding } from './hiding.ts';
 import { Magnets } from './magnet.ts';
 import { blockhead, boingo, boingoRecovers, rumbleball, shieldStops } from './medium.ts';
 import { Packs, isLiving } from './packs.ts';
+import { hasFallen, rideCart, type Chasm } from './stowaways.ts';
 import { buzzbolt, zipbug } from './small.ts';
 import { chatterbox } from './chatterbox.ts';
 import { isUnderground, moltworm } from './moltworm.ts';
@@ -50,7 +51,7 @@ import { rivetron } from './rivetron.ts';
 import { dropCar, liftCar, saucerer } from './saucerer.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
 import { STORMPUFF, stormpuff } from './stormpuff.ts';
-import { TRICKS, blinded, endTrick, isHelpless, playTrick, stepTrick } from './tricks.ts';
+import { TRICKS, blinded, canDazzle, dazzled, endTrick, isHelpless, playTrick, stepTrick } from './tricks.ts';
 import { chooseTarget, lost, midAttack, notices } from './targeting.ts';
 import {
   type Claim,
@@ -153,6 +154,8 @@ export class RobotSquad {
     /** No robot chases anybody through this. */
     lava?: readonly LevelLava[],
     private readonly difficulty: Difficulty = 'hard',
+    /** Where mine carts go over: a robot that leapt at one and missed climbs home. */
+    private readonly chasms: readonly Chasm[] = [],
   ) {
     this.robots = placements.map((p) => this.place(p));
     this.packs = new Packs(fights, this.robots, world, tower, lava);
@@ -214,6 +217,19 @@ export class RobotSquad {
     return this.events;
   }
 
+  /** The Crystal lamp's flash: for a moment this robot can't aim. Null if it does nothing to it. */
+  dazzle(id: string): RobotEvent[] | null {
+    const robot = this.living().find((r) => r.id === id);
+    // Snapjaw only blinks: there's no getting past the gate on a flash.
+    if (!robot || robot.state === 'asleep' || ROBOTS[robot.kind].blocks || !canDazzle(robot)) return null;
+    if (!this.leading) {
+      this.claims.push({ id, damage: 0, shell: null, flash: true });
+      return [];
+    }
+    playTrick(robot, 'lamp', 0);
+    return [{ type: 'robotTricked', id, trick: 'dazzled' }];
+  }
+
   private trick(robot: Robot, { weapon }: HitBy, vx: number): void {
     if (!playTrick(robot, weapon, vx)) return;
     if (robot.holding && isHelpless(robot)) this.loosen(robot, { ...NOBODY, id: robot.target ?? '' });
@@ -242,6 +258,11 @@ export class RobotSquad {
   private shootDown(index: number): RobotEvent[] {
     const [rocket] = this.rockets.splice(index, 1);
     return [{ type: 'rocketExploded', id: rocket!.id, x: rocket!.x, y: rocket!.y, shotDown: true }];
+  }
+
+  /** This device runs the robots: what it does to them counts for everybody. */
+  get leads(): boolean {
+    return this.leading;
   }
 
   /** Robots here hunt: they never give up, and hit harder. */
@@ -276,6 +297,8 @@ export class RobotSquad {
       if (!isHelpless(robot) && !this.magnets.hold(robot, preys, context)) this.think(robot, tricked(robot, context));
       stayBetween(robot, context.fences);
       boingoRecovers(robot);
+      rideCart(robot, this.world, dt);
+      if (hasFallen(robot, this.chasms)) Object.assign(robot, atHome(robot));
     }
     for (const prey of preys) this.drill(dt, prey);
     this.rams(dt, preys);
@@ -694,6 +717,7 @@ const NOBODY: Prey = { id: '', x: 0, y: 0, vx: 0, steer: 0, alive: () => false, 
 /** What the step looks like to a robot with something the matter with it. */
 function tricked(robot: Robot, context: BrainContext): BrainContext {
   if (robot.trick === 'creamed') return { ...context, prey: blinded(robot, context.prey) };
+  if (robot.trick === 'dazzled') return { ...context, prey: dazzled(robot, context.prey) };
   if (robot.trick === 'slimed' || robot.trick === 'bubbly') return { ...context, dt: context.dt * TRICKS.slowTimes };
   return context;
 }

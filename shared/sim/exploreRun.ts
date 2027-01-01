@@ -240,7 +240,7 @@ export class ExploreRun {
     build: Build,
     level: LevelData,
     usual: Tuning,
-    private readonly owner: string,
+    readonly owner: string,
     startCheckpoint = 0,
     openedChests: readonly string[] = [],
     openedCaches: readonly string[] = [],
@@ -269,7 +269,9 @@ export class ExploreRun {
     this.sea = new Sea(data.sea);
     this.wreckingBalls = new WreckingBalls(data.wreckingBalls);
     this.checkpointIndex = clampIndex(data, startCheckpoint);
-    this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower, data.lava, difficulty);
+    // Before the robots: some of them stand on what it makes.
+    this.twist = twistOf(data.id)?.(this.world, data, tuning) ?? null;
+    this.robots = new RobotSquad(this.world, data.robots, gravityShare, data.fights, data.tower, data.lava, difficulty, data.mine ? data.drops : []);
     this.fences = new Fences(this.world, this.robots.robots, data.fights, data.tower);
     this.boss = data.boss ? new Boss(this.world, data.boss, () => this.robots.callIn(), bossLeft, difficulty) : null;
     this.hazards = new Hazards(this.world, data.hazards);
@@ -281,7 +283,6 @@ export class ExploreRun {
     this.guns = new Guns(build, this.car.rotor !== null, this.shellGravity, gravityShare);
     this.grabber = this.car.clawAt() ? new Grabber() : null;
     this.ledges = new Ledges(this.world, data.ledges);
-    this.twist = twistOf(data.id)?.(this.world, data, tuning) ?? null;
     this.gadgets = gadgetsOn(build);
     this.resetStuck();
   }
@@ -428,8 +429,10 @@ export class ExploreRun {
 
   private twistContext(dt: number, events: ExploreEvent[], putBack: { wanted: boolean }): TwistContext {
     return {
-      world: this.world, level: this.data, tuning: this.tuning, car: this.car, dt, time: this.movers.time, controls: this.controls,
-      me: this.prey(events), others: this.partners,
+      world: this.world, level: this.data, tuning: this.tuning, car: this.car, dt, time: this.movers.time, movers: this.movers.movers, controls: this.controls,
+      me: this.prey(events), others: this.partners, robots: this.robots.robots,
+      leads: this.robots.leads,
+      crush: (id, damage, x, y) => events.push(...this.robots.hit(id, damage, { vx: 0, vy: -1, x, y })),
       tell: (what, x, y, id) => events.push({ type: 'twist', what, x, y, ...(id === undefined ? {} : { id }) }),
       putBack: () => { putBack.wanted = true; },
     };
@@ -442,6 +445,11 @@ export class ExploreRun {
       strike: (id, damage, from) => {
         events.push({ type: 'shellHit', targetId: id, damage, x: from.x, y: from.y });
         events.push(...this.takeHit(id, damage, from));
+      },
+      dazzle: (id) => {
+        const dazzled = this.robots.dazzle(id);
+        events.push(...(dazzled ?? []));
+        return dazzled !== null;
       },
       tell: (what, x, y) => events.push({ type: 'gadget', gadget: gadget.id, what, x, y }),
     };
@@ -949,9 +957,10 @@ export class ExploreRun {
   /**
    * A wheel hanging off the back of a train for a second is a fall too.
    * Lying on its belly a car can't drive, and it would jam at the next station.
+   * The same between the Robot Factory's belts.
    */
   private hangOffATrain(dt: number, events: ExploreEvent[]): void {
-    if (!this.data.railways) return;
+    if (!this.data.railways && !this.data.factory) return;
     const { x, y, wheels } = this.car.pose();
     const hanging = wheels.some((wheel) => this.data.drops?.some((d) => wheel.x > d.from && wheel.x < d.to + HANG_PAST_M && wheel.y < d.y + HANG_ABOVE_M));
     this.hangingTime = hanging ? this.hangingTime + dt : 0;

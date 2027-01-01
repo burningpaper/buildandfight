@@ -4,6 +4,22 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2027-01-01 — Stage 143: Tipping decks, runaway carts and a robot factory
+
+Three levels where the ground won't keep still. They were built at the same time, each in a folder of its own, and each found something the others needed.
+
+**Pirate Cove.** The ships' decks tip with the waves, and everything loose rolls downhill, you included. A deck that turns moves fast at its ends and hardly at all in its middle, so what's under a wheel now gives its speed *just there*. The cannons glow first, and a red cross marks where the ball will land. The prize is a boat hull, which floats.
+
+**Crystal Caverns.** Eight mine carts over chasms, all on the shared clock, so three iPads see the same cart in the same place. A lamp goes green when one is in. The robots worked out how to jump aboard. Helicopters keep their height over a chasm, or they'd have dropped out of sight and flown under every fight. The prize is a lamp, and its flash dazzles whoever is in front.
+
+**Robot Factory.** Belts carry you on, or back, and some change their minds; lamps blink first. Presses come down on a steady beat with 1.3 seconds of red lights and a growing shadow. Being squashed costs some health and makes you flat as a pancake for a moment. Presses squash robots too, and leading one under is the best trick in the level.
+
+**A prize has to feel like one.** The Helper bot first did so little that swapping a gun for it nearly doubled your wrecks. Its zaps went from 5 to 7. At 9 it beat a real cannon, and a test said so.
+
+On Hard, for three, two and one players: Pirate Cove 7.4, 4.4, 8.0 wrecks; Crystal Caverns 7.6, 4.8, 4.1; Robot Factory 8.0, 5.0, 7.1. Playing alone is the uneven one. It gets its own look when all of World 2 is balanced together.
+
+---
+
 ## 2027-01-01 — Stages 140 to 142: World 2 opens
 
 Ten new levels arrived from the design studio at once. Built one after another they'd have taken days, so most of this story is about building them side by side.

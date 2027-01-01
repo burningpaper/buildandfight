@@ -8,7 +8,8 @@
  */
 import type { World } from 'planck';
 import type { LevelData } from '../../level/types.ts';
-import type { Prey } from '../robots/index.ts';
+import type { Mover } from '../movers.ts';
+import type { Prey, Robot } from '../robots/index.ts';
 import type { RunControls } from '../exploreRun.ts';
 import type { Target } from '../turrets.ts';
 import type { Tuning } from '../../tuning.ts';
@@ -32,11 +33,19 @@ export interface TwistContext {
   dt: number;
   /** The shared clock, seconds. */
   time: number;
+  /** The level's moving platforms, where they are this step. */
+  movers: readonly Mover[];
   controls: RunControls;
   /** My car as the robots see it. Hurting it here is heard and seen as usual. */
   me: Prey;
   /** Every other player in the level that this device knows about. */
   others: readonly Prey[];
+  /** The level's robots, for what moves under them. */
+  robots: readonly Robot[];
+  /** This device runs the robots. Only then may a twist push them along or hurt them: every device has the same press, and one of them is enough. */
+  leads: boolean;
+  /** Hurts a robot from straight above, where no shield covers it. Only if this device `leads`. */
+  crush(robotId: string, damage: number, x: number, y: number): void;
   tell(what: string, x: number, y: number, id?: string): void;
   /** Straight back to the last flag, unharmed. */
   putBack(): void;
@@ -51,6 +60,8 @@ export interface Twist {
   targets?(): Target[];
   /** One of them was hit. Null if `id` isn't one of them. */
   hit?(id: string, damage: number): TwistEvent[] | null;
+  /** How flat this player's vehicle is squashed, for drawing: 0 not at all, 1 as flat as it gets. */
+  flatness?(player: string): number;
   /** My car is back at a flag. */
   reset?(): void;
   /** A few numbers for the other players' devices, which find them in `others` (Prey.twist). For what a player sets off, not the clock. */

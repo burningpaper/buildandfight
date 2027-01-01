@@ -5,7 +5,10 @@ import type { Surface } from '../sim/physicsWorld.ts';
 import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
+import type { LevelPirates } from './sections/ships.ts';
+import type { LevelFactory } from './sections/factory.ts';
 import type { LevelManor } from './sections/manor.ts';
+import type { LevelMine } from './sections/mine.ts';
 import type { LevelTower } from './tower.ts';
 
 export interface LevelChain {
@@ -219,7 +222,18 @@ export type LevelMotion =
   /** From stop to stop and back again, waiting `wait` seconds at each and taking `travel` seconds between them: a lift, a crane. */
   | { kind: 'shuttle'; stops: readonly GroundPoint[]; travel: number; wait: number; start?: number }
   /** Hanging from `pivot`, swinging this far to either side. `period` is there and back again, seconds. */
-  | { kind: 'swing'; pivot: GroundPoint; length: number; degrees: number; period: number; start?: number };
+  | { kind: 'swing'; pivot: GroundPoint; length: number; degrees: number; period: number; start?: number }
+  /** Along rails that dip and climb, from the first mark to the last, and round to the start again: a mine cart. `start` is how long ago it set off at the beginning, seconds. */
+  | { kind: 'rails'; marks: readonly LevelRailMark[]; start?: number };
+
+/** Where a mine cart is `t` seconds after setting off, and how fast it's going there. Between two marks it goes smoothly from one to the other. */
+export interface LevelRailMark {
+  t: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
 
 /** A platform that moves, and carries whatever stands on it. */
 export interface LevelMover {
@@ -229,7 +243,7 @@ export interface LevelMover {
    * drive along the top of, the ramp wagons up to and down from those, and the
    * high bridge, which stays where it is but lets anyone under it pass.
    */
-  look: 'engine' | 'greenEngine' | 'wagon' | 'goodsWagon' | 'rampUp' | 'rampDown' | 'steelBridge' | 'steelRamp' | 'goodsLift' | 'lift' | 'crane' | 'girder';
+  look: 'engine' | 'greenEngine' | 'wagon' | 'goodsWagon' | 'rampUp' | 'rampDown' | 'steelBridge' | 'steelRamp' | 'goodsLift' | 'lift' | 'crane' | 'girder' | 'mineCart';
   /** Its top, left to right, measured from the point that moves. */
   top: GroundPoint[];
   motion: LevelMotion;
@@ -470,6 +484,10 @@ export interface LevelData {
   gusts?: LevelGust[];
   loops?: LevelLoop[];
   upsideDowns?: LevelUpsideDown[];
+  /** Ships, what rolls about on them, and the cannons that fire at you (Pirate Cove). */
+  pirates?: LevelPirates;
+  /** Conveyor belts and presses (Robot Factory). */
+  factory?: LevelFactory;
   /** The top of the sea of cloud. Fall this low and you're back at the last flag. */
   cloudSeaY?: number;
   /** Platforms that move, and the drops beside them (Train Yard, Skyscraper Site). */
@@ -485,6 +503,8 @@ export interface LevelData {
   wreckingBalls?: LevelWreckingBall[];
   /** Creaky floors, lamps, and how dark it is (Spooky Manor). */
   manor?: LevelManor;
+  /** Mine carts' rails, falling crystals, glowing ones, and how dark it is (Crystal Caverns). */
+  mine?: LevelMine;
   /** Jelly, toffee and doughnuts (Sugar Rush). */
   sweets?: LevelSweets;
   /** Floors one above another, instead of one road (Skyscraper Site). */

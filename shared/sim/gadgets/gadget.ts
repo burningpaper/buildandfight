@@ -33,6 +33,8 @@ export interface GadgetContext {
   targets(): Target[];
   /** Does damage to a target, as a gun would. What it does is told whoever runs the robots. */
   strike(id: string, damage: number, from: { x: number; y: number; vx: number; vy: number }): void;
+  /** Dazzles a robot, so it can't aim for a moment; whoever runs the robots is told. False if it does nothing to this target. */
+  dazzle(id: string): boolean;
   tell(what: string, x: number, y: number): void;
 }
 

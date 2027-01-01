@@ -72,6 +72,11 @@ export class PartnerCar {
     return state;
   }
 
+  /** Draws it this flat, 0 to 1: something heavy came down on it. */
+  squash(flatness: number): void {
+    if (this.drawn) this.view?.squash(flatness, this.drawn.pose);
+  }
+
   /** Where it was last drawn, and what it is; null if it isn't there. */
   seen(): SeenVehicle | null {
     return this.drawn;
@@ -110,6 +115,7 @@ export class PartnerCar {
       if (this.destroyed || look !== this.drawnLook) return;
       this.view?.destroy();
       this.view = new VehicleView(build, textures, prefersReducedMotion());
+      this.view.sendHelpersOut();
       this.build = build;
       this.gadgets?.destroy();
       this.gadgets = new GadgetViews(build, textures, prefersReducedMotion());

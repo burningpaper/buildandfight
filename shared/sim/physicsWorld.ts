@@ -48,6 +48,8 @@ export interface FixtureTag {
   storey?: boolean;
   /** That platform is a wagon: it goes along and round, not up and down. */
   train?: boolean;
+  /** It's a mine cart, which a Boingo may jump on to. */
+  cart?: boolean;
 }
 
 export function createPhysicsWorld(tuning: Tuning): World {
@@ -138,9 +140,9 @@ export interface Footing {
 export function footingBelow(world: World, x: number, fromY: number, depth: number, down: 1 | -1 = 1): Footing | null {
   let found: Footing | null = null;
   world.rayCast(new Vec2(x, fromY), new Vec2(x, fromY - depth * down), (fixture, point, _normal, fraction) => {
-    const category = fixture.getFilterCategoryBits();
-    if ((category & (CATEGORY.ground | CATEGORY.prop | CATEGORY.mover)) === 0) return -1;
-    const { x: vx, y: vy } = category & CATEGORY.mover ? fixture.getBody().getLinearVelocity() : { x: 0, y: 0 };
+    if ((fixture.getFilterCategoryBits() & (CATEGORY.ground | CATEGORY.prop | CATEGORY.mover)) === 0) return -1;
+    // Just there: the end of a tilting deck moves, though its middle doesn't.
+    const { x: vx, y: vy } = fixture.getBody().getLinearVelocityFromWorldPoint(point);
     found = { y: point.y, vx, vy, surface: tagOf(fixture)?.surface ?? null };
     return fraction;
   });

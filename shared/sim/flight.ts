@@ -105,6 +105,8 @@ const CEILING_EASE_M = 1.5;
 export class Rotor {
   /** How high above the ground the level lets helicopters fly, metres. */
   ceilingM = DEFAULT_FLIGHT_CEILING_M;
+  /** Over a chasm with something running across it (a mine cart's rails), how high that is at x: heights are measured from there, not from the bottom. */
+  overChasm: (x: number) => number | null = () => null;
   private lifting = false;
   /** The height the skids were left at, and how far off the ground that was. Null while a button moves it, or landed. */
   private left: { y: number; clearance: number } | null = null;
@@ -190,7 +192,9 @@ export class Rotor {
     this.carriedAt = landed ? { vx: footing.vx, vy: footing.vy } : { vx: 0, vy: 0 };
     this.groundUnderY = ground;
     const previous = this.ceilingGroundY;
-    if (previous === null) this.ceilingGroundY = ground;
+    const across = this.overChasm(x);
+    if (across !== null) this.ceilingGroundY = Math.max(across, ground ?? across);
+    else if (previous === null) this.ceilingGroundY = ground;
     else if (ground === null) return;
     else if (ground >= previous - FLIGHT.suddenDropM * Math.max(1, dt * 60)) this.ceilingGroundY = ground;
     else this.ceilingGroundY = Math.max(ground, previous - FLIGHT.dropEase * dt);

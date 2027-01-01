@@ -13,17 +13,19 @@ import { rollAlong } from './ground.ts';
 import { FLYING_KINDS, ROBOTS, timerOnWaking } from './kinds.ts';
 import type { Prey, Robot } from './types.ts';
 
-export const TRICK_IDS = ['creamed', 'frozen', 'dragged', 'bubbled', 'bubbly', 'flung', 'slimed', 'dancing'] as const;
+export const TRICK_IDS = ['creamed', 'frozen', 'dragged', 'bubbled', 'bubbly', 'flung', 'slimed', 'dancing', 'dazzled'] as const;
 export type TrickId = (typeof TRICK_IDS)[number];
 
 /** How long each lasts, seconds. */
 export const TRICK_SECONDS: Record<TrickId, number> = {
-  creamed: 4, frozen: 3, dragged: 1.2, bubbled: 2.6, bubbly: 3, flung: 1.6, slimed: 4, dancing: 1.8,
+  creamed: 4, frozen: 3, dragged: 1.2, bubbled: 2.6, bubbly: 3, flung: 1.6, slimed: 4, dancing: 1.8, dazzled: 2.5,
 };
 
 export const TRICKS = {
   /** After a trick, none works on it for this long, seconds. */
   rest: 4,
+  /** After a dazzle, which is a small thing, only this long. */
+  dazzleRest: 2,
   /** A quick shot needs at least this much of a full one's strength to play one. */
   leastPower: 0.5,
   /** Snapjaw is too big for most of this: tricks last this share of the time on it. */
@@ -55,8 +57,11 @@ const HELPLESS: ReadonlySet<TrickId> = new Set(['frozen', 'dragged', 'bubbled', 
 /** These move it about, so nothing can be left half done. */
 const MOVING: ReadonlySet<TrickId> = new Set(['dragged', 'bubbled', 'flung']);
 
-const TRICK_OF: Partial<Record<GunId, TrickId>> = {
-  pie: 'creamed', snowman: 'frozen', plunger: 'dragged', bubble: 'bubbled', punch: 'flung', slime: 'slimed', boombox: 'dancing',
+/** The Crystal lamp plays one too, though it's no gun. */
+export type TrickMaker = GunId | 'lamp';
+
+const TRICK_OF: Partial<Record<TrickMaker, TrickId>> = {
+  pie: 'creamed', snowman: 'frozen', plunger: 'dragged', bubble: 'bubbled', punch: 'flung', slime: 'slimed', boombox: 'dancing', lamp: 'dazzled',
 };
 
 /** It can't do anything: no moving, no attacking, no holding up a shield. */
@@ -65,9 +70,11 @@ export const isHelpless = (robot: Robot): boolean => robot.trick !== null && HEL
 const flies = (robot: Robot) => FLYING_KINDS.includes(robot.kind);
 
 /** What this weapon would do to this robot now, or null if it shrugs it off. */
-function trickFor(robot: Robot, weapon: GunId): TrickId | null {
+function trickFor(robot: Robot, weapon: TrickMaker): TrickId | null {
   const trick = TRICK_OF[weapon];
-  if (!trick || robot.trick !== null || robot.trickRest > 0 || robot.gripped > 0) return null;
+  // A dazzled robot can still be frozen, dragged or danced: the lamp never gets in a weapon's way.
+  const busy = robot.trick !== null && (robot.trick !== 'dazzled' || trick === 'dazzled');
+  if (!trick || busy || robot.trickRest > 0 || robot.gripped > 0) return null;
   // Halfway through a leap there's no stopping it. A worm has to be lying there.
   if (!flies(robot) && robot.lift > 0.05) return null;
   if (robot.kind === 'moltworm' && robot.state !== 'stunned') return null;
@@ -75,8 +82,11 @@ function trickFor(robot: Robot, weapon: GunId): TrickId | null {
   return MOVING.has(trick) && ROBOTS[robot.kind].blocks ? null : trick;
 }
 
+/** Whether a flash would do anything to it now. */
+export const canDazzle = (robot: Robot): boolean => trickFor(robot, 'lamp') !== null;
+
 /** Plays a weapon's trick on a robot it has just hit. `vx`: which way the hit was going. True if it took. */
-export function playTrick(robot: Robot, weapon: GunId, vx: number): boolean {
+export function playTrick(robot: Robot, weapon: TrickMaker, vx: number): boolean {
   const trick = trickFor(robot, weapon);
   if (!trick) return false;
   if (HELPLESS.has(trick)) interrupt(robot);
@@ -117,8 +127,8 @@ export function stepTrick(robot: Robot, ctx: TrickContext): void {
   }
   if (robot.trickTime > 0) return;
   if (!flies(robot)) robot.lift = 0;
+  robot.trickRest = robot.trick === 'dazzled' ? TRICKS.dazzleRest : TRICKS.rest;
   endTrick(robot);
-  robot.trickRest = TRICKS.rest;
 }
 
 function move(robot: Robot, ctx: TrickContext): void {
@@ -185,3 +195,6 @@ export function blinded(robot: Robot, prey: Prey): Prey {
   const nothing = () => {};
   return { ...prey, x: prey.x + beyond * TRICKS.creamOffX, y: prey.y + TRICKS.creamOffY, hurt: nothing, shove: nothing, hold: nothing };
 }
+
+/** Dazzled, it finishes what it had begun just as badly, and begins nothing new: as far as it can tell there's nobody there. */
+export const dazzled = (robot: Robot, prey: Prey): Prey => ({ ...blinded(robot, prey), alive: () => false });

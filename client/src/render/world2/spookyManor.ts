@@ -21,7 +21,6 @@ import { WAY_OUT_DEGREES, type LevelBoard, type LevelCreakyFloor, type LevelLamp
 import type { LevelData, LevelWreckingBall } from '../../../../shared/level/types.ts';
 import type { ExploreEvent, ExploreRun } from '../../../../shared/sim/exploreRun.ts';
 import { motionAt } from '../../../../shared/sim/movers.ts';
-import { ROBOTS, type Robot } from '../../../../shared/sim/robots/index.ts';
 import { lightningAt } from '../../../../shared/sim/twists/spookyManor.ts';
 import { Darkness, type Light } from '../darkness.ts';
 import { LiveLayer } from '../living/live.ts';
@@ -29,6 +28,7 @@ import { hash } from '../living/noise.ts';
 import { drawGhost } from '../living/scenes/world2/spookyManor.ts';
 import type { MakePlaceView, PlaceView, Screen, SeenVehicle } from '../placeViews.ts';
 import { CM, inSight, type View } from '../space.ts';
+import { fencesLight, findsLight, robotsLight } from './darkLights.ts';
 import {
   CHANDELIER_CANDLES, FLAMES, MOONLIT, PORTRAIT_EYES_M, WALL_PIECE_M, boardDrawing, chandelierDrawing, furniture, grave, houseEnd, lampBody, shadeTexture, wallTexture,
   type Furniture,
@@ -158,7 +158,7 @@ class ManorView implements PlaceView {
       return { ball, drawing };
     });
     this.front.addChild(this.darkness.root, this.shining.root);
-    this.addSteadyLights();
+    this.steady.push(...findsLight(level));
   }
 
   update(run: ExploreRun, dt: number, view: Screen, vehicles: readonly SeenVehicle[]): void {
@@ -173,8 +173,8 @@ class ManorView implements PlaceView {
     this.drawBogs(view);
     this.shineLamps(view, lights);
     this.swingChandeliers(time, view, lights);
-    this.shineRobots(run, view, lights);
-    this.shineFences(run, view, lights);
+    robotsLight(run, view, lights, this.shining, this.clock);
+    fencesLight(run, view, lights);
     this.drawPortraitEyes(view, vehicles);
     this.drawGhosts(view, vehicles);
     const bright = 1 - flash * (this.calm ? FLASH.calmShare : FLASH.share);
@@ -300,15 +300,6 @@ class ManorView implements PlaceView {
     this.boards.set(board.id, { board, floor, drawing, state: 'sound', age: MEND_SECONDS });
   }
 
-  /** What's worth finding in the dark. */
-  private addSteadyLights(): void {
-    const { checkpoints, chests, caches, gate } = this.level;
-    for (const { x, y } of checkpoints) this.steady.push({ x, y: y + 1.5, reach: 3, strength: 0.8 });
-    for (const { x, y } of chests) this.steady.push({ x, y: y + 0.7, reach: 3.4, strength: 1 });
-    for (const { x, y } of caches) this.steady.push({ x, y: y + 0.6, reach: 2.8, strength: 0.95 });
-    if (gate) this.steady.push({ x: gate.x, y: gate.y + 3.2, reach: 6.5, strength: 0.95 });
-  }
-
   // ---------------------------------------------------------------- what moves
 
   /** One forked bolt, and the whole sky lit by it. Out of doors only: indoors the walls are in the way. */
@@ -411,33 +402,6 @@ class ManorView implements PlaceView {
         const [dx, dy] = [across * radius * CM, -radius * 0.3 * CM];
         this.flame(at.x * CM + dx * cos - dy * sin, -at.y * CM + dx * sin + dy * cos, 55, 0.6, true);
       }
-    }
-  }
-
-  private shineRobots({ robots }: ExploreRun, view: View, lights: Light[]): void {
-    for (const robot of robots.robots) {
-      if (robot.state === 'destroyed' || robot.state === 'away' || !inSight(view, robot.x)) continue;
-      const { radius } = ROBOTS[robot.kind];
-      const y = robot.y + robot.lift + ROBOTS[robot.kind].centreHeight;
-      lights.push({ x: robot.x, y, reach: radius + 1.9, strength: 0.85 });
-      this.drawStare(robot, y, radius);
-    }
-    for (const { x, y } of robots.bullets) lights.push({ x, y, reach: 1.6, strength: 0.9 });
-    for (const { x, y } of robots.rockets) lights.push({ x, y, reach: 2.4, strength: 0.95 });
-    for (const { x, y } of robots.pickups) lights.push({ x, y: y + 0.4, reach: 2, strength: 0.9 });
-  }
-
-  /** A glow round a robot like the shine of its eyes: yellow asleep, red once it has seen you. */
-  private drawStare(robot: Robot, y: number, radius: number): void {
-    const awake = robot.state !== 'asleep';
-    const pulse = this.calm ? 1 : 0.85 + 0.15 * Math.sin(this.clock * 3 + robot.homeX);
-    this.shining.glow(robot.x * CM, -y * CM, (radius + 0.8) * CM, awake ? 0xff5a3c : 0xffd23c, (awake ? 0.34 : 0.26) * pulse);
-  }
-
-  private shineFences({ fences }: ExploreRun, view: View, lights: Light[]): void {
-    for (const { open, fight: { x, y } } of fences.fences) {
-      if (open || !inSight(view, x)) continue;
-      for (const up of [1, 4, 7]) lights.push({ x, y: y + up, reach: 3.4, strength: 0.8 });
     }
   }
 

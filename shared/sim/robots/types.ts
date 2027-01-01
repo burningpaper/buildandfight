@@ -209,4 +209,6 @@ export interface Claim extends Partial<HitBy> {
   id: string;
   damage: number;
   shell: { vx: number; vy: number; x: number; y: number } | null;
+  /** Not a hit at all, but the Crystal lamp's flash. */
+  flash?: true;
 }

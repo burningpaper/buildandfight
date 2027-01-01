@@ -72,6 +72,11 @@ export class PartnerCars {
     });
   }
 
+  /** Draws each as flat as my own run says they are. */
+  squash(flatness: (id: ProfileId) => number): void {
+    for (const [id, car] of this.cars) car.squash(flatness(id));
+  }
+
   /** Each of them who is in this level and not wrecked. */
   seen(): SeenVehicle[] {
     return [...this.cars.values()].flatMap((car) => car.seen() ?? []);

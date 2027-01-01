@@ -278,6 +278,7 @@ export class DriveScreen {
       this.world.addChild(this.friends.root);
     }
     this.carView = new VehicleView(build, parts, prefersReducedMotion());
+    this.carView.sendHelpersOut();
     this.gadgetViews = new GadgetViews(build, parts, prefersReducedMotion());
     this.bubble = airBubbleFor(level.id, build, prefersReducedMotion());
     this.world.addChild(this.dust.root, this.gadgetViews.behind, this.carView.root, this.gadgetViews.front, ...(this.bubble ? [this.bubble.root] : []), this.hazardView.root, this.explosion.root);
@@ -413,7 +414,8 @@ export class DriveScreen {
     this.carView.update(pose, dt);
     this.bubble?.update(pose, { wrecked: run.wrecked, health: run.health.value }, dt);
     this.carView.aimTurrets(run.guns.aims);
-    this.carView.root.y = run.sinkDepth * SINK_DRAWN_M;
+    this.carView.squash(run.twist?.flatness?.(run.owner) ?? 0, pose);
+    this.carView.root.y += run.sinkDepth * SINK_DRAWN_M;
     this.carView.root.alpha = this.gadgetViews.update(run.gadgetsShown(), pose, dt);
     this.gadgetViews.behind.visible = this.gadgetViews.front.visible = !run.wrecked;
     this.tips.sinking(run.sinkDepth, dt);
@@ -452,6 +454,7 @@ export class DriveScreen {
     this.world.y += shake.y * this.world.scale.y;
     const { width, height } = this.options.app.screen;
     this.friends?.update(dt, this.camera, width, height);
+    this.friends?.squash((id) => run.twist?.flatness?.(id) ?? 0);
     this.dropout?.update(dt);
     this.sendMove(dt);
     this.backdrop.update(this.camera.x, this.camera.usualPixelsPerMetre, this.time, this.options.level.tower ? Math.max(0, this.camera.y) : 0);

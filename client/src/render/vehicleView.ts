@@ -22,6 +22,7 @@ import { isHelicopter, isWalker, type Build } from '../../../shared/build.ts';
 import { HELICOPTER_ART, MOUNTS, UNITS_PER_METRE, WALKER_ART, type Rect } from '../../../shared/mounts.ts';
 import { isGun, isRolling, type AxleMountId, type MountId } from '../../../shared/parts.ts';
 import { partPlacements, type Placement } from '../../../shared/placements.ts';
+import { CAR_RIDE_HEIGHT } from '../../../shared/sim/robots/types.ts';
 import { PIVOT_IN_ART } from '../../../shared/sim/turrets.ts';
 import { isSilly, type SillyId } from '../../../shared/sim/silly/index.ts';
 import { CLAW_IN_ART, ORIGIN_ART, type VehiclePose } from '../../../shared/sim/vehicle.ts';
@@ -57,6 +58,11 @@ const frontOf = (build: Build): number => {
   const { x, w } = isHelicopter(build) ? HELICOPTER_ART.body : isWalker(build) ? WALKER_ART.hull : { x: 0, w: MOUNTS.mounts.nose.x };
   return x + w;
 };
+
+/** A squashed vehicle is this much lower, and this much longer. */
+const SQUASHED = { lower: 0.62, longer: 0.16 } as const;
+/** Where the Helper bot sits, when it's away flying: art units. */
+const HELPER_PAD = { wide: 78, tall: 12, pole: 20 } as const;
 
 /** The middle of the blade in saw.svg. */
 const SAW_HUB_ART = { x: 88, y: 62 } as const;
@@ -154,6 +160,8 @@ export class VehicleView {
   /** The grabber's jaws and what's in them, if it has one. */
   private claw: { top: Sprite; bottom: Sprite; load: Graphics; turn: number } | null = null;
   private carrying = false;
+  /** The Helper bots on it, and the empty pad that's under each. */
+  private readonly helpers: { bot: Sprite; pad: Graphics }[] = [];
   /** The axles with tank tracks: they stay level with the car instead of turning. */
   private readonly tracked = new Set<AxleMountId>();
   /** The walking robot's leg pieces, in the order `legPieces` lists them. */
@@ -227,6 +235,7 @@ export class VehicleView {
           continue;
         }
         const sprite = artSprite(requireTexture(textures, p.part), p.rect.x, p.rect.y);
+        if (p.part === 'helper') this.addHelperPad(sprite, p.rect);
         if (isGun(p.part)) {
           // Turns on the middle of its dome, where the sim fires from.
           sprite.anchor.set(PIVOT_IN_ART.x, PIVOT_IN_ART.y);
@@ -255,6 +264,32 @@ export class VehicleView {
       else this.root.addChild(wheel);
     }
     this.flame.visible = false;
+  }
+
+  private addHelperPad(bot: Sprite, { x, y, w, h }: Rect): void {
+    const { wide, tall, pole } = HELPER_PAD;
+    const pad = new Graphics({ position: { x: x + w / 2, y: y + h }, visible: false });
+    pad.rect(-9, -pole, 18, pole).fill('#454e63');
+    pad.roundRect(-wide / 2, -pole - tall, wide, tall, 6).fill('#ffd23a').stroke({ color: '#8a6a10', width: 4 });
+    pad.circle(0, -pole - tall / 2, 4).fill('#141a33');
+    this.helpers.push({ bot, pad });
+    this.body.addChild(pad);
+  }
+
+  /** Out driving, the Helper bot flies beside the vehicle (gadgets/helper.ts). Only its pad is left behind. */
+  sendHelpersOut(): void {
+    for (const { bot, pad } of this.helpers) {
+      bot.visible = false;
+      pad.visible = true;
+    }
+  }
+
+  /** Flattened on the spot by something heavy: 0 not at all, 1 as flat as it gets. Wheels and all, and its feet stay on the ground. */
+  squash(flatness: number, { x, y }: { x: number; y: number }): void {
+    const [wide, tall] = [1 + SQUASHED.longer * flatness, 1 - SQUASHED.lower * flatness];
+    const foot = -y + CAR_RIDE_HEIGHT;
+    this.root.scale.set(wide, tall);
+    this.root.position.set(x * (1 - wide), foot * (1 - tall));
   }
 
   /** The blade turns on its own, behind the arm that holds it. */
@@ -491,7 +526,7 @@ export class VehicleView {
   pieces(): CarPiece[] {
     const layer = this.root.parent;
     if (!layer) return [];
-    const sprites = [...this.body.children, ...this.wheels.values()].filter((child): child is Sprite => child instanceof Sprite);
+    const sprites = [...this.body.children, ...this.wheels.values()].filter((child): child is Sprite => child instanceof Sprite && child.visible);
     const guns = this.sillies.map(({ whole, middle }): CarPiece => {
       const at = layer.toLocal(this.body.toGlobal(middle));
       const scale = this.body.scale.x / TEXTURE_SCALE;

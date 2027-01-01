@@ -199,10 +199,10 @@ export class SharedRobots {
     this.news = { events: [], bullets: [], rockets: [], blows: [] };
   }
 
-  /** Shells go at once; the drill's many small bites, and hits on the boss, go together. */
+  /** Shells and flashes go at once; the drill's many small bites, and hits on the boss, go together. */
   private tellHits(hits: readonly Claim[]): void {
     for (const hit of hits) {
-      if (hit.shell) this.link.sendRobotHit({ level: this.level, ...hit });
+      if (hit.shell || hit.flash) this.link.sendRobotHit({ level: this.level, ...hit });
       else this.drilled.set(hit.id, (this.drilled.get(hit.id) ?? 0) + hit.damage);
     }
     if (this.newsTimer < NEWS_EVERY_S) return;
@@ -262,7 +262,7 @@ export class SharedRobots {
 
   private hearHit(hit: RobotHit): void {
     if (hit.level !== this.level || !this.running) return;
-    const events = this.run.takeHit(hit.id, hit.damage, hit.shell ?? undefined, hit.weapon && { weapon: hit.weapon, ...(hit.trick ? { trick: true } : {}) });
+    const events = hit.flash ? (this.run.robots.dazzle(hit.id) ?? []) : this.run.takeHit(hit.id, hit.damage, hit.shell ?? undefined, hit.weapon && { weapon: hit.weapon, ...(hit.trick ? { trick: true } : {}) });
     this.news.events.push(...events.filter(isNews));
     this.show(events);
   }

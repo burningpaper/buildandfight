@@ -37,7 +37,7 @@ const everyCache = LONG_LEVELS.flatMap((level) => level.caches.map((cache) => ({
 describe('the caches', () => {
   it('are three to a long level, each with a name of its own', () => {
     for (const level of LONG_LEVELS) expect(level.caches, level.id).toHaveLength(3);
-    expect(CACHES).toHaveLength(LONG_LEVELS.length * 3);
+    expect(CACHES).toHaveLength(3 * LONG_LEVELS.length);
     expect(new Set(CACHES.map((cache) => cache.id)).size).toBe(CACHES.length);
     expect(CACHES).toEqual(expect.arrayContaining(everyCache.map(({ level, cache }) => ({ id: cache.id, level: level.id }))));
   });

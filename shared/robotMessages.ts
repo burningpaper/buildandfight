@@ -62,6 +62,8 @@ export interface RobotHit {
   /** The weapon it came from, if that matters, and whether it was strong enough for its trick. */
   weapon?: GunId;
   trick?: boolean;
+  /** Not a hit, but the Crystal lamp's flash: it dazzles. */
+  flash?: true;
 }
 
 /** No level has more robots than this, and no update more shots or events. */
@@ -215,6 +217,7 @@ export function isRobotHit(v: unknown): v is RobotHit {
     isDamage(v.damage) &&
     (v.shell === null || (isObject(v.shell) && numbers(v.shell, ['vx', 'vy', 'x', 'y']))) &&
     (v.weapon === undefined || (GUNS as readonly unknown[]).includes(v.weapon)) &&
-    (v.trick === undefined || typeof v.trick === 'boolean')
+    (v.trick === undefined || typeof v.trick === 'boolean') &&
+    (v.flash === undefined || v.flash === true)
   );
 }

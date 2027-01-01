@@ -133,6 +133,8 @@ export class Vehicle {
   private readonly wings: number;
   private readonly booster: BoosterKind | null;
   readonly canHop: boolean;
+  /** How firmly it holds itself still with nobody steering, 0 to 1. On a tilting deck it's let go of (twists/pirateCove.ts). */
+  brakes = 1;
   /** Set for a helicopter body: it flies instead of driving. */
   readonly rotor: Rotor | null = null;
   /** Set for a walking robot: it walks instead of driving. */
@@ -343,7 +345,7 @@ export class Vehicle {
 
   /** Torque per wheel that holds a parked car still. On a train or a crane it takes more, or the car would roll off as that speeds up. */
   private brakeTorque(): number {
-    const usual = this.driveTorque() * this.tuning.holdTorqueFraction;
+    const usual = this.driveTorque() * this.tuning.holdTorqueFraction * this.brakes;
     if (!this.wheels.some(({ body }) => onMover(body))) return usual;
     return Math.max(usual, (this.totalMass() * RIDING_BRAKE * this.tuning.wheelRadiusM) / this.wheels.length);
   }

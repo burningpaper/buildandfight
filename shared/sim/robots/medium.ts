@@ -19,6 +19,7 @@ import { groundBelow } from '../physicsWorld.ts';
 import { faceToward, rollAlong } from './ground.ts';
 import { canLeapAt, crouch, crouching, flying } from './leap.ts';
 import { launchRocket } from './rockets.ts';
+import { deckBelow, followCart } from './stowaways.ts';
 import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, type BrainContext, type Prey, type Robot } from './types.ts';
 
 /** A Rumbleball's leap at someone overhead. */
@@ -100,6 +101,7 @@ function leap(robot: Robot, ctx: BrainContext): void {
   const seconds = (robot.hopping ? BOINGO.hopSeconds : BOINGO.airSeconds) * ctx.hangTime;
   const height = robot.hopping ? BOINGO.hopHeight : robot.leapHeight;
   const t = Math.min(1, robot.timer / seconds);
+  followCart(robot, ctx, seconds - robot.timer);
   robot.x = robot.fromX + (robot.toX - robot.fromX) * t;
   robot.lift = 4 * height * t * (1 - t);
   if (!robot.hopping) swat(robot, ctx);
@@ -109,7 +111,9 @@ function leap(robot: Robot, ctx: BrainContext): void {
   // off: landing on higher ground used to bury it inside the hill, where
   // no shell could reach it. A long leap up a hill can end higher still, so
   // if there's nothing there, look from the sky.
-  robot.y = groundBelow(ctx.world, robot.x, robot.y + height + 1, height + 8) ?? groundBelow(ctx.world, robot.x, robot.y + SKY_M, SKY_M * 2) ?? robot.y;
+  const top = robot.y + height + 1;
+  const landing = deckBelow(ctx.world, robot.x, top, height + 2)?.y ?? groundBelow(ctx.world, robot.x, top, height + 8);
+  robot.y = landing ?? groundBelow(ctx.world, robot.x, robot.y + SKY_M, SKY_M * 2) ?? robot.y;
   if (robot.hopping) {
     robot.hopping = false;
     robot.state = 'awake';
