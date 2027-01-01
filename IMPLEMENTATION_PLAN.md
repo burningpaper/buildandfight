@@ -460,44 +460,82 @@ Status: Complete
 
 ## Stage 144: Funfair Frenzy, Pixel Planet
 Goal and Success Criteria: As 142. Release.
-Status: In Progress
+Status: Complete
 
 ## Stage 145: Castle Siege, The Mothership
 Goal and Success Criteria: As 142. Release.
-Status: In Progress
+Status: Complete
 
 ## Stage 146: All together
 Goal: World 2 on the nine difficulty steps, starting at about Dino Volcano's level and climbing gently; the new prizes tried in the old levels; speed of the busiest backdrops.
 Success Criteria: The steps stay in order. No new prize lets an old level be rushed or a boss be beaten easily. All unit and browser tests pass.
-Status: Not Started
+Status: Complete, but for the speed of the backdrops on a real iPad, which only the players can tell us
 
 ---
 
-# Milestones 33 and 34: Ammunition, and weapons that wear out (DRAFT 2027-01-01, not approved; starts after World 2)
+# Milestone 33: Ammunition, and weapons that wear out (agreed 2027-01-01; starts after World 2)
 
 Why: once every weapon is built there's nothing left to build towards, and we can't add weapons for ever.
 
 The family's rules:
-1. Purple chests hold weapon pieces while there's still a weapon to build.
-2. Blue ammo caches in every level hold ammunition parts. Two parts make one charge.
-3. Every weapon's ammunition runs out, and it can't be used again until it's reloaded.
-4. A weapon remembers what it has left when it's taken off.
-5. One charge lasts about half a level.
-6. Players only find ammunition for weapons they've built.
-7. With every weapon built, purple chests hold ammunition too.
-8. Every 5 reloads a weapon gets more damaged. After 25 it breaks: it's unbuilt, and its pieces have to be found again.
+1. Purple chests hold weapon pieces while there's still a weapon to build. With every weapon built, they hold ammunition parts too.
+2. Blue ammo caches in every level hold ammunition parts, and only for weapons the player has built.
+3. The workbench gets an ammunition page: make a charge from its two parts, then press Reload there to load it. There's no reloading out in a level.
+4. A charge lasts about half a level. An empty weapon can't be used until it's reloaded. A weapon taken off remembers what it has left.
+5. A weapon takes 5 reloads. When the ammunition from the 5th runs out it breaks at once: "Weapon Ruined". It's unbuilt, and its pieces turn up in purple chests again.
 
-Suggested, to be agreed:
-- The cannon never runs out and never breaks. With every weapon aboard empty, a small pop-gun comes up that never runs out, as a fence only opens when its robots are beaten.
-- Two parts click together as soon as both are found, and the charge is carried along. A Reload button shows when a weapon is empty.
-- About six blue caches a level, leaning to the weapons aboard. That's three charges, where two weapons fired all the way use about four, so changing weapons pays.
+What we add (the boss rule was agreed by name; check five purple chests again before Stage 150):
+- A weapon comes loaded when it's built, so it has six charges in all. Weapons the players have now start loaded, with all 5 reloads to go.
+- Running dry is a pit stop: the garage already brings you back to your last flag.
+- The cannon never runs out and never breaks. With every weapon aboard empty or ruined, a small pop-gun comes up that never runs out, so nobody is stuck at a fence.
 - Two of the same weapon share one tank, and empty it twice as fast.
-- Damage shows (scratches, dents, smoke) and makes a weapon a little weaker each step. It only breaks back in the garage, never in a fight, with a warning on its last few charges.
-- In boss arenas a blue cache is dropped in now and then.
+- The garage and the drive screen show how much is left, and the last charge before it's ruined glows red.
 - With no weapon built yet, a blue cache mends the vehicle.
-- Weapons the players have now start full and undamaged.
+- A pit stop in a boss fight doesn't mend the boss. (Until now, leaving did.)
+- Six blue caches a level. Two weapons fired all the time need about 7 parts a level (10 reloads over 3 levels).
+- Purple chests go from three to five a level. Two weapons fired all the time are ruined every 3 levels, which is 8 or 9 pieces. Three chests a level give 9, so nobody would ever finish the collection. Five give 15.
 
-Stages, in outline: 147 ammunition in the rules and the saves · 148 blue caches in every level and arena · 149 finding, clicking together and reloading · 150 balance, and release · 151 wear, breaking and rebuilding · 152 balance over many levels, and release.
+The two parts of each charge:
+
+| Weapon | First part | Second part |
+|---|---|---|
+| Laser cannon | Battery | Red ruby |
+| Rocket launcher | Rocket fuel | Fireworks |
+| Banana Boomerang | Bunch of bananas | Bouncy string |
+| Pie Thrower | Pie crust | Whipped cream |
+| Snowman Maker | Snowball | Carrot nose |
+| Plunger Launcher | Rubber cup | Wooden stick |
+| Bubble Blaster | Soap | Bubble wand |
+| Big Punch | Boxing glove | Big spring |
+| Slime Squirter | Water | Green crystals |
+| Boom Box | Mix tape | Loud speaker |
+| Quack Mines | Rubber duck | Fizzy powder |
+| Popcorn Popper | Corn | Butter |
+
+## Stage 147: The rules
+Goal: Ammunition parts, charges, reloads and ruin, in the rules, the saves and the server.
+Success Criteria: Real saves load on copies with nothing lost. Every weapon starts loaded. The server decides, so a reload or a shot can't be counted twice, and a lost connection doesn't give ammunition back or take it.
+Status: Not Started
+
+## Stage 148: Running out
+Goal: Shots use ammunition; gauges on the drive screen; the pop-gun; "Weapon Ruined".
+Success Criteria: A charge lasts about half a level with each weapon, measured. Nobody is ever stuck at a fence. Works for three players.
+Status: Not Started
+
+## Stage 149: The ammunition page
+Goal: A page on the workbench to make charges and reload, with 24 drawn parts.
+Success Criteria: A six-year-old can see what's missing. Fits the smallest iPhone. Works by keyboard.
+Status: Not Started
+
+## Stage 150: Blue caches, and more purple ones
+Goal: Six blue and five purple in every long level, and a boss who stays hurt through a pit stop.
+Success Criteria: Every cache reached by a car, a helicopter and a walker. Blue looks nothing like purple.
+Status: Not Started
+
+## Stage 151: All together
+Goal: Balance over twenty levels in a row: weapons built, used, ruined and rebuilt. Release.
+Success Criteria: A new player still finishes the collection. Nobody runs out of things to fire for a whole level. The nine difficulty steps stay in order. All unit and browser tests pass.
+Status: Not Started
 
 ---
 

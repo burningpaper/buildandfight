@@ -225,6 +225,7 @@ function isMoveState(v: unknown): v is MoveState {
   if (!numbers.every((k) => isFiniteNumber(v[k]))) return false;
   if (!isPlace(v.place) || !isLevelId(v.level) || typeof v.boosting !== 'boolean' || typeof v.grounded !== 'boolean') return false;
   if (v.lives !== undefined && !isFiniteNumber(v.lives)) return false;
+  if (v.roll !== undefined && !isFiniteNumber(v.roll)) return false;
   if (typeof v.wrecked !== 'boolean' || (v.steer !== -1 && v.steer !== 0 && v.steer !== 1)) return false;
   if (v.drillBox !== null && !isBox(v.drillBox)) return false;
   if (![v.saw, v.magnet, v.monsterFront, v.monsterBack, v.carrying, v.lifting, v.boostingLeft].every(isMaybe)) return false;

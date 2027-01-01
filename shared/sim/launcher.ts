@@ -96,6 +96,10 @@ export class Launchers {
     }));
   }
 
+  recharge(seconds: number): void {
+    this.turrets.recharge(seconds);
+  }
+
   reset(): void {
     this.turrets.reset();
   }

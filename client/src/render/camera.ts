@@ -30,6 +30,13 @@ const FIGHT_MARGIN_M = 4.5;
 /** Pulled back, it looks up a little: the extra room is better spent on the sky than the soil. */
 const FIGHT_LOOK_UP = 0.12;
 
+/** A spot to keep in view, metres, and how much height to show round it. */
+export interface Held {
+  x: number;
+  y: number;
+  height: number;
+}
+
 export class Camera {
   x = 0;
   y = 0;
@@ -63,8 +70,12 @@ export class Camera {
     this.pixelsPerMetre = this.usualPixelsPerMetre;
   }
 
-  /** `height`: metres above the ground, for something flying. `behind`: how much must be in view behind the car, metres. What's ahead stays as it was. */
-  follow(x: number, y: number, vx: number, dt: number, height = 0, behind = 0): void {
+  /**
+   * `height`: metres above the ground, for something flying. `behind`: how
+   * much must be in view behind the car, metres. What's ahead stays as it was.
+   * `middle`: a height to hold in the middle of the screen, whatever the car does.
+   */
+  follow(x: number, y: number, vx: number, dt: number, height = 0, behind = 0, middle?: number): void {
     const usualAhead = Math.max(-3, Math.min(3, vx * 0.25));
     const usualWidth = this.width / this.usualPixelsPerMetre;
     const more = Math.max(0, behind - (CAR_SCREEN_X * usualWidth - usualAhead));
@@ -74,7 +85,8 @@ export class Camera {
     this.x += (x + this.lookAhead - this.x) * ease;
     this.pullBackTo(Math.max(1 + more / usualWidth, this.pullsBack ? this.pullBackFor(height) : 1), dt);
     const down = Math.min(this.visibleHeight * this.pullBack * MOST_LOOK_DOWN, Math.max(0, height - LOOK_DOWN_ABOVE_M) * LOOK_DOWN);
-    this.y += (y - down - this.y) * Math.min(1, dt * 3);
+    const target = middle === undefined ? y - down : middle - this.visibleHeight * this.pullBack * (CAR_SCREEN_Y - 0.5);
+    this.y += (target - this.y) * Math.min(1, dt * 3);
   }
 
   /**
@@ -94,6 +106,15 @@ export class Camera {
     const ease = Math.min(1, dt * 6);
     this.x += (middle - width * (0.5 - CAR_SCREEN_X) - this.x) * ease;
     this.y += (Math.max(0, car.y * 0.5) + FIGHT_LOOK_UP * this.visibleHeight * (this.pullBack - 0.9) - this.y) * Math.min(1, dt * 3);
+  }
+
+  /** Keeps one spot in the middle of the screen, with this much height round it in view: a loop, while you go round it. */
+  hold({ x, y, height }: Held, dt: number): void {
+    this.pullBackTo(Math.max(1, Math.min(MOST_PULL_BACK, height / this.visibleHeight)), dt);
+    this.lookAhead = 0;
+    const ease = Math.min(1, dt * 4);
+    this.x += (x - this.visibleWidth() * (0.5 - CAR_SCREEN_X) - this.x) * ease;
+    this.y += (y - this.visibleHeight * this.pullBack * (CAR_SCREEN_Y - 0.5) - this.y) * ease;
   }
 
   /** Far enough back to have the ground under a high jump on screen. */

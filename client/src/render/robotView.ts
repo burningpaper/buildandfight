@@ -7,13 +7,16 @@
  * bullets, Blockhead's launcher, rockets and their smoke, health bars once a
  * robot is hurt, health pickups, and the pops when robots and rockets burst.
  * What a silly weapon has done to a robot goes on top of it (trickView.ts).
+ * Robots on a ceiling (ceiling.ts) are drawn on a side of their own, where
+ * everything is the other way up: nothing else here knows about them.
  * The squad owns all the state; this only looks at it (the smoke is the one
  * thing it remembers, as it lingers after a rocket has gone).
  */
 import { Container, Graphics } from 'pixi.js';
-import { BLOCKHEAD, isUnderground, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
+import { BLOCKHEAD, isUnderground, wayOf, type Bullet, type Pickup, type Robot, type RobotKind, type Rocket } from '../../../shared/sim/robots/index.ts';
 import { drawMarks, round } from './robotMarks.ts';
 import { RobotRig } from './robotRig.ts';
+import type { RigFrame } from './rigParts.ts';
 import type { TextureSet } from './textures.ts';
 import type { Tether } from './sillyGun.ts';
 import { inSight, type View } from './space.ts';
@@ -88,13 +91,45 @@ interface Pop {
   age: number;
 }
 
+/** The robots on the floor, or those on ceilings, and what belongs to each of them. */
+class Side {
+  readonly root = new Container();
+  readonly rigs = new Container();
+  /** Marks on the ground, behind the robots: where a strike will land. */
+  readonly marks = new Graphics();
+  /** Over the robots: launchers and health bars. */
+  readonly over = new Graphics();
+  readonly tricks: TrickView;
+
+  constructor(
+    textures: TextureSet,
+    readonly way: 1 | -1,
+  ) {
+    this.tricks = new TrickView(textures, way);
+    this.root.scale.y = way;
+    this.root.addChild(this.marks, this.rigs, this.tricks.root, this.over);
+  }
+
+  start(tethers: readonly Tether[]): void {
+    this.marks.clear();
+    this.over.clear();
+    this.tricks.start(tethers);
+  }
+
+  /** The robot in this side's own heights. */
+  own(robot: Robot): Robot {
+    return this.way === 1 ? robot : { ...robot, y: -robot.y };
+  }
+}
+
+/** How fast a flyer turns over as it goes to the other side: from standing on its head to upright is 2. */
+const TURNS_PER_S = 6;
+
 export class RobotView {
   readonly root = new Container();
-  private readonly rigLayer = new Container();
-  /** Marks on the ground, behind the robots: where a strike will land. */
-  private readonly marks = new Graphics();
   private readonly effects = new Graphics();
-  private readonly tricks: TrickView;
+  private readonly floor: Side;
+  private readonly ceiling: Side;
   private readonly rigs = new Map<string, RobotRig>();
   private readonly pops: Pop[] = [];
   private readonly puffs: Puff[] = [];
@@ -104,8 +139,9 @@ export class RobotView {
     private readonly textures: TextureSet,
     private readonly calm: boolean,
   ) {
-    this.tricks = new TrickView(textures);
-    this.root.addChild(this.marks, this.rigLayer, this.tricks.root, this.effects);
+    this.floor = new Side(textures, 1);
+    this.ceiling = new Side(textures, -1);
+    this.root.addChild(this.floor.root, this.ceiling.root, this.effects);
   }
 
   /** The burst when a robot is destroyed. */
@@ -134,40 +170,56 @@ export class RobotView {
     this.clock += dt;
     const frame = { dt, clock: this.clock, calm: this.calm };
     const g = this.effects.clear();
-    const marks = this.marks.clear();
-    this.tricks.start(tethers);
+    this.floor.start(tethers);
+    this.ceiling.start(tethers);
     for (const pickup of scene.pickups) this.drawPickup(g, pickup.x, pickup.y);
     for (const robot of scene.robots) {
       if (robot.state === 'destroyed' || robot.state === 'away') {
         this.drop(robot.id);
         continue;
       }
-      const rig = this.rigFor(robot);
+      const side = wayOf(robot) === 1 ? this.floor : this.ceiling;
+      const rig = this.rigFor(robot, side);
       rig.root.visible = !view || inSight(view, robot.x, robot.x, robot.kind === 'moltworm' ? WORM_OUT_OF_SIGHT_M : OUT_OF_SIGHT_M);
       if (!rig.root.visible) continue;
-      rig.update(robot, frame);
-      this.tricks.show(robot, rig, frame);
-      if (robot.kind === 'buzzbolt' && robot.state === 'warning') this.drawSpot(g, robot.x, -robot.y);
-      if (robot.kind === 'blockhead' && !HIDES_LAUNCHER.has(robot.trick)) this.drawLauncher(g, robot);
-      drawMarks(marks, robot, frame);
-      // Nothing can touch it down there, and a bar would give it away.
-      if (!isUnderground(robot)) this.drawHealthBar(g, robot, rig.height);
+      this.turnOver(rig, dt);
+      this.drawRobot(side, side.own(robot), rig, frame);
     }
-    this.tricks.finish();
+    this.floor.tricks.finish();
+    this.ceiling.tricks.finish();
     this.drawSmoke(g, scene.rockets, dt);
     for (const rocket of scene.rockets) this.drawRocket(g, rocket);
     for (const bullet of scene.bullets) this.drawTracer(g, bullet);
     this.drawPops(g, dt);
   }
 
-  private rigFor(robot: Robot): RobotRig {
+  private drawRobot(side: Side, robot: Robot, rig: RobotRig, frame: RigFrame): void {
+    rig.update(robot, frame);
+    side.tricks.show(robot, rig, frame);
+    if (robot.kind === 'buzzbolt' && robot.state === 'warning') this.drawSpot(side.over, robot.x, -robot.y);
+    if (robot.kind === 'blockhead' && !HIDES_LAUNCHER.has(robot.trick)) this.drawLauncher(side.over, robot);
+    drawMarks(side.marks, robot, frame);
+    // Nothing can touch it down there, and a bar would give it away.
+    if (!isUnderground(robot)) this.drawHealthBar(side.over, robot, rig.height);
+  }
+
+  private rigFor(robot: Robot, side: Side): RobotRig {
     let rig = this.rigs.get(robot.id);
     if (!rig) {
       rig = new RobotRig(robot.kind, this.textures, robot.x);
       this.rigs.set(robot.id, rig);
-      this.rigLayer.addChild(rig.root);
+      side.rigs.addChild(rig.root);
+    }
+    if (rig.root.parent !== side.rigs) {
+      // It has just gone over to this side: the same picture as a moment ago, and then it turns over.
+      side.rigs.addChild(rig.root);
+      rig.root.scale.y *= -1;
     }
     return rig;
+  }
+
+  private turnOver(rig: RobotRig, dt: number): void {
+    rig.root.scale.y = this.calm ? 1 : Math.min(1, rig.root.scale.y + TURNS_PER_S * dt);
   }
 
   private drop(id: string): void {
@@ -177,7 +229,7 @@ export class RobotView {
     this.rigs.delete(id);
   }
 
-/** The red spot on the ground where a Buzzbolt's bolt will land. */
+  /** The red spot on the ground where a Buzzbolt's bolt will land. */
   private drawSpot(g: Graphics, x: number, groundY: number): void {
     const pulse = this.calm ? 1 : 1 + 0.15 * Math.sin(this.clock * 14);
     round(g, x, groundY, 0.6 * pulse, 0.27).fill({ color: WEAK, alpha: 0.5 });

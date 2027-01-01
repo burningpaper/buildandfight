@@ -53,6 +53,15 @@ const LOAD = { radius: 42, face: 0xb98a5e, edge: 0x4a3222, light: 0xe6c39a } as 
 
 /** A flame out of the front starts this far inside the nose part's tip, art units, so there's no gap. */
 const FLAME_INSIDE_NOSE = 10;
+/**
+ * How each booster burns: where its nozzles are, as shares of its picture (up
+ * and down from its middle, and in from its back end), and how big the flames
+ * are against the plain booster's.
+ */
+const FLAMES = {
+  booster: { nozzles: [0], inside: 0, long: 1, tall: 1 },
+  twin: { nozzles: [-0.253, 0.202], inside: 0.17, long: 1.5, tall: 1.2 },
+} as const;
 /** The front end of a body with nothing on its nose, art units. */
 const frontOf = (build: Build): number => {
   const { x, w } = isHelicopter(build) ? HELICOPTER_ART.body : isWalker(build) ? WALKER_ART.hull : { x: 0, w: MOUNTS.mounts.nose.x };
@@ -111,20 +120,30 @@ function ballSquash(compression: number): number {
   return Math.max(-BALL_SQUASH.tallest, Math.min(BALL_SQUASH.flattest, pushed * BALL_SQUASH.perMetre));
 }
 
+/** Nothing is ever drawn with no height at all: half-way through turning over, it's edge on. */
+const THINNEST = 0.04;
+
+/** How tall a vehicle looks, as a share of its height. Negative on a ceiling, where it's its own mirror image. */
+function rollOf({ roll = 1 }: VehiclePose): number {
+  return (roll < 0 ? -1 : 1) * Math.max(THINNEST, Math.abs(roll));
+}
+
 /** A point in the world, in the art units of a vehicle with this pose. */
-function worldToArt(point: Point, { x, y, angle }: VehiclePose): Point {
+function worldToArt(point: Point, pose: VehiclePose): Point {
+  const { x, y, angle } = pose;
   const dx = point.x - x;
   const dy = point.y - y;
   return {
     x: ORIGIN_ART.x + (dx * Math.cos(angle) + dy * Math.sin(angle)) * UNITS_PER_METRE,
-    y: ORIGIN_ART.y - (dy * Math.cos(angle) - dx * Math.sin(angle)) * UNITS_PER_METRE,
+    y: ORIGIN_ART.y - ((dy * Math.cos(angle) - dx * Math.sin(angle)) * UNITS_PER_METRE) / rollOf(pose),
   };
 }
 
 /** The other way round: a point in the art units of a vehicle with this pose, in the world. */
-function artToWorld(point: Point, { x, y, angle }: VehiclePose): Point {
+function artToWorld(point: Point, pose: VehiclePose): Point {
+  const { x, y, angle } = pose;
   const ahead = (point.x - ORIGIN_ART.x) / UNITS_PER_METRE;
-  const up = (ORIGIN_ART.y - point.y) / UNITS_PER_METRE;
+  const up = ((ORIGIN_ART.y - point.y) / UNITS_PER_METRE) * rollOf(pose);
   return { x: x + ahead * Math.cos(angle) - up * Math.sin(angle), y: y + ahead * Math.sin(angle) + up * Math.cos(angle) };
 }
 
@@ -137,8 +156,10 @@ export class VehicleView {
   /** Axles with a hover pad: it stays level with the car instead of turning, over a pulsing glow. */
   private readonly hovering = new Map<AxleMountId, Graphics>();
   private hoverClock = 0;
-  /** Axles with a bouncy wheel. The ball turns inside its holder, so the holder can squash it from above whichever way up it is. */
-  private readonly ballHolders = new Map<AxleMountId, Container>();
+  /** Every wheel turns inside a holder, so the holder can squash it from above whichever way up it is. */
+  private readonly holders = new Map<AxleMountId, Container>();
+  /** The axles with a bouncy wheel, which goes flat when it lands. */
+  private readonly balls = new Set<AxleMountId>();
   /** One per gun, in the order the sim lists their aims (Guns.aims). */
   private readonly turrets: (Sprite | SillyGun)[] = [];
   /** The silly weapons among them. */
@@ -260,8 +281,8 @@ export class VehicleView {
       wheel.anchor.set(0.5);
       wheel.scale.set(ART_TO_METRES / TEXTURE_SCALE);
       this.wheels.set(mount, wheel);
-      if (rolling === 'ball') this.addBallHolder(mount, wheel);
-      else this.root.addChild(wheel);
+      if (rolling === 'ball') this.balls.add(mount);
+      this.addHolder(mount, wheel);
     }
     this.flame.visible = false;
   }
@@ -356,20 +377,28 @@ export class VehicleView {
     this.claw.load.visible = this.carrying;
   }
 
-  private addBallHolder(mount: AxleMountId, ball: Sprite): void {
+  private addHolder(mount: AxleMountId, wheel: Sprite): void {
     const holder = new Container();
-    holder.addChild(ball);
-    this.ballHolders.set(mount, holder);
+    holder.addChild(wheel);
+    this.holders.set(mount, holder);
     this.root.addChild(holder);
   }
 
-  /** Flattens the ball against the ground, keeping its bottom where it was, and lets it bulge sideways. */
-  private updateBall(holder: Container, wheel: VehiclePose['wheels'][number], angle: number): void {
-    const squash = this.calm ? 0 : ballSquash(wheel.compression);
-    const sink = squash * BALL_RADIUS_M;
+  /**
+   * Turns the wheel, and flattens it edge on while the vehicle turns over. A
+   * ball goes flat against the ground, keeping its bottom where it was, and bulges sideways.
+   */
+  private updateWheel(wheel: VehiclePose['wheels'][number], angle: number, roll: number): void {
+    const sprite = this.wheels.get(wheel.mount);
+    const holder = this.holders.get(wheel.mount);
+    if (!sprite || !holder) return;
+    const squash = this.calm || !this.balls.has(wheel.mount) ? 0 : ballSquash(wheel.compression);
+    const sink = squash * BALL_RADIUS_M * Math.sign(roll);
     holder.position.set(wheel.x + Math.sin(angle) * sink, -wheel.y + Math.cos(angle) * sink);
     holder.rotation = -angle;
-    holder.scale.set(1 + squash * 0.7, 1 - squash);
+    holder.scale.set(1 + squash * 0.7, (1 - squash) * roll);
+    const level = this.hovering.has(wheel.mount) || this.tracked.has(wheel.mount);
+    sprite.rotation = level ? 0 : (angle - wheel.angle) * Math.sign(roll);
   }
 
   /** The soft light a hover pad floats on, in the art's own blue. Drawn in centimetres so it stays round. */
@@ -381,8 +410,9 @@ export class VehicleView {
     this.root.addChild(glow);
   }
 
-  private updateHoverGlow(glow: Graphics, wheel: VehiclePose['wheels'][number], angle: number): void {
-    glow.position.set(wheel.x + Math.sin(angle) * HOVER_GLOW_BELOW_M, -wheel.y + Math.cos(angle) * HOVER_GLOW_BELOW_M);
+  private updateHoverGlow(glow: Graphics, wheel: VehiclePose['wheels'][number], angle: number, roll: number): void {
+    const below = HOVER_GLOW_BELOW_M * roll;
+    glow.position.set(wheel.x + Math.sin(angle) * below, -wheel.y + Math.cos(angle) * below);
     glow.rotation = -angle;
     glow.alpha = this.calm ? 0.85 : 0.8 + 0.2 * Math.sin(this.hoverClock * 7 + wheel.x);
   }
@@ -409,7 +439,7 @@ export class VehicleView {
   private moveLegs(pose: VehiclePose): void {
     if (this.legs.length === 0 || !pose.feet) return;
     const soles = pose.feet.map((foot) => worldToArt(foot, pose));
-    legPieces(soles, footTilt(pose.angle)).forEach((piece, i) => placeLeg(this.legs[i]!, piece));
+    legPieces(soles, footTilt(pose.angle) * Math.sign(rollOf(pose))).forEach((piece, i) => placeLeg(this.legs[i]!, piece));
   }
 
   /** The mast and rotor, at the back of the body so roof parts sit in front of the mast. */
@@ -423,19 +453,20 @@ export class VehicleView {
     this.body.addChild(pole, blades);
   }
 
-  /** The booster flame, using the shape from the explore reference picture, at the back of the booster wherever this body carries it. */
+  /** The booster's flames, one for each nozzle, in the shape from the explore reference picture, at the back of the booster wherever this body carries it. */
   private drawFlame(build: Build, placements: readonly Placement[]): void {
-    this.flame
-      .poly([-54, 195.8, -119, 198.4, -150.2, 214, -119, 229.6, -54, 232.2])
-      .fill('#ff9d1f')
-      .poly([-54, 204.9, -90.4, 206.2, -108.6, 214, -90.4, 221.8, -54, 223.1])
-      .fill('#fff2a8');
-    this.flame.pivot.set(-54, 214);
-    const booster = placements.find((p) => p.part === 'booster' || p.part === 'twin')?.rect;
-    if (!booster) return;
+    const part = placements.find((p) => p.part === 'booster' || p.part === 'twin');
+    if (!part) return;
+    const booster = part.rect;
+    const { nozzles, inside, long, tall } = FLAMES[part.part === 'twin' ? 'twin' : 'booster'];
+    for (const nozzle of nozzles) {
+      const jet = (points: readonly (readonly [number, number])[]) => points.flatMap(([x, y]) => [x * long, nozzle * booster.h + y * tall]);
+      this.flame.poly(jet([[0, -18.2], [-65, -15.6], [-96.2, 0], [-65, 15.6], [0, 18.2]])).fill('#ff9d1f');
+      this.flame.poly(jet([[0, -9.1], [-36.4, -7.8], [-54.6, 0], [-36.4, 7.8], [0, 9.1]])).fill('#fff2a8');
+    }
     const nose = placements.find((p) => p.mount === 'nose')?.rect;
     const y = booster.y + booster.h / 2;
-    this.flameAt = { back: { x: booster.x, y }, front: { x: nose ? nose.x + nose.w - FLAME_INSIDE_NOSE : frontOf(build), y: nose ? nose.y + nose.h / 2 : y } };
+    this.flameAt = { back: { x: booster.x + inside * booster.w, y }, front: { x: nose ? nose.x + nose.w - FLAME_INSIDE_NOSE : frontOf(build), y: nose ? nose.y + nose.h / 2 : y } };
   }
 
   /**
@@ -467,20 +498,14 @@ export class VehicleView {
 
   update(pose: VehiclePose, dt: number): void {
     this.hoverClock += dt;
+    const roll = rollOf(pose);
     this.body.position.set(pose.x, -pose.y);
     this.body.rotation = -pose.angle;
+    this.body.scale.y = ART_TO_METRES * roll;
     for (const wheel of pose.wheels) {
-      const sprite = this.wheels.get(wheel.mount);
-      const holder = this.ballHolders.get(wheel.mount);
-      if (sprite && holder) {
-        this.updateBall(holder, wheel, pose.angle);
-        sprite.rotation = pose.angle - wheel.angle;
-      } else if (sprite) {
-        sprite.position.set(wheel.x, -wheel.y);
-        sprite.rotation = this.hovering.has(wheel.mount) || this.tracked.has(wheel.mount) ? -pose.angle : -wheel.angle;
-      }
+      this.updateWheel(wheel, pose.angle, roll);
       const glow = this.hovering.get(wheel.mount);
-      if (glow) this.updateHoverGlow(glow, wheel, pose.angle);
+      if (glow) this.updateHoverGlow(glow, wheel, pose.angle, roll);
       const spring = this.springs.get(wheel.mount);
       if (spring) spring.scale.y = (1 - wheel.compression * 1.6) / TEXTURE_SCALE;
     }
@@ -529,21 +554,21 @@ export class VehicleView {
     const sprites = [...this.body.children, ...this.wheels.values()].filter((child): child is Sprite => child instanceof Sprite && child.visible);
     const guns = this.sillies.map(({ whole, middle }): CarPiece => {
       const at = layer.toLocal(this.body.toGlobal(middle));
-      const scale = this.body.scale.x / TEXTURE_SCALE;
-      return { texture: whole, anchor: { x: 0.5, y: 0.5 }, x: at.x, y: at.y, rotation: this.body.rotation, scaleX: scale, scaleY: scale };
+      const { scale, rotation } = this.body;
+      return { texture: whole, anchor: { x: 0.5, y: 0.5 }, x: at.x, y: at.y, rotation, scaleX: scale.x / TEXTURE_SCALE, scaleY: scale.y / TEXTURE_SCALE };
     });
     const others = sprites.map((sprite) => {
       const parent = sprite.parent!;
       const at = layer.toLocal(parent.toGlobal(sprite.position));
-      const inBody = parent === this.body;
       return {
         texture: sprite.texture,
         anchor: { x: sprite.anchor.x, y: sprite.anchor.y },
         x: at.x,
         y: at.y,
-        rotation: sprite.rotation + (parent === this.root ? 0 : parent.rotation),
-        scaleX: sprite.scale.x * (inBody ? this.body.scale.x : 1),
-        scaleY: sprite.scale.y * (inBody ? this.body.scale.y : 1),
+        // In a mirror, everything turns the other way.
+        rotation: parent.rotation + sprite.rotation * Math.sign(parent.scale.y),
+        scaleX: sprite.scale.x * parent.scale.x,
+        scaleY: sprite.scale.y * parent.scale.y,
       };
     });
     return [...others, ...guns];

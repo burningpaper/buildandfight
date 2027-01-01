@@ -6,8 +6,10 @@ import type { RobotPlacement } from '../sim/robots/index.ts';
 import type { GroundPoint } from './features.ts';
 import type { LevelId } from './levels.ts';
 import type { LevelPirates } from './sections/ships.ts';
+import type { LevelFunfair } from './sections/funfair.ts';
 import type { LevelFactory } from './sections/factory.ts';
 import type { LevelManor } from './sections/manor.ts';
+import type { LevelPixels } from './sections/pixels.ts';
 import type { LevelMine } from './sections/mine.ts';
 import type { LevelTower } from './tower.ts';
 
@@ -194,6 +196,8 @@ export interface LevelLoop extends LevelMarker {
 export interface LevelGravityPad extends LevelMarker {
   width: number;
   on: 'floor' | 'ceiling';
+  /** Lit for a while, then dark for a while, by the shared clock: dark, you drive straight over it. Always lit without one. */
+  beat?: { lit: number; dark: number; start: number };
 }
 
 /** A stretch where gravity pads work (The Mothership, sim/upsideDown.ts). Past either end, down is always down. */
@@ -223,6 +227,12 @@ export type LevelMotion =
   | { kind: 'shuttle'; stops: readonly GroundPoint[]; travel: number; wait: number; start?: number }
   /** Hanging from `pivot`, swinging this far to either side. `period` is there and back again, seconds. */
   | { kind: 'swing'; pivot: GroundPoint; length: number; degrees: number; period: number; start?: number }
+  /**
+   * Round and round `middle`, up the right-hand side: a big wheel's cabin. It
+   * stops `stops` times on the way, for `wait` seconds each, the first time at
+   * `degrees` over the right-hand side, and takes `travel` seconds in between.
+   */
+  | { kind: 'circle'; middle: GroundPoint; radius: number; stops: number; degrees: number; travel: number; wait: number; start?: number }
   /** Along rails that dip and climb, from the first mark to the last, and round to the start again: a mine cart. `start` is how long ago it set off at the beginning, seconds. */
   | { kind: 'rails'; marks: readonly LevelRailMark[]; start?: number };
 
@@ -242,8 +252,9 @@ export interface LevelMover {
    * Train Yard's: the two engines, a flat wagon, one loaded with containers to
    * drive along the top of, the ramp wagons up to and down from those, and the
    * high bridge, which stays where it is but lets anyone under it pass.
+   * `cabin` is a big wheel's (Funfair Frenzy).
    */
-  look: 'engine' | 'greenEngine' | 'wagon' | 'goodsWagon' | 'rampUp' | 'rampDown' | 'steelBridge' | 'steelRamp' | 'goodsLift' | 'lift' | 'crane' | 'girder' | 'mineCart';
+  look: 'engine' | 'greenEngine' | 'wagon' | 'goodsWagon' | 'rampUp' | 'rampDown' | 'steelBridge' | 'steelRamp' | 'goodsLift' | 'lift' | 'crane' | 'girder' | 'cabin' | 'mineCart';
   /** Its top, left to right, measured from the point that moves. */
   top: GroundPoint[];
   motion: LevelMotion;
@@ -411,12 +422,55 @@ export interface LevelChase {
   end: 'door' | 'pit';
 }
 
+/** Something that throws at one spot, over and over (sim/twists/lobs.ts): a ship's cannon, a castle's catapult. */
+export interface LevelLob {
+  id: string;
+  from: { x: number; y: number };
+  /** Where it comes down: on a ship's deck, or on land at height `y`. */
+  to: { x: number; y: number; deck?: string };
+  /** Seconds from one shot to the next, and how far into that it is at the beginning. */
+  every: number;
+  start: number;
+}
+
 /** A spike pit from rim to rim, `y` the height of the lower one. Fall in and you're back at the last flag. */
 export interface LevelSpikePit {
   id: string;
   from: number;
   to: number;
   y: number;
+}
+
+/**
+ * A drawbridge over a moat (Castle Siege). It turns about `hinge`; down, its
+ * other end lies at `tip`, on the far bank or the near one.
+ */
+export interface LevelDrawbridge {
+  id: string;
+  hinge: GroundPoint;
+  tip: GroundPoint;
+  /** How long it stays down at a time, seconds, and how far into its round it is at the beginning. */
+  down: number;
+  start: number;
+}
+
+/** A gatehouse over the road from `from` to `to`, whose height there is `y`. A helicopter has to come down to get through. */
+export interface LevelGatehouse {
+  id: string;
+  from: number;
+  to: number;
+  y: number;
+}
+
+/** Castle Siege's own things. */
+export interface LevelCastle {
+  bridges: LevelDrawbridge[];
+  gatehouses: LevelGatehouse[];
+  catapults: LevelLob[];
+  /** Torches beside the road, to look at. */
+  torches: GroundPoint[];
+  /** Water to draw, bank to bank. Falling in is the rule of `water`. */
+  moats: { from: number; to: number; y: number }[];
 }
 
 /** The boss of an arena: where its feet are, and where its charge ends, at the far wall. */
@@ -507,10 +561,16 @@ export interface LevelData {
   mine?: LevelMine;
   /** Jelly, toffee and doughnuts (Sugar Rush). */
   sweets?: LevelSweets;
+  /** Blocky platforms, spring blocks and power-up boxes (Pixel Planet). */
+  pixels?: LevelPixels;
+  /** Bumper cars, strong-man hammers and big wheels (Funfair Frenzy). */
+  funfair?: LevelFunfair;
   /** Floors one above another, instead of one road (Skyscraper Site). */
   tower?: LevelTower;
   /** Boulders to outrun, and spike pits to jump (Lost Temple). */
   temple?: { chases: LevelChase[]; pits: LevelSpikePit[] };
+  /** Drawbridges, gatehouses and catapults (Castle Siege). */
+  castle?: LevelCastle;
   /** How high above the ground a helicopter may fly here, metres. Ground levels leave it out (4 m). */
   flightCeilingM?: number;
   boss?: LevelBoss;

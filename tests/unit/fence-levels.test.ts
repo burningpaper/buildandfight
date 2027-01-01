@@ -78,8 +78,8 @@ describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('the fence
       const heights: number[] = [];
       // A little off the whole metres, where one stretch of road joins the next.
       for (let x = back + 0.01; x <= fight.x; x += 0.5) {
-        // Up a tower, 60 m up is another floor.
-        const ground = level.tower ? groundBelow(world, x, fight.y + 2, 6) : groundBelow(world, x, 60, 100);
+        // Up a tower, 60 m up is another floor; in the Mothership it's over the ceiling.
+        const ground = level.tower || level.upsideDowns ? groundBelow(world, x, fight.y + 2, 6) : groundBelow(world, x, 60, 100);
         expect(ground, `${fight.id} has no road at ${x}`).not.toBeNull();
         heights.push(ground!);
       }

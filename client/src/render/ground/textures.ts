@@ -35,6 +35,10 @@ const GRAIN_PER_BOARD = 34;
 const SPECKS = 560;
 /** Blocks of stone: how many to a row, and rows of them. An even number of rows, as with the boards. */
 const BLOCKS = { across: 12, rows: 20 } as const;
+/** Metal plates: how many to a row, and rows of them, an even number again. */
+const PLATES = { across: 5, rows: 8 } as const;
+/** Blocks across a piece in the land of pixels: 40 px each, as in the design. */
+const PIXELS_ACROSS = 21;
 /** Marks in a row of tyre tracks, across a piece. */
 const TREADS_ACROSS = 50;
 
@@ -50,6 +54,8 @@ export function soilDetail({ stone, detail }: GroundLook): Texture {
   };
   return paint(PIECE_PX, PIECE_PX, (g) => {
     if (detail === 'boards') return all(g, () => drawBoards(g));
+    if (detail === 'plates') return all(g, () => drawPlates(g));
+    if (detail === 'pixels') return drawPixels(g);
     all(g, () => {
       const r = rng(5);
       for (let i = 0; i < LAYERS; i++) {
@@ -93,7 +99,39 @@ function drawBoards(g: Ctx): void {
   }
 }
 
-const DETAIL: Record<Exclude<NonNullable<GroundLook['detail']>, 'boards'>, (g: Ctx, r: () => number) => void> = {
+/** Metal plates, as in a spaceship: a dark line and a light one round each, and a rivet in every corner. */
+function drawPlates(g: Ctx): void {
+  const [wide, tall] = [PIECE_PX / PLATES.across, PIECE_PX / PLATES.rows];
+  for (let row = 0; row < PLATES.rows; row++) {
+    for (let i = 0; i < PLATES.across; i++) {
+      const [x, y] = [(i + (row % 2) / 2) * wide, row * tall];
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0,0,25,.35)';
+      g.strokeRect(x, y, wide, tall);
+      line(g, [[x + 3, y + 3], [x + wide - 3, y + 3]], 'rgba(160,190,255,.16)', 2);
+      for (const dx of [14, wide - 14]) for (const dy of [14, tall - 14]) dot(g, x + dx, y + dy, 2.6, 'rgba(160,190,255,.22)');
+    }
+  }
+}
+
+/** Square blocks in neat rows, each lit from the top left, with a dark dot in it. */
+function drawPixels(g: Ctx): void {
+  const all = PIECE_PX / PIXELS_ACROSS;
+  const face = all * 0.9;
+  for (let x = 0; x < PIECE_PX; x += all) {
+    for (let y = 0; y < PIECE_PX; y += all) {
+      g.fillStyle = 'rgba(8,72,76,.75)';
+      g.fillRect(x + face, y, all - face, all);
+      g.fillRect(x, y + face, face, all - face);
+      g.fillRect(x + all * 0.4, y + all * 0.4, all * 0.2, all * 0.2);
+      g.fillStyle = 'rgba(166,255,242,.8)';
+      g.fillRect(x, y, face, all * 0.1);
+      g.fillRect(x, y + all * 0.1, all * 0.1, face - all * 0.1);
+    }
+  }
+}
+
+const DETAIL: Record<Exclude<NonNullable<GroundLook['detail']>, 'boards' | 'plates' | 'pixels'>, (g: Ctx, r: () => number) => void> = {
   /** Pale facets and forked cracks, deep in the ice. */
   ice(g, r) {
     for (let i = 0; i < 50; i++) {

@@ -10,7 +10,7 @@
 import type { World } from 'planck';
 import { firstWall } from '../physicsWorld.ts';
 import { FIGHTING } from './fighting.ts';
-import { climbAfter, flyTowards } from './hover.ts';
+import { climbAfter, flyTowards, liftOver } from './hover.ts';
 import { ANTI_AIR, ROBOTS } from './kinds.ts';
 import type { BrainContext, Prey, Robot } from './types.ts';
 
@@ -95,7 +95,7 @@ function beam(robot: Robot, ctx: BrainContext): void {
   robot.timer += dt;
   robot.open = 0.2;
   robot.x += (robot.fromX - robot.x) * Math.min(1, dt * 6);
-  const want = Math.max(0, robot.leapHeight + SAUCERER.rise + SAUCERER.above - 0.8 - robot.y - ROBOTS.saucerer.centreHeight);
+  const want = liftOver(robot, { x: robot.fromX, y: robot.leapHeight }, SAUCERER.rise + SAUCERER.above - 0.8, world);
   robot.lift += Math.max(-4 * dt, Math.min(4 * dt, want - robot.lift));
   if (prey.steer !== 0 && prey.steer !== robot.lastSteer) {
     if (robot.lastSteer !== 0) robot.wiggles++;

@@ -54,15 +54,12 @@ export function kneeOf(hip: Point, ankle: Point, side: -1 | 1): { knee: Point; s
 const MOST_LEAN = Math.PI / 9;
 
 /**
- * How far to turn the feet back so they're flat on a floor, or on a ceiling.
- * Leaning more than it does by itself, it's turning over or running round a
- * loop, and its feet go with it.
+ * How far to turn the feet back so they're flat on the ground. Leaning more
+ * than it does by itself, it's running round a loop, and its feet go with it.
  */
 export function footTilt(angle: number): number {
-  const fromFloor = wrapAngle(angle);
-  const fromCeiling = wrapAngle(angle - Math.PI);
-  if (Math.abs(fromFloor) < MOST_LEAN) return fromFloor;
-  return Math.abs(fromCeiling) < MOST_LEAN ? fromCeiling : 0;
+  const lean = wrapAngle(angle);
+  return Math.abs(lean) < MOST_LEAN ? lean : 0;
 }
 
 /** `tilt` turns the feet, to keep them flat on the ground while the body leans. */

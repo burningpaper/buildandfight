@@ -24,6 +24,16 @@ describe('the camera', () => {
     // And the helicopter itself stays well below the top edge.
     expect(camera.toScreen(0, ceiling).y).toBeGreaterThan(834 * 0.25);
   });
+
+  it('holds a height in the middle when asked to, wherever the car is', () => {
+    for (const height of [1, 7]) {
+      const camera = new Camera(15);
+      camera.resize(1194, 834);
+      camera.snapTo(0, height);
+      for (let i = 0; i < 300; i++) camera.follow(0, height, 0, 1 / 60, height, 0, 4);
+      expect(camera.toScreen(0, 4).y).toBeCloseTo(834 / 2, 0);
+    }
+  });
 });
 
 describe('the camera on the moon', () => {
@@ -86,5 +96,22 @@ describe('the camera in a boss fight', () => {
         expect(camera.toScreen(x, 1).x).toBeLessThan(width);
       }
     }
+  });
+});
+
+describe('the camera while you go round a loop', () => {
+  it.each([[1194, 834], [844, 390]])('shows the whole loop in the middle, and then follows the car again (%i by %i)', (width, height) => {
+    const camera = new Camera(13);
+    camera.resize(width, height);
+    camera.snapTo(-8, 0);
+    for (let t = 0; t < 3; t += 1 / 60) camera.hold({ x: 0, y: 7.5, height: 18 }, 1 / 60);
+    const middle = camera.toScreen(0, 7.5);
+    expect(middle.x).toBeCloseTo(width / 2, -1);
+    expect(middle.y).toBeCloseTo(height / 2, -1);
+    expect(camera.toScreen(0, 15).y).toBeGreaterThan(0);
+    expect(camera.bottomEdge()).toBeLessThan(0);
+    for (let t = 0; t < 4; t += 1 / 60) camera.follow(3, 0, 0, 1 / 60);
+    expect(camera.toScreen(3, 0).x).toBeCloseTo(width * 0.38, -1);
+    expect(camera.pixelsPerMetre).toBeCloseTo(height / 13, 0);
   });
 });

@@ -14,13 +14,14 @@ import { Box as PlanckBox, Vec2, type Body, type World } from 'planck';
 import type { Difficulty } from '../../difficulty.ts';
 import { strengthOf, type Strength } from '../strength.ts';
 import type { Target } from '../turrets.ts';
-import { CATEGORY, type FixtureTag } from '../physicsWorld.ts';
+import { CATEGORY, groundBelow, type FixtureTag } from '../physicsWorld.ts';
 import { sameStorey, type LevelTower } from '../../level/tower.ts';
 import type { LevelFight, LevelLava } from '../../level/types.ts';
 import { FIGHTING } from './fighting.ts';
 import { moveBullets, type Bullet } from './bullets.ts';
 import { ROCKET, moveRockets, type Rocket } from './rockets.ts';
 import { carBox, overlaps } from './boxes.ts';
+import { CeilingStep, followOver, middleOf, turnedPrey, turnedWorld, wayOf } from './ceiling.ts';
 import { groundNear } from './ground.ts';
 import {
   BOINGO,
@@ -48,7 +49,7 @@ import { buzzbolt, zipbug } from './small.ts';
 import { chatterbox } from './chatterbox.ts';
 import { isUnderground, moltworm } from './moltworm.ts';
 import { rivetron } from './rivetron.ts';
-import { dropCar, liftCar, saucerer } from './saucerer.ts';
+import { SAUCERER, dropCar, liftCar, saucerer } from './saucerer.ts';
 import { letGo, shakeCar, snapjaw } from './snapjaw.ts';
 import { STORMPUFF, stormpuff } from './stormpuff.ts';
 import { TRICKS, blinded, canDazzle, dazzled, endTrick, isHelpless, playTrick, stepTrick } from './tricks.ts';
@@ -76,7 +77,7 @@ const BRAINS: Record<RobotKind, Brain> = { zipbug, buzzbolt, boingo, rumbleball,
 const WEAK_WHEN_OPEN: readonly RobotKind[] = ['chatterbox', 'rivetron', 'saucerer', 'moltworm'];
 
 /** A robot's fields but for what the level says about it: what one device tells another. */
-type RobotCopy = Omit<Robot, 'kind' | 'homeX' | 'homeY'>;
+type RobotCopy = Omit<Robot, 'kind' | 'homeX' | 'homeY' | 'homeWay'>;
 
 /** Following: how fast a robot closes on where it was last said to be, per second. */
 const GLIDE_PER_S = 15;
@@ -88,6 +89,7 @@ function atHome(robot: Robot): Partial<Robot> {
   return {
     x: robot.homeX,
     y: robot.homeY,
+    ...(robot.way ? { way: robot.homeWay ?? 1 } : {}),
     lift: 0,
     state: 'asleep',
     facing: -1,
@@ -109,6 +111,9 @@ function atHome(robot: Robot): Partial<Robot> {
     target: null,
   };
 }
+
+/** As far as a pickup falls from a ceiling, metres. */
+const LONGEST_FALL_M = 20;
 
 /** Rockets and bullets this close to a flag vanish when someone comes back there, metres. */
 const FLAG_CLEAR_M = 20;
@@ -172,7 +177,7 @@ export class RobotSquad {
     const robots = this.living().filter((r) => !isUnderground(r)).map((r) => ({
       id: r.id,
       x: r.x,
-      y: r.y + r.lift + ROBOTS[r.kind].centreHeight,
+      y: middleOf(r),
       radius: ROBOTS[r.kind].radius,
       shellDamage: SHELL_DAMAGE_ON_ROBOTS,
     }));
@@ -190,6 +195,12 @@ export class RobotSquad {
   /** True while a robot (Snapjaw, or a Saucerer's beam) is holding this player's car, so it can't drive. */
   holding(player: string): boolean {
     return this.robots.some((r) => r.holding && r.target === player);
+  }
+
+  /** A hit for whoever is holding this player's car, just big enough to make them let go. Whoever runs the robots hears of it as of any other. */
+  breakFree(player: string): RobotEvent[] {
+    const holders = this.robots.filter((r) => r.holding && r.target === player);
+    return holders.flatMap((r) => this.hit(r.id, r.kind === 'snapjaw' ? SNAPJAW.releaseDamage : r.maxHealth * SAUCERER.breakShare));
   }
 
   /**
@@ -245,7 +256,7 @@ export class RobotSquad {
 
   /** A helpless Blockhead can't hold its shield up. */
   private blocksWay(robot: Robot, way: { vx: number; vy: number }): boolean {
-    return !isHelpless(robot) && shieldStops(robot, way);
+    return !isHelpless(robot) && shieldStops(robot, { vx: way.vx, vy: way.vy * wayOf(robot) });
   }
 
   /** Whether this robot's shield is up against something coming this way. */
@@ -290,15 +301,12 @@ export class RobotSquad {
     this.quietFor.bite -= dt;
     const shut = this.packs.shutFences();
     const context = this.contextFor(dt, preys);
+    const ceiling = new CeilingStep(context);
     for (const robot of this.living()) {
-      context.prey = this.watch(robot, preys);
-      context.fences = this.packs.roomFor(robot, shut);
-      stepTrick(robot, context);
-      if (!isHelpless(robot) && !this.magnets.hold(robot, preys, context)) this.think(robot, tricked(robot, context));
-      stayBetween(robot, context.fences);
-      boingoRecovers(robot);
-      rideCart(robot, this.world, dt);
-      if (hasFallen(robot, this.chasms)) Object.assign(robot, atHome(robot));
+      if (wayOf(robot) === 1) this.turnFor(robot, context, shut);
+      else ceiling.take(robot, (turned) => this.turnFor(robot, turned, shut));
+      const prey = cars.find((car) => car.id === robot.target);
+      if (prey && isLiving(robot)) followOver(robot, prey, this.world);
     }
     for (const prey of preys) this.drill(dt, prey);
     this.rams(dt, preys);
@@ -307,6 +315,18 @@ export class RobotSquad {
     this.magnets.pull(this.pickups, preys, dt);
     this.collectPickups(preys);
     return this.events;
+  }
+
+  /** One robot's turn. `context` is the other way up for one on a ceiling. */
+  private turnFor(robot: Robot, context: BrainContext, shut: readonly number[]): void {
+    context.prey = this.watch(robot, context.preys);
+    context.fences = this.packs.roomFor(robot, shut);
+    stepTrick(robot, context);
+    if (!isHelpless(robot) && !this.magnets.hold(robot, context.preys, context)) this.think(robot, tricked(robot, context));
+    stayBetween(robot, context.fences);
+    boingoRecovers(robot);
+    rideCart(robot, context.world, context.dt);
+    if (hasFallen(robot, this.chasms)) Object.assign(robot, atHome(robot));
   }
 
   /** A robot's own brain, unless it's in a pack and cut off from the player it's after: then it hides. */
@@ -499,8 +519,8 @@ export class RobotSquad {
         if (ROBOTS[robot.kind].blocks) this.blocks.set(robot.id, this.addBlock(robot));
       }
       const { x, y, lift, ...rest } = copy;
+      const far = Math.hypot(x - robot.x, y - robot.y) > JUMP_M || wayOf(copy) !== wayOf(robot);
       Object.assign(robot, rest);
-      const far = Math.hypot(x - robot.x, y - robot.y) > JUMP_M;
       if (this.leading || far) Object.assign(robot, { x, y, lift });
       if (!this.leading) this.goals.set(robot.id, { x, y, lift });
       if (robot.state === 'destroyed') this.removeBlock(robot.id);
@@ -532,12 +552,19 @@ export class RobotSquad {
         robot.lift += (goal.lift - robot.lift) * blend;
       }
       const held = robot.holding ? preys.find((p) => p.id === robot.target && !p.remote && p.alive()) : undefined;
-      if (held && robot.kind === 'saucerer') liftCar(robot, held, this.world);
+      if (held && robot.kind === 'saucerer') this.liftAlong(robot, held);
       else if (held) shakeCar(robot, held);
     }
     moveRockets(this.rockets, dt, this.world, preys, this.events);
     moveBullets(this.bullets, dt, this.world, preys);
     return this.events;
+  }
+
+  /** A Saucerer run by another device lifts this device's own car. On a ceiling its beam pulls the other way. */
+  private liftAlong(robot: Robot, prey: Prey): void {
+    if (wayOf(robot) === 1) return liftCar(robot, prey, this.world);
+    const world = turnedWorld(this.world);
+    liftCar(robot, turnedPrey(prey, world), world);
   }
 
   // ---------------------------------------------------------------- damage
@@ -590,9 +617,9 @@ export class RobotSquad {
       const prey = preys.find((p) => p.alive() && overlaps(carBox(p), this.shape(robot)));
       if (!prey || !this.mayBite()) continue;
       robot.touchRearm = RAM.rearm;
-      const from = { x: robot.x, y: robot.y + robot.lift + ROBOTS[robot.kind].centreHeight };
+      const from = { x: robot.x, y: middleOf(robot) };
       prey.hurt({ amount: RAM.damage, from, shieldBlocks: false });
-      prey.shove((prey.x >= robot.x ? 1 : -1) * RAM.shove, 1.5);
+      prey.shove((prey.x >= robot.x ? 1 : -1) * RAM.shove, 1.5 * wayOf(robot));
       this.events.push({ type: 'robotAttacked', id: robot.id, attack: 'bump', ...from });
     }
   }
@@ -603,8 +630,8 @@ export class RobotSquad {
       const pad = 0.05;
       return { minX: robot.x - SNAPJAW.halfWidth - pad, maxX: robot.x + SNAPJAW.halfWidth + pad, minY: robot.y, maxY: robot.y + SNAPJAW.height };
     }
-    const { radius, centreHeight } = ROBOTS[robot.kind];
-    const cy = robot.y + robot.lift + centreHeight;
+    const { radius } = ROBOTS[robot.kind];
+    const cy = middleOf(robot);
     return { minX: robot.x - radius, maxX: robot.x + radius, minY: cy - radius, maxY: cy + radius };
   }
 
@@ -624,11 +651,13 @@ export class RobotSquad {
   // ---------------------------------------------------------------- setting up and tearing down
 
   private place(placement: RobotPlacement): Robot {
+    const [world, up] = placement.ceiling ? [turnedWorld(this.world), -1] : [this.world, 1];
     const robot: Robot = {
       id: placement.id,
       kind: placement.kind,
       x: placement.x,
-      y: groundNear(this.world, placement.x, placement.y),
+      y: up * groundNear(world, placement.x, up * placement.y),
+      ...(placement.ceiling ? { way: -1, homeWay: -1 } : {}),
       lift: 0,
       health: ROBOTS[placement.kind].health,
       maxHealth: ROBOTS[placement.kind].health,
@@ -701,8 +730,10 @@ export class RobotSquad {
     endTrick(robot);
     this.removeBlock(robot.id);
     const drop = chanceRoll(robot.id) < ROBOTS[robot.kind].dropChance;
-    if (drop) this.pickups.push({ id: `${robot.id}-pickup`, x: robot.x, y: robot.y });
-    const y = robot.y + robot.lift + ROBOTS[robot.kind].centreHeight;
+    const y = middleOf(robot);
+    // From a ceiling it falls to the floor.
+    const landsAt = wayOf(robot) === 1 ? robot.y : (groundBelow(this.world, robot.x, y, LONGEST_FALL_M) ?? robot.y);
+    if (drop) this.pickups.push({ id: `${robot.id}-pickup`, x: robot.x, y: landsAt });
     return { type: 'robotDestroyed', id: robot.id, kind: robot.kind, x: robot.x, y, drop };
   }
 

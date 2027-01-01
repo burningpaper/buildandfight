@@ -24,7 +24,7 @@ import type { BossAttack, BossEvent, BossPhase, BossState } from './sim/boss/ind
 import type { Attack, Bullet, Pickup, Robot, RobotEvent, RobotState, Rocket } from './sim/robots/index.ts';
 
 /** A robot as sent: everything but what the level already says about it. */
-export type RobotCopy = Omit<Robot, 'kind' | 'homeX' | 'homeY'>;
+export type RobotCopy = Omit<Robot, 'kind' | 'homeX' | 'homeY' | 'homeWay'>;
 
 export interface RobotsUpdate {
   level: LevelId;
@@ -107,6 +107,7 @@ function isRobotCopy(v: unknown): boolean {
   if (v.target !== null && !isId(v.target)) return false;
   if (v.trick !== null && !isTrick(v.trick)) return false;
   if (v.trickWay !== 1 && v.trickWay !== -1) return false;
+  if (v.way !== undefined && v.way !== 1 && v.way !== -1) return false;
   return (v.facing === 1 || v.facing === -1) && (v.lastSteer === -1 || v.lastSteer === 0 || v.lastSteer === 1);
 }
 

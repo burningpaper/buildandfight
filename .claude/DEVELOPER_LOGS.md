@@ -4,6 +4,24 @@ A running trail of what changed, why, and what we chose. Newest first.
 
 ---
 
+## 2027-01-01 — Stages 144 to 146: Loops, pixels, drawbridges and a ceiling to drive on
+
+The last four of World 2's ten levels, each again in a folder of its own.
+
+**Funfair Frenzy.** Five loops, and not one of them is solid: go in fast enough and you're carried round, go in slow and you roll back. Each miss asks for a little less next time. The camera holds still on the loop while you go round it. One robot decided how hard the whole level felt: with a Rivetron at the entrance, playing alone on Hard went from 3.6 wrecks to 5.3.
+
+**Pixel Planet.** A game inside a game, with jumping in it and no jump button. Yellow spring blocks do the jumping, with the same sums that Sugar Rush's jelly uses. Bump a box from below and it's yours, though your friends still get their own go. The Rewind button remembers the last three seconds of where you've been, and looks for somewhere safe along it: not over a pit, nor in lava, nor beside a boss.
+
+**Castle Siege.** Pirate Cove already knew how to throw a cannonball and mark where it lands, so the catapults share that code, and a red cross means the same thing in both levels. A rising drawbridge never squashes anybody. It tips you gently back to its hinge.
+
+**The Mothership.** Turn a car upside down and its nose points the wrong way. So on the ceiling a vehicle is now the mirror image of itself: nose to the right, guns, flames and headlights to match. Robots learned to live up there too. Every hall ends with a pad that never goes dark, and anyone who runs out of ceiling floats down unharmed. The Gravity flipper only ever takes weight away, and stops helping six metres up, so it can't carry anybody over a fence.
+
+**All ten together.** On Hard, three players are wrecked between 5.9 times (The Mothership) and 8.3 (Castle Siege), against 6 or 7 in Dino Volcano. The new prizes were tried on both bosses. The Helper bot does most, and Big Grudge still takes more than four minutes.
+
+**Whoever flies never hides.** A test makes sure nobody can stand where robots can't get at them. Ground robots hide from such a place. Buzzbolts never had to, and now the same is said of Saucerers.
+
+---
+
 ## 2027-01-01 — Stage 143: Tipping decks, runaway carts and a robot factory
 
 Three levels where the ground won't keep still. They were built at the same time, each in a folder of its own, and each found something the others needed.

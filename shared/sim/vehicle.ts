@@ -27,14 +27,14 @@ import { levelOut, wrapAngle } from './angles.ts';
 import { Down, type Way } from './down.ts';
 import { GUST, type Wind } from './gusts.ts';
 import { FLIGHT, Rotor } from './flight.ts';
-import { LEGS, Legs, type FootPose } from './legs.ts';
+import { LEGS, Legs, STANDING_M, type FootPose } from './legs.ts';
 import { Bounce } from './bounce.ts';
 import { PROPELLER, Propeller } from './propeller.ts';
 import { WATER, drawnIn, swimAlong, type WaterPush } from './water.ts';
 import { isSandy, touchingSurface, type FixtureTag, type Surface, type Tread } from './physicsWorld.ts';
 import { TurnOver, TURN_OVER } from './turnOver.ts';
 import { normalUnder, onMover, touchesWorld } from './touches.ts';
-import { addHull, addParts, addWheels, artToLocal, carFilter, clawOf, reachOf, skidsBottom, type Frame, type WheelRig } from './vehicleBody.ts';
+import { addHull, addParts, addWheels, artToLocal, carFilter, clawOf, middleOf, mirrorShapes, mirrored, reachOf, skidsBottom, type Frame, type WheelRig } from './vehicleBody.ts';
 
 export { CLAW_IN_ART, ORIGIN_ART } from './vehicleBody.ts';
 
@@ -76,8 +76,10 @@ export interface VehiclePose {
   vy: number;
   wheels: WheelPose[];
   boosting: boolean;
-  /** Boosting tail first: to the left up a tower, or to the right on a ceiling. Left out everywhere else. */
+  /** Boosting tail first: to the left, up a tower. Left out everywhere else. */
   boostingLeft?: boolean;
+  /** How tall it looks, as a share of its height: -1 upside down on a ceiling, and in between while it rolls over (turnOver.ts). Left out the usual way up. */
+  roll?: number;
   /** 0..1, how charged the booster is. */
   boostCharge: number;
   grounded: boolean;
@@ -146,7 +148,9 @@ export class Vehicle {
   /** The middle of the grabber's jaws, from the chassis's own middle. */
   private readonly claw: Vec2 | null;
   /** Which way is down for this vehicle, and everything that holds it up. */
-  private readonly ground = new Down();
+  readonly ground = new Down();
+  /** What it rolls about when it turns over: the middle of it all, in its own heights from the chassis's middle, metres. */
+  private readonly middle: number;
   /** On its way to a new ground, turning over. Null the rest of the time. */
   private turning: TurnOver | null = null;
   /** Where each wheel sits on the chassis while something else carries the vehicle along. Null while it drives itself. */
@@ -190,6 +194,7 @@ export class Vehicle {
     if (balls > 0) this.bounce = new Bounce(balls / 2, tuning);
     if (countPart(build, 'propeller') > 0) this.propeller = new Propeller(this.chassis, world, tuning, this.ground);
     if (isWalker(build)) this.legs = new Legs(this.chassis, world, tuning, this.engines, reachOf(build), this.ground);
+    this.middle = middleOf(this.chassis, this.wheels, this.legs && STANDING_M);
   }
 
   /** Motor torque per wheel: more engines, more climbing power. */
@@ -256,7 +261,7 @@ export class Vehicle {
     this.boostWasDown = this.controls.boost;
     if (this.boostTimeLeft > 0) {
       this.boostTimeLeft -= dt;
-      const forward = this.chassis.getWorldVector(new Vec2(this.boostWay * this.ground.way, 0));
+      const forward = this.chassis.getWorldVector(new Vec2(this.boostWay, 0));
       this.chassis.applyForceToCenter(forward.mul(this.booster!.forceN), true);
       if (this.boostTimeLeft <= 0) this.rechargeTimeLeft = this.tuning.boosterRechargeSeconds;
       return;
@@ -591,13 +596,13 @@ export class Vehicle {
   /** The same, but the right way up for wherever it is: on a ceiling, its wheels are on top. */
   private putDown(point: { x: number; y: number }): void {
     const position = new Vec2(point.x, point.y);
-    const angle = this.ground.angleFor(0);
     this.turning = null;
     this.heldWheels = null;
-    this.chassis.setTransform(position, angle);
+    if (this.ground.side !== this.ground.way) this.mirror();
+    this.chassis.setTransform(position, 0);
     for (const wheel of this.wheels) {
       const axle = MOUNTS.mounts[wheel.mount];
-      wheel.body.setTransform(Vec2.add(position, artToLocal(axle.x, axle.y).mul(this.ground.way)), angle);
+      wheel.body.setTransform(Vec2.add(position, mirrored(artToLocal(axle.x, axle.y), this.ground.side)), 0);
     }
     for (const body of this.bodies()) {
       body.setLinearVelocity(new Vec2(0, 0));
@@ -647,8 +652,22 @@ export class Vehicle {
     if (way === this.ground.way) return;
     this.setDown(way);
     this.forgetGround();
+    this.legs?.dangle();
     for (const body of this.bodies()) body.setGravityScale(0);
-    this.turning = new TurnOver(this.chassis, this.ground);
+    this.turning = new TurnOver(this.chassis, this.ground, this.roll());
+  }
+
+  /** How tall it looks (VehiclePose.roll). */
+  private roll(): number {
+    return this.turning?.roll ?? this.ground.side;
+  }
+
+  /** From here on its wheels are on the other side of it. It takes up the same room as before. */
+  private mirror(): void {
+    const { chassis, ground } = this;
+    chassis.setTransform(Vec2.add(chassis.getPosition(), chassis.getWorldVector(new Vec2(0, 2 * this.middle * ground.side))), chassis.getAngle());
+    ground.side = ground.side === 1 ? -1 : 1;
+    mirrorShapes({ world: this.world, chassis, tuning: this.tuning }, this.wheels, ground.side, this.driveTorque());
   }
 
   private setDown(way: Way): void {
@@ -658,13 +677,17 @@ export class Vehicle {
 
   private floatAcross(turning: TurnOver, dt: number): void {
     const { vx, vy, spin } = turning.step(dt, this.throttle());
+    if (Math.sign(turning.roll) !== this.ground.side) this.mirror();
     this.moveAsOne(this.chassis.getWorldCenter(), vx, vy, spin);
+    this.legs?.dangle();
     // A helicopter stays wherever it has finished turning; the rest come down gently.
     const arrived = this.rotor !== null || this.hasGroundWithin(TURN_OVER.arrivedM);
     if (!turning.tooLong && !(turning.turned && arrived)) return;
     this.turning = null;
+    // Nothing to land on, and not yet round: it finishes here.
+    if (this.ground.side !== this.ground.way) this.mirror();
     this.setDown(this.ground.way);
-    // Turning over adds up. Other things expect a vehicle that's the right way up to be at 0, not at a whole turn.
+    // Other things expect a vehicle that's level to be at 0, not at a whole turn.
     this.chassis.setTransform(this.chassis.getPosition(), wrapAngle(this.chassis.getAngle()));
     this.rotor?.stayHere();
   }
@@ -698,6 +721,11 @@ export class Vehicle {
     this.legs?.runAlong(travelled);
   }
 
+  /** Something has hold of it, and it goes where that puts it. */
+  get held(): boolean {
+    return this.heldWheels !== null;
+  }
+
   /** It drives itself again, from wherever it is and as fast as it's going. */
   letGo(): void {
     this.heldWheels = null;
@@ -705,7 +733,7 @@ export class Vehicle {
 
   /** What the booster is doing for it right now, m/s², towards its nose. */
   boostPush(): number {
-    return this.isBoosting() ? (this.booster!.forceN * this.boostWay * this.ground.way) / this.totalMass() : 0;
+    return this.isBoosting() ? (this.booster!.forceN * this.boostWay) / this.totalMass() : 0;
   }
 
   /** Just where its middle is. `pose()` works out a good deal more, so it's for drawing and for the other device. */
@@ -714,8 +742,19 @@ export class Vehicle {
     return { x, y };
   }
 
+  /**
+   * Where a point on it is drawn, given where it is on the chassis. Just there,
+   * but for while it rolls over: then it's squashed towards its middle.
+   */
+  private drawn(local: Vec2): Vec2 {
+    const { side } = this.ground;
+    const middle = this.middle * side;
+    return this.chassis.getWorldPoint(new Vec2(local.x, middle + (local.y - middle) * Math.abs(this.roll())));
+  }
+
   pose(): VehiclePose {
-    const p = this.chassis.getPosition();
+    const roll = this.roll();
+    const p = this.turning ? this.drawn(new Vec2(0, 0)) : this.chassis.getPosition();
     const v = this.chassis.getLinearVelocity();
     return {
       x: p.x,
@@ -724,23 +763,29 @@ export class Vehicle {
       vx: v.x,
       vy: v.y,
       boosting: this.isBoosting(),
-      ...(this.isBoosting() && this.boostWay * this.ground.way === -1 ? { boostingLeft: true } : {}),
+      ...(this.isBoosting() && this.boostWay === -1 ? { boostingLeft: true } : {}),
+      ...(roll === 1 ? {} : { roll }),
       boostCharge: this.boostCharge(),
       grounded: this.isGrounded(),
       lifting: this.rotor?.isLifting() ?? this.propeller?.turning ?? false,
-      ...(this.legs ? { feet: this.legs.feet() } : {}),
+      ...(this.legs ? { feet: this.feet() } : {}),
       wheels: this.wheels.map((wheel) => {
-        const wp = wheel.body.getPosition();
-        const local = this.chassis.getLocalPoint(wp);
+        const local = this.chassis.getLocalPoint(wheel.body.getPosition());
+        const wp = this.turning ? this.drawn(local) : wheel.body.getPosition();
         return {
           mount: wheel.mount,
           x: wp.x,
           y: wp.y,
           angle: wheel.body.getAngle(),
-          compression: local.y - wheel.restLocalY,
+          compression: local.y * this.ground.side - wheel.restLocalY,
         };
       }),
     };
+  }
+
+  private feet(): FootPose[] {
+    const feet = this.legs!.feet();
+    return this.turning ? feet.map(({ x, y }) => this.drawn(this.chassis.getLocalPoint(new Vec2(x, y)))).map(({ x, y }) => ({ x, y })) : feet;
   }
 
   bodies(): Body[] {
@@ -759,7 +804,7 @@ export class Vehicle {
   /** The middle of the grabber's jaws, in the world, or null without one. */
   clawAt(): { x: number; y: number } | null {
     if (!this.claw) return null;
-    const { x, y } = this.chassis.getWorldPoint(this.claw);
+    const { x, y } = this.chassis.getWorldPoint(mirrored(this.claw, this.ground.side));
     return { x, y };
   }
 

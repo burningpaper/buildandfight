@@ -12,7 +12,7 @@ import { firstWall } from '../physicsWorld.ts';
 import type { Gadget, GadgetContext, MakeGadget } from './gadget.ts';
 
 export const HELPER = {
-  /** Where it flies, from the middle of its vehicle, metres: behind and above, clear of a tall one's top. */
+  /** Where it flies, from the middle of its vehicle, metres: behind and above (on a ceiling, below), clear of a tall one's top. */
   behind: 1.9,
   above: 2.7,
   /** How quickly it catches up, per second, and the furthest it ever falls behind, metres. */
@@ -46,7 +46,7 @@ class HelperBot implements Gadget {
     const { dt } = ctx;
     this.time += dt;
     this.car = ctx.car.at();
-    this.at = this.follow(dt);
+    this.at = this.follow(ctx.car.down, dt);
     if (this.zap && (this.zap.left -= dt) <= 0) this.zap = null;
     this.rest = Math.max(0, this.rest - dt);
     if (this.rest > 0) return;
@@ -70,9 +70,9 @@ class HelperBot implements Gadget {
     return [x, y, ...(zap ? [zap.left / HELPER.zapSeen, zap.x - this.car.x, zap.y - this.car.y] : [0, 0, 0])].map((n) => Math.round(n * 100) / 100);
   }
 
-  private follow(dt: number): Point {
+  private follow(way: 1 | -1, dt: number): Point {
     const bob = HELPER.bob * Math.sin((2 * Math.PI * this.time) / HELPER.bobSeconds);
-    const to = { x: this.car.x - HELPER.behind, y: this.car.y + HELPER.above + bob };
+    const to = { x: this.car.x - HELPER.behind, y: this.car.y + way * (HELPER.above + bob) };
     if (!this.at) return to;
     const share = Math.min(1, HELPER.follows * dt);
     const [dx, dy] = [(this.at.x - to.x) * (1 - share), (this.at.y - to.y) * (1 - share)];

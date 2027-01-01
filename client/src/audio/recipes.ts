@@ -293,6 +293,20 @@ export const RECIPES = {
       .debris({ at: 0.02, lasts: 0.3, bits: 10, pitch: 900, gain: 0.6, decay: 0.012 })
       .crunch(1.5),
   }),
+  coin: recipe({
+    label: 'Coin', when: 'You bump a power-up box', volume: 0.4, most: 2, gap: 0.06, wander: 0,
+    make: () => new Sketch(0.6, 55)
+      .tone({ from: 988, gain: 0.5, attack: 0.003, decay: 0.05, wave: 'square' })
+      .tone({ at: 0.08, from: 1319, gain: 0.6, attack: 0.003, decay: 0.13, wave: 'square' }),
+  }),
+  rewind: recipe({
+    label: 'Rewind', when: 'The Rewind button winds you back', volume: 0.5, most: 1, gap: 0.5, wander: 0,
+    make: () => new Sketch(1.2, 56)
+      .tone({ from: 1500, to: 260, slide: 0.3, gain: 0.6, attack: 0.01, decay: 0.32, wave: 'saw' })
+      .noise({ below: 5200, settle: 1200, above: 500, gain: 0.5, attack: 0.02, decay: 0.3 })
+      .debris({ at: 0.03, lasts: 0.6, bits: 14, pitch: 1500, gain: 0.35, decay: 0.014 })
+      .tone({ at: 0.72, from: 420, to: 880, slide: 0.05, gain: 0.6, decay: 0.09, wave: 'triangle' }),
+  }),
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

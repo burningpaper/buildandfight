@@ -27,6 +27,7 @@ import { Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../tuning.ts';
 import type { Down } from './down.ts';
 import type { FixtureTag } from './physicsWorld.ts';
+import { mirrored } from './vehicleBody.ts';
 import { waterPace } from './water.ts';
 
 export interface FlightControls {
@@ -167,9 +168,14 @@ export class Rotor {
     return this.groundUnderY === null ? null : this.skidsY() - this.groundUnderY;
   }
 
+  /** Where the skids are on the chassis. */
+  private skids(): Vec2 {
+    return mirrored({ x: 0, y: this.skidsLocalY }, this.down.side);
+  }
+
   /** How high the skids are, in its own heights. */
   private skidsY(): number {
-    return this.down.own(this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY)).y);
+    return this.down.own(this.chassis.getWorldPoint(this.skids()).y);
   }
 
   /** Metres from the skids down to the ground the ceiling is measured from. */
@@ -184,7 +190,7 @@ export class Rotor {
    * helicopter isn't told it is far too high and dropped into the gap.
    */
   private sense(dt: number): void {
-    const { x } = this.chassis.getWorldPoint(new Vec2(0, this.skidsLocalY));
+    const { x } = this.chassis.getWorldPoint(this.skids());
     const skids = this.skidsY();
     const footing = this.down.footing(this.world, x, skids + 0.05, FLIGHT.groundSearchM);
     const ground = footing?.y ?? null;

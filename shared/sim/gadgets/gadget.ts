@@ -36,6 +36,8 @@ export interface GadgetContext {
   /** Dazzles a robot, so it can't aim for a moment; whoever runs the robots is told. False if it does nothing to this target. */
   dazzle(id: string): boolean;
   tell(what: string, x: number, y: number): void;
+  /** Whatever robot has hold of the car is hit hard enough to let go. */
+  breakFree(): void;
 }
 
 export interface Gadget {

@@ -66,7 +66,7 @@ function isNews(event: ExploreEvent): event is RobotEvent | BossEvent {
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Every device knows these from the level, so they aren't sent. */
-const FROM_THE_LEVEL: ReadonlySet<string> = new Set<keyof Robot>(['kind', 'homeX', 'homeY']);
+const FROM_THE_LEVEL: ReadonlySet<string> = new Set<keyof Robot>(['kind', 'homeX', 'homeY', 'homeWay']);
 
 function copyOf(robot: Robot): RobotCopy {
   const fields = Object.entries(robot).filter(([name]) => !FROM_THE_LEVEL.has(name));
@@ -290,6 +290,7 @@ export class SharedRobots {
       y: state.y,
       vx: state.vx,
       steer: state.steer,
+      ...(state.roll !== undefined && state.roll < 0 ? { down: -1 as const } : {}),
       flying: state.height > FLYING_ABOVE_M,
       rushing: isRushing(state.boosting, state.height > FLYING_ABOVE_M, state.vx),
       flyingHigh: state.height > ANTI_AIR.highM,

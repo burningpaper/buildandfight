@@ -18,6 +18,7 @@
 import type { World } from 'planck';
 import { wrapAngle } from '../angles.ts';
 import { groundBelow } from '../physicsWorld.ts';
+import { shotHits } from './boxes.ts';
 import { ANTI_AIR } from './kinds.ts';
 import { CAR_HALF_LENGTH, type Prey, type RobotEvent } from './types.ts';
 
@@ -68,8 +69,7 @@ export function steerRocket(rocket: Rocket, target: { x: number; y: number }, dt
 
 /** Whether the car's box is touching a rocket. */
 function touchesCar(rocket: Rocket, prey: Prey): boolean {
-  const above = rocket.y - prey.y;
-  return prey.alive() && Math.abs(prey.x - rocket.x) < CAR_HALF_LENGTH && above < 0.9 && above > -0.6;
+  return prey.alive() && Math.abs(prey.x - rocket.x) < CAR_HALF_LENGTH && shotHits(prey, rocket.y - prey.y);
 }
 
 /** Who a rocket chases: whoever it was fired at, or if they're wrecked, the nearest player left. */

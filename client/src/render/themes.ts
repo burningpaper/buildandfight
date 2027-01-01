@@ -34,14 +34,14 @@ export interface CapLook {
   flowers?: readonly string[];
 }
 
-export type SoilDetail = 'ice' | 'ripples' | 'boards' | 'treads' | 'blocks';
+export type SoilDetail = 'ice' | 'ripples' | 'boards' | 'treads' | 'blocks' | 'plates' | 'pixels';
 
 export interface GroundLook {
   /** The soil: just under the surface, further down, and deep. */
   soil: readonly [string, string, string];
   /** The colour of the stones in it, see-through. */
   stone: string;
-  /** What else is in it: cracks in the ice, ripples in the sand, the tracks of big tyres in the stadium's dirt. Floorboards have nothing else in them, stones least of all. */
+  /** What else is in it: cracks in the ice, ripples in the sand, the tracks of big tyres in the stadium's dirt. Floorboards, metal plates and pixels have nothing else in them, stones least of all. */
   detail?: SoilDetail;
   /** How much darker the undersides of floating islands are, from 0 to 1. */
   shade?: number;

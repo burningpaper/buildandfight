@@ -63,9 +63,10 @@ const BEAM_DIP = 0.03;
 const BACKING = { from: 1, full: 4, share: 0.7 } as const;
 
 /** Where a vehicle's headlights are, and which way they point. */
-export function headlightOf({ x, y, angle }: VehiclePose): { x: number; y: number; angle: number } {
+export function headlightOf({ x, y, angle, roll = 1 }: VehiclePose): { x: number; y: number; angle: number } {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  return { x: x + cos * NOSE.ahead - sin * NOSE.up, y: y + sin * NOSE.ahead + cos * NOSE.up, angle: angle - BEAM_DIP };
+  const up = NOSE.up * roll;
+  return { x: x + cos * NOSE.ahead - sin * up, y: y + sin * NOSE.ahead + cos * up, angle: angle - BEAM_DIP * Math.sign(roll) };
 }
 
 export function vehicleLights({ pose, build }: SeenVehicle): Light[] {

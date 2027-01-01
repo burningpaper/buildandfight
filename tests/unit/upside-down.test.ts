@@ -79,9 +79,10 @@ describe('a gravity pad', () => {
       return false;
     });
     expect(fastest).toBeLessThan(7);
-    const { y, angle, wheels } = trip.car.pose();
+    const { y, angle, roll, wheels } = trip.car.pose();
     expect(HEIGHT - y).toBeLessThan(0.75);
-    expect(Math.abs(Math.abs(angle) - Math.PI)).toBeLessThan(0.05);
+    expect(Math.abs(angle)).toBeLessThan(0.05);
+    expect(roll).toBe(-1);
     for (const wheel of wheels) expect(wheel.y).toBeGreaterThan(y);
   });
 
@@ -117,9 +118,10 @@ describe('on the ceiling', () => {
       expect(trip.car.down).toBe(-1);
     });
 
-  it('a booster pushes right, and is drawn that way', () => {
+  it('a booster pushes right, out of its back', () => {
     const trip = new Trip(starterFull, hall()).up().hold({ boost: true }, 0.5);
-    expect(trip.car.pose()).toMatchObject({ boosting: true, boostingLeft: true });
+    expect(trip.car.pose().boosting).toBe(true);
+    expect(trip.car.pose().boostingLeft).toBeUndefined();
     expect(trip.car.pose().vx).toBeGreaterThan(3);
   });
 
@@ -146,7 +148,7 @@ describe('on the ceiling', () => {
     expect(HEIGHT - lowest).toBeGreaterThan(1);
   });
 
-  /** Seconds to get over a 5 m hill from a standing start, or null. Nose first on a floor is tail first on a ceiling. */
+  /** Seconds to get over a 5 m hill from a standing start, or null. */
   function climbs(build: Build, degrees: number, down: 1 | -1, way: 1 | -1): number | null {
     const width = 5 / Math.tan((degrees * Math.PI) / 180);
     const line = ([[-30, 0], [6, 0], [6 + width, 5], [100, 5]] as Point[]).map(([x, y]): Point => [x * way, y * down]);
@@ -167,7 +169,7 @@ describe('on the ceiling', () => {
   ] as const)('hills that hang from it are climbed as well as hills on a floor by %s', (_, build, degrees) => {
     for (const way of [1, -1] as const) {
       const onFloor = climbs(build, degrees, 1, way);
-      const onCeiling = climbs(build, degrees, -1, way === 1 ? -1 : 1);
+      const onCeiling = climbs(build, degrees, -1, way);
       expect(onFloor).not.toBeNull();
       expect(onCeiling).not.toBeNull();
       expect(Math.abs(onCeiling! - onFloor!)).toBeLessThan(0.3);
@@ -220,7 +222,7 @@ describe('on the ceiling', () => {
     trip.car.flipUpright();
     trip.hold({}, 2);
     expect(Math.abs(trip.car.lean())).toBeLessThan(0.05);
-    trip.car.chassis.setAngle(0);
+    trip.car.chassis.setAngle(Math.PI);
     trip.hold({}, 5);
     expect(trip.car.down).toBe(-1);
     expect(Math.abs(trip.car.lean())).toBeLessThan(0.1);
@@ -250,6 +252,69 @@ it('throws a vehicle off its own ground, whichever way up it is', () => {
     car.throwUp(5);
     expect(car.chassis.getLinearVelocity().y).toBeCloseTo(5 * down);
   }
+});
+
+describe('facing the way it goes', () => {
+  const armed: Build = { ...starterFull, parts: { ...starterFull.parts, nose: 'drill', cabinRoof: 'cannon' } };
+  const middle = ({ minX, maxX }: { minX: number; maxX: number }) => (minX + maxX) / 2;
+
+  it('hangs from a ceiling with its nose still on the right, and its guns underneath', () => {
+    const trip = new Trip(armed, hall());
+    const ahead = middle(trip.car.drillBox()!) - trip.car.at().x;
+    trip.up();
+    expect(middle(trip.car.drillBox()!) - trip.car.at().x).toBeCloseTo(ahead, 1);
+    trip.run.practiceTargets = [{ id: 'dummy', x: trip.car.at().x + 15, y: HEIGHT - 1, radius: 0.1, shellDamage: 1 }];
+    const fired = trip.run.step({ ...NO_CONTROLS, fire: true }, STEP).find((e) => e.type === 'fired')!;
+    expect(fired).toBeDefined();
+    if (fired.type !== 'fired') return;
+    expect(fired.x).toBeGreaterThan(trip.car.at().x);
+    expect(fired.y).toBeLessThan(trip.car.at().y - 0.5);
+  });
+
+  it('a shield on the nose still faces what is ahead', () => {
+    const trip = new Trip({ ...starterFull, parts: { ...starterFull.parts, nose: 'shield' } }, hall()).up();
+    const { x, y } = trip.car.at();
+    trip.run.hurt({ amount: 20, from: { x: x + 5, y }, shieldBlocks: true });
+    expect(trip.run.health.value).toBe(100);
+    trip.run.hurt({ amount: 20, from: { x: x - 5, y }, shieldBlocks: true });
+    expect(trip.run.health.value).toBeLessThan(100);
+  });
+
+  it('weighs the same, and has every piece, both ways up', () => {
+    for (const build of Object.values(ALL_SORTS)) {
+      const trip = new Trip(build, hall());
+      const pieces = () => {
+        let count = 0;
+        for (let fixture = trip.car.chassis.getFixtureList(); fixture; fixture = fixture.getNext()) count++;
+        return count;
+      };
+      const before = { mass: trip.car.totalMass(), pieces: pieces() };
+      trip.car.turnOver(-1);
+      trip.hold({}, 3);
+      expect(trip.car.totalMass()).toBeCloseTo(before.mass, 6);
+      expect(pieces()).toBe(before.pieces);
+      trip.run.backToCheckpoint();
+      expect(trip.car.pose().roll).toBeUndefined();
+      expect(pieces()).toBe(before.pieces);
+    }
+  });
+
+  it.each(Object.entries(ALL_SORTS))('rolls over smoothly: nothing of %s ever jumps on the screen', (_, build) => {
+    const trip = new Trip(build, hall()).hold({ right: true }, 15, (car) => car.floating);
+    const points = () => {
+      const { x, y, wheels, feet = [] } = trip.car.pose();
+      return [{ x, y }, ...wheels, ...feet];
+    };
+    // Feet go from standing to dangling.
+    const most = build.body === 'walker' ? 0.7 : 0.35;
+    let before = points();
+    trip.hold({}, 2.5, () => {
+      const now = points();
+      now.forEach((point, i) => expect(Math.hypot(point.x - before[i]!.x, point.y - before[i]!.y)).toBeLessThan(most));
+      before = now;
+      return false;
+    });
+  });
 });
 
 describe('coming down again', () => {
@@ -298,9 +363,8 @@ describe('both ways up', () => {
     expect(poses[0]).toEqual(poses[1]);
   });
 
-  it("draws a walker's feet flat on a floor or a ceiling, and with its body in between", () => {
+  it("draws a walker's feet flat on its ground, and with its body when it's upside down", () => {
     expect(footTilt(0.2)).toBeCloseTo(0.2);
-    expect(footTilt(Math.PI - 0.2)).toBeCloseTo(-0.2);
     expect(footTilt(Math.PI / 2)).toBe(0);
   });
 });

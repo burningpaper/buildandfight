@@ -73,6 +73,14 @@ export function motionAt(motion: LevelMotion, time: number): { x: number; y: num
       const angle = ((degrees * Math.PI) / 180) * Math.sin((2 * Math.PI * ((motion.start ?? 0) + time)) / period);
       return { x: pivot[0] + Math.sin(angle) * length, y: pivot[1] - Math.cos(angle) * length };
     }
+    case 'circle': {
+      const { middle, radius, stops, degrees, travel, wait } = motion;
+      const t = (motion.start ?? 0) + time;
+      const stop = Math.floor(t / (travel + wait));
+      const along = ease(Math.max(0, t - stop * (travel + wait) - wait) / travel);
+      const angle = (degrees * Math.PI) / 180 + (2 * Math.PI * (stop + along)) / stops;
+      return { x: middle[0] + Math.cos(angle) * radius, y: middle[1] + Math.sin(angle) * radius };
+    }
     case 'rails':
       return alongRails(motion.marks, wrap((motion.start ?? 0) + time, motion.marks.at(-1)!.t));
   }

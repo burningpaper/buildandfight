@@ -18,7 +18,8 @@ import type { Build } from '../build.ts';
 import type { GunId } from '../parts.ts';
 import { partPlacements } from '../placements.ts';
 import { wrapAngle } from './angles.ts';
-import { artToLocal } from './vehicleBody.ts';
+import type { Down } from './down.ts';
+import { artToLocal, mirrored } from './vehicleBody.ts';
 
 export const AIM_CONE_DEGREES = 35;
 /** Targets further than this are out of reach of the auto-aim. */
@@ -92,17 +93,19 @@ export interface Target {
 export interface Mount {
   pivot: Vec2;
   barrel: number;
+  /** Which way up its vehicle is. Left out, always the usual way. */
+  down?: Down;
 }
 
 /** One mount for each of these guns fitted. */
-export function gunMounts(build: Build, gun: GunId): Mount[] {
+export function gunMounts(build: Build, gun: GunId, down?: Down): Mount[] {
   return partPlacements(build)
     .filter((p) => p.part === gun)
     .map(({ rect }) => {
       const art = gunArt(gun);
       const pivot = artToLocal(rect.x + rect.w * art.pivot.x, rect.y + rect.h * art.pivot.y);
       const muzzle = artToLocal(rect.x + rect.w * art.muzzle.x, rect.y + rect.h * art.muzzle.y);
-      return { pivot, barrel: Vec2.distance(pivot, muzzle) };
+      return { pivot, barrel: Vec2.distance(pivot, muzzle), ...(down && { down }) };
     });
 }
 
@@ -224,6 +227,7 @@ export class Turrets {
   /**
    * Each turret's angle relative to the car, on its arc (see
    * `turretAngleFor`): 0 straight ahead, π/2 straight up, π straight back.
+   * Hanging from a ceiling, straight up is down the screen.
    */
   readonly aims: number[];
 
@@ -247,7 +251,7 @@ export class Turrets {
   update(dt: number, firing: boolean, chassis: Body, targets: readonly Target[], tapped: number | null = null): Muzzle[] {
     const fired: Muzzle[] = [];
     for (let i = 0; i < this.mounts.length; i++) {
-      const pivot = chassis.getWorldPoint(this.mounts[i]!.pivot);
+      const pivot = this.pivotOf(i, chassis);
       const turn = this.options.freeAim ? this.freeTurn(i, pivot, chassis, targets, dt) : this.turnOnArc(i, pivot, chassis, targets);
       this.aims[i]! += Math.max(-TURN_SPEED * dt, Math.min(TURN_SPEED * dt, turn));
       this.cooldowns[i] = Math.max(0, this.cooldowns[i]! - dt);
@@ -265,10 +269,15 @@ export class Turrets {
     return 1 - this.cooldowns[i]! / this.options.reload;
   }
 
+  /** Every gun is ready this much sooner, seconds. */
+  recharge(seconds: number): void {
+    this.cooldowns.forEach((left, i) => (this.cooldowns[i] = Math.max(0, left - seconds)));
+  }
+
   /** How far a car's turret has to turn, along its arc over the roof. */
   private turnOnArc(i: number, pivot: Vec2, chassis: Body, targets: readonly Target[]): number {
     const target = pickTarget(pivot, chassis.getAngle(), targets);
-    const want = target ? turretAngleFor(angleBetween(this.options.angleTo(pivot, target, null), chassis.getAngle())) : 0;
+    const want = target ? turretAngleFor(this.sideOf(i) * angleBetween(this.options.angleTo(pivot, target, null), chassis.getAngle())) : 0;
     return want - this.aims[i]!;
   }
 
@@ -279,7 +288,16 @@ export class Turrets {
     const own = chassis.getLinearVelocity();
     const moving = this.velocityOf(target, dt);
     const angle = this.options.angleTo(pivot, target, { x: moving.x - own.x, y: moving.y - own.y });
-    return angleBetween(angle - chassis.getAngle(), this.aims[i]!);
+    return angleBetween(this.sideOf(i) * (angle - chassis.getAngle()), this.aims[i]!);
+  }
+
+  private pivotOf(i: number, chassis: Body): Vec2 {
+    return chassis.getWorldPoint(mirrored(this.mounts[i]!.pivot, this.sideOf(i)));
+  }
+
+  /** -1 on a vehicle that hangs from a ceiling, where its arc goes round underneath. */
+  private sideOf(i: number): 1 | -1 {
+    return this.mounts[i]!.down?.side ?? 1;
   }
 
   private velocityOf(target: Target, dt: number): Point {
@@ -298,9 +316,9 @@ export class Turrets {
 
   /** The end of a barrel, wherever its turret points. */
   private muzzle(i: number, chassis: Body): Omit<Muzzle, 'power'> {
-    const { pivot: pivotLocal, barrel } = this.mounts[i]!;
-    const pivot = chassis.getWorldPoint(pivotLocal);
-    const angle = chassis.getAngle() + this.aims[i]!;
+    const { barrel } = this.mounts[i]!;
+    const pivot = this.pivotOf(i, chassis);
+    const angle = chassis.getAngle() + this.sideOf(i) * this.aims[i]!;
     return { x: pivot.x + Math.cos(angle) * barrel, y: pivot.y + Math.sin(angle) * barrel, angle };
   }
 }

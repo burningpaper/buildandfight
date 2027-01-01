@@ -241,7 +241,7 @@ test('Undo is only for the vehicle that was cleared, and goes when you switch', 
   const car = await look(page);
   await radio(page, 'Helicopter').click();
   await page.getByRole('button', { name: 'Start again' }).click();
-  const undo = page.getByRole('button', { name: 'Undo' });
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
   await expect(undo).toBeVisible();
   await radio(page, 'Car').click();
   await expect(undo).toBeHidden();

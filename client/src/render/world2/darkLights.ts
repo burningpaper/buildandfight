@@ -1,7 +1,7 @@
 /** What shines in a dark level, whichever it is: what's worth finding, and whatever can hurt you. Spooky Manor and Crystal Caverns. */
 import type { LevelData } from '../../../../shared/level/types.ts';
 import type { ExploreRun } from '../../../../shared/sim/exploreRun.ts';
-import { ROBOTS, type Robot } from '../../../../shared/sim/robots/index.ts';
+import { ROBOTS, middleOf, type Robot } from '../../../../shared/sim/robots/index.ts';
 import type { Light } from '../darkness.ts';
 import type { LiveLayer } from '../living/live.ts';
 import { CM, inSight, type View } from '../space.ts';
@@ -20,8 +20,8 @@ export function findsLight({ checkpoints, chests, caches, gate }: LevelData): Li
 export function robotsLight({ robots }: ExploreRun, view: View, lights: Light[], shining: LiveLayer, time: number): void {
   for (const robot of robots.robots) {
     if (robot.state === 'destroyed' || robot.state === 'away' || !inSight(view, robot.x)) continue;
-    const { radius, centreHeight } = ROBOTS[robot.kind];
-    const y = robot.y + robot.lift + centreHeight;
+    const { radius } = ROBOTS[robot.kind];
+    const y = middleOf(robot);
     lights.push({ x: robot.x, y, reach: radius + 1.9, strength: 0.85 });
     drawStare(shining, robot, y, radius, time);
   }

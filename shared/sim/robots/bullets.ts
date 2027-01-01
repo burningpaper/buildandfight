@@ -10,6 +10,7 @@
  */
 import type { World } from 'planck';
 import { groundBelow } from '../physicsWorld.ts';
+import { shotHits } from './boxes.ts';
 import { CAR_HALF_LENGTH, type Prey } from './types.ts';
 
 export interface Bullet {
@@ -24,9 +25,6 @@ export interface Bullet {
 
 /** How long a bullet flies before it fizzles out. */
 export const BULLET_LIFE_SECONDS = 1.2;
-/** The car's box, as bullets see it: above and below its centre. */
-const CAR_TOP = 0.9;
-const CAR_BOTTOM = -0.6;
 
 export interface Shot {
   from: { x: number; y: number };
@@ -65,8 +63,7 @@ export function leadTarget(from: { x: number; y: number }, prey: Pick<Prey, 'x' 
 
 /** Whether a bullet is inside a car's box. */
 function inBox(bullet: Bullet, prey: Prey): boolean {
-  const above = bullet.y - prey.y;
-  return prey.alive() && Math.abs(prey.x - bullet.x) < CAR_HALF_LENGTH && above < CAR_TOP && above > CAR_BOTTOM;
+  return prey.alive() && Math.abs(prey.x - bullet.x) < CAR_HALF_LENGTH && shotHits(prey, bullet.y - prey.y);
 }
 
 /** Moves every bullet one step: hits the car, stops at the ground, or fizzles out. */

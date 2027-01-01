@@ -63,7 +63,7 @@ test('a car needs a cabin and two wheels to leave', async ({ page }) => {
   await page.getByRole('button', { name: 'Fit the wheel to the front axle' }).click();
   await expect(go).toHaveText('Go and explore');
   // Undo brings the whole car back, so the tests after this one start with it.
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.part--booster')).toHaveCount(1);
   await expectSaved(page, () => expect(page.locator('.part--booster')).toHaveCount(1, { timeout: 1000 }));
 });
@@ -184,7 +184,7 @@ test('a helicopter needs an engine, and Start again keeps it a helicopter', asyn
   await page.getByRole('button', { name: 'Start again' }).click();
   await expect(page.getByRole('radio', { name: 'Helicopter' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.garage__go')).toHaveText('Add an engine to turn the rotor');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.garage__go')).toHaveText('Go and explore');
   await backToCar(page);
 });
@@ -308,7 +308,7 @@ test('"Start again" takes the parts off but keeps the paint, and goes back to th
   await paintedIn(page, '.garage__svg .part--cabin', '#19c9bb');
   await page.getByRole('button', { name: 'Paint' }).click();
   await page.getByRole('radio', { name: 'Orange' }).click();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.part--booster')).toHaveCount(1);
   await paintedIn(page, '.garage__svg .part--cabin', '#ff7a1a');
   await page.waitForTimeout(800);

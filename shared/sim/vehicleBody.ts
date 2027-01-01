@@ -3,7 +3,7 @@
  * box for every fitted part, and its wheels on their springs. This builds it,
  * once; vehicle.ts drives it.
  */
-import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
+import { Box, Circle, Polygon, Vec2, WheelJoint, type Body, type Fixture, type World } from 'planck';
 import { isHelicopter, isWalker, type Build } from '../build.ts';
 import { HELICOPTER_ART, MOUNTS, ORIGIN_ART_Y, WALKER_ART, UNITS_PER_METRE } from '../mounts.ts';
 import { partPlacements } from '../placements.ts';
@@ -209,24 +209,59 @@ function addWheel({ world, chassis, build, tuning, owner, filter, down }: Frame,
     friction: (tuning.tyreGrip * tuning.tyreGrip) / GROUND_FRICTION,
     userData: { kind: 'wheel', owner, id: mount, tread } satisfies FixtureTag,
   });
-  const joint = world.createJoint(
-    new WheelJoint(
-      {
-        enableMotor: true,
-        motorSpeed: 0,
-        maxMotorTorque: torque,
-        frequencyHz: tuning.suspensionHz,
-        dampingRatio: tuning.suspensionDamping,
-      },
-      chassis,
-      body,
-      position,
-      new Vec2(0, 1),
-    ),
-  ) as WheelJoint;
+  const joint = hangWheel({ world, chassis, tuning }, body, torque);
   const hover = tread === 'hover' ? new HoverPad(body, world, tuning, down) : null;
   return { mount, tread, body, joint, restLocalY: local.y, gearing: tuning.wheelRadiusM / r, pull: tread === 'monster' ? tuning.monsterPull : 1, hover };
 }
+
+/** Joins a wheel to the chassis, sprung, wherever it is now. */
+function hangWheel({ world, chassis, tuning }: Pick<Frame, 'world' | 'chassis' | 'tuning'>, wheel: Body, torque: number): WheelJoint {
+  const motor = { enableMotor: true, motorSpeed: 0, maxMotorTorque: torque };
+  const spring = { frequencyHz: tuning.suspensionHz, dampingRatio: tuning.suspensionDamping };
+  return world.createJoint(new WheelJoint({ ...motor, ...spring }, chassis, wheel, wheel.getPosition(), chassis.getWorldVector(new Vec2(0, 1)))) as WheelJoint;
+}
+
+/** A point on the chassis, as it is with the vehicle this way up (down.ts). */
+export const mirrored = ({ x, y }: { x: number; y: number }, side: 1 | -1): Vec2 => new Vec2(x, y * side);
+
+/** Turns the chassis, its parts and its wheels into their mirror image, top to bottom: what a vehicle on a ceiling is. Its angle stays as it was. */
+export function mirrorShapes(frame: Pick<Frame, 'world' | 'chassis' | 'tuning'>, wheels: readonly WheelRig[], side: 1 | -1, torque: number): void {
+  const { chassis, world } = frame;
+  const fixtures: Fixture[] = [];
+  for (let fixture = chassis.getFixtureList(); fixture; fixture = fixture.getNext()) fixtures.push(fixture);
+  // The list is last one first.
+  for (const fixture of fixtures.reverse()) {
+    const corners = (fixture.getShape() as Polygon).m_vertices.map((corner) => mirrored(corner, -1));
+    chassis.createFixture(new Polygon(corners), {
+      density: fixture.getDensity(),
+      friction: fixture.getFriction(),
+      isSensor: fixture.isSensor(),
+      filterGroupIndex: fixture.getFilterGroupIndex(),
+      filterCategoryBits: fixture.getFilterCategoryBits(),
+      filterMaskBits: fixture.getFilterMaskBits(),
+      userData: fixture.getUserData(),
+    });
+    chassis.destroyFixture(fixture);
+  }
+  for (const wheel of wheels) {
+    const axle = MOUNTS.mounts[wheel.mount];
+    world.destroyJoint(wheel.joint);
+    wheel.body.setTransform(chassis.getWorldPoint(mirrored(artToLocal(axle.x, axle.y), side)), wheel.body.getAngle());
+    wheel.joint = hangWheel(frame, wheel.body, torque);
+  }
+}
+
+/** The height of the middle of everything there is of it, wheels and legs too, from the chassis's own middle, metres: what it rolls about. */
+export function middleOf(chassis: Body, wheels: readonly WheelRig[], legsBelow: number | null): number {
+  const heights = wheels.flatMap(({ body, restLocalY }) => [restLocalY - radiusOf(body), restLocalY + radiusOf(body)]);
+  for (let fixture = chassis.getFixtureList(); fixture; fixture = fixture.getNext()) {
+    if (!fixture.isSensor()) heights.push(...(fixture.getShape() as Polygon).m_vertices.map(({ y }) => y));
+  }
+  if (legsBelow !== null) heights.push(-legsBelow);
+  return (Math.min(...heights) + Math.max(...heights)) / 2;
+}
+
+const radiusOf = (wheel: Body): number => wheel.getFixtureList()!.getShape().getRadius();
 
 /** How far its hull and parts stick out from its middle, metres. */
 export function reachOf(build: Build): { back: number; front: number; below: number } {

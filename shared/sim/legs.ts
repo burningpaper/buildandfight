@@ -27,6 +27,7 @@ import { ORIGIN_ART_Y, UNITS_PER_METRE, WALKER_ART } from '../mounts.ts';
 import type { Tuning } from '../tuning.ts';
 import type { Down } from './down.ts';
 import type { Surface } from './physicsWorld.ts';
+import { mirrored } from './vehicleBody.ts';
 import { waterPace } from './water.ts';
 
 /** Where one sole is, in the world. */
@@ -229,8 +230,7 @@ export class Legs {
   private highestAhead(x: number, from: number, walk: number, vx: number, aheadS: number = LEGS.lookAheadS): number {
     const way = walk || Math.sign(Math.abs(vx) > 0.5 ? vx : 0);
     if (way === 0) return -Infinity;
-    // Turned over, its nose is on the left.
-    const end = (way * this.down.way > 0 ? this.reach.front : this.reach.back) + LEGS.lookAheadM + Math.max(0, vx * way) * aheadS;
+    const end = (way > 0 ? this.reach.front : this.reach.back) + LEGS.lookAheadM + Math.max(0, vx * way) * aheadS;
     let highest = -Infinity;
     for (let offset = LEGS.footReach + LOOK_EVERY_M; offset < end + LOOK_EVERY_M; offset += LOOK_EVERY_M) {
       highest = Math.max(highest, this.look(x + Math.min(offset, end) * way, from) ?? -Infinity);
@@ -274,14 +274,22 @@ export class Legs {
     for (const foot of this.footing) {
       const turn = (distance / STRIDE.half) * (Math.PI / 2) + (foot.side * Math.PI) / 2;
       const sole = new Vec2(foot.side * STANCE_M - Math.cos(turn) * STRIDE.half, Math.max(0, Math.sin(turn)) * STRIDE.lift - STANDING_M);
-      const { x, y } = this.chassis.getWorldPoint(sole);
+      const { x, y } = this.chassis.getWorldPoint(mirrored(sole, this.down.side));
+      Object.assign(foot, { x, y: this.down.own(y), swing: null, down: false });
+    }
+  }
+
+  /** Floating: the feet dangle straight down from the hull, whichever way up that is. */
+  dangle(): void {
+    for (const foot of this.footing) {
+      const { x, y } = this.chassis.getWorldPoint(mirrored(new Vec2(foot.side * STANCE_M, -STANDING_M - LEGS.stretch / 2), this.down.side));
       Object.assign(foot, { x, y: this.down.own(y), swing: null, down: false });
     }
   }
 
   private dangling(side: -1 | 1): Foot {
     const { x, y } = this.at();
-    return { side, x: x + side * this.down.way * STANCE_M, y: y - STANDING_M - LEGS.stretch / 2, swing: null, down: false };
+    return { side, x: x + side * STANCE_M, y: y - STANDING_M - LEGS.stretch / 2, swing: null, down: false };
   }
 
   private moveFoot(foot: Foot, dt: number): void {
@@ -295,7 +303,7 @@ export class Legs {
         foot.swing.fromY += this.floor.vy * dt;
       }
     }
-    const home = x + foot.side * this.down.way * STANCE_M;
+    const home = x + foot.side * STANCE_M;
     const next = this.standing ? this.foothold(home + STRIDE.half * Math.max(-1, Math.min(1, vx / 3)), home) : null;
     if (!next) {
       const ease = Math.min(1, dt * 14);

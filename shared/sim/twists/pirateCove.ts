@@ -9,14 +9,15 @@
 import type { World } from 'planck';
 import type { LevelData } from '../../level/types.ts';
 import { Barrels } from './pirate/barrels.ts';
-import { ShipCannons } from './pirate/cannons.ts';
+import { Lobs } from './lobs.ts';
+import { CANNON } from './pirate/cannons.ts';
 import { Decks } from './pirate/decks.ts';
 import type { Twist, TwistContext } from './twist.ts';
 
 export class PirateCove implements Twist {
   readonly decks: Decks;
   readonly barrels: Barrels;
-  private readonly cannons: ShipCannons;
+  private readonly cannons: Lobs;
   /** The first deck I stood on has been talked about. */
   private beenAboard = false;
 
@@ -24,7 +25,7 @@ export class PirateCove implements Twist {
     const { decks = [], cannons = [], barrels = [] } = level.pirates ?? {};
     this.decks = new Decks(world, decks);
     this.barrels = new Barrels(barrels, decks);
-    this.cannons = new ShipCannons(cannons, (deck, x, time) => this.decks.heightAt(deck, x, time));
+    this.cannons = new Lobs(cannons, CANNON, (deck, x, time) => this.decks.heightAt(deck, x, time));
   }
 
   before({ time, dt, car, controls, tuning, robots, me, others }: TwistContext): void {

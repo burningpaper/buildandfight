@@ -240,6 +240,11 @@ export class LevelBuilder {
     return this;
   }
 
+  /** A robot upside down on the ceiling over `x` (sections/ceilings.ts). */
+  ceilingRobot(kind: RobotPlacement['kind'], x: number): this {
+    return this.robotAt({ id: this.freeName(kind), kind, x, y: this.ceilingAt(x) - 0.1, ceiling: true });
+  }
+
   snowball(snowball: LevelSnowball): this {
     this.snowballList.push(snowball);
     return this;
@@ -404,6 +409,18 @@ export class LevelBuilder {
       }
     }
     throw new Error(`${this.id}: no road at x = ${x}`);
+  }
+
+  /** The underside of the ceiling over `x`. */
+  ceilingAt(x: number): number {
+    for (const { points } of this.extraChains.filter(({ id }) => id.startsWith('ceiling'))) {
+      for (let i = 1; i < points.length; i++) {
+        const [[ax, ay], [bx, by]] = [points[i - 1]!, points[i]!];
+        // Its underside runs left to right; its top comes back the other way.
+        if (x >= ax && x <= bx && bx > ax) return ay + ((x - ax) / (bx - ax)) * (by - ay);
+      }
+    }
+    throw new Error(`${this.id}: no ceiling at x = ${x}`);
   }
 
   /** The boss gate, `beforeEnd` metres before a wall that ends the level. */

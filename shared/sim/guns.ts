@@ -8,6 +8,7 @@ import type { Build } from '../build.ts';
 import { isGun, type GunId } from '../parts.ts';
 import { partPlacements } from '../placements.ts';
 import { Cannons, type Shell } from './cannon.ts';
+import type { Down } from './down.ts';
 import { Lasers } from './laser.ts';
 import { Launchers, type Missile } from './launcher.ts';
 import { SILLY_IDS, type SillyShot } from './silly/index.ts';
@@ -34,12 +35,12 @@ export class Guns {
   private readonly order: GunId[];
   private readonly kinds: ReadonlyMap<GunId, Kind>;
 
-  constructor(build: Build, freeAim: boolean, shellGravity: number, gravityShare = 1) {
-    this.cannons = new Cannons(gunMounts(build, 'cannon'), freeAim, shellGravity);
+  constructor(build: Build, freeAim: boolean, shellGravity: number, gravityShare = 1, down?: Down) {
+    this.cannons = new Cannons(gunMounts(build, 'cannon', down), freeAim, shellGravity);
     this.order = partPlacements(build).map((p) => p.part).filter(isGun);
-    this.lasers = new Lasers(gunMounts(build, 'laser'), freeAim, this.order.length);
-    this.launchers = new Launchers(gunMounts(build, 'launcher'), freeAim);
-    this.sillies = SILLY_IDS.filter((id) => this.order.includes(id)).map((id) => new SillyGuns(id, gunMounts(build, id), freeAim, gravityShare, this.order.length));
+    this.lasers = new Lasers(gunMounts(build, 'laser', down), freeAim, this.order.length);
+    this.launchers = new Launchers(gunMounts(build, 'launcher', down), freeAim);
+    this.sillies = SILLY_IDS.filter((id) => this.order.includes(id)).map((id) => new SillyGuns(id, gunMounts(build, id, down), freeAim, gravityShare, this.order.length));
     this.kinds = new Map<GunId, Kind>([['cannon', this.cannons], ['laser', this.lasers], ['launcher', this.launchers], ...this.sillies.map((guns) => [guns.kind, guns] as const)]);
   }
 
@@ -70,6 +71,11 @@ export class Guns {
   private mostCharged(): { kind: Kind; gun: number } | null {
     const all = [...this.kinds.values()].flatMap((kind) => kind.aims.map((_, gun) => ({ kind, gun, charge: kind.charge(gun) })));
     return all.reduce<(typeof all)[number] | null>((best, one) => (best && best.charge >= one.charge ? best : one), null);
+  }
+
+  /** Every gun is ready this much sooner, seconds. */
+  recharge(seconds: number): void {
+    for (const kind of this.kinds.values()) kind.recharge(seconds);
   }
 
   /** As when the vehicle is new (after a respawn). */

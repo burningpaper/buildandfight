@@ -22,6 +22,8 @@ export interface RobotPlacement {
   y: number;
   /** Not there until the boss calls it. */
   called?: boolean;
+  /** It stands on a ceiling, upside down (ceiling.ts). `y` is then just below it. */
+  ceiling?: true;
 }
 
 export interface Attack {
@@ -49,7 +51,9 @@ export interface Prey {
   vx: number;
   /** Which way the player is steering: -1 left, 1 right, 0 neither. */
   steer: -1 | 0 | 1;
-  /** A helicopter off the ground: anti-air (ANTI_AIR) is for it. */
+  /** -1 for a vehicle driving on a ceiling, or for one on the floor as robots on a ceiling see it. */
+  down?: -1;
+  /** A helicopter off the ground, or anybody up on a ceiling: anti-air (ANTI_AIR) is for it. */
   flying?: boolean;
   /** Flying higher than ANTI_AIR.highM. */
   flyingHigh?: boolean;
@@ -93,8 +97,10 @@ export interface Robot {
   id: string;
   kind: RobotKind;
   x: number;
-  /** The ground under it. */
+  /** The ground under it, or the ceiling it stands on. */
   y: number;
+  /** -1 upside down on a ceiling, or hanging under somebody who is (ceiling.ts). Left out for one that never has been. */
+  way?: 1 | -1;
   /** How far its body is lifted off the ground: a Boingo mid-leap, or a Buzzbolt climbing after a helicopter. */
   lift: number;
   health: number;
@@ -107,6 +113,7 @@ export interface Robot {
   /** Where it was placed, and goes back to when a car is wrecked. */
   homeX: number;
   homeY: number;
+  homeWay?: -1;
   /** Counts up through the current state. */
   timer: number;
   /** Seconds until it can attack again. */

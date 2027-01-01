@@ -10,6 +10,7 @@ import type { World } from 'planck';
 import { sameStorey, type LevelTower } from '../../level/tower.ts';
 import type { LevelFight, LevelLava } from '../../level/types.ts';
 import { FIGHTING } from './fighting.ts';
+import { turnedWorld, wayOf } from './ceiling.ts';
 import { FLYING_KINDS } from './kinds.ts';
 import { Road } from './road.ts';
 import type { Prey, Robot } from './types.ts';
@@ -34,7 +35,7 @@ export class Packs {
   private readonly fightOf = new Map<Robot, LevelFight>();
   /** How often each fight has been lost, by its fence. */
   private readonly timesLost = new Map<string, number>();
-  /** The road each pack that has woken may chase along, by its fence. */
+  /** The road each pack that has woken may chase along, by its fence. A robot on a ceiling has its own, by its id. */
   private readonly roads = new Map<string, Road>();
 
   constructor(
@@ -71,8 +72,16 @@ export class Packs {
   roadFor(robot: Robot): Road | null {
     const fight = this.fightOf.get(robot);
     if (!fight) return null;
+    if (wayOf(robot) === -1) return this.ceilingRoad(robot, fight);
     let road = this.roads.get(fight.id);
     if (!road) this.roads.set(fight.id, (road = new Road(this.world, fight, this.lava)));
+    return road;
+  }
+
+  /** Along the ceiling, back from where it started as far as that goes. On its turn, a robot up there is the other way up (ceiling.ts), and so is this. */
+  private ceilingRoad(robot: Robot, fight: LevelFight): Road {
+    let road = this.roads.get(robot.id);
+    if (!road) this.roads.set(robot.id, (road = new Road(turnedWorld(this.world), { ...fight, x: robot.homeX + 1, y: robot.homeY }, this.lava)));
     return road;
   }
 

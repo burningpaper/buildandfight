@@ -71,6 +71,10 @@ export class Lasers {
     return this.turrets.update(dt, firing, chassis, targets, tapped);
   }
 
+  recharge(seconds: number): void {
+    this.turrets.recharge(seconds);
+  }
+
   reset(): void {
     this.turrets.reset();
   }

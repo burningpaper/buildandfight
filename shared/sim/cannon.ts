@@ -107,6 +107,10 @@ export class Cannons {
     });
   }
 
+  recharge(seconds: number): void {
+    this.turrets.recharge(seconds);
+  }
+
   /** As when the car is new (after a respawn). */
   reset(): void {
     this.turrets.reset();

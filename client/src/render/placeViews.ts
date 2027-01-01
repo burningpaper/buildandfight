@@ -11,6 +11,7 @@ import type { Build } from '../../../shared/build.ts';
 import type { VehiclePose } from '../../../shared/sim/vehicle.ts';
 import type { LevelData } from '../../../shared/level/types.ts';
 import type { ExploreEvent, ExploreRun } from '../../../shared/sim/exploreRun.ts';
+import type { Held } from './camera.ts';
 import { CityView } from './cityView.ts';
 import { CloudsView } from './cloudsView.ts';
 import type { GroundPaint } from './ground/groundView.ts';
@@ -46,6 +47,10 @@ export interface PlaceView {
   show?(event: ExploreEvent): void;
   /** How much has to be in view behind the car just now, metres, because something's coming from there. */
   behindInView?(run: ExploreRun): number;
+  /** A height to hold in the middle of the screen just now, because what's above matters as much as what's below. */
+  middleOfView?(run: ExploreRun): number | undefined;
+  /** Something to keep in the middle of the screen just now, in place of the car: a loop it's going round. */
+  holdInView?(run: ExploreRun): Held | null;
   /** For what isn't gone once its containers are. */
   destroy?(): void;
 }

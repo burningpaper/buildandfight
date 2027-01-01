@@ -26,6 +26,8 @@ const GAP: GroundPoint[][] = [[[-100, 12], [-100, 0], [10, 0], [10, -30]], [[20,
 const FLAT: GroundPoint[][] = [[[-100, 12], [-100, 0], [400, 0], [400, 12]]];
 const LEDGE: GroundPoint[][] = [[[-100, 12], [-100, 3], [20, 3], [20, 0], [400, 0], [400, 12]]];
 const HIDERS: RobotKind[] = ['zipbug', 'boingo', 'rumbleball'];
+/** These go anywhere after you, over a gap as well. */
+const FLYERS: RobotKind[] = ['buzzbolt', 'saucerer'];
 
 /** A fence at 90 held by these robots, from x = 60 on, and a flag at 30. */
 function road(kinds: RobotKind[], ground: GroundPoint[][]): LevelData {
@@ -144,7 +146,8 @@ describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('behind th
   function spots(world: World, fight: LevelFight): { x: number; y: number }[] {
     return [4, 14, 24].flatMap((behind) => {
       const x = fight.back - behind + 0.01;
-      const y = groundBelow(world, x, fight.y + 9, 24);
+      // In the Mothership, from under the ceiling.
+      const y = groundBelow(world, x, fight.y + (level.upsideDowns ? 6 : 9), 24);
       return y === null || !sameStorey(level.tower, y, fight.y) || x < level.bounds.left + 3 ? [] : [{ x, y }];
     });
   }
@@ -160,14 +163,14 @@ describe.each(LONG_LEVELS.map((level) => [level.id, level] as const))('behind th
         run.robots.hit(pack[0]!.id, 1);
         // One step first: robots' health depends on how many are playing.
         run.step(NO_CONTROLS, STEP);
-        // Buzzbolts fly anywhere, so they never hide.
-        const health = () => pack.filter((r) => r.kind !== 'buzzbolt').reduce((sum, r) => sum + r.health, 0);
+        // Whoever flies never hides.
+        const health = () => pack.filter((r) => !FLYERS.includes(r.kind)).reduce((sum, r) => sum + r.health, 0);
         const whole = health();
         const hurt = park(run, spot.x, spot.y, 20, { fire: true });
         const where = `${fight.id}, from ${Math.round(fight.back - spot.x)} m behind the flag`;
         if (spot.x < back) expect(whole - health(), `robots shot in safety at ${where}`).toBeLessThanOrEqual(whole * 0.1);
         else if (pack.every((r) => r.state === 'destroyed')) expect(hurt, `an easy win at ${where}`).toBeGreaterThan(0);
-        for (const robot of pack.filter((r) => r.state !== 'destroyed' && r.kind !== 'buzzbolt')) {
+        for (const robot of pack.filter((r) => r.state !== 'destroyed' && !FLYERS.includes(r.kind))) {
           expect(robot.x, `${robot.id} at ${where}`).toBeGreaterThan(Math.min(fight.back, back) - 0.01);
           expect(robot.x, `${robot.id} at ${where}`).toBeLessThan(fight.x);
         }

@@ -18,6 +18,7 @@
  */
 import type { GroundPoint } from '../../level/features.ts';
 import type { LevelJellyBlock, LevelMarker, LevelSweets } from '../../level/types.ts';
+import { heightToGo, helpAlong, type Arc } from '../arc.ts';
 import type { Tread } from '../physicsWorld.ts';
 import type { MakeTwist, Twist, TwistContext } from './twist.ts';
 
@@ -71,21 +72,15 @@ interface Sunk {
   timeLeft: number;
 }
 
-/** On its way through the air to `to`, the ground at the landing. */
-interface Flight {
-  to: GroundPoint;
-  /** How far its middle was above the jelly as it was thrown. */
-  rides: number;
+/** On its way through the air. */
+interface Flight extends Arc {
   /** Which way that is: 1 is right, 0 is nowhere. */
   way: -1 | 0 | 1;
 }
 
 /** How high to throw, to come down `rise` metres higher and `distance` along without going too fast. */
 function heightFor(rise: number, distance: number, gravity: number): number {
-  const seconds = Math.abs(distance) / JELLY.mostAlong;
-  // Up and down again in that time, and then the bit more that it lands higher up.
-  const far = (gravity * seconds * seconds) / 8 + rise / 2;
-  return Math.max(far, rise + JELLY.overEdgeM, rise * JELLY.overEdgeTimes);
+  return Math.max(heightToGo(distance, rise, gravity, JELLY.mostAlong), rise + JELLY.overEdgeM, rise * JELLY.overEdgeTimes);
 }
 
 export class SugarRush implements Twist {
@@ -102,6 +97,11 @@ export class SugarRush implements Twist {
 
   before(ctx: TwistContext): void {
     if (!ctx.me.alive()) return;
+    // Something else is moving it, and will put it down somewhere else.
+    if (ctx.car.held) {
+      this.sunk = this.flight = null;
+      return;
+    }
     this.stick(ctx);
     if (this.sunk) this.squash(this.sunk, ctx);
     if (this.flight) this.carry(this.flight, ctx);
@@ -169,12 +169,7 @@ export class SugarRush implements Twist {
   /** Brings its speed along to what gets it to the landing as it comes down. Change your mind in the air, and you're on your own. */
   private carry(flight: Flight, { car, me, tuning: { gravity }, dt }: TwistContext): void {
     if (me.steer === -flight.way && me.steer !== 0) return car.pushEverything(me.steer * JELLY.turnsBack, 0);
-    const { x: vx, y: vy } = car.chassis.getLinearVelocity();
-    const drop = me.y - (flight.to[1] + flight.rides);
-    const left = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * drop))) / gravity;
-    if (left < 2 * dt) return;
-    const missing = (flight.to[0] - me.x) / left - vx;
-    car.pushEverything(Math.max(-JELLY.helps, Math.min(JELLY.helps, missing / dt)), 0);
+    helpAlong(car, flight, gravity, JELLY.helps, dt);
   }
 
   // ---------------------------------------------------------------- toffee

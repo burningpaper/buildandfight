@@ -49,6 +49,8 @@ export interface TwistContext {
   tell(what: string, x: number, y: number, id?: string): void;
   /** Straight back to the last flag, unharmed. */
   putBack(): void;
+  /** My guns recharge this much sooner. */
+  recharge(seconds: number): void;
 }
 
 export interface Twist {
@@ -60,6 +62,8 @@ export interface Twist {
   targets?(): Target[];
   /** One of them was hit. Null if `id` isn't one of them. */
   hit?(id: string, damage: number): TwistEvent[] | null;
+  /** What's left of a blow to my car, after armour. */
+  soften?(amount: number): number;
   /** How flat this player's vehicle is squashed, for drawing: 0 not at all, 1 as flat as it gets. */
   flatness?(player: string): number;
   /** My car is back at a flag. */

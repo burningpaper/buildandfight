@@ -7,6 +7,10 @@
  * on. `own()` turns a height, a rise or an upward push in the world into the
  * vehicle's own, and back again: on a ceiling it's just the other way round.
  * Left and right are the same either way.
+ *
+ * A vehicle on a ceiling is the mirror image of one on a floor: its wheels are
+ * on top and its nose is still on the right. So its angle is 0 on the level
+ * whichever way up it is, and what sticks out of it is mirrored (`side`).
  */
 import type { Body, World } from 'planck';
 import { levelOut, wrapAngle } from './angles.ts';
@@ -17,6 +21,8 @@ export type Way = 1 | -1;
 export class Down {
   /** 1 as usual, -1 when up the screen is down. */
   way: Way = 1;
+  /** Which way up it's built just now: -1 with its wheels on top. It follows `way` half-way through turning over (turnOver.ts). */
+  side: Way = 1;
 
   own(height: number): number {
     return height * this.way;
@@ -28,20 +34,13 @@ export class Down {
     return found && { ...found, y: this.own(found.y), vy: this.own(found.vy) };
   }
 
-  /** How far a body leans from the right way up, −π..π. Positive lifts its right-hand end, off a floor or off a ceiling. */
+  /** How far a body leans from level, −π..π. Positive lifts its right-hand end, off a floor or off a ceiling. */
   lean(body: Body): number {
-    return wrapAngle(this.angleFor(0) - body.getAngle()) * -this.way;
-  }
-
-  /** The angle in the world of a vehicle that leans this much. */
-  angleFor(lean: number): number {
-    return this.way === 1 ? lean : Math.PI - lean;
+    return wrapAngle(body.getAngle()) * this.way;
   }
 
   /** As `levelOut`, for a lean. */
   levelOut(body: Body, lean: number, gain: number): void {
-    if (this.way === 1) return levelOut(body, lean, gain);
-    const accel = gain * wrapAngle(this.angleFor(lean) - body.getAngle()) - 2 * Math.sqrt(gain) * body.getAngularVelocity();
-    body.applyTorque(body.getInertia() * accel, true);
+    levelOut(body, lean * this.way, gain);
   }
 }

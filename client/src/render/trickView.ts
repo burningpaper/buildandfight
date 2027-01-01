@@ -82,7 +82,11 @@ export class TrickView {
     dazzled: (it) => this.dazzled(it),
   };
 
-  constructor(textures: TextureSet) {
+  /** `way`: -1 for robots on a ceiling, who are drawn the other way up. */
+  constructor(
+    textures: TextureSet,
+    private readonly way: 1 | -1 = 1,
+  ) {
     this.pool = new SpritePool(textures);
     this.root.addChild(this.under, this.pool.root, this.over);
   }
@@ -154,14 +158,14 @@ export class TrickView {
     const stickEnd = { x: at.x + way * width * 0.7, y: at.y };
     const tether = this.launcherFor(stickEnd, way);
     if (tether) tether.out = true;
-    drawRope(this.under, stickEnd, tether ? { x: tether.x, y: -tether.y } : { x: stickEnd.x + way * LOOSE_ROPE_M, y: stickEnd.y }, 0.04);
+    drawRope(this.under, stickEnd, tether ? { x: tether.x, y: -tether.y * this.way } : { x: stickEnd.x + way * LOOSE_ROPE_M, y: stickEnd.y }, 0.04);
     this.pool.draw('plunger', { x: at.x, y: at.y, width, flip: way > 0 });
     rig.lean(robot, way * (0.14 + (frame.calm ? 0 : 0.05 * Math.sin(frame.clock * 30))), 0);
   }
 
   /** The nearest plunger launcher on the side it's being pulled to. */
   private launcherFor(from: { x: number; y: number }, way: number): Tether | null {
-    const away = (t: Tether) => Math.hypot(t.x - from.x, -t.y - from.y);
+    const away = (t: Tether) => Math.hypot(t.x - from.x, -t.y * this.way - from.y);
     return this.tethers.filter((t) => t.kind === 'plunger' && (t.x - from.x) * way > 0).reduce<Tether | null>((best, t) => (best && away(best) <= away(t) ? best : t), null);
   }
 

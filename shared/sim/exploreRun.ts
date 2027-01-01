@@ -280,7 +280,7 @@ export class ExploreRun {
     this.car = new Vehicle(this.world, build, this.spawnPoint(), tuning, owner, -1, data.tower !== undefined);
     this.lava = new Lava(data.lava, this.car.legs ? LAVA.walkerPace : 1);
     if (this.car.rotor) this.car.rotor.ceilingM = data.flightCeilingM ?? DEFAULT_FLIGHT_CEILING_M;
-    this.guns = new Guns(build, this.car.rotor !== null, this.shellGravity, gravityShare);
+    this.guns = new Guns(build, this.car.rotor !== null, this.shellGravity, gravityShare, this.car.ground);
     this.grabber = this.car.clawAt() ? new Grabber() : null;
     this.ledges = new Ledges(this.world, data.ledges);
     this.gadgets = gadgetsOn(build);
@@ -410,7 +410,8 @@ export class ExploreRun {
     const { x, y, angle } = this.car.pose();
     const fromFront = (attack.from.x - x) * Math.cos(angle) + (attack.from.y - y) * Math.sin(angle) > 0;
     const arrives = damageAfterParts(this.car.build, { amount: attack.amount, shieldBlocks: attack.shieldBlocks, fromFront });
-    const amount = this.gadgets.reduce((left, gadget) => gadget.soften?.(attack, left) ?? left, arrives);
+    const felt = this.twist?.soften?.(arrives) ?? arrives;
+    const amount = this.gadgets.reduce((left, gadget) => gadget.soften?.(attack, left) ?? left, felt);
     if (amount <= 0 && arrives > 0) return [];
     const emptied = this.health.hurt(amount);
     const events: ExploreEvent[] = [{ type: 'hurt', amount, health: this.health.value }];
@@ -435,6 +436,7 @@ export class ExploreRun {
       crush: (id, damage, x, y) => events.push(...this.robots.hit(id, damage, { vx: 0, vy: -1, x, y })),
       tell: (what, x, y, id) => events.push({ type: 'twist', what, x, y, ...(id === undefined ? {} : { id }) }),
       putBack: () => { putBack.wanted = true; },
+      recharge: (seconds) => this.guns.recharge(seconds),
     };
   }
 
@@ -452,6 +454,7 @@ export class ExploreRun {
         return dazzled !== null;
       },
       tell: (what, x, y) => events.push({ type: 'gadget', gadget: gadget.id, what, x, y }),
+      breakFree: () => events.push(...this.robots.breakFree(this.owner)),
     };
   }
 
@@ -561,6 +564,7 @@ export class ExploreRun {
       y,
       vx: chassis.getLinearVelocity().x,
       steer: this.steer,
+      ...(this.car.down === -1 ? { down: -1 as const } : {}),
       flying: this.height() > FLYING_ABOVE_M,
       rushing: isRushing(this.car.isBoosting(), this.height() > FLYING_ABOVE_M, chassis.getLinearVelocity().x),
       flyingHigh: this.height() > ANTI_AIR.highM,
@@ -710,7 +714,7 @@ export class ExploreRun {
     const centre = this.car.chassis.getPosition();
     const pull = new Vec2((toX - centre.x) * HOLD_STIFFNESS, (toY - centre.y) * HOLD_STIFFNESS);
     for (const body of this.car.bodies()) body.setLinearVelocity(pull);
-    this.car.chassis.setAngularVelocity((this.car.down === 1 ? -this.car.chassis.getAngle() : this.car.lean()) * HOLD_STIFFNESS);
+    this.car.chassis.setAngularVelocity(-this.car.chassis.getAngle() * HOLD_STIFFNESS);
   }
 
   private fire(dt: number, { fire = false, fireTapped = false }: RunControls, events: ExploreEvent[]): void {

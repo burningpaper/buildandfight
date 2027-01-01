@@ -17,7 +17,7 @@ import type { LevelData } from '../../../shared/level/types.ts';
 import type { ProfileId } from '../../../shared/profile.ts';
 import type { MoveState } from '../../../shared/protocol.ts';
 import { LIVES, type ExploreEvent, type RunControls } from '../../../shared/sim/exploreRun.ts';
-import { ROBOTS } from '../../../shared/sim/robots/index.ts';
+import { ROBOTS, middleOf } from '../../../shared/sim/robots/index.ts';
 import { ifQuick } from '../../../shared/sim/turrets.ts';
 import { NO_CONTROLS } from '../../../shared/sim/vehicle.ts';
 import { tuning } from '../../../shared/tuning.ts';
@@ -437,7 +437,9 @@ export class DriveScreen {
       this.bossBar?.update(run.boss.state);
       this.camera.followFight(pose, run.boss.state.x, dt);
     } else {
-      this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround(), this.placeView?.behindInView?.(run));
+      const held = this.placeView?.holdInView?.(run);
+      if (held) this.camera.hold(held, dt);
+      else this.camera.follow(pose.x, pose.y, pose.vx, dt, run.heightOffGround(), this.placeView?.behindInView?.(run), this.placeView?.middleOfView?.(run));
     }
     this.camera.apply(this.world);
     const view = { left: this.camera.leftEdge(), width: this.camera.visibleWidth(), bottom: this.camera.bottomEdge(), height: this.options.app.screen.height / this.camera.pixelsPerMetre };
@@ -460,6 +462,7 @@ export class DriveScreen {
     this.backdrop.update(this.camera.x, this.camera.usualPixelsPerMetre, this.time, this.options.level.tower ? Math.max(0, this.camera.y) : 0);
     this.controls.setCharge('boost', this.session.car.boostCharge());
     if (run.grabber) this.controls.setCharge('grab', run.grabber.charge);
+    this.controls.setCharge('flip', run.gadgetsShown().flip?.[1] ?? 1);
     this.debug?.tick(dt);
   }
 
@@ -669,8 +672,8 @@ export class DriveScreen {
   private showMatch(id: string, match: 'strong' | 'weak'): void {
     const robot = this.session.run.robots.robots.find((r) => r.id === id);
     if (!robot) return;
-    const { radius, centreHeight } = ROBOTS[robot.kind];
-    this.matchView.hit(id, match, robot.x + radius + 0.3, robot.y + robot.lift + centreHeight + radius);
+    const { radius } = ROBOTS[robot.kind];
+    this.matchView.hit(id, match, robot.x + radius + 0.3, middleOf(robot) + radius);
   }
 
   /** Dust behind each wheel on sand. */

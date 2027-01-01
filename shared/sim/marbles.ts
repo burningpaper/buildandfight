@@ -23,7 +23,7 @@ import type { LevelMarbleRun } from '../level/types.ts';
 import type { Target } from './turrets.ts';
 import { groundBelow } from './physicsWorld.ts';
 import { carBox, overlaps } from './robots/boxes.ts';
-import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, ROBOTS, isUnderground, type Prey, type Robot, type RobotKind } from './robots/index.ts';
+import { CAR_HALF_LENGTH, CAR_RIDE_HEIGHT, ROBOTS, isUnderground, middleOf, type Prey, type Robot, type RobotKind } from './robots/index.ts';
 
 export const MARBLE = {
   /** About as tall as a car. */
@@ -360,6 +360,5 @@ function reaches(marble: Marble, prey: Prey): boolean {
 function inTheWay(marble: Marble, robot: Robot): boolean {
   if (robot.state === 'destroyed' || robot.state === 'away' || isUnderground(robot)) return false;
   if (robot.kind === 'boingo' && robot.lift > 0.05) return false;
-  const { radius, centreHeight } = ROBOTS[robot.kind];
-  return Math.hypot(marble.x - robot.x, marble.y - robot.y - robot.lift - centreHeight) < MARBLE.radius + radius;
+  return Math.hypot(marble.x - robot.x, marble.y - middleOf(robot)) < MARBLE.radius + ROBOTS[robot.kind].radius;
 }

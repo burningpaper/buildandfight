@@ -24,6 +24,7 @@ export function blendPose(a: VehiclePose, b: VehiclePose, t: number): VehiclePos
     angle: lerpAngle(a.angle, b.angle, t),
     vx: lerp(a.vx, b.vx, t),
     vy: lerp(a.vy, b.vy, t),
+    ...(a.roll !== undefined || b.roll !== undefined ? { roll: lerp(a.roll ?? 1, b.roll ?? 1, t) } : {}),
     ...(b.feet ? { feet: b.feet.map((foot, i) => blendFoot(a.feet?.[i], foot, t)) } : {}),
     wheels: b.wheels.map((wheel, i) => {
       const from = a.wheels[i];

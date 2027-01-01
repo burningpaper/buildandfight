@@ -21,6 +21,7 @@ import { CANNON } from '../../sim/twists/pirate/cannons.ts';
 import { deckHeight } from '../../sim/twists/pirate/decks.ts';
 import type { RobotPlacement } from '../../sim/robots/index.ts';
 import type { GroundPoint } from '../features.ts';
+import type { LevelLob } from '../types.ts';
 import { edgeOf } from './volcano.ts';
 
 /** A barge is broad and plain, with a small sail. */
@@ -43,17 +44,6 @@ export interface LevelDeck {
   quays?: { left: GroundPoint; right: GroundPoint };
 }
 
-/** A cannon that fires at the same spot, over and over. */
-export interface LevelShipCannon {
-  id: string;
-  from: { x: number; y: number };
-  /** Where the ball comes down: on a deck, or on land at height `y`. */
-  to: { x: number; y: number; deck?: string };
-  /** Seconds from one shot to the next, and how far into that it is at the beginning. */
-  every: number;
-  start: number;
-}
-
 /** A barrel rolling to and fro on a deck, `roll` metres each way from `at`, which is measured from the deck's middle. */
 export interface LevelBarrel {
   id: string;
@@ -64,7 +54,7 @@ export interface LevelBarrel {
 
 export interface LevelPirates {
   decks: LevelDeck[];
-  cannons: LevelShipCannon[];
+  cannons: LevelLob[];
   barrels: LevelBarrel[];
   /** Palm trees: where each stands, and how big it is. */
   palms: { x: number; y: number; scale: number }[];

@@ -32,6 +32,10 @@ export class SillyGuns {
     return this.turrets.update(dt, firing, chassis, inReach, tapped).flatMap((muzzle) => weapon.launch(muzzle, inReach, chassis.getLinearVelocity()));
   }
 
+  recharge(seconds: number): void {
+    this.turrets.recharge(seconds);
+  }
+
   reset(): void {
     this.turrets.reset();
   }

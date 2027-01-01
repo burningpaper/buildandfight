@@ -4,6 +4,7 @@ export * from './fighting.ts';
 export * from './kinds.ts';
 export * from './rockets.ts';
 export * from './types.ts';
+export { middleOf, wayOf } from './ceiling.ts';
 export { CHATTERBOX } from './chatterbox.ts';
 export { MOLTWORM, isUnderground } from './moltworm.ts';
 export { RIVETRON, muzzleOf } from './rivetron.ts';

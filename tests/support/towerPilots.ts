@@ -69,6 +69,8 @@ export function onwards(run: ExploreRun): Way {
 /** Whether a helicopter should climb. Up a tower it goes by the floor, not by whatever is under it: a girder isn't always there. */
 export function climbs(run: ExploreRun, height: number): boolean {
   const { tower } = run.data;
+  // Upside down, height is measured from the ceiling, but up is still up.
+  if (run.car.down === -1) return run.car.rotor!.heightAboveGround() > height;
   if (!tower || rideOf(run)?.def.look === 'lift') return run.car.rotor!.heightAboveGround() < (tower ? 0.5 : height);
   const { x, y } = run.car.pose();
   const floorY = storeyAt(tower, y) * tower.storey;

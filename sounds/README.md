@@ -48,3 +48,5 @@ If you download sounds, choose ones marked CC0. Those are free to use.
 | `boombox` | You play the Boom Box |
 | `quack` | You drop a duck |
 | `popcorn` | You fire popcorn |
+| `coin` | You bump a power-up box |
+| `rewind` | The Rewind button winds you back |
